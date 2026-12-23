@@ -6,19 +6,19 @@ OwlWorld now has a playable procedural campus, deterministic movement and collis
 
 ## Verification results
 
-| Check                                                | Method                                                                     | Status |
-| ---------------------------------------------------- | -------------------------------------------------------------------------- | ------ |
-| `npm ci`                                             | PASS                                                                       |
-| `npm run format:check`                               | PASS                                                                       |
-| `npm run lint`                                       | PASS                                                                       |
-| `npm run typecheck`                                  | PASS                                                                       |
-| `npm run test`                                       | PASS — 21 tests                                                            |
-| `npm run test:coverage`                              | PASS — 96.00% statements, 96.00% lines, 96.77% functions, 74.22% branches  |
-| `npm run build`                                      | PASS                                                                       |
-| `npm run test:e2e`                                   | PASS — 7 gameplay scenarios plus WebGL diagnostic                          |
-| `npm run check`                                      | PASS                                                                       |
-| production `npm audit --omit=dev --audit-level=high` | PASS — 0 findings                                                          |
-| full `npm audit --audit-level=high`                  | BLOCKED — 13 vulnerable dev nodes / 20 advisory records; no compatible fix |
+| Check                                                | Method                                                                    | Status |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- | ------ |
+| `npm ci`                                             | PASS                                                                      |
+| `npm run format:check`                               | PASS                                                                      |
+| `npm run lint`                                       | PASS                                                                      |
+| `npm run typecheck`                                  | PASS                                                                      |
+| `npm run test`                                       | PASS — 22 tests                                                           |
+| `npm run test:coverage`                              | PASS — 91.89% statements, 95.91% lines, 97.22% functions, 72.83% branches |
+| `npm run build`                                      | PASS                                                                      |
+| `npm run test:e2e`                                   | PASS — 8 Chromium tests                                                   |
+| `npm run check`                                      | PASS                                                                      |
+| production `npm audit --omit=dev --audit-level=high` | PASS — 0 findings                                                         |
+| full `npm audit --audit-level=high`                  | PASS — 0 vulnerabilities after Vitest/jsdom remediation                   |
 
 ## Gameplay coverage
 

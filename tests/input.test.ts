@@ -19,6 +19,13 @@ describe('InputManager', () => {
     window.dispatchEvent(new Event('blur'));
     expect(input.pressed('KeyD')).toBe(false);
   });
+  it('does not capture keys from connected form controls', () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    button.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }));
+    expect(input.pressed('KeyW')).toBe(false);
+    button.remove();
+  });
   it('combines movement keys', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));

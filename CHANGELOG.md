@@ -1,5 +1,9 @@
 # Changelog
 
+## M1.3 — Security remediation and release preparation
+
+Upgraded Vitest, coverage/UI packages, and jsdom to remove all audited vulnerabilities. Added an explicit input regression test, independent browser CI matrix, full dependency audit, static Vercel configuration, deployment instructions, and updated release-readiness evidence. No deployment, tag, or pull request was created.
+
 ## 0.1.1 — Milestone 1.1 stabilization
 
 Added deterministic player collision and movement state handling, pause/restart cleanup, camera orbit input, WebGL fallback detection, building and boundary colliders, a lazy-loaded gameplay chunk, full Chromium gameplay acceptance coverage, and updated verification documentation. No release tag was created.

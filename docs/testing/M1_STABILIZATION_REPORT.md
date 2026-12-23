@@ -22,7 +22,7 @@ M1.1 closed the previously reported gameplay gaps: movement now uses determinist
 
 The final run executed: `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:coverage`, `npm run build`, `npm run test:e2e`, `npm run check`, `npm audit --omit=dev --audit-level=high`, and `npm audit --audit-level=high`.
 
-Application checks exited 0. Unit/integration total: 21 passed, 0 failed. E2E gameplay total: 7 passed; the independent WebGL diagnostic also passed after its framebuffer regression was corrected. Coverage: 96.00% statements, 96.00% lines, 96.77% functions, 74.22% branches. The current full audit reports 13 vulnerable development package nodes / 20 advisory records, with no compatible non-breaking automatic fix identified by npm; production dependencies have 0 high-or-critical findings.
+Application checks exited 0. Unit/integration total: 22 passed, 0 failed. E2E total: 8 passed, 0 failed, 0 skipped. Coverage: 91.89% statements, 95.91% lines, 97.22% functions, 72.83% branches. Vitest 5.1.2, matching coverage/UI packages, and jsdom 31.3.0 resolve the previous development audit findings; both full and production audits now report 0 vulnerabilities.
 
 ## GPU investigation
 
@@ -38,4 +38,4 @@ Chromium passed using the local system binary. Firefox and WebKit executables we
 
 ## Remaining limitations and decision
 
-The project remains a desktop-first procedural prototype: no interiors, NPCs, audio, multiplayer, mobile support, or representative hardware FPS benchmark. Camera obstruction raycasting and detailed animation blending remain future quality work. Dev-tool audit findings require a compatible Vitest/Vite upgrade path. M1 is **BLOCKED**, not PASS, because Firefox/WebKit and hardware-GPU verification cannot be completed here. Milestone 2 is not approved to begin.
+The project remains a desktop-first procedural prototype: no interiors, NPCs, audio, multiplayer, mobile support, or representative hardware FPS benchmark. Camera obstruction raycasting and detailed animation blending remain future quality work. M1 remains **BLOCKED** only for owner-controlled browser/hardware/remote-CI evidence. Milestone 2 is not approved to begin.
