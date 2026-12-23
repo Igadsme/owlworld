@@ -4,7 +4,7 @@ OwlWorld is an original, desktop-first browser campus exploration prototype buil
 
 ## Status
 
-Milestone 1.2 final verification is complete. The deterministic unit suite, seven-scenario Chromium gameplay suite, and independent WebGL diagnostic pass. Release readiness remains BLOCKED for documented security, cross-browser, and hardware-acceptance gates. See the [release readiness report](docs/testing/M1_RELEASE_READINESS.md).
+Milestone 1.3 security remediation and CI/preview preparation are complete. The deterministic unit suite, seven-scenario Chromium gameplay suite, independent WebGL diagnostic, and full dependency audit pass. Release readiness remains BLOCKED for owner-controlled remote CI, Safari/Mac hardware acceptance, and browser binaries unavailable in this cloud. See the [release readiness report](docs/testing/M1_RELEASE_READINESS.md).
 
 ## Stack
 
@@ -21,9 +21,11 @@ Open the local Vite URL. Enter Campus to play. Use WASD to move, Shift to sprint
 
 ## Commands
 
-`npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test`, `npm run test:coverage`, `npm run test:e2e`, and `npm run check`.
+`npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test`, `npm run test:coverage`, `npm run test:e2e`, `npm run test:e2e:all`, and `npm run check`.
 
 For deterministic browser verification, `npm run test:e2e` uses Chromium with SwiftShader when the system Chromium is present. Set `PLAYWRIGHT_EXECUTABLE_PATH` to use another Chromium binary. The test-only `?test=1` URL enables a teleport hook used by collision regression tests; it is not enabled on normal URLs.
+
+For all Playwright browser projects, use `npm run test:e2e:all` or set `PLAYWRIGHT_BROWSER=firefox`/`webkit`. See [deployment instructions](docs/development/DEPLOYMENT.md) for private Vercel or equivalent static previews.
 
 ## Architecture and limits
 
