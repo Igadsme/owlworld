@@ -66,7 +66,14 @@ Both paths compiled the diagnostic shader, completed an attached framebuffer, re
 
 `.github/workflows/ci.yml` now runs clean install, formatting, lint, typecheck, unit tests, coverage, build, full dependency audit, and independent Chromium/Firefox/WebKit E2E jobs. Each E2E job installs its own browser and uploads `playwright-report` and `test-results` on success or failure. No `continue-on-error` is used.
 
-No remote workflow run or pull request was created because this task did not authorize a PR or provide verified remote-run results. The workflow is source-verified only.
+Pull request [#2](https://github.com/Igadsme/owlworld/pull/2) was created against `work`. Actual run `51232821276` produced:
+
+- `verify`: PASS — clean install, formatting, lint, typecheck, 22 tests, coverage, build, and full audit.
+- `e2e (chromium)`: PASS — full Chromium gameplay suite.
+- `e2e (webkit)`: FAIL — compatibility smoke failed; GitHub’s log-download endpoint returned HTTP 403 when failure logs were requested, so the underlying browser error is not claimed.
+- `e2e (firefox)`: CANCELED after not completing within the observed run window.
+
+The run was canceled to avoid leaving a hanging owner-controlled job. The PR is open and unmerged. The remote workflow is therefore not a release pass; owner follow-up is required for WebKit failure diagnosis and Firefox completion.
 
 ## G. Preview/deployment acceptance — BLOCKED
 
@@ -80,4 +87,4 @@ The static deployment configuration is ready and documented. No Vercel or equiva
 
 ## Final recommendation
 
-Do not tag or publish v0.1.0 yet. Security remediation is complete and automated application acceptance passes. The remaining owner actions are remote CI verification, Firefox/WebKit/Safari execution, Mac hardware/FPS/console acceptance, and authorized private preview deployment. M2 should not begin until those actions are completed or formally waived.
+Do not tag or publish v0.1.0 yet. Security remediation is complete and local application acceptance passes. The remaining owner actions are WebKit failure diagnosis, a completed Firefox CI run, Safari/Mac hardware/FPS/console acceptance, and authorized private preview deployment. M2 should not begin until those actions are completed or formally waived.
