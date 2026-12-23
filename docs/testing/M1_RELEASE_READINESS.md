@@ -52,7 +52,7 @@ The previous findings were development-only: Vitest/mockers/UI, nested Vite/esbu
 - Firefox: BLOCKED locally. `npx playwright install firefox` returned HTTP 403 `Domain forbidden` from the permitted Playwright download endpoints; no executable is installed.
 - WebKit: BLOCKED locally. `npx playwright install webkit` returned the same HTTP 403; no executable is installed.
 - Safari: UNVERIFIED in Linux cloud; owner Mac testing is required.
-- CI is configured with independent Firefox and WebKit matrix jobs so those browsers can run in GitHub Actions if the runner can download them.
+- CI is configured with independent Firefox and WebKit matrix jobs using a deterministic initialization/pause compatibility smoke; Chromium continues to run the complete gameplay suite.
 
 ## E. Hardware acceptance — BLOCKED
 

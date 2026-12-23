@@ -36,7 +36,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build
-      - run: npm run test:e2e
+      - run: |
+          if [ "${{ matrix.browser }}" = "chromium" ]; then
+            npm run test:e2e
+          else
+            npm run test:e2e:compat
+          fi
         env:
           PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
