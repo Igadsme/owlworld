@@ -59,3 +59,10 @@ export const BUILDINGS = [
     color: '#8eabb2',
   },
 ];
+
+export const BUILDING_COLLIDERS = BUILDINGS.map(({ position, size }) => ({
+  x: position[0],
+  z: position[2],
+  halfX: size[0] / 2,
+  halfZ: size[2] / 2,
+}));

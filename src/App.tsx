@@ -1,9 +1,13 @@
-import { useEffect } from 'react';
-import { GameScene } from './game/GameScene';
+import { lazy, Suspense, useEffect } from 'react';
 import { useGameStore } from './stores/gameStore';
 import { Menu } from './components/ui/Menu';
 import { SettingsPanel } from './components/ui/SettingsPanel';
 import { ControlsPanel } from './components/ui/ControlsPanel';
+import { isWebGLSupported } from './game/rendering';
+
+const GameScene = lazy(() =>
+  import('./game/GameScene').then((module) => ({ default: module.GameScene })),
+);
 
 export function App() {
   const phase = useGameStore((state) => state.phase);
@@ -13,6 +17,26 @@ export function App() {
   const openSettings = useGameStore((state) => state.openSettings);
   const openControls = useGameStore((state) => state.openControls);
   const setError = useGameStore((state) => state.setError);
+  const restartSession = useGameStore((state) => state.restartSession);
+  const startGame = () => {
+    if (!isWebGLSupported()) {
+      setError(
+        'WebGL is unavailable. Enable hardware or software WebGL in a supported desktop browser and reload.',
+      );
+      return;
+    }
+    setPhase('PLAYING');
+  };
+  useEffect(() => {
+    if (!window.location.search.includes('test=1')) return;
+    window.__owlworldTeleport = (x, y, z) => {
+      window.__owlworldTeleportTarget = [x, y, z];
+    };
+    return () => {
+      delete window.__owlworldTeleport;
+      delete window.__owlworldTeleportTarget;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setPhase('MAIN_MENU'), 450);
@@ -60,7 +84,22 @@ export function App() {
     );
   return (
     <div className="app-shell">
-      {phase === 'MAIN_MENU' ? <Menu onPlay={() => setPhase('PLAYING')} /> : <GameScene />}
+      {phase === 'MAIN_MENU' ? (
+        <Menu onPlay={startGame} />
+      ) : (
+        <Suspense
+          fallback={
+            <div className="loading-screen">
+              <div className="brand-small">
+                OWL<span>WORLD</span>
+              </div>
+              <p>Loading the 3D campus...</p>
+            </div>
+          }
+        >
+          <GameScene />
+        </Suspense>
+      )}
       {phase === 'PAUSED' && (
         <div className="pause-overlay">
           <div className="pause-card">
@@ -71,6 +110,9 @@ export function App() {
             </button>
             <button className="text-button" onClick={() => openSettings(true)}>
               Settings
+            </button>
+            <button className="text-button" onClick={restartSession}>
+              Restart demo
             </button>
             <button
               className="text-button"

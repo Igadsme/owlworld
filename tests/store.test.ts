@@ -29,4 +29,21 @@ describe('game lifecycle and settings', () => {
     localStorage.setItem('owlworld.settings.v1', '{bad');
     expect(readSettings().graphicsQuality).toBe('high');
   });
+  it('toggles UI state and resets settings', () => {
+    useGameStore.getState().openSettings(true);
+    useGameStore.getState().openControls(true);
+    expect(useGameStore.getState().showSettings).toBe(true);
+    expect(useGameStore.getState().showControls).toBe(true);
+    useGameStore.getState().updateSettings({ cameraDistance: 10 });
+    useGameStore.getState().resetSettings();
+    expect(useGameStore.getState().settings.cameraDistance).toBe(7);
+    useGameStore.getState().toggleDebug();
+    expect(useGameStore.getState().debug).toBe(true);
+  });
+  it('increments the restart session and keeps gameplay active', () => {
+    const before = useGameStore.getState().sessionId;
+    useGameStore.getState().restartSession();
+    expect(useGameStore.getState().sessionId).toBe(before + 1);
+    expect(useGameStore.getState().phase).toBe('PLAYING');
+  });
 });

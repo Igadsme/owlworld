@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
 import { Physics, RigidBody, CuboidCollider } from '@react-three/rapier';
 import { Player } from './player/Player';
 import { World } from './world/World';
-import { WORLD } from './config';
+import { BUILDINGS, WORLD } from './config';
 import { useGameStore } from '../stores/gameStore';
 import type { MovementState } from '../types/game';
 import { Hud } from '../components/ui/Hud';
@@ -16,10 +16,16 @@ function PhysicsWorld({
     movementState: MovementState;
     grounded: boolean;
     coordinates: [number, number, number];
+    cameraYaw: number;
+    jumpPressed: boolean;
+    inputAttached: boolean;
+    frame: number;
+    velocityY: number;
   }) => void;
 }) {
   const quality = useGameStore((state) => state.settings.graphicsQuality);
   const shadows = useGameStore((state) => state.settings.shadows);
+  const phase = useGameStore((state) => state.phase);
   const dpr =
     quality === 'low'
       ? ([1, 1] as [number, number])
@@ -28,12 +34,20 @@ function PhysicsWorld({
         : ([1, 2] as [number, number]);
   return (
     <Canvas
+      fallback={
+        <div className="render-fallback" role="alert">
+          <strong>3D rendering unavailable</strong>
+          <span>Enable WebGL or use a supported desktop browser, then reload OwlWorld.</span>
+        </div>
+      }
       shadows={shadows}
       dpr={dpr}
       camera={{ fov: 55, near: 0.1, far: 180, position: [0, 5, 25] }}
       gl={{ antialias: quality !== 'low', powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         gl.setClearColor('#8caaad');
+        gl.domElement.tabIndex = 0;
+        gl.domElement.setAttribute('aria-label', 'OwlWorld 3D campus');
       }}
     >
       <Sky
@@ -53,11 +67,7 @@ function PhysicsWorld({
         shadow-mapSize-height={quality === 'high' ? 2048 : 1024}
         shadow-camera-far={140}
       />
-      <Physics
-        gravity={[0, WORLD.gravity, 0]}
-        paused={useGameStore.getState().phase !== 'PLAYING'}
-        timeStep="vary"
-      >
+      <Physics gravity={[0, WORLD.gravity, 0]} paused={phase !== 'PLAYING'} timeStep="vary">
         <World />
         <RigidBody type="fixed" colliders={false}>
           <CuboidCollider args={[WORLD.width / 2, 0.1, WORLD.depth / 2]} position={[0, -0.1, 0]} />
@@ -67,6 +77,18 @@ function PhysicsWorld({
           <CuboidCollider args={[0.5, 4, WORLD.depth / 2]} position={[-WORLD.width / 2, 4, 0]} />
           <CuboidCollider args={[0.5, 4, WORLD.depth / 2]} position={[WORLD.width / 2, 4, 0]} />
         </RigidBody>
+        {BUILDINGS.map((building) => (
+          <RigidBody
+            key={`collider-${building.name}`}
+            type="fixed"
+            colliders={false}
+            position={building.position}
+          >
+            <CuboidCollider
+              args={[building.size[0] / 2, building.size[1] / 2, building.size[2] / 2]}
+            />
+          </RigidBody>
+        ))}
         <Player onState={onState} />
       </Physics>
     </Canvas>
@@ -78,12 +100,17 @@ export function GameScene() {
     movementState: 'idle' as MovementState,
     grounded: true,
     coordinates: WORLD.spawn,
+    cameraYaw: 0,
+    jumpPressed: false,
+    inputAttached: false,
+    frame: 0,
+    velocityY: 0,
   });
   const setPhase = useGameStore((state) => state.setPhase);
-  const gameKey = useMemo(() => Date.now(), []);
+  const sessionId = useGameStore((state) => state.sessionId);
   return (
     <div className="game-view">
-      <PhysicsWorld key={gameKey} onState={setPlayer} />
+      <PhysicsWorld key={sessionId} onState={setPlayer} />
       <Hud {...player} />
       <button className="pause-button" onClick={() => setPhase('PAUSED')} aria-label="Pause game">
         Ⅱ

@@ -15,6 +15,13 @@ export class InputManager {
     'ArrowRight',
   ]);
   private readonly onDown = (event: KeyboardEvent) => {
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.isConnected &&
+      ['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA'].includes(event.target.tagName)
+    )
+      return;
+    if (event.code === 'KeyR') this.keys.clear();
     this.keys.add(event.code);
     if (this.preventKeys.has(event.code)) event.preventDefault();
   };

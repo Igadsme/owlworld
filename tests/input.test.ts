@@ -24,4 +24,12 @@ describe('InputManager', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
     expect(input.movement()).toEqual({ x: 1, z: -1 });
   });
+  it('clears and detaches listeners cleanly', () => {
+    input.clearKeys();
+    expect(input.isAttached).toBe(true);
+    input.detach();
+    expect(input.isAttached).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    expect(input.pressed('KeyW')).toBe(false);
+  });
 });

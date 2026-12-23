@@ -4,7 +4,7 @@ OwlWorld is an original, desktop-first browser campus exploration prototype buil
 
 ## Status
 
-Milestone 1 implementation is in place. Run the verification commands before treating the acceptance report as final.
+Milestone 1.2 final verification is complete. The deterministic unit suite, seven-scenario Chromium gameplay suite, and independent WebGL diagnostic pass. Release readiness remains BLOCKED for documented security, cross-browser, and hardware-acceptance gates. See the [release readiness report](docs/testing/M1_RELEASE_READINESS.md).
 
 ## Stack
 
@@ -22,6 +22,8 @@ Open the local Vite URL. Enter Campus to play. Use WASD to move, Shift to sprint
 ## Commands
 
 `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test`, `npm run test:coverage`, `npm run test:e2e`, and `npm run check`.
+
+For deterministic browser verification, `npm run test:e2e` uses Chromium with SwiftShader when the system Chromium is present. Set `PLAYWRIGHT_EXECUTABLE_PATH` to use another Chromium binary. The test-only `?test=1` URL enables a teleport hook used by collision regression tests; it is not enabled on normal URLs.
 
 ## Architecture and limits
 

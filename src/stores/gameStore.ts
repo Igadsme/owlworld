@@ -46,6 +46,7 @@ interface GameStore {
   showSettings: boolean;
   showControls: boolean;
   debug: boolean;
+  sessionId: number;
   setPhase: (phase: AppPhase) => void;
   setError: (error: string | null) => void;
   openSettings: (open: boolean) => void;
@@ -53,6 +54,7 @@ interface GameStore {
   updateSettings: (patch: Partial<Settings>) => void;
   resetSettings: () => void;
   toggleDebug: () => void;
+  restartSession: () => void;
 }
 
 export const useGameStore = create<GameStore>((set) => ({
@@ -62,6 +64,7 @@ export const useGameStore = create<GameStore>((set) => ({
   showSettings: false,
   showControls: false,
   debug: false,
+  sessionId: 0,
   setPhase: (phase) =>
     set({ phase, error: phase === 'ERROR' ? 'The game could not initialize.' : null }),
   setError: (error) => set({ error, phase: error ? 'ERROR' : 'MAIN_MENU' }),
@@ -78,4 +81,5 @@ export const useGameStore = create<GameStore>((set) => ({
     set({ settings: { ...DEFAULT_SETTINGS } });
   },
   toggleDebug: () => set((state) => ({ debug: !state.debug })),
+  restartSession: () => set((state) => ({ sessionId: state.sessionId + 1, phase: 'PLAYING' })),
 }));

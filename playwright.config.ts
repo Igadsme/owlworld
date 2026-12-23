@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import fs from 'node:fs';
+
+const systemChromium = fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined;
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 30_000,
@@ -7,7 +11,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     launchOptions: {
-      executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? '/usr/bin/chromium',
+      ...((process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? systemChromium)
+        ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? systemChromium }
+        : {}),
       args: ['--no-sandbox', '--use-angle=swiftshader'],
     },
   },
