@@ -29,7 +29,7 @@ Updated 29 December 2026 for 1.0.0. Whether to launch is a separate question, an
 
 | Check                   | Result                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Unit and integration    | 268 of 268 pass                                                                                                             |
+| Unit and integration    | 274 of 274 pass                                                                                                             |
 | Coverage                | 86.3% statements, 76.7% branches, 81.7% functions, 88.1% lines. The gate is 80/70/80/80; the 90/80/90/90 aim is not reached |
 | Browser tests, Chromium | 35 of 35 pass, locally and in CI                                                                                            |
 | Firefox and WebKit      | 3 of 3 compatibility tests pass in each, in CI on Linux                                                                     |

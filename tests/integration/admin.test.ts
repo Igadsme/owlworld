@@ -130,6 +130,16 @@ describe('moderation', () => {
       (await h.client().post('/api/auth/login', { email, password: PASSWORD })).body.message,
     ).toContain('banned');
   });
+  it('lets only admins change a ban', async () => {
+    const target = await h.player('Banned');
+    const url = `/api/admin/users/${target.id}/restrict`;
+    await admin.post(url, { action: 'ban', reason: 'enough' });
+    for (const action of ['lift', 'suspend'])
+      expect((await moderator.post(url, { action, minutes: 5, reason: 'mercy' })).status).toBe(403);
+    expect(await target.me()).toBeNull();
+    expect((await admin.post(url, { action: 'lift', reason: 'appeal' })).status).toBe(200);
+    expect(await target.me()).not.toBeNull();
+  });
   it('kicks without restricting', async () => {
     const target = await h.player('Kicked');
     const socket = await target.join();

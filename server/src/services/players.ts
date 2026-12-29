@@ -129,7 +129,7 @@ export class PlayerService {
         .where(and(eq(characters.id, id), eq(characters.userId, user.id)))
         .returning();
       if (!row) throw notFound('That character does not exist.');
-      this.bus.emit('character', { userId: user.id, characterId: id, deleted: false });
+      this.bus.emit('character', { userId: user.id, characterId: id, appearance });
       return { id: row.id, name: row.name, appearance: row.appearance };
     } catch (error) {
       if (isUniqueViolation(error))
@@ -144,7 +144,7 @@ export class PlayerService {
       .where(and(eq(characters.id, id), eq(characters.userId, user.id)))
       .returning({ id: characters.id });
     if (removed.length === 0) throw notFound('That character does not exist.');
-    this.bus.emit('character', { userId: user.id, characterId: id, deleted: true });
+    this.bus.emit('character', { userId: user.id, characterId: id });
   }
 
   async loadState(userId: string): Promise<{ progress: Progress; inventory: Inventory }> {

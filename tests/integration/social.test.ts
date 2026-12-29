@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { iceServers } from '../../server/src/app';
 import { loadConfig } from '../../server/src/config';
 import {
+  PASSWORD,
   sleep,
   startHarness,
   until,
@@ -200,6 +201,34 @@ describe('groups', () => {
     );
     await sa.close();
     await sb.close();
+  });
+});
+
+describe('groups under pressure', () => {
+  it('outlive their owner', async () => {
+    const [owner, mate] = [await h.player('Founder'), await h.player('Heir')];
+    await befriend(owner, mate);
+    await owner.post('/api/group', { name: 'Long Runners' });
+    await owner.post('/api/group/invites', { id: mate.id });
+    const [invite] = (await mate.get('/api/group')).body.invites;
+    await mate.post(`/api/group/invites/${invite.id}/accept`);
+    expect(
+      (await owner.post('/api/me/delete', { password: 'not-the-password-9', confirm: 'DELETE' }))
+        .status,
+    ).toBe(403);
+    expect((await owner.get('/api/group')).body.group.owner).toBe(owner.id);
+    expect(
+      (await owner.post('/api/me/delete', { password: PASSWORD, confirm: 'DELETE' })).status,
+    ).toBe(200);
+    expect((await mate.get('/api/group')).body.group).toMatchObject({ owner: mate.id });
+  });
+
+  it('allow one each, even when two are asked for at once', async () => {
+    const player = await h.player('Twofold');
+    const replies = await Promise.all(
+      ['One Club', 'Other Club'].map((name) => player.post('/api/group', { name })),
+    );
+    expect(replies.map(({ status }) => status).sort()).toEqual([201, 400]);
   });
 });
 

@@ -80,6 +80,8 @@ export class ModerationService {
     this.outranks(actor, target);
     if (input.action === 'ban' && actor.role !== 'admin')
       throw forbidden('Only admins can ban accounts.');
+    if (target.status === 'banned' && actor.role !== 'admin')
+      throw forbidden('Only admins can change a ban.');
     const until = new Date(Date.now() + input.minutes * 60_000);
     const changes = {
       mute: { mutedUntil: until },

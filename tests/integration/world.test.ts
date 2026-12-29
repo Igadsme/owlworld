@@ -168,6 +168,19 @@ describe('persistence', () => {
     const history = (await api.get('/api/me/activity')).body;
     expect(history).toEqual([expect.objectContaining({ kind: 'purchase', ref: 'scarf' })]);
   });
+  it('keeps a new look chosen on the menu while the character is still in a world', async () => {
+    const api = await h.player('Restyled');
+    const socket = await api.join();
+    const appearance = { ...DEFAULT_APPEARANCE, hair: 'buzz' as const };
+    expect(
+      (await api.put(`/api/characters/${api.characterId}`, { name: 'Restyled', appearance }))
+        .status,
+    ).toBe(200);
+    expect((await socket.waitFor('kicked')).reason).toBe('replaced');
+    const again = await api.join();
+    expect((await again.waitFor('welcome')).self.appearance).toEqual(appearance);
+    await again.close();
+  });
   it('saves everyone when the server shuts down', async () => {
     const other = await startHarness();
     const api = await other.player('Lastcall');

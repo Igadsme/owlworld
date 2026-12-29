@@ -40,6 +40,8 @@ export class Connection {
   ) {
     this.jsonBucket = new TokenBucket(40 * scale, 15 * scale);
     this.chatBucket = new TokenBucket(5 * scale, 0.7 * scale);
+    // From the first moment: an unhandled socket error, even on one being refused, ends the process.
+    socket.on('error', () => socket.terminate());
   }
 
   get id(): string {
@@ -69,6 +71,11 @@ export class Connection {
     }
     this.traffic.sent(frame.byteLength);
     this.socket.send(frame);
+  }
+
+  /** Called on each heartbeat, so that hiccups spread over an evening do not add up to a kick. */
+  forgive(): void {
+    this.strikes = Math.max(0, this.strikes - 1);
   }
 
   /** Counts a protocol violation. Repeat offenders are disconnected. */

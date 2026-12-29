@@ -361,6 +361,8 @@ export class SocialService {
     const problem = nameProblem(rawName);
     if (problem) throw badRequest(problem, { name: problem });
     const id = await this.db.transaction(async (tx) => {
+      // Lock the account row, so that two requests at once cannot both pass the check below.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
       const [existing] = await tx
         .select()
         .from(groupMembers)
@@ -414,6 +416,7 @@ export class SocialService {
         .returning();
       if (!invite) throw notFound('That invite is gone.');
       if (!accept) return;
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
       await tx.select().from(groups).where(eq(groups.id, groupId)).for('update');
       const [existing] = await tx
         .select()

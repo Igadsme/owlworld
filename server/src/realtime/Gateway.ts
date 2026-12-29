@@ -235,7 +235,6 @@ export class Gateway {
       connection.alive = true;
     });
     socket.on('message', (data, binary) => this.receive(connection, world, data, binary));
-    socket.on('error', () => socket.terminate());
     socket.on('close', () => this.drop(connection));
     this.announce(user.id);
     this.deps.log.info({ userId: user.id, world: world.id }, 'player joined');
@@ -539,10 +538,14 @@ export class Gateway {
         })
         .catch((error: unknown) => this.deps.log.error({ err: error }, 'account refresh failed'));
     });
-    bus.on('character', ({ userId, characterId }) => {
+    bus.on('character', ({ userId, characterId, appearance }) => {
       const connection = this.byUser.get(userId);
-      // Renamed, restyled, or deleted outside the game: rejoin with fresh data.
-      if (connection?.characterId === characterId) this.drop(connection, 'replaced');
+      if (connection?.characterId !== characterId) return;
+      // Renamed, restyled, or deleted outside the game: rejoin with fresh data. The final save
+      // must carry the new look, not put the old one back.
+      const player = this.world(connection.worldId)?.sim.get(userId);
+      if (player && appearance) player.appearance = appearance;
+      this.drop(connection, 'replaced');
     });
   }
 
@@ -553,6 +556,7 @@ export class Gateway {
         continue;
       }
       connection.alive = false;
+      connection.forgive();
       connection.socket.ping();
     }
   }

@@ -72,6 +72,44 @@ describe('hostile input', () => {
     await to.close();
   });
 
+  it('survives upgrade requests that no browser would send', async () => {
+    const { hostname, port } = new URL(h.baseUrl);
+    for (const target of ['//', '//[', 'http://[bad', '/ws?world=%', '*']) {
+      const socket = net.connect(Number(port), hostname);
+      socket.on('error', () => undefined);
+      const closed = new Promise((resolve) => socket.once('close', resolve));
+      socket.write(
+        `GET ${target} HTTP/1.1\r\nHost: x\r\nOrigin: ${ORIGIN}\r\nConnection: Upgrade\r\n` +
+          'Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n' +
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+      );
+      socket.resume();
+      await closed;
+    }
+    expect((await fetch(`${h.baseUrl}/readyz`)).status).toBe(200);
+  });
+
+  it('survives a broken frame on a connection it has just refused', async () => {
+    const crowded = await startHarness({ WORLD_CAPACITY: '1' });
+    try {
+      const [first, second] = [await crowded.player('First'), await crowded.player('Second')];
+      const inside = await first.join();
+      const refused = new GameSocket(second, 'maple');
+      // Reserved bits set: the server's parser reports an error on this socket.
+      refused.socket.on('message', () =>
+        (refused.socket as unknown as { _socket: net.Socket })._socket.write(
+          Buffer.from([0xff, 0xff, 0xff, 0xff]),
+        ),
+      );
+      await refused.closed();
+      expect(refused.of('kicked')[0]?.reason).toBe('full');
+      expect((await fetch(`${crowded.baseUrl}/readyz`)).status).toBe(200);
+      await inside.close();
+    } finally {
+      await crowded.close();
+    }
+  });
+
   it('ignores fields a client has no business setting', async () => {
     const cleo = await h.player('Cleo');
     await cleo.put('/api/me/profile', { bio: 'hi', role: 'admin', emailVerifiedAt: null });

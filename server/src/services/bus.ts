@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import type { Appearance } from '../../../shared/core/appearance';
 
 /**
  * In-process events that connect HTTP services to live connections. Running several server
@@ -14,7 +15,8 @@ export interface BusEvents {
   disconnect: { userId: string; reason: 'restricted' | 'signed-out' };
   /** Mute, privacy, or role changed; live connections reload the account. */
   account: { userId: string };
-  character: { userId: string; characterId: string; deleted: boolean };
+  /** Changed outside the game; `appearance` is missing when the character was deleted. */
+  character: { userId: string; characterId: string; appearance?: Appearance };
 }
 
 export class Bus {

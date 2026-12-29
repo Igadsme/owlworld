@@ -138,6 +138,8 @@ export class AuthService {
         .set({ email, passwordHash, isGuest: false })
         .where(and(eq(users.id, user.id), eq(users.isGuest, true)))
         .returning();
+      // Two upgrades at once: the first one won.
+      if (!updated) throw badRequest('This account is already registered.');
       await this.sendVerification(updated);
       this.bus.emit('account', { userId: user.id });
       return updated;
@@ -257,8 +259,13 @@ export class AuthService {
     await this.revokeSessions(user.id, keepToken);
   }
 
-  async deleteAccount(user: User, password: string | undefined): Promise<void> {
+  async deleteAccount(
+    user: User,
+    password: string | undefined,
+    beforeDelete: () => Promise<void>,
+  ): Promise<void> {
     if (!user.isGuest) await this.confirmPassword(user, password ?? '');
+    await beforeDelete();
     this.bus.emit('disconnect', { userId: user.id, reason: 'signed-out' });
     await this.db.delete(users).where(eq(users.id, user.id));
   }

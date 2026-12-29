@@ -321,7 +321,10 @@ export async function createApp(
       return ok;
     });
     scope.post('/api/me/delete', strict, async (request, reply) => {
-      await auth.deleteAccount(account(request), parse(deleteAccountSchema, request).password);
+      const user = account(request);
+      const { password } = parse(deleteAccountSchema, request);
+      // The group carries on under its next member instead of vanishing with its owner.
+      await auth.deleteAccount(user, password, () => social.leaveGroup(user));
       void reply.clearCookie(cookieName, { path: '/', secure: config.secureCookies });
       return ok;
     });
@@ -542,7 +545,8 @@ export async function createApp(
   });
 
   http.server.on('upgrade', (request, socket, head) => {
-    if (new URL(request.url ?? '/', 'http://localhost').pathname !== '/ws') {
+    // Compared as text: a request line such as `GET //` is legal HTTP but makes `new URL` throw.
+    if (request.url?.split('?')[0] !== '/ws') {
       socket.destroy();
       return;
     }
