@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MINIGAME_NAMES, type MinigameView } from '../../shared/activities/minigames';
 import { getClient } from '../game/client/GameClient';
 import { getAudio } from '../game/audio/AudioEngine';
 import { useGameStore } from '../state/store';
 import { Button, Dialog, Key, useFocusTrap } from './kit';
 
-/** Number keys pick options in dialogues and quizzes. */
+/** Number keys pick options in dialogues and quizzes, from the moment the options are on screen. */
 function useNumberKeys(count: number, pick: (index: number) => void): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const index = Number(event.key) - 1;
       if (event.repeat || !Number.isInteger(index) || index < 0 || index >= count) return;
@@ -69,7 +69,7 @@ export function Notice() {
 
 function Cards({ view }: { view: Extract<MinigameView, { question: string }> }) {
   const [picked, setPicked] = useState<number | null>(null);
-  useEffect(() => setPicked(null), [view]);
+  useLayoutEffect(() => setPicked(null), [view]);
   const pick = useCallback(
     (option: number) => {
       if (picked !== null) return;

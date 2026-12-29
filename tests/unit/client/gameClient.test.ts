@@ -31,6 +31,20 @@ describe('playing solo', () => {
     expect(store().place).toBe('Welcome Gate');
   });
 
+  it('hears a key pressed before the first frame after a panel closes, but not the closing key', () => {
+    store().openPanel('map');
+    game.run(0.1);
+    game.key('keydown', 'KeyR');
+    store().openPanel(null);
+    game.key('keydown', 'KeyJ');
+    vi.advanceTimersByTime(1);
+    expect(game.client.input.enabled).toBe(true);
+    expect(game.client.input.consume('KeyR') || game.client.input.consume('KeyJ')).toBe(false);
+    game.key('keydown', 'KeyM');
+    game.run(0.05);
+    expect(store().panel).toBe('map');
+  });
+
   it('walks and stops, with footsteps, and the simulation agrees', () => {
     const steps = vi.fn();
     game.client.onSound = (sound) => sound.type === 'step' && steps();
