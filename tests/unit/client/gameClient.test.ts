@@ -34,12 +34,11 @@ describe('playing solo', () => {
   it('hears a key pressed before the first frame after a panel closes, but not the closing key', () => {
     store().openPanel('map');
     game.run(0.1);
-    game.key('keydown', 'KeyR');
-    store().openPanel(null);
-    game.key('keydown', 'KeyJ');
-    vi.advanceTimersByTime(1);
-    expect(game.client.input.enabled).toBe(true);
-    expect(game.client.input.consume('KeyR') || game.client.input.consume('KeyJ')).toBe(false);
+    const close = (): void => store().openPanel(null);
+    document.addEventListener('keydown', close, { once: true });
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ', bubbles: true }));
+    expect(store().panel).toBeNull();
+    expect(game.client.input.pressed('KeyJ')).toBe(false);
     game.key('keydown', 'KeyM');
     game.run(0.05);
     expect(store().panel).toBe('map');

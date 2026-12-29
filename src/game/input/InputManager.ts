@@ -28,11 +28,14 @@ export class InputManager {
   private readonly keys = new Set<string>();
   private readonly pressedOnce = new Set<string>();
   private attached = false;
+  /** The event that gave the keyboard back, such as Enter sending a chat line. It is not a command. */
+  private spent: Event | undefined;
   /** False while a panel, menu, or chat box owns the keyboard. */
   enabled = true;
 
   private readonly onDown = (event: KeyboardEvent): void => {
-    if (!this.enabled || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.enabled || event === this.spent || event.ctrlKey || event.metaKey || event.altKey)
+      return;
     if (claimsKey(event.target, event.code)) return;
     if (!this.keys.has(event.code)) this.pressedOnce.add(event.code);
     this.keys.add(event.code);
@@ -70,6 +73,7 @@ export class InputManager {
   setEnabled(enabled: boolean): void {
     if (this.enabled === enabled) return;
     this.enabled = enabled;
+    this.spent = enabled ? window.event : undefined;
     this.clear();
   }
 

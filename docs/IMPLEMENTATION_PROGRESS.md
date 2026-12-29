@@ -29,10 +29,10 @@ Updated 29 December 2026 for 1.0.0. Whether to launch is a separate question, an
 
 | Check                   | Result                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Unit and integration    | 267 of 267 pass                                                                                                             |
-| Coverage                | 86.3% statements, 76.6% branches, 81.7% functions, 88.1% lines. The gate is 80/70/80/80; the 90/80/90/90 aim is not reached |
-| Browser tests, Chromium | @CHROMIUM@                                                                                                                  |
-| Firefox and WebKit      | @OTHERS@                                                                                                                    |
+| Unit and integration    | 268 of 268 pass                                                                                                             |
+| Coverage                | 86.3% statements, 76.7% branches, 81.7% functions, 88.1% lines. The gate is 80/70/80/80; the 90/80/90/90 aim is not reached |
+| Browser tests, Chromium | 35 of 35 pass, locally and in CI                                                                                            |
+| Firefox and WebKit      | 3 of 3 compatibility tests pass in each, in CI on Linux                                                                     |
 | Load                    | [Testing](TESTING.md#load)                                                                                                  |
 | Client memory           | 13.6 to 14.0 MB of page heap over 18 building visits                                                                        |
 | Deployment stack        | 12 of 12 checks pass, image 258 MB                                                                                          |

@@ -119,21 +119,8 @@ export class GameClient {
 
   start(): void {
     this.input.attach();
-    // Waiting for the next frame would lose a key pressed right after a panel closes on a slow
-    // machine. The timer keeps the key that closed the panel from also reaching the game.
-    let timer: number | undefined;
-    const unsubscribe = useGameStore.subscribe(() => {
-      window.clearTimeout(timer);
-      if (!this.canMove) this.input.setEnabled(false);
-      else if (!this.input.enabled)
-        timer = window.setTimeout(() => {
-          if (!this.disposed && this.canMove) this.input.setEnabled(true);
-        }, 0);
-    });
-    this.stopWatching = () => {
-      window.clearTimeout(timer);
-      unsubscribe();
-    };
+    // Waiting for the next frame would lose a key pressed right after a panel closes on a slow machine.
+    this.stopWatching = useGameStore.subscribe(() => this.input.setEnabled(this.canMove));
     this.transport.start({
       message: (message) => this.receive(message),
       snapshot: (snapshot) => this.onSnapshot(snapshot),
