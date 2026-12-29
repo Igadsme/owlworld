@@ -1,0 +1,298 @@
+import { hashString } from '../core/math';
+import { formatHour, weatherAt, worldTime } from '../env/clock';
+import { nextEvent } from '../env/events';
+import type { Npc } from './npcs';
+import type { NpcPose } from './routine';
+
+export interface DialogueChoice {
+  label: string;
+  /** Next node, or undefined to end the conversation. */
+  next?: string;
+  /** Starts a quest when chosen. */
+  startQuest?: string;
+}
+
+export interface DialogueNode {
+  text: string;
+  choices: DialogueChoice[];
+}
+
+type Tree = Record<string, DialogueNode>;
+
+const bye = (label = 'See you around.'): DialogueChoice => ({ label });
+const back = (label = 'Anything else?'): DialogueChoice => ({ label, next: 'start' });
+
+export const DIALOGUE: Record<string, Tree> = {
+  rowan: {
+    start: {
+      text: 'Hey, new face! I am Rowan, professional pointer-at-of-things. Want the official tour? You do the walking, I do the encouraging.',
+      choices: [
+        { label: 'Give me the tour.', next: 'tour', startQuest: 'orientation' },
+        { label: 'What is there to do here?', next: 'todo' },
+        bye('Just looking around.'),
+      ],
+    },
+    tour: {
+      text: 'Start with the green: follow the big path north to the fountain. Then check in at the Student Union, grab something at The Nest, and come tell me what you ate.',
+      choices: [{ label: 'Which way is the Union?', next: 'union' }, bye('On it.')],
+    },
+    union: {
+      text: 'East side of the green, teal trim, always loud. Press M for the map and click it to get a walking route.',
+      choices: [bye('Got it.')],
+    },
+    todo: {
+      text: 'Classes at Founders, bugs to fix at the Innovation Lab, a ball at Northside Pitch, and a show at the amphitheater most evenings. Your journal keeps track, press J.',
+      choices: [back(), bye()],
+    },
+  },
+  okafor: {
+    start: {
+      text: 'Ah, a visitor with time on their hands. My favorite kind. What can I do for you?',
+      choices: [
+        { label: 'Is there a quiz today?', next: 'quiz', startQuest: 'pop-quiz' },
+        { label: 'What do you teach?', next: 'teach' },
+        bye('Just saying hello.'),
+      ],
+    },
+    quiz: {
+      text: 'There is always a quiz. Room 101, the podium at the front. Four questions about campus. Three right answers and you have earned a sticker.',
+      choices: [back(), bye('Wish me luck.')],
+    },
+    teach: {
+      text: 'Intro to Everything. The syllabus is one line long: "Pay attention." You would be amazed how far that gets people.',
+      choices: [back(), bye()],
+    },
+  },
+  lindqvist: {
+    start: {
+      text: 'Careful, that cable is load-bearing. Are you here to help with the bug?',
+      choices: [
+        { label: 'What bug?', next: 'bug', startQuest: 'debug-duty' },
+        bye('I was never here.'),
+      ],
+    },
+    bug: {
+      text: 'The campus bell scheduler keeps ringing at odd times. Log in at any lab computer and repeat the signal pattern to re-sync it. Six steps should do it.',
+      choices: [bye('I will take a look.')],
+    },
+  },
+  marisol: {
+    start: {
+      text: 'Welcome to the Lantern. We have forty thousand books and exactly one rule: be kind to the spines.',
+      choices: [
+        { label: 'I need to get some studying done.', next: 'study', startQuest: 'quiet-hours' },
+        { label: 'Seen anything strange lately?', next: 'strange', startQuest: 'golden-feathers' },
+        bye('I will whisper my way out.'),
+      ],
+    },
+    study: {
+      text: 'Check out a book here at the desk, find a seat, and settle in for half a minute. Then try a focus session at a study station. It works better than coffee.',
+      choices: [back(), bye('Thank you.')],
+    },
+    strange: {
+      text: 'Golden feathers. They turn up all over campus, tucked behind things. Twelve of them, if the old yearbooks are right. Nobody has found them all since 1987.',
+      choices: [back(), bye('Until now.')],
+    },
+  },
+  dez: {
+    start: {
+      text: 'You look hungry. Everybody who walks in here looks hungry. It is a gift I have.',
+      choices: [
+        { label: 'What is good today?', next: 'menu', startQuest: 'lunch-rush' },
+        bye('Just browsing.'),
+      ],
+    },
+    menu: {
+      text: 'Pasta, grill, salad, pie. Get a plate, sit down with it like a civilized owl, and actually eat it. Two plates and I put your name on the wall.',
+      choices: [bye('Deal.')],
+    },
+  },
+  imani: {
+    start: {
+      text: 'There you are! Warm-ups started ten minutes ago in spirit.',
+      choices: [
+        { label: 'Put me through a workout.', next: 'workout', startQuest: 'warm-up' },
+        { label: 'I want to play soccer.', next: 'soccer', startQuest: 'top-corner' },
+        bye('I pulled something just listening.'),
+      ],
+    },
+    workout: {
+      text: 'Check in at the front desk, then hit a treadmill or the climbing wall. Tap with the rhythm, keep your pace in the green. Score sixty or better.',
+      choices: [back(), bye('Yes, Coach.')],
+    },
+    soccer: {
+      text: 'Northside Pitch, ball is already out there. Run through it to dribble, sprint through it to shoot. Put one in either net.',
+      choices: [back(), bye('Top corner. Got it.')],
+    },
+  },
+  theo: {
+    start: {
+      text: 'Welcome to Perch! I am Theo, your RA. The thermostat is a suggestion and the elevator is a rumor.',
+      choices: [{ label: 'I just got here.', next: 'move', startQuest: 'move-in' }, bye('Noted.')],
+    },
+    move: {
+      text: 'You are in 1B, second door. Unpack a box, sit on your own bed for a second, then say hi to a neighbor. That is genuinely the whole trick to college.',
+      choices: [bye('Room 1B. Thanks, Theo.')],
+    },
+  },
+  june: {
+    start: {
+      text: 'Info desk, lost and found, and unofficial therapist. Which one do you need?',
+      choices: [
+        { label: 'Can I help with lost and found?', next: 'lost', startQuest: 'lost-and-found' },
+        { label: 'What is happening on campus?', next: 'events' },
+        bye('None, thanks.'),
+      ],
+    },
+    lost: {
+      text: 'You are a saint. Keys near the West Lot, headphones by the amphitheater, a sketchbook somewhere in Picnic Grove. Bring them back here to me.',
+      choices: [back(), bye('Consider them found.')],
+    },
+    events: {
+      text: 'Check the event boards, by the gate or right outside. Show up to one, wave at people, and you will know half the campus by Friday.',
+      choices: [
+        { label: 'I could use some friends.', next: 'social', startQuest: 'social-butterfly' },
+        bye(),
+      ],
+    },
+    social: {
+      text: 'Easy: wave at three people, sit down next to somebody, and go to one event. Works every time.',
+      choices: [bye('Here goes.')],
+    },
+  },
+  priya: {
+    start: {
+      text: 'Shh, I am finding the chorus. Okay, found it. You coming to Sunset Sessions tonight?',
+      choices: [
+        { label: 'When is it?', next: 'show', startQuest: 'front-row' },
+        bye('Sounds great already.'),
+      ],
+    },
+    show: {
+      text: 'Six o clock at the amphitheater. Grab a stone seat, stay for a song, and dance if you are brave. I notice who dances.',
+      choices: [bye('Save me a tier.')],
+    },
+  },
+  sal: {
+    start: {
+      text: 'Forty years I have been looking after these trees. That oak there? Planted it as a twig.',
+      choices: [
+        { label: 'Know any good spots?', next: 'spots', startQuest: 'campus-explorer' },
+        { label: 'Need a hand with anything?', next: 'letter', startQuest: 'special-delivery' },
+        bye('They look wonderful.'),
+      ],
+    },
+    spots: {
+      text: 'Every spot is a good spot if you slow down. Go and stand in each of them once: the pitch, the courts, the grove, all of it. Then tell me I am wrong.',
+      choices: [back(), bye('I will.')],
+    },
+    letter: {
+      text: 'As it happens, this came to the shed by mistake. It is for Professor Okafor over at Founders. Would you walk it across? Do not bend it.',
+      choices: [back(), bye('Straight there.')],
+    },
+  },
+  kit: {
+    start: {
+      text: 'Hi! Textbooks are in the back, joy is in the front. The register takes feathers.',
+      choices: [{ label: 'How do I earn feathers?', next: 'earn' }, bye('I will look around.')],
+    },
+    earn: {
+      text: 'Finish things in your journal, turn up at events, find new places. Then come and spend them on a hat like a responsible adult. Walk up to the register to shop.',
+      choices: [back(), bye()],
+    },
+  },
+};
+
+const SMALL_TALK: Record<string, string[]> = {
+  studying: [
+    'I have read this paragraph nine times. It has not improved.',
+    'If I highlight everything, that still counts, right?',
+  ],
+  eating: [
+    'The trick is getting here before the pasta runs out.',
+    'I came for one thing. This is my third plate.',
+  ],
+  relaxing: [
+    'I have a paper due. That is future me and a problem for them.',
+    'This is the best seat on campus and I am not moving.',
+  ],
+  chatting: [
+    'We were just talking about you! No, we were not. Hi, though.',
+    'Have you been to the amphitheater yet? You should go.',
+  ],
+  teaching: [
+    'Office hours are whenever you can catch me.',
+    'Grading is just reading with consequences.',
+  ],
+  'in class': [
+    'Is this going to be on the test? Everything is always on the test.',
+    'I like to sit where I can see the clock.',
+  ],
+  'working out': [
+    'Two more sets. I said that four sets ago.',
+    'The climbing wall is harder than it looks.',
+  ],
+  watching: [
+    'Best view on campus. Do not tell anyone.',
+    'I come for the crowd as much as the show.',
+  ],
+  working: ['Busy day. Good busy, though.', 'If you see a loose brick, that is on my list.'],
+  coding: [
+    'It works on my machine. I am bringing them my machine.',
+    'I fixed one bug and found three. Net progress?',
+  ],
+  sleeping: ['Mmf. Five more minutes.', 'Quiet hours, friend.'],
+  stretching: [
+    'Breathe in. Breathe out. Think about breakfast.',
+    'I cannot touch my toes but we are on speaking terms.',
+  ],
+  performing: ['Any requests? I know four songs.', 'You have a good ear.'],
+  browsing: ['Do I need another notebook? Yes. Always yes.', 'These hats are dangerously good.'],
+};
+
+/** Generated conversation for crowd members, grounded in what they are doing right now. */
+export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number): Tree {
+  const lines = SMALL_TALK[pose.activity] ?? SMALL_TALK.chatting;
+  const { hour } = worldTime(epochMs);
+  const line = lines[(hashString(npc.id) + Math.floor(hour)) % lines.length];
+  const upcoming = nextEvent(epochMs);
+  const weather = weatherAt(epochMs);
+  const sky =
+    weather.rain > 0.4
+      ? 'I love the rain. My shoes do not.'
+      : weather.cloud > 0.5
+        ? 'Looks like it might rain later.'
+        : 'Too nice out to be indoors, honestly.';
+  return {
+    start: {
+      text: pose.motion === 'walk' ? `Oh, hey! I am on my way to ${pose.place}.` : line,
+      choices: [
+        { label: 'What are you up to?', next: 'plan' },
+        { label: 'Anything going on today?', next: 'event' },
+        bye('Catch you later.'),
+      ],
+    },
+    plan: {
+      text: `I am ${npc.name}, ${npc.title}. ${
+        pose.motion === 'walk'
+          ? `Heading over to ${pose.place}. You could come along.`
+          : `Hanging out at ${pose.place} for a while. ${sky}`
+      }`,
+      choices: [{ label: 'Anything going on today?', next: 'event' }, bye('Nice to meet you.')],
+    },
+    event: {
+      text: `${upcoming.event.name} starts at ${formatHour(upcoming.event.start)}, over at ${upcoming.event.place}. ${upcoming.event.blurb}`,
+      choices: [bye('Maybe I will see you there.')],
+    },
+  };
+}
+
+export function dialogueNode(
+  npc: Npc,
+  pose: NpcPose,
+  epochMs: number,
+  nodeId: string,
+): DialogueNode | undefined {
+  const tree = npc.dialogue ? DIALOGUE[npc.dialogue] : crowdDialogue(npc, pose, epochMs);
+  return Object.hasOwn(tree, nodeId) ? tree[nodeId] : undefined;
+}

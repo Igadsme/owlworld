@@ -1,0 +1,142 @@
+import { z } from 'zod';
+import type { MinigameView } from '../activities/minigames';
+import type { Inventory } from '../activities/items';
+import type { Progress } from '../activities/quests';
+import { appearanceSchema, type Appearance } from '../core/appearance';
+import type { WeatherKind } from '../env/clock';
+import type { MinigameId, ZoneId } from '../world/types';
+import { EMOTES } from './binary';
+
+export const PROTOCOL_VERSION = 1;
+/** Larger frames are dropped before parsing. SDP offers are the biggest legitimate message. */
+export const MAX_MESSAGE_BYTES = 16 * 1024;
+
+const id = z.string().min(1).max(64);
+const uuid = z.uuid();
+
+const signalSchema = z.union([
+  z.strictObject({ type: z.enum(['offer', 'answer']), sdp: z.string().max(12_000) }),
+  z.strictObject({
+    type: z.literal('candidate'),
+    candidate: z.string().max(1_000),
+    sdpMid: z.string().max(64).nullable(),
+    sdpMLineIndex: z.number().int().min(0).max(64).nullable(),
+  }),
+]);
+export type VoiceSignal = z.infer<typeof signalSchema>;
+
+/** Every JSON message a client may send. Unknown fields and types are rejected. */
+export const clientMessageSchema = z.discriminatedUnion('t', [
+  z.strictObject({ t: z.literal('interact'), id }),
+  z.strictObject({ t: z.literal('talk'), npc: id }),
+  z.strictObject({ t: z.literal('choose'), index: z.number().int().min(0).max(8) }),
+  z.strictObject({ t: z.literal('end-talk') }),
+  z.strictObject({ t: z.literal('stand') }),
+  z.strictObject({ t: z.literal('respawn') }),
+  z.strictObject({ t: z.literal('emote'), emote: z.enum(EMOTES) }),
+  z.strictObject({
+    t: z.literal('minigame'),
+    input: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('answer'), option: z.number().int().min(0).max(5) }),
+      z.strictObject({
+        kind: z.literal('sequence'),
+        pads: z.array(z.number().int().min(0).max(3)).max(12),
+      }),
+      z.strictObject({ kind: z.literal('tap'), at: z.number().min(0).max(120_000) }),
+      z.strictObject({ kind: z.literal('finish') }),
+    ]),
+  }),
+  z.strictObject({ t: z.literal('quit-minigame') }),
+  z.strictObject({ t: z.literal('buy'), item: id }),
+  z.strictObject({ t: z.literal('use'), item: id }),
+  z.strictObject({ t: z.literal('quest'), action: z.enum(['start', 'track']), id }),
+  z.strictObject({ t: z.literal('appearance'), appearance: appearanceSchema }),
+  z.strictObject({
+    t: z.literal('chat'),
+    channel: z.enum(['local', 'group', 'dm']),
+    to: uuid.optional(),
+    text: z.string().min(1).max(500),
+  }),
+  z.strictObject({ t: z.literal('voice'), enabled: z.boolean() }),
+  z.strictObject({ t: z.literal('rtc'), to: uuid, signal: signalSchema }),
+  z.strictObject({ t: z.literal('ping'), time: z.number() }),
+]);
+export type ClientMessage = z.infer<typeof clientMessageSchema>;
+
+export function parseClientMessage(raw: string): ClientMessage | null {
+  if (raw.length > MAX_MESSAGE_BYTES) return null;
+  try {
+    const result = clientMessageSchema.safeParse(JSON.parse(raw));
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface PublicPlayer {
+  /** Entity id used in snapshots, unique within a world for the length of a connection. */
+  entity: number;
+  /** Stable account id. */
+  id: string;
+  name: string;
+  appearance: Appearance;
+  guest: boolean;
+  staff: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  channel: 'local' | 'group' | 'dm';
+  from: { id: string; name: string };
+  /** The other party of a direct message. */
+  to?: string;
+  text: string;
+  at: number;
+}
+
+export type ToastKind = 'quest' | 'item' | 'achievement' | 'event' | 'info' | 'warning' | 'social';
+
+export type ServerMessage =
+  | {
+      t: 'welcome';
+      protocol: number;
+      self: PublicPlayer;
+      world: { id: string; name: string; capacity: number };
+      serverTime: number;
+      weather?: WeatherKind;
+      players: PublicPlayer[];
+      zone: ZoneId;
+      openDoors: string[];
+      progress: Progress;
+      inventory: Inventory;
+      online: boolean;
+    }
+  | { t: 'player-join'; player: PublicPlayer }
+  | { t: 'player-leave'; id: string }
+  | { t: 'player-update'; player: PublicPlayer }
+  | { t: 'zone'; zone: ZoneId; openDoors: string[] }
+  | { t: 'door'; id: string; open: boolean }
+  | { t: 'progress'; progress: Progress; inventory: Inventory }
+  | { t: 'toast'; kind: ToastKind; title: string; body?: string }
+  | {
+      t: 'dialogue';
+      npc: string;
+      name: string;
+      title: string;
+      text: string;
+      choices: string[];
+    }
+  | { t: 'dialogue-end' }
+  | { t: 'notice'; title: string; text: string }
+  | { t: 'open'; panel: 'shop' | 'events' }
+  | { t: 'minigame'; view: MinigameView }
+  | { t: 'minigame-end'; game: MinigameId; score: number; feathers: number }
+  | { t: 'goal'; by: string }
+  | { t: 'chat'; message: ChatMessage }
+  | { t: 'chat-error'; reason: string }
+  | { t: 'voice-peers'; peers: { id: string; initiator: boolean }[] }
+  | { t: 'rtc'; from: string; signal: VoiceSignal }
+  /** Something in the social graph changed; the client refetches the named list. */
+  | { t: 'social'; what: 'friends' | 'groups' | 'notifications' | 'presence' }
+  | { t: 'pong'; time: number; serverTime: number }
+  | { t: 'kicked'; reason: 'replaced' | 'restricted' | 'shutdown' | 'full' | 'signed-out' };
