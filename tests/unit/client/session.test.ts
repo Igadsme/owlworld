@@ -15,6 +15,7 @@ import {
   returnToGate,
   saveSoloCharacter,
   signOut,
+  turnOnVoice,
   soloCharacter,
   watchSettings,
 } from '../../../src/game/session';
@@ -170,6 +171,13 @@ describe('session', () => {
     expect(FakeSocket.all[0].url.search).toBe('?world=maple&character=c1');
     expect(FakeSocket.all[0].url.protocol).toBe('ws:');
     expect(getVoice()).not.toBeNull();
+    const start = vi.spyOn(getVoice()!, 'start').mockResolvedValue();
+    turnOnVoice();
+    expect(store().panel).toBe('voice');
+    expect(start).not.toHaveBeenCalled();
+    turnOnVoice(true);
+    turnOnVoice();
+    expect(start).toHaveBeenCalledTimes(2);
     expect(store().friends).not.toBeNull();
     expect(store().toasts).toHaveLength(0);
     useGameStore.setState({ notifications: [] });
@@ -239,6 +247,14 @@ describe('OnlineTransport', () => {
     }
     expect(states.at(-1)).toBe('closed');
     expect(FakeSocket.all).toHaveLength(9);
+
+    FakeSocket.all = [];
+    const restarted = start();
+    say({ t: 'kicked', reason: 'shutdown' });
+    FakeSocket.all[0].close();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(FakeSocket.all).toHaveLength(2);
+    restarted.transport.close();
 
     FakeSocket.all = [];
     const removed = start();

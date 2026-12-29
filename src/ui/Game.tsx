@@ -9,7 +9,7 @@ import { OwlMark } from './icons';
 import { Button, Dialog } from './kit';
 import { CampusMap } from './CampusMap';
 import { Backpack, Emotes, EventsBoard, Journal, Shop, Wardrobe } from './Panels';
-import { Account, SettingsPanel } from './Settings';
+import { Account, SettingsPanel, VoiceIntro } from './Settings';
 import { Profile, Report, Social } from './Social';
 import { DialogueBox, Minigame, Notice } from './Talk';
 
@@ -69,6 +69,7 @@ const PANELS: Record<Panel, (props: { onClose: () => void }) => React.ReactNode>
   wardrobe: Wardrobe,
   report: Report,
   account: Account,
+  voice: VoiceIntro,
 };
 
 export function Panels() {

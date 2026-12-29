@@ -12,7 +12,7 @@ const result = await build({
   metafile: true,
   legalComments: 'external',
   // The embedded database is for development only, and pg-native is an optional speed-up.
-  external: ['@electric-sql/pglite', 'pg-native'],
+  external: ['@electric-sql/pglite', 'drizzle-orm/pglite', 'pg-native'],
   banner: {
     js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
   },

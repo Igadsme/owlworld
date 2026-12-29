@@ -53,6 +53,7 @@ export class GeoBuilder {
   private readonly skinWeight: number[] = [];
   private readonly stack: THREE.Matrix4[] = [new THREE.Matrix4()];
   private skin: SkinnedPart['bone'] | null = null;
+  private hidden: THREE.Vector3 | null = null;
 
   get empty(): boolean {
     return this.index.length === 0;
@@ -70,6 +71,14 @@ export class GeoBuilder {
     );
     draw();
     this.stack.pop();
+    return this;
+  }
+
+  /** Like `at`, but leaves out every face pointing to local -Z, so a wall can be seen through from behind. */
+  oneSided(x: number, y: number, z: number, ry: number, draw: () => void): this {
+    this.hidden = new THREE.Vector3(-Math.sin(ry), 0, -Math.cos(ry));
+    this.at(x, y, z, ry, draw);
+    this.hidden = null;
     return this;
   }
 
@@ -143,6 +152,7 @@ export class GeoBuilder {
       const a = base + (indices ? indices.getX(i) : i);
       const b = base + (indices ? indices.getX(i + 1) : i + 1);
       const c = base + (indices ? indices.getX(i + 2) : i + 2);
+      if (this.hidden && vector.fromArray(this.normal, a * 3).dot(this.hidden) > 0.5) continue;
       if (mirrored) this.index.push(a, c, b);
       else this.index.push(a, b, c);
     }

@@ -72,7 +72,8 @@ export class OnlineTransport implements Transport {
         this.attempt = 0;
         this.events?.state('open');
       }
-      if (message.t === 'kicked') this.stopped = true;
+      // A restart is the one removal that is worth coming back from.
+      if (message.t === 'kicked' && message.reason !== 'shutdown') this.stopped = true;
       this.events?.message(message);
     };
     socket.onclose = () => {

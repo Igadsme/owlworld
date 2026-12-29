@@ -16,9 +16,13 @@ async function check(page: Page, screen: string): Promise<void> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
-  expect(
-    violations.map(({ id, nodes }) => `${screen}: ${id} ${nodes.map((n) => n.target).join(' | ')}`),
-  ).toEqual([]);
+  expect
+    .soft(
+      violations.map(
+        ({ id, nodes }) => `${screen}: ${id} ${nodes.map((n) => n.target).join(' | ')}`,
+      ),
+    )
+    .toEqual([]);
 }
 
 const focused = (page: Page): Promise<string> =>
@@ -32,7 +36,7 @@ test('every menu screen passes WCAG AA checks', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Create an account' })).toBeVisible();
   await check(page, 'home');
   for (const [button, heading] of [
-    ['Log in', 'Welcome back'],
+    ['Log in', 'Log in'],
     ['Create an account', 'Create an account'],
   ]) {
     await page.getByRole('button', { name: button, exact: true }).click();
@@ -68,11 +72,19 @@ test('the game and every panel pass WCAG AA checks', async ({ page }) => {
   await check(page, 'paused');
   await page.keyboard.press('Escape');
 
-  type Panel = NonNullable<Awaited<ReturnType<typeof openPanels>>>;
-  const openPanels = () => read(page, (store) => store.panel);
-  const panels = 'map journal backpack social emotes settings account shop events wardrobe'.split(
-    ' ',
-  ) as Panel[];
+  const panels = [
+    'map',
+    'journal',
+    'backpack',
+    'social',
+    'emotes',
+    'settings',
+    'account',
+    'shop',
+    'events',
+    'wardrobe',
+    'voice',
+  ] as const;
   for (const panel of panels) {
     await page.evaluate((name) => window.__owlworld!.store().openPanel(name), panel);
     const dialog = page.getByRole('dialog').first();
@@ -104,7 +116,10 @@ test('a whole visit works from the keyboard alone', async ({ page }) => {
   expect(await focused(page)).toBe('Resume');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('game-phase')).toHaveAttribute('data-phase', 'PLAYING');
 
   // Focus enters a dialog, cannot leave it with Tab, and returns to where it was.
   await page.getByRole('button', { name: /^Journal/ }).focus();

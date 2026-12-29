@@ -688,7 +688,7 @@ export function buildInterior(
     door: boolean,
   ): void => {
     const draw = (g: GeoBuilder, run: () => void): void => {
-      g.at(outerX, 0, outerZ, ry, run);
+      g.oneSided(outerX, 0, outerZ, ry, run);
     };
     draw(main, () => {
       const segments: [number, number][] = door
@@ -725,7 +725,8 @@ export function buildInterior(
           });
         for (let i = 0; i <= count; i += 1) {
           const x = (i - count / 2) * 5.2;
-          main.box(0.34, height, 0.16, CREAM, { x, z: 0.04, shade: 0.9 });
+          // A strip rather than a post: a post's sides would stand between an outside camera and the player.
+          main.box(0.34, height, 0.0004, CREAM, { x, z: 0.1198, shade: 0.9 });
           if (i > 0 && i < count && !(door && Math.abs(x) < 3))
             main
               .box(0.9, 2.1, 0.03, accent, { x, y: height - 4.4, z: 0.14 })

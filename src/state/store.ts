@@ -49,6 +49,7 @@ export type Panel =
   | 'emotes'
   | 'wardrobe'
   | 'report'
+  | 'voice'
   | 'account';
 
 export interface Toast {

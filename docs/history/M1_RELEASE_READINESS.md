@@ -11,7 +11,7 @@ Overall status: **BLOCKED**. Application implementation, automated tests, and de
 - Existing M1.2 gameplay and the 25-point acceptance matrix are preserved.
 - No Milestone 2 systems were added.
 - The independent WebGL diagnostic remains in `tests/e2e/webgl-diagnostic.spec.ts`.
-- Vercel/static-host configuration is in `vercel.json` and [DEPLOYMENT.md](../development/DEPLOYMENT.md).
+- Vercel/static-host configuration is in `vercel.json` and [DEPLOYMENT.md](M1_DEPLOYMENT.md).
 - No backend, paid service, hardcoded secret, or large local asset was introduced.
 
 ## B. Automated test acceptance — PASS
@@ -60,7 +60,7 @@ The default Chromium launch and explicit SwiftShader launch both returned WebGL2
 
 `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) ...), SwiftShader driver)`
 
-Both paths compiled the diagnostic shader, completed an attached framebuffer, returned `[64,128,191,255]`, and reported no context loss. This environment exposes SwiftShader for both paths; it does not provide evidence of hardware acceleration. Use [HARDWARE_ACCEPTANCE_CHECKLIST.md](HARDWARE_ACCEPTANCE_CHECKLIST.md) on the owner’s Mac for Chrome/Safari renderer, console, FPS, movement, collision, and stability evidence.
+Both paths compiled the diagnostic shader, completed an attached framebuffer, returned `[64,128,191,255]`, and reported no context loss. This environment exposes SwiftShader for both paths; it does not provide evidence of hardware acceleration. Use [HARDWARE_ACCEPTANCE_CHECKLIST.md](../HARDWARE_ACCEPTANCE_CHECKLIST.md) on the owner’s Mac for Chrome/Safari renderer, console, FPS, movement, collision, and stability evidence.
 
 ## F. Remote CI acceptance — BLOCKED
 
@@ -77,7 +77,7 @@ The run was canceled to avoid leaving a hanging owner-controlled job. The PR is 
 
 ## G. Preview/deployment acceptance — BLOCKED
 
-The static deployment configuration is ready and documented. No Vercel or equivalent deployment was created because publishing requires owner authorization. Follow [DEPLOYMENT.md](../development/DEPLOYMENT.md), keep the preview private/access-controlled, and complete the Mac checklist against the resulting HTTPS URL.
+The static deployment configuration is ready and documented. No Vercel or equivalent deployment was created because publishing requires owner authorization. Follow [DEPLOYMENT.md](M1_DEPLOYMENT.md), keep the preview private/access-controlled, and complete the Mac checklist against the resulting HTTPS URL.
 
 ## Bundle measurements
 

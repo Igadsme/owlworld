@@ -136,6 +136,13 @@ export class VoiceChat {
     this.host.onStatus('off');
   }
 
+  /** After a reconnect, picks voice up where it was. Every old peer connection is stale by then. */
+  rejoin(): void {
+    if (!this.active) return;
+    for (const id of [...this.peers.keys()]) this.remove(id);
+    this.host.send({ t: 'voice', enabled: true });
+  }
+
   private capture(): Promise<MediaStream> {
     const { microphoneId } = this.host.options();
     const constraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };

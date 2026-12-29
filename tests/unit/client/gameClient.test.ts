@@ -289,7 +289,7 @@ describe('playing online', () => {
     expect(store()).toMatchObject({ phase: 'ERROR', error: { title: 'Lost the campus' } });
   });
 
-  it.each(['replaced', 'restricted', 'shutdown', 'full', 'signed-out'] as const)(
+  it.each(['replaced', 'restricted', 'full', 'signed-out'] as const)(
     'explains being removed: %s',
     (reason) => {
       welcome();
@@ -298,6 +298,13 @@ describe('playing online', () => {
       expect(store().error?.message.length).toBeGreaterThan(20);
     },
   );
+
+  it('waits for the campus to come back after a restart', () => {
+    welcome();
+    receive({ t: 'kicked', reason: 'shutdown' });
+    expect(store().phase).not.toBe('ERROR');
+    expect(store().toasts.at(-1)?.title).toBe('Campus is restarting');
+  });
 
   it('passes voice and social events on, and raises notices and results', () => {
     welcome();

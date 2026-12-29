@@ -1,0 +1,25 @@
+# Staging: the production stack on this machine, with a private certificate and a mail catcher.
+#   docker compose -f deploy/compose.yml -f deploy/compose.staging.yml --env-file deploy/staging.env up -d
+# Game: https://localhost:8443   Mail: http://localhost:8025
+name: owlworld-staging
+
+services:
+  game:
+    environment:
+      PUBLIC_URL: https://localhost:8443
+      SMTP_URL: smtp://mail:1025
+
+  proxy:
+    environment:
+      TLS_ISSUER: internal
+    ports: !override ['127.0.0.1:8443:443']
+
+  relay:
+    # The relay needs a public address; staging voice runs directly between browsers.
+    profiles: [relay]
+
+  mail:
+    image: axllent/mailpit:v1.29
+    restart: unless-stopped
+    ports: ['127.0.0.1:8025:8025']
+    networks: [web, data]

@@ -86,6 +86,10 @@ export class GameClient {
   /** Set when the scene for the current zone is on screen; input waits for it. */
   sceneReady = false;
   onSound: (sound: GameSound) => void = () => undefined;
+  /** The server is back after a dropped connection and has forgotten this player's voice state. */
+  onRejoin: () => void = () => undefined;
+  /** The visit ended without the player asking. */
+  onEnded: () => void = () => undefined;
   onVoice: (message: Extract<ServerMessage, { t: 'voice-peers' | 'rtc' }>) => void = () =>
     undefined;
   onSocial: (what: string) => void = () => undefined;
@@ -140,6 +144,7 @@ export class GameClient {
     if (this.disposed) return;
     const { set, fail, phase } = useGameStore.getState();
     if (state === 'closed') {
+      this.onEnded();
       if (phase !== 'ERROR' && phase !== 'MAIN_MENU')
         fail(
           'Lost the campus',
@@ -174,7 +179,7 @@ export class GameClient {
         this.enterZone(message.zone, message.openDoors);
         const keep = store.connection === 'open' && store.self !== null;
         set({
-          ...(keep ? { voice: 'off' as const, speakers: {} } : freshSession()),
+          ...(keep ? { speakers: {} } : freshSession()),
           connection: 'open',
           retry: null,
           online: message.online,
@@ -185,6 +190,7 @@ export class GameClient {
           progress: message.progress,
           inventory: message.inventory,
         });
+        if (keep) this.onRejoin();
         return;
       }
       case 'player-join':
@@ -285,6 +291,14 @@ export class GameClient {
         this.clock.observe(message.time, message.serverTime, Date.now());
         return;
       case 'kicked': {
+        if (message.reason === 'shutdown') {
+          store.toast(
+            'warning',
+            'Campus is restarting',
+            'Your progress is saved. You will be back in a moment.',
+          );
+          return;
+        }
         const reasons = {
           replaced: [
             'Playing somewhere else',
@@ -294,16 +308,13 @@ export class GameClient {
             'Removed by a moderator',
             'A moderator ended this visit. Sign in again to see the details.',
           ],
-          shutdown: [
-            'Campus is restarting',
-            'The server is updating. Your progress was saved; try again in a minute.',
-          ],
           full: [
             'This campus is full',
             'Every spot is taken right now. Pick another campus and try again.',
           ],
           'signed-out': ['Signed out', 'You signed out from another tab or device.'],
         }[message.reason];
+        this.onEnded();
         store.fail(reasons[0], reasons[1]);
         return;
       }

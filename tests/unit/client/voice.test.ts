@@ -292,6 +292,19 @@ describe('voice chat', () => {
     expect([track.enabled, talking]).toEqual([false, false]);
   });
 
+  it('picks up again after a reconnect without asking for the microphone twice', async () => {
+    const [voice, connection] = await join();
+    sent = [];
+    voice.rejoin();
+    expect(connection.close).toHaveBeenCalled();
+    expect(sent).toEqual([{ t: 'voice', enabled: true }]);
+    expect(media.getUserMedia).toHaveBeenCalledTimes(1);
+    voice.stop();
+    sent = [];
+    voice.rejoin();
+    expect(sent).toEqual([]);
+  });
+
   it('swaps microphones without dropping anyone, and wakes a suspended context', async () => {
     const [voice, connection] = await join();
     streams[0].tracks[0].readyState = 'ended';

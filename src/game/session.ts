@@ -24,6 +24,19 @@ const store = useGameStore;
 let voice: VoiceChat | null = null;
 export const getVoice = (): VoiceChat | null => voice;
 
+const VOICE_KEY = 'owlworld.voice.v1';
+/** Turns voice on, explaining first what it does the first time in this browser. */
+export function turnOnVoice(agreed = false): void {
+  try {
+    if (agreed) localStorage.setItem(VOICE_KEY, 'yes');
+    else agreed = localStorage.getItem(VOICE_KEY) === 'yes';
+  } catch {
+    // Without storage the explanation simply shows every time.
+  }
+  if (agreed) void voice?.start();
+  else store.getState().openPanel('voice');
+}
+
 interface SessionView {
   me: Me | null;
   guests: boolean;
@@ -109,6 +122,8 @@ function launch(transport: Transport): void {
   voice?.stop();
   voice = transport.online ? createVoice(client) : null;
   client.onVoice = (message) => voice?.receive(message);
+  client.onRejoin = () => voice?.rejoin();
+  client.onEnded = () => voice?.stop();
   client.start();
   if (transport.online) void refreshSocial('all');
 }

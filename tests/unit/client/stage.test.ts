@@ -9,6 +9,8 @@ import { ANIMATIONS } from '../../../shared/protocol/binary';
 import { CharacterView, characterGeometry } from '../../../src/game/scene/CharacterView';
 import { npcClip, questBadge } from '../../../src/game/scene/People';
 import { Stage, weatherOverride } from '../../../src/game/scene/Stage';
+import { createMaterials } from '../../../src/game/render/materials';
+import { buildInterior } from '../../../src/game/world/interior';
 import { useGameStore } from '../../../src/state/store';
 import { place, startSolo, stubCanvas, type SoloGame } from './support';
 
@@ -93,6 +95,37 @@ describe('Stage', () => {
     });
     frames(60);
     expect(game.client.route?.points.length).toBeGreaterThan(1);
+  });
+
+  it('sees the player through the outer walls from every side of every interior', () => {
+    const ray = new THREE.Raycaster();
+    for (const [id, { width, depth }] of Object.entries(INTERIORS)) {
+      const room = buildInterior(id as InteriorId, createMaterials('low'), false);
+      room.group.updateMatrixWorld(true);
+      for (const [x, z] of [
+        [0, 1],
+        [0, -1],
+        [1, 0],
+        [-1, 0],
+      ]) {
+        // From just outside the wall to just inside it. Partitions meet the wall in places, so try a few.
+        const clear = [1.9, 2.4, 3.1].filter((aside) => {
+          const from = new THREE.Vector3(
+            x * (width / 2 + 1) + (x ? 0 : aside),
+            3,
+            z * (depth / 2 + 1) + (z ? 0 : aside),
+          );
+          ray.set(from, new THREE.Vector3(-x, 0, -z));
+          ray.far = 1.3;
+          if (ray.intersectObject(room.group, true).length > 0) return false;
+          // The same wall is solid from the inside.
+          ray.set(from.addScaledVector(ray.ray.direction, 1.3), new THREE.Vector3(x, 0, z));
+          return ray.intersectObject(room.group, true).length > 0;
+        });
+        expect(clear.length, `${id} ${x},${z}`).toBeGreaterThan(0);
+      }
+      room.dispose();
+    }
   });
 
   it('keeps only the interior that is in use', () => {

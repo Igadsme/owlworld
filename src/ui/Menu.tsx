@@ -398,7 +398,7 @@ function Forgot() {
     return (
       <Card
         title="Check your inbox"
-        lead="If that address has an account, a reset link is on its way. It works for one hour."
+        lead="If that address has an account, a reset link is on its way. It works for 30 minutes."
       >
         <Button className="wide" onClick={() => go('login')}>
           Back to log in

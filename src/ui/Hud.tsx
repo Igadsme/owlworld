@@ -6,7 +6,7 @@ import { getZone } from '../../shared/world/zones';
 import { CAMPUS_BOUNDS } from '../../shared/world/campus';
 import { getClient } from '../game/client/GameClient';
 import { campusPoint, trackedStep } from '../game/client/navigation';
-import { getVoice } from '../game/session';
+import { getVoice, turnOnVoice } from '../game/session';
 import { weatherOverride } from '../game/scene/Stage';
 import { getViewport } from '../game/scene/Viewport';
 import { useGameStore, type Panel } from '../state/store';
@@ -395,7 +395,7 @@ function VoiceButton() {
           }
           onClick={() => {
             if (on) set({ voiceMuted: !voiceMuted });
-            else void getVoice()?.start();
+            else if (voice !== 'starting') turnOnVoice();
           }}
         >
           <Icon name={on && !voiceMuted ? 'mic' : 'micOff'} />

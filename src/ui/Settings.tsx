@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PASSWORD_MIN, type ActivityEntry, type Privacy } from '../../shared/protocol/api';
 import { ACHIEVEMENTS, getQuest } from '../../shared/activities/quests';
-import { AREAS, BUILDINGS } from '../../shared/world/campus';
+import { ITEMS } from '../../shared/activities/items';
 import { get, post, put } from '../net/api';
-import { getVoice, leaveCampus, refreshSession } from '../game/session';
+import { getVoice, leaveCampus, refreshSession, turnOnVoice } from '../game/session';
 import { useGameStore } from '../state/store';
 import { voiceSupported } from '../net/voice';
 import {
@@ -281,7 +281,7 @@ function VoiceSettings() {
         <p className="field-hint">This browser always uses your system's speakers.</p>
       )}
       {getVoice() && voice !== 'on' && (
-        <Button icon="mic" busy={voice === 'starting'} onClick={() => void getVoice()?.start()}>
+        <Button icon="mic" busy={voice === 'starting'} onClick={() => turnOnVoice()}>
           Turn on voice chat
         </Button>
       )}
@@ -289,6 +289,38 @@ function VoiceSettings() {
         <p className="field-hint">Device names appear once you allow the microphone.</p>
       )}
     </>
+  );
+}
+
+export function VoiceIntro({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title="Turn on voice chat?" size="small" onClose={onClose}>
+      <p className="lead">People within about 20 meters will hear you, and you will hear them.</p>
+      <ul className="plain-list">
+        <li>Nothing is recorded. You can mute yourself or leave at any time.</li>
+        <li>Mute, block, or report anyone from their profile.</li>
+        <li>
+          Sound goes straight between computers, so the people you talk to could find out your
+          internet address.
+        </li>
+      </ul>
+      <div className="row">
+        <Button
+          kind="primary"
+          icon="mic"
+          data-autofocus
+          onClick={() => {
+            onClose();
+            turnOnVoice(true);
+          }}
+        >
+          Turn on
+        </Button>
+        <Button kind="quiet" onClick={onClose}>
+          Not now
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -385,16 +417,16 @@ function PrivacySettings({ privacy }: { privacy: Privacy }) {
   );
 }
 
-const PLACE_NAMES = new Map([...BUILDINGS, ...AREAS].map((place) => [place.id, place.name]));
 function describe(entry: ActivityEntry): string {
   switch (entry.kind) {
     case 'quest':
       return `Finished ${getQuest(entry.ref)?.name ?? entry.ref}`;
     case 'achievement':
       return `Earned ${ACHIEVEMENTS.find((achievement) => achievement.id === entry.ref)?.name ?? entry.ref}`;
-    case 'place':
-    case 'discover':
-      return `Found ${PLACE_NAMES.get(entry.ref) ?? entry.ref}`;
+    case 'purchase':
+      return `Bought ${ITEMS.find((item) => item.id === entry.ref)?.name ?? entry.ref}`;
+    case 'minigame':
+      return `Played ${entry.ref}`;
     default:
       return `${entry.kind} ${entry.ref}`.trim();
   }

@@ -10,7 +10,7 @@ import { useGameStore } from '../state/store';
 
 /**
  * Controls and readouts for browser tests. This module is only bundled by `vite build --mode e2e`;
- * tests/unit/release.test.ts and the release end-to-end spec check that normal builds lack it.
+ * tests/e2e/release.spec.ts checks that normal builds lack it.
  */
 const hooks = {
   store: () => useGameStore.getState(),

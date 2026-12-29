@@ -1,0 +1,56 @@
+# Security
+
+Report a vulnerability privately to the repository owner through GitHub's security advisories, not in a public issue.
+
+## What is protected
+
+Accounts and email addresses, private and group messages, voice, progress, moderation powers, and the server's availability.
+
+## Threat model
+
+| Threat                           | Defence                                                                                                                                                                        | Checked by                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Stolen database                  | Passwords use scrypt (64 MB, 2 passes) with a salt each; session and email tokens are stored only as SHA-256 hashes                                                            | `auth.test.ts`                                             |
+| Password guessing                | 8 failures per account in 15 minutes, 12 sign-in requests per address a minute, common and personal passwords refused, hashing capped at 4 at once so a flood queues           | `auth.test.ts`, `security.test.ts`                         |
+| Finding out who has an account   | Same answer and similar timing for unknown emails; sign-up and reset always look successful when email confirmation is on                                                      | `auth.test.ts`                                             |
+| Session theft                    | `HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-` cookie; password changes and resets end other sessions; sessions last 14 days of inactivity and 90 days at most                | `auth.test.ts`, `verify:infra`                             |
+| Forged requests from other sites | `Origin` must match on every change and on the WebSocket                                                                                                                       | `auth.test.ts`, `world.test.ts`, `verify:infra`            |
+| Script injection                 | React escapes text, no raw HTML, control characters stripped, and a content security policy without inline or evaluated scripts                                                | `security.test.ts`, `release.spec.ts`                      |
+| SQL injection                    | Parameterised queries only                                                                                                                                                     | `auth.test.ts`, `admin.test.ts`                            |
+| Acting on someone else's data    | Every query is scoped to the session's account; ids from the client are never trusted as identity                                                                              | `auth.test.ts`, `social.test.ts`                           |
+| Gaining staff powers             | The role is read from the database on each request and changes reach live connections at once; staff cannot act on equal or higher roles; every action is in the audit log     | `admin.test.ts`                                            |
+| Cheating                         | The server simulates movement and scores; messages carry intentions; reach, price, seat, and timing are checked                                                                | `world.test.ts`, `worldSim.test.ts`, `multiplayer.spec.ts` |
+| Hostile socket traffic           | 16 KB messages, schemas on every message, token buckets, 25 violations and you are out, 12 connections per address, slow readers dropped                                       | `world.test.ts`, `security.test.ts`                        |
+| Harassment                       | Block, mute, report with the reported person's recent public lines, privacy settings, moderator mute, suspend, ban, kick, chat rate limits and repeat detection, a word filter | `social.test.ts`, `admin.test.ts`                          |
+| Eavesdropping on voice           | Server approves each pair; WebRTC encrypts end to end; the relay cannot decrypt; nothing is recorded                                                                           | `social.test.ts`, `multiplayer.spec.ts`                    |
+| Relay abuse                      | Expiring signed credentials, private address ranges refused, quotas                                                                                                            | `social.test.ts`, `verify:infra`                           |
+| Secrets in logs                  | Cookies and authorisation headers redacted; query strings, which can hold one-time tokens, are not logged by the server or the proxy                                           | Reviewed in `app.ts` and `deploy/Caddyfile`                |
+| Unsafe configuration             | Production refuses to start without a database, HTTPS address, mail, and strong relay secret, or with relaxed limits                                                           | `admin.test.ts`                                            |
+| Test controls in production      | Compiled out; server test routes exist only in the test runner                                                                                                                 | `release.spec.ts`                                          |
+| Vulnerable dependencies          | Lockfile, `npm audit` in CI, and a runtime image that holds Node, one bundle, and no package manager                                                                           | CI, `verify:infra`                                         |
+
+## Review for 1.0.0
+
+The whole server, protocol, voice, and deployment were reviewed against the table above and the OWASP Top 10. Found and fixed on the way:
+
+- After a reconnect the interface said voice was off while the microphone was still open. Voice now resumes visibly, and any unasked-for end of a visit releases the microphone.
+- The bundled server could not start without development packages installed.
+- A server restart left players on an error screen instead of reconnecting.
+
+This was a review by the author of the code, not an independent penetration test.
+
+## Known and accepted
+
+- **Voice reveals IP addresses** to the people you talk to, as any direct connection does. Players are told before turning it on. Forcing everything through the relay is possible but costs bandwidth.
+- **Eight wrong passwords lock sign-in for that email for 15 minutes**, so somebody can annoy a person whose email they know. Existing sessions keep working and a password reset is unaffected.
+- **With email confirmation off**, sign-up tells whether an email is registered. Production keeps it on by default.
+- **Rate limits are kept in memory** and reset on restart.
+- **The word filter is simple.** Blocking, reporting, and moderators are the real tools.
+- **Styles allow inline attributes**, which the interface uses for positions and progress bars. Scripts do not.
+- **No two-factor sign-in**, including for administrators. Give the role to few people, with unique passwords.
+
+## Privacy
+
+Stored: username, email, password hash, characters, progress, friends, groups, private and group messages, reports, sign-in times. Not stored: voice, local chat, precise movement, IP addresses in the database. Players can download everything about them and delete their account themselves; deletion is immediate, and backups expire after `BACKUP_KEEP_DAYS`. Unused guest accounts are removed after a week.
+
+There are no analytics, advertising, or third-party requests.

@@ -507,9 +507,9 @@ describe('account', () => {
     routes['GET /api/me/activity'] = () => ({
       body: [
         { kind: 'quest', ref: 'orientation', at: new Date().toISOString() },
-        { kind: 'place', ref: 'library', at: new Date().toISOString() },
+        { kind: 'minigame', ref: 'Pop quiz: 80', at: new Date().toISOString() },
         { kind: 'achievement', ref: 'first-steps', at: new Date().toISOString() },
-        { kind: 'login', ref: '', at: new Date().toISOString() },
+        { kind: 'purchase', ref: 'pasta', at: new Date().toISOString() },
       ],
     });
     set({ me: me({ emailVerified: false }) });
@@ -524,7 +524,7 @@ describe('account', () => {
     await waitFor(() => expect(store().me?.privacy.directMessages).toBe('friends'));
     fireEvent.click(screen.getByRole('tab', { name: 'History' }));
     expect(await screen.findByText('Finished Campus Orientation')).toBeInTheDocument();
-    expect(screen.getByText('Found Lantern Library')).toBeInTheDocument();
+    expect(screen.getByText('Played Pop quiz: 80')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Security' }));
     type('Current password', 'old-one-here-1');
     type('New password', 'new-one-here-1');

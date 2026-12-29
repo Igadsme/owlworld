@@ -8,7 +8,7 @@ OwlWorld is a static Vite application. It requires no backend, database, paid se
 2. Use the repository’s `vercel.json` settings: framework `vite`, build command `npm run build`, output directory `dist`.
 3. Keep the project private or enable Vercel access protection for preview deployments. Do not publish a public URL without owner authorization.
 4. Deploy a preview from the security-remediation branch or pull request. Vercel should build with `npm ci`/the lockfile and serve `dist/index.html` with SPA fallback.
-5. Open the generated HTTPS preview in Chrome and Safari on the owner’s Mac and complete [HARDWARE_ACCEPTANCE_CHECKLIST.md](../testing/HARDWARE_ACCEPTANCE_CHECKLIST.md).
+5. Open the generated HTTPS preview in Chrome and Safari on the owner’s Mac and complete [HARDWARE_ACCEPTANCE_CHECKLIST.md](../HARDWARE_ACCEPTANCE_CHECKLIST.md).
 
 ## Equivalent static hosts
 

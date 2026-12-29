@@ -935,7 +935,7 @@ th[scope='row'] span {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(8rem, 22%), 1fr));
   gap: 0.6rem;
   margin-bottom: 1rem;
 }
@@ -2119,4 +2119,11 @@ html[data-motion='reduced'] *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.plain-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+  padding-left: 1.1rem;
 }

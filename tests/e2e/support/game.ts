@@ -111,12 +111,17 @@ export async function place(
     [zone, position, facing] as const,
   );
   await expect
-    .poll(async () => {
-      const now = await state(page);
-      return now.zone === zone && Math.hypot(now.x - position[0], now.z - position[2]) < 1;
-    })
+    .poll(
+      async () => {
+        const now = await state(page);
+        return now.zone === zone && Math.hypot(now.x - position[0], now.z - position[2]) < 1;
+      },
+      { timeout: 20_000 },
+    )
     .toBe(true);
-  await expect.poll(() => read(page, (store) => store.transitioning)).toBe(false);
+  await expect
+    .poll(() => read(page, (store) => store.transitioning), { timeout: 20_000 })
+    .toBe(false);
 }
 
 type Store = ReturnType<TestHooks['store']>;

@@ -177,6 +177,9 @@ test('voice is opt-in, carries sound nearby, fades with distance, and mutes', as
   await test.step('both turn voice on and Ben talks', async () => {
     for (const { page } of players) {
       await page.getByRole('button', { name: 'Turn on voice chat' }).click();
+      const intro = page.getByRole('dialog', { name: 'Turn on voice chat?' });
+      await expect(intro).toContainText('Nothing is recorded');
+      await intro.getByRole('button', { name: 'Turn on', exact: true }).click();
       await expect(page.getByTestId('voice')).toHaveAttribute('data-voice', 'on');
     }
     await ben.page.keyboard.down('KeyV');
