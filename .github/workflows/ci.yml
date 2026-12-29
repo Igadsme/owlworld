@@ -43,7 +43,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        browser: [firefox, webkit]
+        part: [1/1]
+        include:
+          - { browser: chromium, part: 1/4 }
+          - { browser: chromium, part: 2/4 }
+          - { browser: chromium, part: 3/4 }
+          - { browser: chromium, part: 4/4 }
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -55,13 +61,13 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       # The configuration picks the specs for each browser; see docs/TESTING.md.
-      - run: xvfb-run --auto-servernum npm run test:e2e
+      - run: xvfb-run --auto-servernum npm run test:e2e -- --shard=${{ matrix.part }}
         env:
           PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playwright-${{ matrix.browser }}
+          name: playwright-${{ matrix.browser }}-${{ strategy.job-index }}
           path: |
             playwright-report
             test-results
