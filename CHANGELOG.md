@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Tests cover 92.9% of statements, and the gate rose from 80/70/80/80 to 90/80/90/90 (statements, branches, functions, lines).
+- Firefox and WebKit play the whole game in CI instead of three compatibility tests.
+
 ## 1.0.0
 
 The prototype became a complete multiplayer game. Highlights:
@@ -16,6 +21,13 @@ Changed since the prototype:
 - React Three Fiber, Drei, and Rapier were replaced by three.js used directly and a small shared collision core ([ADR 1](docs/adr/0001-shared-deterministic-simulation.md)). The game's JavaScript went from 3.4 MB to under 1.4 MB.
 - The `?test=1` teleport hook is gone. Test controls now exist only in a separate build.
 - The browser tests start the right engine for each browser. Firefox and WebKit runs used to receive Chromium's executable path and arguments.
+
+Fixed in the final review:
+
+- A malformed upgrade request, or a broken frame on a connection that had just been refused, could stop the server. No account was needed.
+- Moderators could lift or shorten a ban. Only admins can now.
+- Changing a character's look from another tab while it was in a world put the old look back.
+- Deleting an account deleted the group it owned. The group now passes to another member.
 
 ## M1.3 — Security remediation and release preparation
 

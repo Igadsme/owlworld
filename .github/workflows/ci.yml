@@ -43,13 +43,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
-        part: [1/1]
-        include:
-          - { browser: chromium, part: 1/4 }
-          - { browser: chromium, part: 2/4 }
-          - { browser: chromium, part: 3/4 }
-          - { browser: chromium, part: 4/4 }
+        browser: [chromium, firefox, webkit]
+        part: [1/4, 2/4, 3/4, 4/4]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

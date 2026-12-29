@@ -27,18 +27,16 @@ Updated 29 December 2026 for 1.0.0. Whether to launch is a separate question, an
 
 ## Results for 1.0.0
 
-| Check                   | Result                                                                                                                      |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Unit and integration    | 274 of 274 pass                                                                                                             |
-| Coverage                | 86.3% statements, 76.7% branches, 81.7% functions, 88.1% lines. The gate is 80/70/80/80; the 90/80/90/90 aim is not reached |
-| Browser tests, Chromium | 35 of 35 pass, locally and in CI                                                                                            |
-| Firefox and WebKit      | 3 of 3 compatibility tests pass in each, in CI on Linux                                                                     |
-| Load                    | [Testing](TESTING.md#load)                                                                                                  |
-| Client memory           | 13.6 to 14.0 MB of page heap over 18 building visits                                                                        |
-| Deployment stack        | 12 of 12 checks pass, image 258 MB                                                                                          |
-| `npm audit`             | 0 vulnerabilities                                                                                                           |
-
-Coverage is lowest in drawing code, such as event decorations and map art, which the browser tests run but do not count.
+| Check                   | Result                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| Unit and integration    | 300 of 300 pass                                                                         |
+| Coverage                | 92.9% statements, 82.8% branches, 90.6% functions, 94.8% lines. The gate is 90/80/90/90 |
+| Browser tests, Chromium | 35 of 35 pass, locally and in CI                                                        |
+| Firefox and WebKit      | 3 of 3 compatibility tests pass in each, in CI on Linux                                 |
+| Load                    | [Testing](TESTING.md#load)                                                              |
+| Client memory           | 13.6 to 14.0 MB of page heap over 18 building visits                                    |
+| Deployment stack        | 12 of 12 checks pass, image 258 MB                                                      |
+| `npm audit`             | 0 vulnerabilities                                                                       |
 
 ## Known limitations
 

@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyProgress } from '../../shared/activities/quests';
 import { DEFAULT_APPEARANCE } from '../../shared/core/appearance';
+import { PlayerService } from '../../server/src/services/players';
 import { PLACEHOLDER_ID } from './ids';
 import { GameSocket, sleep, startHarness, until, type ApiClient, type Harness } from './harness';
 
@@ -180,6 +181,59 @@ describe('persistence', () => {
     const again = await api.join();
     expect((await again.waitFor('welcome')).self.appearance).toEqual(appearance);
     await again.close();
+  });
+  it('tries a failed save again', async () => {
+    const api = await h.player('Retry');
+    const socket = await api.join();
+    const save = vi
+      .spyOn(PlayerService.prototype, 'saveState')
+      .mockRejectedValueOnce(new Error('disk full'));
+    const gateway = h.app.gateway as unknown as { flush: () => void };
+    sim().place(api.id, 'campus', [3, 0, 58]);
+    await sleep(100);
+    h.app.gateway.worlds[0].dirty.add(api.id);
+    gateway.flush();
+    await until(() => h.app.gateway.worlds[0].dirty.has(api.id), 'another try');
+    gateway.flush();
+    const saved = await until(async () => {
+      const rows = await h.database.query<{ z: number }>(
+        'SELECT z FROM characters WHERE user_id = $1',
+        [api.id],
+      );
+      return Math.abs(rows[0].z - 58) < 1 && rows;
+    }, 'the second save');
+    expect(saved).toHaveLength(1);
+    save.mockRestore();
+    await socket.close();
+  });
+  it('drops connections that stop answering or whose session has ended', async () => {
+    const [quiet, expired] = [await h.player('Quiet'), await h.player('Expired')];
+    const [sq, se] = [await quiet.join(), await expired.join()];
+    const gateway = h.app.gateway as unknown as {
+      heartbeat: () => void;
+      revalidate: () => Promise<void>;
+    };
+    await gateway.revalidate();
+    gateway.heartbeat();
+    await sleep(150);
+    gateway.heartbeat();
+    await sleep(100);
+    expect([sq.closeCode, se.closeCode]).toEqual([null, null]);
+
+    await h.database.query(
+      "UPDATE sessions SET expires_at = now() - interval '1 day' WHERE user_id = $1",
+      [expired.id],
+    );
+    await gateway.revalidate();
+    expect((await se.waitFor('kicked')).reason).toBe('signed-out');
+
+    // Stop reading, so that the next ping goes unanswered.
+    sq.socket.pause();
+    gateway.heartbeat();
+    await sleep(150);
+    gateway.heartbeat();
+    await until(() => !sim().get(quiet.id), 'the silent player to leave');
+    sq.socket.terminate();
   });
   it('saves everyone when the server shuts down', async () => {
     const other = await startHarness();

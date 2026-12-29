@@ -151,69 +151,71 @@ test('friend request, acceptance, private message, and blocking', async ({ brows
   await close(players);
 });
 
-test('voice is opt-in, carries sound nearby, fades with distance, and mutes', async ({
-  browser,
-}) => {
-  const players = await pair(browser, 'Juniper');
-  const [ada, ben] = players;
+test(
+  'voice is opt-in, carries sound nearby, fades with distance, and mutes',
+  { tag: '@microphone' },
+  async ({ browser }) => {
+    const players = await pair(browser, 'Juniper');
+    const [ada, ben] = players;
 
-  await test.step('the microphone is untouched until asked', async () => {
-    for (const { page } of players) {
-      await expect(page.getByTestId('voice')).toHaveAttribute('data-voice', 'off');
-      await page.evaluate(() => {
-        const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-        Object.assign(window, { micRequests: 0 });
-        navigator.mediaDevices.getUserMedia = (constraints) => {
-          (window as unknown as { micRequests: number }).micRequests += 1;
-          return original(constraints);
-        };
+    await test.step('the microphone is untouched until asked', async () => {
+      for (const { page } of players) {
+        await expect(page.getByTestId('voice')).toHaveAttribute('data-voice', 'off');
+        await page.evaluate(() => {
+          const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+          Object.assign(window, { micRequests: 0 });
+          navigator.mediaDevices.getUserMedia = (constraints) => {
+            (window as unknown as { micRequests: number }).micRequests += 1;
+            return original(constraints);
+          };
+        });
+      }
+      expect(
+        await ada.page.evaluate(() => (window as unknown as { micRequests: number }).micRequests),
+      ).toBe(0);
+    });
+
+    await test.step('both turn voice on and Ben talks', async () => {
+      for (const { page } of players) {
+        await page.getByRole('button', { name: 'Turn on voice chat' }).click();
+        const intro = page.getByRole('dialog', { name: 'Turn on voice chat?' });
+        await expect(intro).toContainText('Nothing is recorded');
+        await intro.getByRole('button', { name: 'Turn on', exact: true }).click();
+        await expect(page.getByTestId('voice')).toHaveAttribute('data-voice', 'on');
+      }
+      await ben.page.keyboard.down('KeyV');
+      await expect(ada.page.getByTestId('voice')).toContainText(`${ben.name} talking nearby`, {
+        timeout: 25_000,
       });
-    }
-    expect(
-      await ada.page.evaluate(() => (window as unknown as { micRequests: number }).micRequests),
-    ).toBe(0);
-  });
-
-  await test.step('both turn voice on and Ben talks', async () => {
-    for (const { page } of players) {
-      await page.getByRole('button', { name: 'Turn on voice chat' }).click();
-      const intro = page.getByRole('dialog', { name: 'Turn on voice chat?' });
-      await expect(intro).toContainText('Nothing is recorded');
-      await intro.getByRole('button', { name: 'Turn on', exact: true }).click();
-      await expect(page.getByTestId('voice')).toHaveAttribute('data-voice', 'on');
-    }
-    await ben.page.keyboard.down('KeyV');
-    await expect(ada.page.getByTestId('voice')).toContainText(`${ben.name} talking nearby`, {
-      timeout: 25_000,
     });
-  });
 
-  await test.step('distance lowers the volume to nothing', async () => {
-    const gain = (): Promise<number> =>
-      ada.page.evaluate((id) => window.__owlworld!.voice()?.gainOf(id) ?? 0, ben.id);
-    await expect.poll(gain).toBeGreaterThan(0.8);
-    await place(ben.page, 'campus', [1.2, 0, 50], Math.PI);
-    await expect.poll(gain).toBeLessThan(0.7);
-    expect(await gain()).toBeGreaterThan(0);
-    await place(ben.page, 'campus', [1.2, 0, 22], Math.PI);
-    await expect.poll(gain).toBeLessThan(0.02);
-    await expect(ada.page.getByTestId('voice')).not.toContainText('talking nearby');
-    await place(ben.page, 'campus', [1.2, 0, 60.6], Math.PI);
-    await expect(ada.page.getByTestId('voice')).toContainText('talking nearby', {
-      timeout: 25_000,
+    await test.step('distance lowers the volume to nothing', async () => {
+      const gain = (): Promise<number> =>
+        ada.page.evaluate((id) => window.__owlworld!.voice()?.gainOf(id) ?? 0, ben.id);
+      await expect.poll(gain).toBeGreaterThan(0.8);
+      await place(ben.page, 'campus', [1.2, 0, 50], Math.PI);
+      await expect.poll(gain).toBeLessThan(0.7);
+      expect(await gain()).toBeGreaterThan(0);
+      await place(ben.page, 'campus', [1.2, 0, 22], Math.PI);
+      await expect.poll(gain).toBeLessThan(0.02);
+      await expect(ada.page.getByTestId('voice')).not.toContainText('talking nearby');
+      await place(ben.page, 'campus', [1.2, 0, 60.6], Math.PI);
+      await expect(ada.page.getByTestId('voice')).toContainText('talking nearby', {
+        timeout: 25_000,
+      });
     });
-  });
 
-  await test.step('muting silences at once', async () => {
-    await ben.page.getByRole('button', { name: 'Mute microphone' }).click();
-    await expect(ben.page.getByTestId('voice')).toContainText('You are muted');
-    await expect(ada.page.getByTestId('voice')).not.toContainText('talking nearby');
-    await ben.page.keyboard.up('KeyV');
-    await ben.page.getByRole('button', { name: 'Leave' }).click();
-    await expect(ben.page.getByTestId('voice')).toHaveAttribute('data-voice', 'off');
-  });
-  await close(players);
-});
+    await test.step('muting silences at once', async () => {
+      await ben.page.getByRole('button', { name: 'Mute microphone' }).click();
+      await expect(ben.page.getByTestId('voice')).toContainText('You are muted');
+      await expect(ada.page.getByTestId('voice')).not.toContainText('talking nearby');
+      await ben.page.keyboard.up('KeyV');
+      await ben.page.getByRole('button', { name: 'Leave' }).click();
+      await expect(ben.page.getByTestId('voice')).toHaveAttribute('data-voice', 'off');
+    });
+    await close(players);
+  },
+);
 
 test('the server rejects malformed and dishonest messages', async ({ page }) => {
   const { id } = await createPlayer(page);

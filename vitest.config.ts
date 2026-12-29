@@ -31,7 +31,7 @@ export default defineConfig({
       reportOnFailure: true,
       reporter: ['text', 'html', 'json-summary'],
       include: ['shared/**/*.ts', 'server/src/**/*.ts', 'src/**/*.{ts,tsx}'],
-      thresholds: { statements: 80, functions: 80, lines: 80, branches: 70 },
+      thresholds: { statements: 90, functions: 90, lines: 90, branches: 80 },
     },
   },
 });

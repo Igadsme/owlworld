@@ -2,17 +2,18 @@ import { defineConfig, devices } from '@playwright/test';
 import fs from 'node:fs';
 
 /**
- * `PLAYWRIGHT_BROWSER` picks chromium (default), firefox, webkit, or all. Chromium runs every spec;
- * the other engines run the compatibility specs. Each project launches its own engine: the
- * Chromium path and flags below never reach Firefox or WebKit.
+ * `PLAYWRIGHT_BROWSER` picks chromium (default), firefox, webkit, or all. Every engine plays the
+ * whole game. Only two things stay out: the memory spec reads Chromium's own heap counters, and
+ * WebKit on Linux has neither WebRTC nor a pretend microphone for `@microphone` tests.
+ * Each project launches its own engine: the Chromium path and flags below never reach the others.
  */
 const selection = process.env.PLAYWRIGHT_BROWSER ?? 'chromium';
 const systemChromium = ['/usr/bin/chromium', '/opt/pw-browsers/chromium'].find((path) =>
   fs.existsSync(path),
 );
 const chromiumPath = process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? systemChromium;
-const compatibility = /(compatibility|webgl-diagnostic)\.spec\.ts/;
 const release = /release\.spec\.ts/;
+const chromiumOnly = [release, /memory\.spec\.ts/];
 const chromium = {
   ...devices['Desktop Chrome'],
   launchOptions: {
@@ -36,7 +37,15 @@ const firefox = {
   ...devices['Desktop Firefox'],
   launchOptions: {
     headless: !(process.platform === 'linux' && process.env.DISPLAY),
-    firefoxUserPrefs: { 'webgl.force-enabled': true },
+    firefoxUserPrefs: {
+      // A tone instead of a microphone, no permission prompt, and calls within one machine.
+      'media.navigator.streams.fake': true,
+      'media.navigator.permission.disabled': true,
+      'media.peerconnection.ice.loopback': true,
+      'media.peerconnection.ice.obfuscate_host_addresses': false,
+      'media.autoplay.default': 0,
+      'webgl.force-enabled': true,
+    },
   },
 };
 
@@ -74,8 +83,13 @@ export default defineConfig({
       testMatch: release,
       use: { ...chromium, baseURL: 'http://localhost:4174' },
     },
-    { name: 'firefox', use: firefox, testMatch: compatibility },
-    { name: 'webkit', use: devices['Desktop Safari'], testMatch: compatibility },
+    { name: 'firefox', use: firefox, testIgnore: chromiumOnly },
+    {
+      name: 'webkit',
+      use: devices['Desktop Safari'],
+      testIgnore: chromiumOnly,
+      grepInvert: /@microphone/,
+    },
   ].filter(
     ({ name }) =>
       selection === 'all' || name === selection || (selection === 'chromium' && name === 'release'),

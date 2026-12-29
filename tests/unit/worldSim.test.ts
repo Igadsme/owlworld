@@ -320,4 +320,36 @@ describe('soccer', () => {
       expect(Math.abs(ball.z - SOCCER.z)).toBeLessThanOrEqual(SOCCER.width / 2 + 0.4);
     }
   });
+  it('bounces off the lines, counts a goal once, and comes back to the centre', () => {
+    const ball = new Ball();
+    const run = (ticks: number): number => {
+      let goals = 0;
+      for (let i = 0; i < ticks; i += 1) {
+        ball.step([]);
+        if (ball.takeGoal()) goals += 1;
+      }
+      return goals;
+    };
+    const kick = (vx: number, vz: number, aside = 0): void => {
+      ball.z = SOCCER.z + aside;
+      ball.step([
+        { id: 'x', x: ball.x - Math.sign(vx) * 0.3, y: 0, z: ball.z - Math.sign(vz) * 0.3, vx, vz },
+      ]);
+    };
+    run(60);
+    for (let i = 0; i < 12; i += 1) {
+      kick(7, 0, SOCCER.goalWidth);
+      expect(run(30)).toBe(0);
+      expect(ball.x).toBeLessThanOrEqual(SOCCER.x + SOCCER.length / 2);
+    }
+    let goals = 0;
+    for (let i = 0; i < 40 && goals === 0; i += 1) {
+      kick(7, 0);
+      goals += run(30);
+    }
+    expect(goals).toBe(1);
+    expect(run(600)).toBe(0);
+    expect(ball.x).toBeCloseTo(SOCCER.x, 1);
+    expect(ball.z).toBeCloseTo(SOCCER.z, 1);
+  });
 });

@@ -7,7 +7,7 @@
 | Gate                                                  | State         | Evidence                                                                                      |
 | ----------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------- |
 | Unit and integration tests                            | PASS          | [Results](IMPLEMENTATION_PROGRESS.md#results-for-100)                                         |
-| Coverage of 80/80/80/70                               | PASS          | [Results](IMPLEMENTATION_PROGRESS.md#results-for-100)                                         |
+| Coverage of 90/90/90/80                               | PASS          | [Results](IMPLEMENTATION_PROGRESS.md#results-for-100)                                         |
 | All 25 browser scenarios in Chromium                  | PASS          | [Scenario table](TESTING.md#the-required-scenarios)                                           |
 | Compatibility in Firefox and WebKit                   | PASS          | The `e2e` jobs of pull request 3, on Linux. WebKit there is close to Safari but is not Safari |
 | 50 players in one world                               | PASS          | [Load results](TESTING.md#load)                                                               |
