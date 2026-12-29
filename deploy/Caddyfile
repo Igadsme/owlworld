@@ -1,0 +1,47 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+	servers {
+		# Slow requests cannot hold connections open. WebSockets are not affected after the upgrade.
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+{$DOMAIN} {
+	tls {
+		issuer {$TLS_ISSUER:acme}
+	}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	request_body {
+		max_size 256KB
+	}
+	# Scrape metrics from inside the network, never through the public site.
+	@private path /metrics
+	respond @private 404
+
+	reverse_proxy game:8787 {
+		# Browsers cannot choose their own address; the server trusts exactly this one hop.
+		header_up X-Forwarded-For {remote_host}
+		# Wait through a restart instead of answering 502.
+		lb_try_duration 20s
+		lb_try_interval 250ms
+		# Do not cut live players off when the configuration reloads.
+		stream_close_delay 5m
+	}
+	log {
+		output stdout
+		format filter {
+			# Emailed links carry one-time tokens in the query, and cookies are sessions.
+			request>uri regexp \?.* ?[removed]
+			request>headers>Cookie delete
+			request>headers>Referer delete
+		}
+	}
+}

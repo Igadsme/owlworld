@@ -1,34 +1,53 @@
+/** Keys the page must not act on (scrolling, quick find) while the campus has focus. */
+const PREVENT = new Set([
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'Space',
+  'ShiftLeft',
+  'ShiftRight',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Slash',
+]);
+
+const PRESSES_BUTTONS = new Set(['Space', 'Enter', 'Tab']);
+
+/** Whether the focused element needs this key: text boxes take all of them, buttons only a few. */
+export function claimsKey(target: EventTarget | null, code: string): boolean {
+  if (!(target instanceof HTMLElement) || !target.isConnected) return false;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable)
+    return true;
+  return ['BUTTON', 'A'].includes(target.tagName) && PRESSES_BUTTONS.has(code);
+}
+
 export class InputManager {
   private readonly keys = new Set<string>();
+  private readonly pressedOnce = new Set<string>();
   private attached = false;
-  private readonly preventKeys = new Set([
-    'KeyW',
-    'KeyA',
-    'KeyS',
-    'KeyD',
-    'Space',
-    'ShiftLeft',
-    'ShiftRight',
-    'ArrowUp',
-    'ArrowDown',
-    'ArrowLeft',
-    'ArrowRight',
-  ]);
-  private readonly onDown = (event: KeyboardEvent) => {
-    if (
-      event.target instanceof HTMLElement &&
-      event.target.isConnected &&
-      ['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA'].includes(event.target.tagName)
-    )
+  /** The event that gave the keyboard back, such as Enter sending a chat line. It is not a command. */
+  private spent: Event | undefined;
+  /** False while a panel, menu, or chat box owns the keyboard. */
+  enabled = true;
+
+  private readonly onDown = (event: KeyboardEvent): void => {
+    if (!this.enabled || event === this.spent || event.ctrlKey || event.metaKey || event.altKey)
       return;
-    if (event.code === 'KeyR') this.keys.clear();
+    if (claimsKey(event.target, event.code)) return;
+    if (!this.keys.has(event.code)) this.pressedOnce.add(event.code);
     this.keys.add(event.code);
-    if (this.preventKeys.has(event.code)) event.preventDefault();
+    if (PREVENT.has(event.code)) event.preventDefault();
   };
-  private readonly onUp = (event: KeyboardEvent) => {
+  private readonly onUp = (event: KeyboardEvent): void => {
     this.keys.delete(event.code);
   };
-  private readonly clear = () => this.keys.clear();
+  private readonly clear = (): void => {
+    this.keys.clear();
+    this.pressedOnce.clear();
+  };
 
   attach(): void {
     if (this.attached) return;
@@ -37,6 +56,7 @@ export class InputManager {
     window.addEventListener('blur', this.clear);
     this.attached = true;
   }
+
   detach(): void {
     if (!this.attached) return;
     window.removeEventListener('keydown', this.onDown);
@@ -45,23 +65,51 @@ export class InputManager {
     this.clear();
     this.attached = false;
   }
+
   get isAttached(): boolean {
     return this.attached;
   }
+
+  setEnabled(enabled: boolean): void {
+    if (this.enabled === enabled) return;
+    this.enabled = enabled;
+    this.spent = enabled ? window.event : undefined;
+    this.clear();
+  }
+
   clearKeys(): void {
     this.clear();
   }
+
   pressed(code: string): boolean {
     return this.keys.has(code);
   }
+
+  /** True once per physical key press. */
+  consume(code: string): boolean {
+    return this.pressedOnce.delete(code);
+  }
+
+  /** Forgets presses nobody asked about, so they cannot fire later. */
+  endFrame(): void {
+    this.pressedOnce.clear();
+  }
+
   movement(): { x: number; z: number } {
+    const axis = (positive: string[], negative: string[]): number =>
+      Number(positive.some((code) => this.pressed(code))) -
+      Number(negative.some((code) => this.pressed(code)));
     return {
-      x:
-        Number(this.pressed('KeyD') || this.pressed('ArrowRight')) -
-        Number(this.pressed('KeyA') || this.pressed('ArrowLeft')),
-      z:
-        Number(this.pressed('KeyS') || this.pressed('ArrowDown')) -
-        Number(this.pressed('KeyW') || this.pressed('ArrowUp')),
+      x: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']),
+      z: axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']),
     };
+  }
+
+  get sprint(): boolean {
+    return this.pressed('ShiftLeft') || this.pressed('ShiftRight');
+  }
+
+  get jump(): boolean {
+    return this.pressed('Space');
   }
 }

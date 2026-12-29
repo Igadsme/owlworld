@@ -7,3 +7,11 @@ test-results
 *.local
 .DS_Store
 *.tsbuildinfo
+.data
+server/dist
+.env
+
+dist-e2e
+deploy/.env
+deploy/.deployed*
+backups

@@ -1,30 +1,67 @@
 # OwlWorld
 
-OwlWorld is an original, desktop-first browser campus exploration prototype built for Milestone 1. It is a stylized campus-inspired district, not an official or geographically accurate reconstruction of Kennesaw State University.
+A multiplayer 3D university campus you walk around in a browser. Make a character, meet people, talk to them by voice when you stand close, go inside eight buildings, help the locals, and catch the sunset concert at the amphitheater.
 
-## Status
+![The campus green in the morning](docs/images/campus.jpg)
 
-Milestone 1.2 final verification is complete. The deterministic unit suite, seven-scenario Chromium gameplay suite, and independent WebGL diagnostic pass. Release readiness remains BLOCKED for documented security, cross-browser, and hardware-acceptance gates. See the [release readiness report](docs/testing/M1_RELEASE_READINESS.md).
+OwlWorld is an original place loosely inspired by the layout of Kennesaw State University. It is not made, endorsed, or reviewed by the university and uses none of its names, marks, or building designs.
 
-## Stack
+## Play it on your computer
 
-React, TypeScript, Vite, Three.js, React Three Fiber, Drei, Rapier, Zustand, Vitest, React Testing Library, Playwright, ESLint, Prettier, and GitHub Actions.
-
-## Run
+You need [Node.js](https://nodejs.org) 22.12 or newer. Nothing else: the server brings its own development database.
 
 ```sh
 npm ci
-npm run dev
+npm run dev:server   # in one terminal
+npm run dev          # in another, then open http://localhost:5173
 ```
 
-Open the local Vite URL. Enter Campus to play. Use WASD to move, Shift to sprint, Space to jump, mouse to orbit, Escape to pause, and R to reset.
+`npm run seed` adds four ready-made accounts, one of each role. Open a second browser or a private window to be two people at once. Without the server the game still runs as solo play.
+
+| Key              | Does                    | Key   | Does            |
+| ---------------- | ----------------------- | ----- | --------------- |
+| `W` `A` `S` `D`  | Walk                    | `M`   | Map             |
+| `Shift`          | Run                     | `J`   | Journal         |
+| `Space`          | Jump                    | `B`   | Backpack        |
+| Drag, or `Q` `C` | Look around             | `P`   | People          |
+| `E`              | Do what the prompt says | `G`   | Emotes          |
+| `Enter`          | Chat                    | `Esc` | Close, or pause |
+
+Every key is listed in the game under Settings.
+
+## What is in it
+
+- A campus of 13 buildings, 9 outdoor areas, and 8 full interiors, with a day that lasts 48 minutes, weather, and five daily events
+- 14 quests, 10 achievements, 3 minigames, a match ball, collectibles, a shop, food, and a wardrobe
+- 75 students and staff with timetables, 11 of them with a name and something to say, who walk to class, eat, study, and sleep
+- Accounts or guest passes, up to three characters each, and progress that follows you between computers
+- Shared worlds for 50 people each, with friends, groups, private messages, blocking, reporting, and moderation
+- Voice chat between people standing near each other. It is off until you turn it on and is never recorded
+- Keyboard-only play, large text, reduced motion, and WCAG AA contrast on every screen
+
+![Inside the library](docs/images/library.jpg)
 
 ## Commands
 
-`npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test`, `npm run test:coverage`, `npm run test:e2e`, and `npm run check`.
+| Command                    | What it does                                                               |
+| -------------------------- | -------------------------------------------------------------------------- |
+| `npm run check`            | Formatting, lint, types, unit tests, and the production build              |
+| `npm test`                 | Unit tests                                                                 |
+| `npm run test:integration` | Server tests on a throwaway PostgreSQL                                     |
+| `npm run test:coverage`    | Both of the above with coverage thresholds                                 |
+| `npm run test:e2e`         | Browser tests. `PLAYWRIGHT_BROWSER=firefox`, `webkit`, or `all` for others |
+| `npm run test:load`        | 50 simulated players against the built server                              |
+| `npm run test:security`    | Dependency audit and the authorization, abuse, and hostile input tests     |
+| `npm run verify:infra`     | Runs the deployment stack in Docker, including backup, restore, rollback   |
+| `npm run assets`           | Rebuilds the compressed 3D props from code                                 |
+| `npm run screenshots`      | Retakes the pictures in `docs/images`                                      |
 
-For deterministic browser verification, `npm run test:e2e` uses Chromium with SwiftShader when the system Chromium is present. Set `PLAYWRIGHT_EXECUTABLE_PATH` to use another Chromium binary. The test-only `?test=1` URL enables a teleport hook used by collision regression tests; it is not enabled on normal URLs.
+## Read more
 
-## Architecture and limits
-
-See [ARCHITECTURE.md](ARCHITECTURE.md), [SETUP](docs/development/SETUP.md), and [M1 acceptance report](docs/testing/M1_ACCEPTANCE_REPORT.md). The prototype uses procedural geometry, lightweight animation, simplified colliders, and no paid services. It has no multiplayer, authentication, NPCs, interiors, audio, or mobile gameplay support.
+- [Architecture](ARCHITECTURE.md) and [multiplayer design](docs/MULTIPLAYER_ARCHITECTURE.md)
+- [Development setup](docs/DEVELOPMENT_SETUP.md), [testing](docs/TESTING.md), and [contributing rules](CLAUDE.md)
+- [Game design](docs/GAME_DESIGN.md)
+- [Security and threat model](docs/SECURITY.md)
+- [Deployment and operations](docs/DEPLOYMENT.md)
+- [Production readiness](docs/PRODUCTION_READINESS.md), [progress](docs/IMPLEMENTATION_PROGRESS.md), [roadmap](ROADMAP.md), and [changelog](CHANGELOG.md)
+- [Assets and licences](docs/ASSET_LICENSES.md)

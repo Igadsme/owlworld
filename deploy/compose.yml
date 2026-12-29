@@ -1,0 +1,131 @@
+# Production stack: Caddy (HTTPS) -> game server -> PostgreSQL, plus a voice relay and backups.
+#   cp deploy/.env.example deploy/.env   # then fill it in
+#   deploy/scripts/deploy.sh
+name: owlworld
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '3' }
+
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: owlworld
+      POSTGRES_DB: owlworld
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in deploy/.env}
+    volumes: ['database:/var/lib/postgresql/data']
+    networks: [data]
+    shm_size: 128m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U owlworld -d owlworld']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *logging
+
+  game:
+    image: ${OWLWORLD_IMAGE:-owlworld:latest}
+    restart: unless-stopped
+    depends_on:
+      database: { condition: service_healthy }
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?set it in deploy/.env}
+      DATABASE_URL: postgres://owlworld:${POSTGRES_PASSWORD}@database:5432/owlworld
+      # Exactly one proxy, Caddy, sits in front.
+      TRUST_PROXY: 1
+      SMTP_URL: ${SMTP_URL:?set it in deploy/.env}
+      MAIL_FROM: ${MAIL_FROM:-OwlWorld <no-reply@localhost>}
+      WORLDS: ${WORLDS:-Maple,Cedar,Juniper}
+      WORLD_CAPACITY: ${WORLD_CAPACITY:-50}
+      STUN_URLS: stun:${DOMAIN}:3478
+      TURN_URLS: turn:${DOMAIN}:3478?transport=udp,turn:${DOMAIN}:3478?transport=tcp
+      TURN_SECRET: ${TURN_SECRET:?set it in deploy/.env}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    networks: [data, web]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    # Room for the final saves when the server is asked to stop.
+    stop_grace_period: 15s
+    logging: *logging
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      game: { condition: service_healthy }
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set it in deploy/.env}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy-config:/config
+    networks: [web]
+    logging: *logging
+
+  relay:
+    image: coturn/coturn:4.19.2-alpine
+    restart: unless-stopped
+    # Media ports are a wide range; publishing them one by one through Docker's proxy is slow.
+    network_mode: host
+    command:
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49360
+      - --external-ip=${PUBLIC_IP:?set it in deploy/.env}
+      - --realm=${DOMAIN}
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET}
+      - --fingerprint
+      - --stale-nonce=600
+      - --user-quota=16
+      - --total-quota=800
+      - --max-bps=64000
+      - --no-tls
+      - --no-multicast-peers
+      - --log-file=stdout
+      # Never relay into this machine or a private network.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+    logging: *logging
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      database: { condition: service_healthy }
+    environment:
+      PGHOST: database
+      PGUSER: owlworld
+      PGDATABASE: owlworld
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./scripts/backup-loop.sh:/backup-loop.sh:ro
+      - backups:/backups
+    entrypoint: ['sh', '/backup-loop.sh']
+    networks: [data]
+    logging: *logging
+
+networks:
+  # No route out: only the game and backups can reach the database.
+  data: { internal: true }
+  web:
+
+volumes:
+  database:
+  certificates:
+  caddy-config:
+  backups:

@@ -1,0 +1,278 @@
+import { create } from 'zustand';
+import {
+  DEFAULT_SETTINGS,
+  mergeSettings,
+  QUALITY_PRESETS,
+  type GraphicsQuality,
+  type Settings,
+} from '../../shared/core/settings';
+import { emptyProgress, type Progress } from '../../shared/activities/quests';
+import type { Inventory } from '../../shared/activities/items';
+import type { FriendsView, GroupsView, Me, NotificationView } from '../../shared/protocol/api';
+import type {
+  ChatMessage,
+  PublicPlayer,
+  ServerMessage,
+  ToastKind,
+} from '../../shared/protocol/messages';
+import type { ZoneId } from '../../shared/world/types';
+
+/**
+ * Lifecycle: BOOTING -> MAIN_MENU -> LOADING -> PLAYING <-> PAUSED, with ERROR reachable from anywhere.
+ * Panels sit on top of PLAYING and take keyboard focus without stopping the world.
+ */
+export type Phase = 'BOOTING' | 'MAIN_MENU' | 'LOADING' | 'PLAYING' | 'PAUSED' | 'ERROR';
+export type MenuScreen =
+  | 'home'
+  | 'login'
+  | 'register'
+  | 'guest'
+  | 'forgot'
+  | 'reset'
+  | 'verify'
+  | 'check-email'
+  | 'characters'
+  | 'creator'
+  | 'worlds'
+  | 'credits'
+  | 'admin';
+export type Panel =
+  | 'settings'
+  | 'controls'
+  | 'map'
+  | 'journal'
+  | 'backpack'
+  | 'social'
+  | 'profile'
+  | 'shop'
+  | 'events'
+  | 'emotes'
+  | 'wardrobe'
+  | 'report'
+  | 'voice'
+  | 'account';
+
+export interface Toast {
+  id: number;
+  kind: ToastKind;
+  title: string;
+  body?: string;
+}
+
+export interface Prompt {
+  id: string;
+  kind: 'interactable' | 'pickup' | 'npc' | 'player';
+  label: string;
+  verb: string;
+}
+
+export interface Waypoint {
+  zone: ZoneId;
+  x: number;
+  z: number;
+  label: string;
+  /** Set by the player, or following the tracked quest or a friend. */
+  source: 'pin' | 'quest' | 'friend';
+}
+
+export type VoiceStatus = 'off' | 'starting' | 'on' | 'denied' | 'unsupported' | 'error';
+
+type Dialogue = Extract<ServerMessage, { t: 'dialogue' }>;
+type MinigameState = Extract<ServerMessage, { t: 'minigame' }>['view'];
+type MinigameResult = Extract<ServerMessage, { t: 'minigame-end' }>;
+
+const SETTINGS_KEY = 'owlworld.settings.v1';
+
+export function readSettings(): Settings {
+  try {
+    return mergeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null'));
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function persistSettings(settings: Settings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage is optional.
+  }
+}
+
+export const hasStoredSettings = (): boolean => {
+  try {
+    return localStorage.getItem(SETTINGS_KEY) !== null;
+  } catch {
+    return false;
+  }
+};
+
+export interface GameStore {
+  phase: Phase;
+  error: { title: string; message: string } | null;
+  menu: MenuScreen;
+  panel: Panel | null;
+  /** Who the profile or report panel is about. */
+  subject: { id: string; name: string } | null;
+  settings: Settings;
+  loading: { fraction: number; label: string };
+  sessionId: number;
+  /** False while the browser has taken the 3D context away. */
+  graphicsReady: boolean;
+
+  serverAvailable: boolean | null;
+  me: Me | null;
+  guestsAllowed: boolean;
+  /** Character being edited, `new` for a fresh one, or `solo` for the offline save. */
+  editing: string | null;
+  /** Character the next visit uses. */
+  characterId: string | null;
+  /** Token from an emailed link. */
+  linkToken: string | null;
+  /** Email address to show on the check-your-inbox screen. */
+  pendingEmail: string;
+  /** CPU rendering: skip the live menu backdrop. */
+  softwareRenderer: boolean;
+
+  connection: 'idle' | 'connecting' | 'open' | 'reconnecting';
+  retry: { attempt: number; retryInMs: number } | null;
+  online: boolean;
+  world: { id: string; name: string; capacity: number } | null;
+  self: PublicPlayer | null;
+  roster: Record<string, PublicPlayer>;
+  zone: ZoneId;
+  transitioning: boolean;
+  progress: Progress;
+  inventory: Inventory;
+
+  prompt: Prompt | null;
+  place: string | null;
+  dialogue: Dialogue | null;
+  notice: { title: string; text: string } | null;
+  minigame: MinigameState | null;
+  minigameResult: MinigameResult | null;
+  toasts: Toast[];
+  waypoint: Waypoint | null;
+  followQuest: boolean;
+  seated: boolean;
+
+  chat: ChatMessage[];
+  chatOpen: boolean;
+  chatChannel: { kind: 'local' } | { kind: 'group' } | { kind: 'dm'; id: string; name: string };
+  unread: Record<string, number>;
+  friends: FriendsView | null;
+  groups: GroupsView | null;
+  notifications: NotificationView[];
+
+  voice: VoiceStatus;
+  voiceDetail: string | null;
+  voiceMuted: boolean;
+  talking: boolean;
+  speakers: Record<string, boolean>;
+  mutedPlayers: Record<string, boolean>;
+  playerVolumes: Record<string, number>;
+
+  setPhase: (phase: Phase) => void;
+  fail: (title: string, message: string) => void;
+  setMenu: (menu: MenuScreen) => void;
+  openPanel: (panel: Panel | null, subject?: { id: string; name: string }) => void;
+  updateSettings: (patch: Partial<Settings>) => void;
+  applyPreset: (quality: GraphicsQuality) => void;
+  resetSettings: () => void;
+  restartSession: () => void;
+  toast: (kind: ToastKind, title: string, body?: string) => void;
+  dismissToast: (id: number) => void;
+  set: (patch: Partial<GameStore>) => void;
+}
+
+let toastId = 0;
+
+/** World state that must not leak from one visit into the next. */
+export const freshSession = () => ({
+  panel: null,
+  subject: null,
+  connection: 'idle' as const,
+  retry: null,
+  self: null,
+  world: null,
+  roster: {},
+  zone: 'campus' as ZoneId,
+  transitioning: false,
+  progress: emptyProgress(),
+  inventory: {},
+  prompt: null,
+  place: null,
+  dialogue: null,
+  notice: null,
+  minigame: null,
+  minigameResult: null,
+  waypoint: null,
+  followQuest: true,
+  seated: false,
+  chat: [],
+  chatOpen: false,
+  chatChannel: { kind: 'local' as const },
+  unread: {},
+  voice: 'off' as VoiceStatus,
+  voiceDetail: null,
+  voiceMuted: false,
+  talking: false,
+  speakers: {},
+});
+
+export const useGameStore = create<GameStore>((set) => ({
+  phase: 'BOOTING',
+  error: null,
+  menu: 'home',
+  settings: readSettings(),
+  loading: { fraction: 0, label: 'Unlocking the gates' },
+  sessionId: 0,
+  graphicsReady: true,
+  serverAvailable: null,
+  me: null,
+  guestsAllowed: true,
+  editing: null,
+  characterId: null,
+  linkToken: null,
+  pendingEmail: '',
+  softwareRenderer: false,
+  online: false,
+  toasts: [],
+  friends: null,
+  groups: null,
+  notifications: [],
+  mutedPlayers: {},
+  playerVolumes: {},
+  ...freshSession(),
+
+  setPhase: (phase) => set({ phase, ...(phase === 'ERROR' ? {} : { error: null }) }),
+  fail: (title, message) => set({ phase: 'ERROR', error: { title, message } }),
+  setMenu: (menu) => set({ menu }),
+  openPanel: (panel, subject) => set({ panel, ...(subject ? { subject } : {}) }),
+  updateSettings: (patch) =>
+    set((state) => {
+      const settings = { ...state.settings, ...patch };
+      persistSettings(settings);
+      return { settings };
+    }),
+  applyPreset: (quality) =>
+    set((state) => {
+      const settings = { ...state.settings, graphicsQuality: quality, ...QUALITY_PRESETS[quality] };
+      persistSettings(settings);
+      return { settings };
+    }),
+  resetSettings: () => {
+    persistSettings(DEFAULT_SETTINGS);
+    set({ settings: { ...DEFAULT_SETTINGS } });
+  },
+  restartSession: () => set((state) => ({ sessionId: state.sessionId + 1 })),
+  toast: (kind, title, body) =>
+    set((state) => {
+      toastId += 1;
+      const toast: Toast = { id: toastId, kind, title, ...(body ? { body } : {}) };
+      return { toasts: [...state.toasts.slice(-3), toast] };
+    }),
+  dismissToast: (id) =>
+    set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
+  set: (patch) => set(patch),
+}));

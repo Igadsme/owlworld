@@ -3,28 +3,99 @@ on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: 22
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run test
+      - run: npm run assets:check
+      # Unit and database tests with coverage thresholds. Starts a throwaway PostgreSQL by itself.
       - run: npm run test:coverage
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: playwright-artifacts
+          name: coverage
+          path: coverage/coverage-summary.json
+
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+        part: [1/1]
+        include:
+          - { browser: chromium, part: 1/4 }
+          - { browser: chromium, part: 2/4 }
+          - { browser: chromium, part: 3/4 }
+          - { browser: chromium, part: 4/4 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # The configuration picks the specs for each browser; see docs/TESTING.md.
+      - run: xvfb-run --auto-servernum npm run test:e2e -- --shard=${{ matrix.part }}
+        env:
+          PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-${{ matrix.browser }}-${{ strategy.job-index }}
           path: |
             playwright-report
             test-results
+
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run test:load
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-report
+          path: test-results/load.json
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Builds the image, runs the staging stack, and checks HTTPS, WebSockets, backup, and restore.
+      - run: node scripts/verify-infra.mjs

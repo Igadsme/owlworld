@@ -1,0 +1,20 @@
+# Only what the build needs; everything else stays out of the context and the image.
+*
+!package.json
+!package-lock.json
+!tsconfig*.json
+!vite.config.ts
+!vitest.config.ts
+!playwright.config.ts
+!index.html
+!assets
+!public
+!scripts
+!shared
+!src
+!tests
+!server/package.json
+!server/src
+!server/migrations
+**/node_modules
+**/dist
