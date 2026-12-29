@@ -702,10 +702,10 @@ export function buildInteriorZone(id: InteriorId): Zone {
   if (!building) throw new Error(`Interior ${id} has no building on campus`);
   const { width, depth, height } = interior;
   const boxes: BoxCollider[] = [
-    boxAt(0, -depth / 2, width, WALL_THICKNESS, 0, height),
-    boxAt(0, depth / 2, width, WALL_THICKNESS, 0, height),
-    boxAt(-width / 2, 0, WALL_THICKNESS, depth, 0, height),
-    boxAt(width / 2, 0, WALL_THICKNESS, depth, 0, height),
+    { ...boxAt(0, -depth / 2, width, WALL_THICKNESS, 0, height), seeThrough: true },
+    { ...boxAt(0, depth / 2, width, WALL_THICKNESS, 0, height), seeThrough: true },
+    { ...boxAt(-width / 2, 0, WALL_THICKNESS, depth, 0, height), seeThrough: true },
+    { ...boxAt(width / 2, 0, WALL_THICKNESS, depth, 0, height), seeThrough: true },
   ];
   const surfaces: Surface[] = [];
   const interactables: Interactable[] = [];

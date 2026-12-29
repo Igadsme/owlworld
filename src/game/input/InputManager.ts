@@ -11,15 +11,18 @@ const PREVENT = new Set([
   'ArrowDown',
   'ArrowLeft',
   'ArrowRight',
-  'Tab',
   'Slash',
 ]);
 
-export const isFormControl = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  target.isConnected &&
-  (['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA', 'A'].includes(target.tagName) ||
-    target.isContentEditable);
+const PRESSES_BUTTONS = new Set(['Space', 'Enter', 'Tab']);
+
+/** Whether the focused element needs this key: text boxes take all of them, buttons only a few. */
+export function claimsKey(target: EventTarget | null, code: string): boolean {
+  if (!(target instanceof HTMLElement) || !target.isConnected) return false;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable)
+    return true;
+  return ['BUTTON', 'A'].includes(target.tagName) && PRESSES_BUTTONS.has(code);
+}
 
 export class InputManager {
   private readonly keys = new Set<string>();
@@ -30,7 +33,7 @@ export class InputManager {
 
   private readonly onDown = (event: KeyboardEvent): void => {
     if (!this.enabled || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (isFormControl(event.target)) return;
+    if (claimsKey(event.target, event.code)) return;
     if (!this.keys.has(event.code)) this.pressedOnce.add(event.code);
     this.keys.add(event.code);
     if (PREVENT.has(event.code)) event.preventDefault();

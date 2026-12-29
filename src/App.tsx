@@ -110,7 +110,6 @@ function Backdrop() {
         <circle cx="950" cy="556" r="44" />
       </g>
       <path d="M1000 560h20v90h-20z" fill="#74513a" />
-      <path d="M0 660c260-44 520-10 1200-34v174H0Z" fill="#5a7b48" opacity=".7" />
     </svg>
   );
 }

@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: 'es2022',
     outDir: mode === 'e2e' ? 'dist-e2e' : 'dist',
+    // The content security policy allows fonts from files, not data URLs.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: { manualChunks: { three: ['three'], react: ['react', 'react-dom'] } },

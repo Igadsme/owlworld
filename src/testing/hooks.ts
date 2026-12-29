@@ -1,0 +1,112 @@
+import type { Vec3 } from '../../shared/core/movement';
+import type { WeatherKind } from '../../shared/env/clock';
+import type { ZoneId } from '../../shared/world/types';
+import { clockShift, getClient } from '../game/client/GameClient';
+import { weatherOverride } from '../game/scene/Stage';
+import { getViewport } from '../game/scene/Viewport';
+import { getVoice } from '../game/session';
+import { OnlineTransport, SOLO_ID, SoloTransport } from '../net/transport';
+import { useGameStore } from '../state/store';
+
+/**
+ * Controls and readouts for browser tests. This module is only bundled by `vite build --mode e2e`;
+ * tests/unit/release.test.ts and the release end-to-end spec check that normal builds lack it.
+ */
+const hooks = {
+  store: () => useGameStore.getState(),
+  /** Online, the request goes to a route that exists only in the end-to-end test server. */
+  async place(zone: ZoneId, position: Vec3, facing = 0): Promise<void> {
+    const client = getClient();
+    if (!client) throw new Error('Not on campus.');
+    if (client.transport instanceof SoloTransport) {
+      client.transport.sim.place(SOLO_ID, zone, position, facing);
+      return;
+    }
+    const id = useGameStore.getState().self?.id;
+    const response = await fetch('/__test/place', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, zone, position, facing }),
+    });
+    if (!response.ok) throw new Error(`place failed: ${response.status}`);
+  },
+  look(yaw: number, pitch?: number): void {
+    const client = getClient();
+    if (!client) return;
+    client.camera.yaw = yaw;
+    if (pitch !== undefined) client.camera.pitch = pitch;
+  },
+  hour(hour: number): void {
+    const day = 48 * 60_000;
+    const now = (getClient()?.now() ?? Date.now()) - clockShift.value;
+    clockShift.value = (hour / 24) * day - (now % day);
+  },
+  weather(kind: WeatherKind | undefined): void {
+    weatherOverride.value = kind;
+  },
+  loseContext: (restoreAfterMs: number): void => getViewport()?.loseContext(restoreAfterMs),
+  dropConnection(): void {
+    const transport = getClient()?.transport;
+    if (transport instanceof OnlineTransport) transport.drop();
+  },
+  stats: () => ({ ...getViewport()?.stats, ...getViewport()?.stage.stats }),
+  voice: () => getVoice(),
+  remotes: () => {
+    const client = getClient();
+    if (!client) return [];
+    return [...client.remotes.values()]
+      .filter((remote) => client.isPresent(remote))
+      .map((remote) => {
+        const at = remote.motion.sample(client.remoteTime);
+        return { id: remote.info.id, name: remote.info.name, x: at?.x, y: at?.y, z: at?.z };
+      });
+  },
+};
+
+export type TestHooks = typeof hooks;
+
+declare global {
+  interface Window {
+    __owlworld?: TestHooks;
+  }
+}
+
+/** Publishes the player's live state as attributes, so tests read it without racing the game. */
+export function install(): void {
+  window.__owlworld = hooks;
+  const probe = document.createElement('div');
+  probe.dataset.testid = 'player-state';
+  probe.hidden = true;
+  const ready = document.createElement('div');
+  ready.dataset.testid = 'render-ready';
+  ready.hidden = true;
+  const write = (): void => {
+    requestAnimationFrame(write);
+    const client = getClient();
+    const state = useGameStore.getState();
+    const playing = state.phase === 'PLAYING' || state.phase === 'PAUSED';
+    if (client && playing && state.graphicsReady && client.sceneReady) {
+      ready.dataset.graphicsQuality = state.settings.graphicsQuality;
+      if (!ready.isConnected) document.body.append(ready);
+    } else ready.remove();
+    if (!client || !playing) {
+      probe.remove();
+      return;
+    }
+    const { state: body } = client.predictor;
+    const [x, y, z] = client.position;
+    Object.assign(probe.dataset, {
+      playerX: x.toFixed(3),
+      playerY: y.toFixed(3),
+      playerZ: z.toFixed(3),
+      movementState: body.movement,
+      grounded: String(body.grounded),
+      cameraYaw: client.camera.yaw.toFixed(3),
+      frame: String(client.frames),
+      velocityY: body.velocity[1].toFixed(3),
+      zone: client.zone,
+    });
+    if (!probe.isConnected) document.body.append(probe);
+  };
+  write();
+}

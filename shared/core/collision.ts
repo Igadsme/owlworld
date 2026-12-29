@@ -10,6 +10,8 @@ export interface BoxCollider {
   maxY: number;
   /** Dynamic colliders (doors) are ignored while their id is in the open set. */
   id?: string;
+  /** Solid to walkers, but rays pass: outer walls of a room are drawn from the inside only. */
+  seeThrough?: boolean;
 }
 
 /** Upright cylinder used for trees, lamps, and columns. */
@@ -227,7 +229,7 @@ export class CollisionWorld {
     });
     let nearest = 1;
     for (const box of cell.boxes) {
-      if (this.isOpen(box)) continue;
+      if (box.seeThrough || this.isOpen(box)) continue;
       const hit = segmentBox(from, to, box, padding);
       if (hit < nearest) nearest = hit;
     }

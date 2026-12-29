@@ -201,7 +201,8 @@ export class GameClient {
         const remote = this.remotes.get(message.id);
         if (remote) this.byEntity.delete(remote.info.entity);
         this.remotes.delete(message.id);
-        const { [message.id]: _gone, ...roster } = store.roster;
+        const roster = { ...store.roster };
+        delete roster[message.id];
         set({ roster });
         return;
       }
@@ -605,11 +606,14 @@ export class GameClient {
         best = make();
       }
     };
-    if (!store.seated)
+    if (store.connection === 'open')
       for (const item of getZone(this.zone).interactables) {
         if (Math.abs(item.y - y) > 2) continue;
+        // From a chair, only the computer in front of it is within arm's reach.
+        if (store.seated && item.kind !== 'computer') continue;
         const large = Math.max(0, item.radius - 2.4);
-        consider(item.x, item.z, item.radius, item.kind === 'seat' ? 0.7 : -large, () => ({
+        const bias = item.kind === 'seat' ? 0.7 : item.kind === 'computer' ? -0.6 : -large;
+        consider(item.x, item.z, item.radius, bias, () => ({
           id: item.id,
           kind: 'interactable',
           label: item.label,

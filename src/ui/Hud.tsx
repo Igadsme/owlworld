@@ -106,6 +106,15 @@ function QuestNote() {
           )}
         </button>
       )}
+      {!tracked && !waypoint && Object.keys(progress.quests).length === 0 && (
+        <div className="quest-note" data-testid="first-steps">
+          <span className="quest-note-name">First day</span>
+          <span className="quest-note-step">
+            Walk with <Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key>, drag to look around, and
+            talk to Rowan by the gate with <Key>E</Key>.
+          </span>
+        </div>
+      )}
       {waypoint && (
         <div className="quest-note is-pin">
           <span className="quest-note-name">
@@ -477,7 +486,8 @@ export function Hud() {
   const transitioning = useGameStore((state) => state.transitioning);
   const graphicsReady = useGameStore((state) => state.graphicsReady);
   return (
-    <div className="hud" data-testid="hud">
+    // Clicking the HUD with a mouse leaves the keyboard with the campus, so walking never stops.
+    <div className="hud" data-testid="hud" onMouseDown={(event) => event.preventDefault()}>
       <div className="hud-top-left">
         <IdTag />
         <QuestNote />

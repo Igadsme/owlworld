@@ -37,6 +37,9 @@ export async function api<T>(
   }
   const type = response.headers.get('content-type') ?? '';
   const data: unknown = type.includes('application/json') ? await response.json() : null;
+  // The server always answers in JSON. Pages and proxy errors mean there is no server here.
+  if (data === null && response.status !== 204)
+    throw new RequestError(0, 'offline', 'There is no campus server at this address.');
   if (!response.ok) {
     const error = (data ?? {}) as Partial<ApiError>;
     throw new RequestError(
@@ -46,9 +49,6 @@ export async function api<T>(
       error.fields,
     );
   }
-  // A static host answers unknown paths with a page; that means there is no server here.
-  if (data === null && response.status !== 204)
-    throw new RequestError(0, 'offline', 'There is no campus server at this address.');
   return data as T;
 }
 

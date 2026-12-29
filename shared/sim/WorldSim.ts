@@ -582,6 +582,7 @@ export class WorldSim {
         return this.choose(player, message.index, now);
       case 'end-talk':
         player.talk = null;
+        this.hooks.send(player.id, { t: 'dialogue-end' });
         return;
       case 'stand':
         return this.stand(player);
@@ -619,7 +620,7 @@ export class WorldSim {
     if (pickup) return this.collect(player, pickup.id);
     const item = getInteractable(player.zone, id);
     if (!item || !this.withinReach(player, item)) return;
-    if (player.seat && item.kind !== 'seat') this.stand(player);
+    if (player.seat && item.kind !== 'seat' && item.kind !== 'computer') this.stand(player);
     switch (item.kind) {
       case 'enter':
       case 'exit':
