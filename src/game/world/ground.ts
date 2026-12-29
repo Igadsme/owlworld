@@ -320,6 +320,11 @@ export class GrassField {
           float phase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.4;
           transformed.x += sin(uTime * 1.9 + phase) * 0.22 * transformed.y * uWind;`,
         );
+        // Blades are lit like the lawn beneath them, whichever side faces the camera.
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <normal_fragment_begin>',
+          'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
+        );
       },
     );
     this.mesh = new THREE.InstancedMesh(blade, material, this.side * this.side);

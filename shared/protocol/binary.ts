@@ -23,6 +23,8 @@ export const ANIMATIONS = [
   'falling',
   'sitting',
   ...EMOTES,
+  'sit-eat',
+  'sit-wave',
 ] as const;
 export type AnimationName = (typeof ANIMATIONS)[number];
 

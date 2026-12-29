@@ -161,6 +161,26 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('foreR', -0.5 + sin(t * 3.1) * 0.35)
       .turn('head', sin(t * 1.9) * 0.07, sin(t * 0.8) * 0.3);
   },
+  'sit-eat': (p, t) => {
+    seated(p);
+    breathe(p, t, 0.6);
+    const k = 0.5 + 0.5 * sin(t * 4.2);
+    p.turn('armR', -0.7 - 0.36 * k, 0, 0.12)
+      .turn('foreR', -1.45 - 0.62 * k, 0, 0.28)
+      .turn('armL', -0.42)
+      .turn('foreL', -0.7, 0, -0.12)
+      .turn('head', 0.06 + 0.12 * k);
+  },
+  'sit-wave': (p, t) => {
+    seated(p);
+    breathe(p, t, 0.8);
+    const up = clamp(t * 5, 0, 1);
+    p.turn('armR', -0.15 * up, 0, -2.5 * up)
+      .turn('foreR', -0.2, 0, (-0.25 + sin(t * 10) * 0.42) * up)
+      .turn('handR', 0, 0, sin(t * 10 - 0.6) * 0.3 * up)
+      .turn('armL', -0.42)
+      .turn('foreL', -0.62, 0, -0.12);
+  },
   talk: (p, t) => {
     CLIPS.idle(p, t, 0);
     p.turn('armR', -0.45 + sin(t * 2.1) * 0.16, 0, -0.1)

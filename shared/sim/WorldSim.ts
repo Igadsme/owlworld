@@ -511,8 +511,11 @@ export class WorldSim {
 
   animationOf(player: SimPlayer): AnimationName {
     const record = this.players.get(player.id);
+    if (record?.seat) {
+      if (!record.emote) return 'sitting';
+      return record.emote === 'eat' ? 'sit-eat' : 'sit-wave';
+    }
     if (record?.emote) return record.emote;
-    if (record?.seat) return 'sitting';
     return player.state.movement;
   }
 
