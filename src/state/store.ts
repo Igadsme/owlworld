@@ -133,6 +133,8 @@ export interface GameStore {
   pendingEmail: string;
   /** CPU rendering: skip the live menu backdrop. */
   softwareRenderer: boolean;
+  /** The live menu backdrop failed once, so the menu keeps to its still picture. */
+  stillMenu: boolean;
 
   connection: 'idle' | 'connecting' | 'open' | 'reconnecting';
   retry: { attempt: number; retryInMs: number } | null;
@@ -174,6 +176,8 @@ export interface GameStore {
 
   setPhase: (phase: Phase) => void;
   fail: (title: string, message: string) => void;
+  /** 3D failed. Behind the menu that only costs the moving backdrop; in the game it ends the visit. */
+  failScene: (title: string, message: string) => void;
   setMenu: (menu: MenuScreen) => void;
   openPanel: (panel: Panel | null, subject?: { id: string; name: string }) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -236,6 +240,7 @@ export const useGameStore = create<GameStore>((set) => ({
   linkToken: null,
   pendingEmail: '',
   softwareRenderer: false,
+  stillMenu: false,
   online: false,
   toasts: [],
   friends: null,
@@ -247,6 +252,10 @@ export const useGameStore = create<GameStore>((set) => ({
 
   setPhase: (phase) => set({ phase, ...(phase === 'ERROR' ? {} : { error: null }) }),
   fail: (title, message) => set({ phase: 'ERROR', error: { title, message } }),
+  failScene: (title, message) =>
+    set(({ phase }) =>
+      phase === 'MAIN_MENU' ? { stillMenu: true } : { phase: 'ERROR', error: { title, message } },
+    ),
   setMenu: (menu) => set({ menu }),
   openPanel: (panel, subject) => set({ panel, ...(subject ? { subject } : {}) }),
   updateSettings: (patch) =>

@@ -16,7 +16,7 @@ Tests that need PostgreSQL start their own; see [Development setup](DEVELOPMENT_
 
 `PLAYWRIGHT_BROWSER` picks `chromium` (default), `firefox`, `webkit`, or `all`. All three play the whole game: solo and online, menus, accounts, chat, friends, and accessibility checks. Two things differ. The memory test and the release checks run only in Chromium, because the first reads Chromium's heap counters and the second looks at the built files. The voice test, tagged `@microphone`, does not run in WebKit, which has no WebRTC on Linux. Each project launches its own engine, and Chromium's path and flags stay in the Chromium project.
 
-On Linux without a graphics card, run Firefox as `PLAYWRIGHT_BROWSER=firefox xvfb-run --auto-servernum npm run test:e2e`; it has no WebGL when headless.
+On Linux without a graphics card, run Firefox as `PLAYWRIGHT_BROWSER=firefox xvfb-run --auto-servernum npm run test:e2e`; it has no WebGL when headless. It also needs a sound device for the voice test. PulseAudio with `module-null-sink` is enough.
 
 To repeat one test: `npx playwright test account --project chromium -g "forgotten"`. After changing client code run `npm run build:e2e` first.
 

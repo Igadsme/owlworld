@@ -243,7 +243,7 @@ export class Viewport {
     } catch (error) {
       this.stop();
       console.error(error);
-      store.fail(
+      store.failScene(
         'The campus stopped drawing',
         'Something went wrong while drawing the scene. Your progress is saved. Try again, or lower the graphics quality in Settings.',
       );

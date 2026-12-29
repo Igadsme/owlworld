@@ -25,7 +25,7 @@ export function World() {
       console.error(error);
       useGameStore
         .getState()
-        .fail(
+        .failScene(
           'The campus could not be drawn',
           'Your browser could not start 3D graphics or load the scenery. Check your connection and that hardware acceleration is on, then try again.',
         );

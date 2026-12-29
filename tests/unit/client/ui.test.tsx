@@ -86,6 +86,7 @@ beforeEach(() => {
     mutedPlayers: {},
     editing: null,
     softwareRenderer: true,
+    stillMenu: false,
   });
   setClient({
     send: (message: ClientMessage) => sent.push(message),
@@ -1225,6 +1226,11 @@ describe('in play', () => {
 
   it('says so when 3D graphics cannot start', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    set({ phase: 'MAIN_MENU' });
+    render(<World />).unmount();
+    // Behind the menu, the still picture will do.
+    expect(store()).toMatchObject({ phase: 'MAIN_MENU', stillMenu: true, error: null });
+    set({ phase: 'LOADING' });
     render(<World />);
     expect(log).toHaveBeenCalled();
     expect(store().error?.title).toBe('The campus could not be drawn');

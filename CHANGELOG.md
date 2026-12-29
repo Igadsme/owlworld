@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- If the moving backdrop behind the menu cannot load, the menu shows its still picture instead of an error screen.
 - Tests cover 92.9% of statements, and the gate rose from 80/70/80/80 to 90/80/90/90 (statements, branches, functions, lines).
 - Firefox and WebKit play the whole game in CI instead of three compatibility tests.
 
@@ -24,7 +25,7 @@ Changed since the prototype:
 
 Fixed in the final review:
 
-- A malformed upgrade request, or a broken frame on a connection that had just been refused, could stop the server. No account was needed.
+- Two requests could stop the server: a malformed upgrade request from anyone, and a broken frame from a signed-in player whose connection had just been refused.
 - Moderators could lift or shorten a ban. Only admins can now.
 - Changing a character's look from another tab while it was in a world put the old look back.
 - Deleting an account deleted the group it owned. The group now passes to another member.
