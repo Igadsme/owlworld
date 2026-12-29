@@ -16,6 +16,8 @@ Tests that need PostgreSQL start their own; see [Development setup](DEVELOPMENT_
 
 `PLAYWRIGHT_BROWSER` picks `chromium` (default), `firefox`, `webkit`, or `all`. Chromium runs everything. Firefox and WebKit run the compatibility specs: the renderer, solo play, signing up, joining a world, chat, and saved settings. Each project launches its own engine, and Chromium's path and flags stay in the Chromium project.
 
+On Linux without a graphics card, run Firefox as `PLAYWRIGHT_BROWSER=firefox xvfb-run --auto-servernum npm run test:e2e`; it has no WebGL when headless.
+
 To repeat one test: `npx playwright test account --project chromium -g "forgotten"`. After changing client code run `npm run build:e2e` first.
 
 Two servers start by themselves. Port 4173 serves the test build with a throwaway database and a clock set to mid-morning. Port 4174 runs `server/dist/main.js` in production mode with the production client.

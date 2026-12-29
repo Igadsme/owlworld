@@ -209,7 +209,8 @@ try {
           { env, encoding: 'utf8' },
         ).stdout;
       const good = allocate('staging-only-relay-secret-value');
-      expect(/channel bind sent[\s\S]*success: 0x4/.test(good), good.slice(-800));
+      // Channel numbers run from 0x4000 to 0x7fff.
+      expect(/channel bind sent[\s\S]*success: 0x[4-7]/.test(good), good.slice(-800));
       expect(!/channel bind sent/.test(allocate('a-guess')), 'a wrong secret was accepted');
     },
   );

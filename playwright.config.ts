@@ -28,6 +28,18 @@ const chromium = {
   },
 };
 
+/**
+ * Headless Firefox on Linux has no WebGL without a graphics card. With a window on a virtual
+ * display (`xvfb-run`) it draws in software, which is how CI runs it.
+ */
+const firefox = {
+  ...devices['Desktop Firefox'],
+  launchOptions: {
+    headless: !(process.platform === 'linux' && process.env.DISPLAY),
+    firefoxUserPrefs: { 'webgl.force-enabled': true },
+  },
+};
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
@@ -62,7 +74,7 @@ export default defineConfig({
       testMatch: release,
       use: { ...chromium, baseURL: 'http://localhost:4174' },
     },
-    { name: 'firefox', use: devices['Desktop Firefox'], testMatch: compatibility },
+    { name: 'firefox', use: firefox, testMatch: compatibility },
     { name: 'webkit', use: devices['Desktop Safari'], testMatch: compatibility },
   ].filter(
     ({ name }) =>

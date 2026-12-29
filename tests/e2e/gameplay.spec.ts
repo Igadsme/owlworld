@@ -222,6 +222,8 @@ test.describe('world', () => {
 
   test('sits down, stands up, and opens an interior door', async ({ page }) => {
     await enterSolo(page);
+    // Late evening, so that nobody sits near enough to be offered instead of the chair.
+    await page.evaluate(() => window.__owlworld!.hour(23.5));
     await place(page, 'dining', [13.5, 0, -7.2]);
     await interact(page, /Open.*Kitchen/);
     await expect(page.getByTestId('prompt')).toContainText('Close');

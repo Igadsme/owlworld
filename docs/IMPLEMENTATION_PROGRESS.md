@@ -25,6 +25,21 @@ Updated 29 December 2026 for 1.0.0. Whether to launch is a separate question, an
 | 16  | Administration and monitoring | Complete                        | `admin`, `ui`, `account`                                                     |
 | 17  | Deployment                    | Complete, not deployed publicly | `verify:infra`                                                               |
 
+## Results for 1.0.0
+
+| Check                   | Result                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Unit and integration    | 267 of 267 pass                                                                                                             |
+| Coverage                | 86.3% statements, 76.6% branches, 81.7% functions, 88.1% lines. The gate is 80/70/80/80; the 90/80/90/90 aim is not reached |
+| Browser tests, Chromium | @CHROMIUM@                                                                                                                  |
+| Firefox and WebKit      | @OTHERS@                                                                                                                    |
+| Load                    | [Testing](TESTING.md#load)                                                                                                  |
+| Client memory           | 13.6 to 14.0 MB of page heap over 18 building visits                                                                        |
+| Deployment stack        | 12 of 12 checks pass, image 258 MB                                                                                          |
+| `npm audit`             | 0 vulnerabilities                                                                                                           |
+
+Coverage is lowest in drawing code, such as event decorations and map art, which the browser tests run but do not count.
+
 ## Known limitations
 
 - Real graphics cards, Safari on a Mac, and voice between two home networks have not been tried. The cloud machines have none of them.
