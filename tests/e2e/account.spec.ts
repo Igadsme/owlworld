@@ -51,6 +51,8 @@ test('a newcomer signs up, makes a character, finishes a quest, and finds it all
     await expect(page.getByTestId('quest-note')).toContainText('Campus Orientation');
     await page.getByRole('button', { name: 'On it.' }).click();
     await place(page, 'campus', [0, 0, 15.4]);
+    // Teleporting skips the walk, so wait until the visit to the green has counted.
+    await expect(page.getByTestId('quest-note')).toContainText('Toss a coin');
     await interact(page, 'Wingspan Fountain');
     await expect(page.getByTestId('quest-note')).toContainText('Student Union');
     const notice = page.getByRole('button', { name: 'Done' });

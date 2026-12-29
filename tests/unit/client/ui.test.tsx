@@ -3,15 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
 import { emptyProgress } from '../../../shared/activities/quests';
 import type { FriendsView, GroupsView, Me, PlayerProfile } from '../../../shared/protocol/api';
+import { BUILDINGS } from '../../../shared/world/campus';
 import type { ClientMessage } from '../../../shared/protocol/messages';
 import { App } from '../../../src/App';
 import { setClient, type GameClient } from '../../../src/game/client/GameClient';
 import { Chat } from '../../../src/ui/Chat';
-import { Game, Panels } from '../../../src/ui/Game';
+import * as session from '../../../src/game/session';
+import { AppearanceEditor } from '../../../src/ui/AppearanceEditor';
+import { Game, Panels, World } from '../../../src/ui/Game';
 import { Menu } from '../../../src/ui/Menu';
 import { Account } from '../../../src/ui/Settings';
 import { freshSession, useGameStore, type Panel } from '../../../src/state/store';
-import { stubCanvas } from './support';
+import { place, startSolo, stubCanvas } from './support';
 
 const store = () => useGameStore.getState();
 const set = useGameStore.setState;
@@ -83,6 +86,7 @@ beforeEach(() => {
     mutedPlayers: {},
     editing: null,
     softwareRenderer: true,
+    stillMenu: false,
   });
   setClient({
     send: (message: ClientMessage) => sent.push(message),
@@ -300,6 +304,136 @@ describe('panels', () => {
     expect(store().panel).toBeNull();
   });
 
+  it('gives every setting a control that changes it', () => {
+    vi.stubGlobal('RTCPeerConnection', class {});
+    const devices = [
+      { kind: 'audioinput', deviceId: 'mic-1', label: 'Desk microphone' },
+      { kind: 'audioinput', deviceId: 'mic-2', label: '' },
+      { kind: 'audiooutput', deviceId: 'out-1', label: 'Headphones' },
+    ];
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: {
+        getUserMedia: vi.fn(),
+        enumerateDevices: async () => devices,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
+    openPanel('settings');
+    const pick = (label: string, value: string): void =>
+      void fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const flips = (
+      label: string | RegExp,
+      key: keyof ReturnType<typeof store>['settings'],
+    ): void => {
+      const before = store().settings[key];
+      fireEvent.click(screen.getByLabelText(label));
+      expect(store().settings[key], String(label)).toBe(!before);
+    };
+    pick('Shadows', 'high');
+    pick('Textures', 'low');
+    pick('Crowd', 'high');
+    pick('Resolution', '0.75');
+    flips('Adjust resolution automatically', 'dynamicResolution');
+    fireEvent.click(screen.getByRole('tab', { name: 'Camera' }));
+    pick('Mouse sensitivity', '1.5');
+    flips('Invert vertical look', 'invertY');
+    fireEvent.click(screen.getByRole('tab', { name: 'Sound' }));
+    pick('Everything', '0.1');
+    pick('Campus ambience', '0.2');
+    pick('Footsteps and effects', '0.3');
+    pick("Other people's voices", '0.4');
+    fireEvent.click(screen.getByRole('tab', { name: 'Comfort' }));
+    flips('Larger text', 'largeText');
+    flips('Names over people', 'showNameplates');
+    flips('Minimap', 'showMinimap');
+    expect(store().settings).toMatchObject({
+      shadows: 'high',
+      textures: 'low',
+      crowdDensity: 'high',
+      resolutionScale: 0.75,
+      mouseSensitivity: 1.5,
+      volumeMaster: 0.1,
+      volumeAmbience: 0.2,
+      volumeEffects: 0.3,
+      volumeVoice: 0.4,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Voice' }));
+    if (screen.queryByText(/cannot do voice chat/)) throw new Error('voice should be available');
+    flips('Push to talk', 'pushToTalk');
+    act(() => store().resetSettings());
+  });
+
+  it('lists microphones by name and keeps a saved one that is unplugged', async () => {
+    vi.stubGlobal('RTCPeerConnection', class {});
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: {
+        getUserMedia: vi.fn(),
+        enumerateDevices: async () => [
+          { kind: 'audioinput', deviceId: 'mic-1', label: 'Desk microphone' },
+          { kind: 'audioinput', deviceId: 'mic-2', label: '' },
+        ],
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
+    store().updateSettings({ microphoneId: 'old-mic' });
+    openPanel('settings');
+    fireEvent.click(screen.getByRole('tab', { name: 'Voice' }));
+    expect(await screen.findByRole('option', { name: 'Desk microphone' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Device 2' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /not connected/ })).toBeInTheDocument();
+    expect(screen.getByText(/once you allow the microphone/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Microphone'), { target: { value: 'mic-1' } });
+    expect(store().settings.microphoneId).toBe('mic-1');
+    act(() => store().resetSettings());
+  });
+
+  it('offers every part of a look, and only what has been earned', () => {
+    let look = DEFAULT_APPEARANCE;
+    const onChange = vi.fn((next: typeof look) => {
+      look = next;
+      view.rerender(<AppearanceEditor look={look} onChange={onChange} inventory={{}} />);
+    });
+    const view = render(<AppearanceEditor look={look} onChange={onChange} inventory={{}} />);
+    expect(screen.getByText(/preview needs WebGL/)).toBeInTheDocument();
+    const changed = new Set<string>();
+    for (const tab of ['Body', 'Face', 'Hair', 'Clothes', 'Extras']) {
+      fireEvent.click(screen.getByRole('tab', { name: tab }));
+      const groups = screen
+        .getAllByRole('group')
+        .filter((group) => within(group).queryAllByRole('radio').length > 0);
+      expect(groups.length, tab).toBeGreaterThan(0);
+      for (let i = 0; i < groups.length; i += 1) {
+        const group = screen
+          .getAllByRole('group')
+          .filter((item) => within(item).queryAllByRole('radio').length > 0)[i];
+        const other = within(group)
+          .getAllByRole<HTMLInputElement>('radio')
+          .find((radio) => !radio.checked && !radio.disabled);
+        if (!other) continue;
+        const old = look;
+        fireEvent.click(other);
+        for (const key of Object.keys(look) as (keyof typeof look)[])
+          if (look[key] !== old[key]) changed.add(key);
+      }
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'Body' }));
+    fireEvent.change(screen.getByLabelText('Height'), { target: { value: '1.05' } });
+    expect(look.height).toBe(1.05);
+    for (const key of Object.keys(DEFAULT_APPEARANCE))
+      if (!['height', 'version', 'v'].includes(key)) expect(changed, key).toContain(key);
+    fireEvent.click(screen.getByRole('tab', { name: 'Extras' }));
+    const locked = screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => radio.disabled);
+    expect(locked.length).toBeGreaterThan(0);
+    for (const name of ['Turn left', 'Wave', 'Turn right']) click(name);
+    const before = look;
+    click('Surprise me');
+    expect(look).not.toEqual(before);
+  });
+
   it('runs the journal: start, track, finished, and achievements', () => {
     const progress = emptyProgress();
     progress.quests.orientation = { status: 'active', step: 1, count: 0 } as never;
@@ -374,6 +508,100 @@ describe('panels', () => {
     expect(screen.getByText(/glass lantern/)).toBeInTheDocument();
     click(/Walk|Take me|Set|route/i);
     expect(store().waypoint?.label).toBe('Lantern Library');
+  });
+
+  it('drops a pin, follows friends, zooms, drags, and filters the map', () => {
+    // One pixel per metre, centred on the middle of campus.
+    const matrix = { inverse: () => matrix };
+    Object.assign(SVGElement.prototype, {
+      getScreenCTM: () => matrix,
+      setPointerCapture: () => undefined,
+    });
+    vi.stubGlobal(
+      'DOMPoint',
+      class {
+        constructor(
+          readonly x: number,
+          readonly y: number,
+        ) {}
+        matrixTransform(): { x: number; y: number } {
+          return { x: this.x, y: this.y };
+        }
+      },
+    );
+    const friend = (id: string, name: string, zone: string) => ({
+      id,
+      name,
+      online: true,
+      world: 'Maple',
+      location: { zone, x: 3, z: 40 },
+    });
+    set({
+      friends: {
+        friends: [friend('ada', 'Ada', 'campus'), friend('bo', 'Bo', 'atlantis')],
+        incoming: [],
+        outgoing: [],
+        blocked: [],
+      } as unknown as FriendsView,
+    });
+    const view = openPanel('map');
+    const map = screen.getByTestId('campus-map');
+    map.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
+    const pointer = (type: string, x: number, y: number): void => {
+      fireEvent(
+        map,
+        Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), {
+          pointerId: 1,
+        }),
+      );
+    };
+    const tap = (x: number, y: number): void => {
+      pointer('pointerdown', x, y);
+      pointer('pointerup', x, y);
+    };
+    tap(0, 60);
+    expect(store().waypoint).toMatchObject({ zone: 'campus', source: 'pin' });
+    expect(Math.hypot(store().waypoint!.x, store().waypoint!.z - 60)).toBeLessThan(3);
+    click('Clear');
+    expect(store().waypoint).toBeNull();
+    tap(4000, 4000);
+    expect(store().toasts.at(-1)?.title).toBe('No way there');
+    const library = BUILDINGS.find((building) => building.interior)!;
+    tap(library.x, library.z);
+    expect(screen.getByRole('heading', { name: library.name })).toBeInTheDocument();
+    click('All places');
+
+    const frame = (): string | null => map.getAttribute('viewBox');
+    const whole = frame();
+    click('Zoom in');
+    fireEvent.wheel(map, { deltaY: -100 });
+    const near = frame();
+    expect(near).not.toBe(whole);
+    pointer('pointermove', 0, 0);
+    expect(frame()).toBe(near);
+    pointer('pointerdown', 100, 100);
+    pointer('pointermove', 102, 100);
+    expect(frame()).toBe(near);
+    pointer('pointermove', 60, 80);
+    pointer('pointerup', 60, 80);
+    expect(frame()).not.toBe(near);
+    expect(store().waypoint).toBeNull();
+    for (let i = 0; i < 9; i += 1) click('Zoom out');
+    expect(frame()).toBe(whole);
+
+    fireEvent.change(screen.getByLabelText('Kind of place'), { target: { value: 'dining' } });
+    const listed = screen.getAllByRole('listitem').length;
+    expect(listed).toBe(BUILDINGS.filter((building) => building.category === 'dining').length);
+    type('Find a place', 'zzz');
+    expect(screen.getByText('Nothing by that name.')).toBeInTheDocument();
+    click('Walk to Bo');
+    expect(store()).toMatchObject({ waypoint: null, panel: 'map' });
+    click('Walk to Ada');
+    expect(store()).toMatchObject({
+      waypoint: { zone: 'campus', x: 3, z: 40, label: 'Ada', source: 'friend' },
+      panel: null,
+    });
+    view.unmount();
   });
 });
 
@@ -684,6 +912,105 @@ describe('in play', () => {
     expect(store().phase).toBe('PLAYING');
   });
 
+  it('leads from the HUD to every panel and closes it with the same key', () => {
+    set({ progress: { ...emptyProgress(), xp: 260, feathers: 12 }, seated: true });
+    render(
+      <>
+        <Game />
+        <Panels />
+      </>,
+    );
+    expect(screen.getByText('Move to stand up')).toBeInTheDocument();
+    for (const [name, panel, code] of [
+      ['Journal', 'journal', 'KeyJ'],
+      ['Backpack', 'backpack', 'KeyB'],
+      ['People', 'social', 'KeyP'],
+      ['Emotes', 'emotes', 'KeyG'],
+    ] as const) {
+      fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name }));
+      expect(store().panel).toBe(panel);
+      fireEvent.keyDown(window, { code, ctrlKey: true });
+      expect(store().panel).toBe(panel);
+      fireEvent.keyDown(window, { code });
+      expect(store().panel).toBeNull();
+    }
+    click(/12 feathers/);
+    expect(store().panel).toBe('journal');
+    act(() => store().openPanel(null));
+    click('Open the campus map');
+    type('Find a place', 'm');
+    fireEvent.keyDown(screen.getByLabelText('Find a place'), { code: 'KeyM' });
+    expect(store().panel).toBe('map');
+    act(() => store().openPanel(null));
+    click('Voice settings');
+    expect(store().panel).toBe('settings');
+    act(() => store().openPanel(null));
+    click('Pause game');
+    click('Settings');
+    expect(store()).toMatchObject({ phase: 'PAUSED', panel: 'settings' });
+    act(() => store().openPanel(null));
+    click('Account and privacy');
+    expect(store().panel).toBe('account');
+    act(() => store().openPanel(null));
+    click('Go back to the entrance');
+    expect(store().phase).toBe('PLAYING');
+    click('Pause game');
+    click('Return to menu');
+    expect(store().phase).toBe('MAIN_MENU');
+  });
+
+  it('draws the minimap, route, and distance from a running game, inside and out', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-14T14:20:00Z'));
+    const game = startSolo();
+    set({ waypoint: { zone: 'campus', x: 0, z: 20, label: 'Clock tower', source: 'pin' } });
+    act(() => game.run(1));
+    render(<Game />);
+    const metres = (): number =>
+      Number(/(\d+) m/.exec(document.querySelector('.is-pin')?.textContent ?? '')?.[1]);
+    const far = metres();
+    expect(far).toBeGreaterThan(20);
+    act(() => place(game, 'campus', [0, 0, 32]));
+    act(() => game.run(1.2));
+    expect(metres()).toBeLessThan(far - 10);
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+    act(() => place(game, 'library', [0, 0, 4]));
+    act(() => game.run(1.2));
+    expect(screen.getByTestId('place')).not.toHaveTextContent('Campus paths');
+    context.mockRestore();
+    click('Clear destination');
+    expect(store().waypoint).toBeNull();
+    game.client.dispose();
+    vi.useRealTimers();
+  });
+
+  it('holds V to talk, but not while typing, and lets go when the window loses focus', () => {
+    const hold = vi.fn();
+    const stop = vi.fn();
+    vi.spyOn(session, 'getVoice').mockReturnValue({ hold, stop } as never);
+    const turnOn = vi.spyOn(session, 'turnOnVoice').mockImplementation(() => undefined);
+    set({ voice: 'off' });
+    render(<Game />);
+    click('Turn on voice chat');
+    expect(turnOn).toHaveBeenCalledOnce();
+    act(() => set({ voice: 'on', chatOpen: true }));
+    fireEvent.keyDown(window, { code: 'KeyV' });
+    expect(hold).toHaveBeenLastCalledWith(true);
+    fireEvent.keyDown(window, { code: 'KeyV', repeat: true });
+    expect(hold).toHaveBeenCalledOnce();
+    fireEvent.keyUp(window, { code: 'KeyV' });
+    expect(hold).toHaveBeenLastCalledWith(false);
+    hold.mockClear();
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Message' }), { code: 'KeyV' });
+    expect(hold).not.toHaveBeenCalled();
+    fireEvent.blur(window);
+    expect(hold).toHaveBeenLastCalledWith(false);
+    act(() => set({ talking: true }));
+    expect(screen.getByTestId('voice')).toHaveTextContent('You are talking');
+    click('Leave');
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
   it('closes the topmost thing first', () => {
     set({ notice: { title: 'Sign', text: 'Hello' }, chatOpen: true });
     render(<Game />);
@@ -790,6 +1117,51 @@ describe('in play', () => {
     expect(screen.getByRole('button', { name: /Say something/ })).toHaveTextContent('2');
   });
 
+  it('switches conversations, opens profiles, and lets old lines fade', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const line = (id: string, channel: string, from: string, text: string) => ({
+      id,
+      channel,
+      from: { id: from.toLowerCase(), name: from },
+      text,
+      at: 1_000_000,
+    });
+    set({
+      groups: { group: { id: 'g1', name: 'Night Owls', members: [] }, invites: [] } as never,
+      chat: [
+        line('1', 'local', 'Ada', 'hello there'),
+        line('2', 'dm', 'Ben', 'psst'),
+        line('3', 'group', 'Eve', 'meeting at noon'),
+        line('4', 'local', 'Rude', 'ignore me'),
+      ] as never,
+      mutedPlayers: { rude: true },
+      unread: { group: 1 },
+    });
+    render(<Chat />);
+    const recent = screen.getByRole('list', { name: 'Recent messages' });
+    expect(within(recent).getAllByRole('listitem')).toHaveLength(3);
+    expect(recent).toHaveTextContent('private');
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(within(recent).queryAllByRole('listitem')).toHaveLength(0);
+    click(/Say something/);
+    const log = (): string | null => screen.getByRole('list', { name: 'Messages' }).textContent;
+    expect(log()).toBe('Ada hello there');
+    click(/Night Owls/);
+    expect(log()).toContain('meeting at noon');
+    expect(store().unread.group).toBe(0);
+    expect(screen.getByPlaceholderText('Message Night Owls')).toBeInTheDocument();
+    click('Ben');
+    expect(log()).toContain('psst');
+    click('Nearby');
+    click('Ada');
+    expect(store()).toMatchObject({ panel: 'profile', subject: { id: 'ada' } });
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Message' }));
+    expect(sent).toEqual([]);
+    expect(store().chatOpen).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('shows reconnecting, voice states, and who is talking', () => {
     set({ connection: 'reconnecting', retry: { attempt: 3, retryInMs: 100 }, voice: 'denied' });
     render(<Game />);
@@ -825,5 +1197,42 @@ describe('in play', () => {
     set({ phase: 'BOOTING' });
     render(<App />);
     expect(screen.getByTestId('unsupported')).toHaveTextContent('WebGL 2');
+  });
+
+  it('boots to the menu, shows toasts, and offers a way out of an error', async () => {
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+    context.mockImplementation((() => ({})) as never);
+    routes['GET /api/session'] = () => ({ body: { me: null, guests: true, verification: false } });
+    set({ phase: 'BOOTING' });
+    render(<App />);
+    expect(screen.getByText('Opening OwlWorld')).toBeInTheDocument();
+    await waitFor(() => expect(store().phase).toBe('MAIN_MENU'));
+    vi.useFakeTimers();
+    act(() => {
+      store().toast('quest', 'New entry', 'Move-In Day');
+      store().toast('warning', 'Second');
+    });
+    expect(screen.getByText('Move-In Day')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[1]);
+    expect(screen.queryByText('Second')).toBeNull();
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(screen.queryByText('New entry')).toBeNull();
+    vi.useRealTimers();
+    act(() => store().fail('Lost the campus', 'The connection dropped.'));
+    expect(screen.getByRole('heading', { name: 'Lost the campus' })).toHaveFocus();
+    click('Back to the menu');
+    expect(store()).toMatchObject({ phase: 'MAIN_MENU', error: null });
+  });
+
+  it('says so when 3D graphics cannot start', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    set({ phase: 'MAIN_MENU' });
+    render(<World />).unmount();
+    // Behind the menu, the still picture will do.
+    expect(store()).toMatchObject({ phase: 'MAIN_MENU', stillMenu: true, error: null });
+    set({ phase: 'LOADING' });
+    render(<World />);
+    expect(log).toHaveBeenCalled();
+    expect(store().error?.title).toBe('The campus could not be drawn');
   });
 });

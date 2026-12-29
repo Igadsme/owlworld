@@ -4,7 +4,7 @@
 | ----------- | -------------------------- | ----------------------------------------------------------------------------- |
 | Unit        | `npm test`                 | Vitest and jsdom. Game rules, client engine, voice, audio, and every screen   |
 | Integration | `npm run test:integration` | The real server on a throwaway PostgreSQL, over real HTTP and WebSockets      |
-| Coverage    | `npm run test:coverage`    | Both of the above. Fails under 80% statements, functions, lines, 70% branches |
+| Coverage    | `npm run test:coverage`    | Both of the above. Fails under 90% statements, functions, lines, 80% branches |
 | Browser     | `npm run test:e2e`         | Playwright against the test build, and against the real production bundle     |
 | Load        | `npm run test:load`        | Simulated players over real sockets against the production bundle             |
 | Security    | `npm run test:security`    | Audit, authorization, abuse limits, hostile input                             |
@@ -14,9 +14,9 @@ Tests that need PostgreSQL start their own; see [Development setup](DEVELOPMENT_
 
 ## Browser tests
 
-`PLAYWRIGHT_BROWSER` picks `chromium` (default), `firefox`, `webkit`, or `all`. Chromium runs everything. Firefox and WebKit run the compatibility specs: the renderer, solo play, signing up, joining a world, chat, and saved settings. Each project launches its own engine, and Chromium's path and flags stay in the Chromium project.
+`PLAYWRIGHT_BROWSER` picks `chromium` (default), `firefox`, `webkit`, or `all`. All three play the whole game: solo and online, menus, accounts, chat, friends, and accessibility checks. Two things differ. The memory test and the release checks run only in Chromium, because the first reads Chromium's heap counters and the second looks at the built files. The voice test, tagged `@microphone`, does not run in WebKit, which has no WebRTC on Linux. Each project launches its own engine, and Chromium's path and flags stay in the Chromium project.
 
-On Linux without a graphics card, run Firefox as `PLAYWRIGHT_BROWSER=firefox xvfb-run --auto-servernum npm run test:e2e`; it has no WebGL when headless.
+On Linux without a graphics card, run Firefox as `PLAYWRIGHT_BROWSER=firefox xvfb-run --auto-servernum npm run test:e2e`; it has no WebGL when headless. It also needs a sound device for the voice test. PulseAudio with `module-null-sink` is enough.
 
 To repeat one test: `npx playwright test account --project chromium -g "forgotten"`. After changing client code run `npm run build:e2e` first.
 

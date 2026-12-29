@@ -136,9 +136,20 @@ try {
     expect(blank.status !== 0, 'production starts with blank secrets');
   });
   await check('staging stack becomes healthy', () => void script('deploy', 'owlworld:latest'));
-  await check('proxy configuration is valid', () => {
+  await check('proxy gets its certificate, and its configuration is valid', async () => {
+    // `validate` would create a second authority if it ran before Caddy had made its own.
+    for (let tries = 1; ; tries += 1) {
+      try {
+        const file = '/data/caddy/pki/authorities/local/root.crt';
+        authority = compose('exec', '-T', 'proxy', 'cat', file);
+        await request('/readyz');
+        break;
+      } catch (error) {
+        if (tries === 30) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
     compose('exec', '-T', 'proxy', 'caddy', 'validate', '--config', '/etc/caddy/Caddyfile');
-    authority = compose('exec', '-T', 'proxy', 'cat', '/data/caddy/pki/authorities/local/root.crt');
   });
   await check('page, health, and security headers over HTTPS', async () => {
     const page = await request('/');
@@ -217,13 +228,24 @@ try {
   await check('backup, then restore brings back deleted accounts', () => {
     const before = users();
     expect(before > 0, 'there is nothing to back up');
+    const files = () =>
+      compose('exec', '-T', 'backup', 'sh', '-c', 'ls -1 /backups/*.dump').trim().split('\n');
+    const count = files().length;
+    // Within one second, so that both would like the same name.
+    const twice = 'sh /backup-loop.sh once && sh /backup-loop.sh once';
+    compose('exec', '-T', 'backup', 'sh', '-c', twice);
+    expect(files().length === count + 2, `two backups left ${files().length - count} file(s)`);
     script('backup');
     const wipe = ['exec', '-T', 'database', 'psql', '-U', 'owlworld', '-c', 'DELETE FROM users'];
-    const backup = compose('exec', '-T', 'backup', 'sh', '-c', 'ls -1 /backups/*.dump | tail -n 1');
+    const backup = files().at(-1);
     compose(...wipe);
     expect(users() === 0, 'the test could not delete accounts');
-    script('restore', backup.trim(), '--yes');
+    script('restore', backup, '--yes');
     expect(users() === before, `${users()} of ${before} accounts came back`);
+    // The copy of the empty database that the restore kept must not count as the latest backup.
+    compose(...wipe);
+    script('restore', 'latest', '--yes');
+    expect(users() === before, `latest brought back ${users()} of ${before} accounts`);
     return `${before} account(s)`;
   });
   await check('a broken release goes back to the running one by itself', async () => {

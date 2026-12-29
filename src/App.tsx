@@ -120,6 +120,7 @@ export function App() {
   const menu = useGameStore((state) => state.menu);
   const sessionId = useGameStore((state) => state.sessionId);
   const software = useGameStore((state) => state.softwareRenderer);
+  const still = useGameStore((state) => state.stillMenu);
   const { graphicsQuality, shadows, textures } = useGameStore((state) => state.settings);
   useEffect(() => {
     if (!supported) return;
@@ -131,7 +132,8 @@ export function App() {
   if (!supported) return <Unsupported />;
   const inGame = phase === 'LOADING' || phase === 'PLAYING' || phase === 'PAUSED';
   // The creator has its own 3D view, so the campus behind it is put away rather than drawn unseen.
-  const liveMenu = phase === 'MAIN_MENU' && !software && menu !== 'creator' && menu !== 'admin';
+  const liveMenu =
+    phase === 'MAIN_MENU' && !software && !still && menu !== 'creator' && menu !== 'admin';
   return (
     <div className="app" data-testid="game-phase" data-phase={phase}>
       {phase !== 'ERROR' && !inGame && <Backdrop />}
