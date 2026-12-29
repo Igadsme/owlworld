@@ -5,19 +5,49 @@ import { distance2d, wrapAngle } from '../../../shared/core/math';
 import { DAY_MS } from '../../../shared/env/clock';
 import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import { npcPose, type NpcPose } from '../../../shared/npc/routine';
-import { BALL_ENTITY, encodeInputs, quantizeYaw, type Emote, type Snapshot } from '../../../shared/protocol/binary';
-import type { ChatMessage, ClientMessage, PublicPlayer, ServerMessage } from '../../../shared/protocol/messages';
+import {
+  BALL_ENTITY,
+  encodeInputs,
+  quantizeYaw,
+  type Emote,
+  type Snapshot,
+} from '../../../shared/protocol/binary';
+import type {
+  ChatMessage,
+  ClientMessage,
+  PublicPlayer,
+  ServerMessage,
+} from '../../../shared/protocol/messages';
 import { placeAt } from '../../../shared/world/campus';
 import type { ZoneId } from '../../../shared/world/types';
 import { createCollision, getZone } from '../../../shared/world/zones';
 import type { ConnectionState, Transport } from '../../net/transport';
 import { freshSession, useGameStore, type Prompt } from '../../state/store';
 import { InputManager } from '../input/InputManager';
-import { advanceRoute, planRoute, stepTarget, trackedStep, type Route, type Target } from './navigation';
+import {
+  advanceRoute,
+  planRoute,
+  stepTarget,
+  trackedStep,
+  type Route,
+  type Target,
+} from './navigation';
 import { Interpolator, Predictor, ServerClock, TICK } from './prediction';
 
 export type GameSound =
-  | { type: 'jump' | 'land' | 'door' | 'pickup' | 'quest' | 'achievement' | 'chat' | 'ui' | 'goal' | 'warning' }
+  | {
+      type:
+        | 'jump'
+        | 'land'
+        | 'door'
+        | 'pickup'
+        | 'quest'
+        | 'achievement'
+        | 'chat'
+        | 'ui'
+        | 'goal'
+        | 'warning';
+    }
   | { type: 'step'; run: boolean }
   | { type: 'emote'; emote: string };
 
@@ -56,7 +86,8 @@ export class GameClient {
   /** Set when the scene for the current zone is on screen; input waits for it. */
   sceneReady = false;
   onSound: (sound: GameSound) => void = () => undefined;
-  onVoice: (message: Extract<ServerMessage, { t: 'voice-peers' | 'rtc' }>) => void = () => undefined;
+  onVoice: (message: Extract<ServerMessage, { t: 'voice-peers' | 'rtc' }>) => void = () =>
+    undefined;
   onSocial: (what: string) => void = () => undefined;
   frames = 0;
 
@@ -109,12 +140,19 @@ export class GameClient {
     if (this.disposed) return;
     const { set, fail, phase } = useGameStore.getState();
     if (state === 'closed') {
-      if (phase !== 'ERROR' && phase !== 'MAIN_MENU') fail('Lost the campus', 'The connection dropped and could not be restored. Your progress was saved.');
+      if (phase !== 'ERROR' && phase !== 'MAIN_MENU')
+        fail(
+          'Lost the campus',
+          'The connection dropped and could not be restored. Your progress was saved.',
+        );
       return;
     }
     set({
       connection: state,
-      retry: state === 'reconnecting' ? { attempt: detail?.attempt ?? 1, retryInMs: detail?.retryInMs ?? 0 } : null,
+      retry:
+        state === 'reconnecting'
+          ? { attempt: detail?.attempt ?? 1, retryInMs: detail?.retryInMs ?? 0 }
+          : null,
     });
     if (state === 'reconnecting') this.input.clearKeys();
   }
@@ -170,7 +208,14 @@ export class GameClient {
       case 'zone':
         this.enterZone(message.zone, message.openDoors);
         this.onSound({ type: 'door' });
-        set({ zone: message.zone, transitioning: true, prompt: null, dialogue: null, minigame: null, notice: null });
+        set({
+          zone: message.zone,
+          transitioning: true,
+          prompt: null,
+          dialogue: null,
+          minigame: null,
+          notice: null,
+        });
         return;
       case 'door':
         if (message.open) this.openDoors.add(message.id);
@@ -185,7 +230,18 @@ export class GameClient {
         return;
       case 'toast':
         store.toast(message.kind, message.title, message.body);
-        this.onSound({ type: message.kind === 'quest' ? 'quest' : message.kind === 'achievement' ? 'achievement' : message.kind === 'item' ? 'pickup' : message.kind === 'warning' ? 'warning' : 'ui' });
+        this.onSound({
+          type:
+            message.kind === 'quest'
+              ? 'quest'
+              : message.kind === 'achievement'
+                ? 'achievement'
+                : message.kind === 'item'
+                  ? 'pickup'
+                  : message.kind === 'warning'
+                    ? 'warning'
+                    : 'ui',
+        });
         return;
       case 'dialogue':
         set({ dialogue: message, prompt: null });
@@ -229,10 +285,22 @@ export class GameClient {
         return;
       case 'kicked': {
         const reasons = {
-          replaced: ['Playing somewhere else', 'You joined campus from another tab or device, so this one stepped aside.'],
-          restricted: ['Removed by a moderator', 'A moderator ended this visit. Sign in again to see the details.'],
-          shutdown: ['Campus is restarting', 'The server is updating. Your progress was saved; try again in a minute.'],
-          full: ['This campus is full', 'Every spot is taken right now. Pick another campus and try again.'],
+          replaced: [
+            'Playing somewhere else',
+            'You joined campus from another tab or device, so this one stepped aside.',
+          ],
+          restricted: [
+            'Removed by a moderator',
+            'A moderator ended this visit. Sign in again to see the details.',
+          ],
+          shutdown: [
+            'Campus is restarting',
+            'The server is updating. Your progress was saved; try again in a minute.',
+          ],
+          full: [
+            'This campus is full',
+            'Every spot is taken right now. Pick another campus and try again.',
+          ],
           'signed-out': ['Signed out', 'You signed out from another tab or device.'],
         }[message.reason];
         store.fail(reasons[0], reasons[1]);
@@ -244,7 +312,11 @@ export class GameClient {
   private addRemote(player: PublicPlayer): void {
     const existing = this.remotes.get(player.id);
     if (existing) this.byEntity.delete(existing.info.entity);
-    this.remotes.set(player.id, { info: player, motion: existing?.motion ?? new Interpolator(), bubble: existing?.bubble ?? null });
+    this.remotes.set(player.id, {
+      info: player,
+      motion: existing?.motion ?? new Interpolator(),
+      bubble: existing?.bubble ?? null,
+    });
     this.byEntity.set(player.entity, player.id);
   }
 
@@ -253,15 +325,22 @@ export class GameClient {
     const mine = message.from.id === store.self?.id;
     if (store.mutedPlayers[message.from.id] && !mine) return;
     const chat = [...store.chat, message].slice(-120);
-    const key = message.channel === 'dm' ? (mine ? (message.to ?? '') : message.from.id) : message.channel;
+    const key =
+      message.channel === 'dm' ? (mine ? (message.to ?? '') : message.from.id) : message.channel;
     const open = store.chatChannel;
-    const reading = store.chatOpen && (open.kind === 'dm' ? open.id === key : open.kind === message.channel);
+    const reading =
+      store.chatOpen && (open.kind === 'dm' ? open.id === key : open.kind === message.channel);
     store.set({
       chat,
-      ...(mine || reading ? {} : { unread: { ...store.unread, [key]: (store.unread[key] ?? 0) + 1 } }),
+      ...(mine || reading
+        ? {}
+        : { unread: { ...store.unread, [key]: (store.unread[key] ?? 0) + 1 } }),
     });
     if (message.channel === 'local') {
-      const bubble = { text: message.text, until: performance.now() + 3200 + message.text.length * 45 };
+      const bubble = {
+        text: message.text,
+        until: performance.now() + 3200 + message.text.length * 45,
+      };
       if (mine) this.bubble = bubble;
       else {
         const remote = this.remotes.get(message.from.id);
@@ -326,7 +405,8 @@ export class GameClient {
 
   private stepNpcLag(dt: number): void {
     const talking = useGameStore.getState().dialogue?.npc;
-    if (talking) this.npcLag.set(talking, Math.min((this.npcLag.get(talking) ?? 0) + dt * 1000, DAY_MS / 48));
+    if (talking)
+      this.npcLag.set(talking, Math.min((this.npcLag.get(talking) ?? 0) + dt * 1000, DAY_MS / 48));
     for (const [id, lag] of this.npcLag) {
       if (id === talking) continue;
       if (lag <= 0) this.npcLag.delete(id);
@@ -429,7 +509,10 @@ export class GameClient {
       yaw: quantizeYaw(this.camera.yaw),
     };
     const { state } = this.predictor;
-    const settled = state.grounded && state.movement === 'idle' && Math.abs(state.velocity[0]) + Math.abs(state.velocity[2]) < 0.001;
+    const settled =
+      state.grounded &&
+      state.movement === 'idle' &&
+      Math.abs(state.velocity[0]) + Math.abs(state.velocity[2]) < 0.001;
     this.idleTicks = active || !settled ? 0 : this.idleTicks + 1;
     // Standing still costs nothing on the wire once the server has seen the stop.
     if (this.idleTicks > 12) {
@@ -461,7 +544,8 @@ export class GameClient {
     if (input.consume('KeyI') || input.consume('KeyB')) store.openPanel('backpack');
     if (input.consume('KeyP')) store.openPanel('social');
     if (input.consume('KeyG')) store.openPanel('emotes');
-    if (input.consume('Enter') || input.consume('Slash') || input.consume('KeyT')) store.set({ chatOpen: true });
+    if (input.consume('Enter') || input.consume('Slash') || input.consume('KeyT'))
+      store.set({ chatOpen: true });
     const quick: Emote[] = ['wave', 'dance', 'cheer', 'clap', 'laugh', 'point', 'shrug'];
     quick.forEach((emote, i) => {
       if (input.consume(`Digit${i + 1}`)) this.emote(emote);
@@ -504,10 +588,17 @@ export class GameClient {
     let best: Prompt | null = null;
     let bestScore = Infinity;
     // Prefer what is close and roughly ahead of the character.
-    const consider = (ix: number, iz: number, radius: number, bias: number, make: () => Prompt): void => {
+    const consider = (
+      ix: number,
+      iz: number,
+      radius: number,
+      bias: number,
+      make: () => Prompt,
+    ): void => {
       const distance = distance2d(x, z, ix, iz);
       if (distance > radius) return;
-      const angle = distance < 0.4 ? 0 : Math.abs(wrapAngle(Math.atan2(-(ix - x), -(iz - z)) - this.facing));
+      const angle =
+        distance < 0.4 ? 0 : Math.abs(wrapAngle(Math.atan2(-(ix - x), -(iz - z)) - this.facing));
       const score = distance + angle * 0.75 + bias;
       if (score < bestScore) {
         bestScore = score;
@@ -526,16 +617,32 @@ export class GameClient {
         }));
       }
     for (const pickup of this.visiblePickups())
-      consider(pickup.x, pickup.z, 2.2, -1.5, () => ({ id: pickup.id, kind: 'pickup', label: pickup.label, verb: 'Pick up' }));
+      consider(pickup.x, pickup.z, 2.2, -1.5, () => ({
+        id: pickup.id,
+        kind: 'pickup',
+        label: pickup.label,
+        verb: 'Pick up',
+      }));
     for (const npc of getNpcs()) {
       const pose = this.npcPoseNow(npc);
       if (!pose || pose.zone !== this.zone || Math.abs(pose.y - y) > 2) continue;
-      consider(pose.x, pose.z, NPC_REACH, npc.named ? -0.8 : 0.5, () => ({ id: npc.id, kind: 'npc', label: npc.name, verb: 'Talk' }));
+      consider(pose.x, pose.z, NPC_REACH, npc.named ? -0.8 : 0.5, () => ({
+        id: npc.id,
+        kind: 'npc',
+        label: npc.name,
+        verb: 'Talk',
+      }));
     }
     for (const remote of this.remotes.values()) {
       if (!this.isPresent(remote)) continue;
       const at = remote.motion.sample(this.remoteTime);
-      if (at) consider(at.x, at.z, 2.4, 0.3, () => ({ id: remote.info.id, kind: 'player', label: remote.info.name, verb: 'View' }));
+      if (at)
+        consider(at.x, at.z, 2.4, 0.3, () => ({
+          id: remote.info.id,
+          kind: 'player',
+          label: remote.info.name,
+          verb: 'View',
+        }));
     }
     const next = best as Prompt | null;
     const current = store.prompt;
@@ -566,7 +673,12 @@ export class GameClient {
     const trimmed = this.route && key === this.routeKey ? advanceRoute(this.route, x, z) : null;
     this.route = trimmed ?? planRoute(this.zone, [x, z], target);
     this.routeKey = key;
-    if (this.route && target.zone === this.zone && this.route.length < 2.5 && target.source !== 'quest') {
+    if (
+      this.route &&
+      target.zone === this.zone &&
+      this.route.length < 2.5 &&
+      target.source !== 'quest'
+    ) {
       useGameStore.setState({ waypoint: null });
       useGameStore.getState().toast('info', 'You made it', target.label);
       this.route = null;

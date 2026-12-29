@@ -13,7 +13,11 @@ function featherGeometry(): THREE.BufferGeometry {
     const y = -0.16 + i * 0.05;
     const w = 0.17 * Math.sin(((i + 1.4) / 10.5) * Math.PI) + 0.03;
     for (const side of [-1, 1])
-      g.box(w, 0.055, 0.016, i % 3 === 0 ? '#ffd873' : GOLD, { x: side * w * 0.42, y, rz: side * 0.62 });
+      g.box(w, 0.055, 0.016, i % 3 === 0 ? '#ffd873' : GOLD, {
+        x: side * w * 0.42,
+        y,
+        rz: side * 0.62,
+      });
   }
   return g.build();
 }
@@ -48,7 +52,12 @@ export class PickupField {
   private readonly items = new Map<string, THREE.Group>();
 
   constructor(private readonly material: THREE.Material) {
-    this.halo = new THREE.MeshBasicMaterial({ color: '#ffd873', transparent: true, opacity: 0.6, depthWrite: false });
+    this.halo = new THREE.MeshBasicMaterial({
+      color: '#ffd873',
+      transparent: true,
+      opacity: 0.6,
+      depthWrite: false,
+    });
   }
 
   private geometry(item: string | undefined): THREE.BufferGeometry {
@@ -115,8 +124,10 @@ export class Beacon {
         depthWrite: false,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
-        vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'varying float vY; void main() { gl_FragColor = vec4(vec3(1.0, 0.76, 0.28) * (1.0 - vY) * (1.0 - vY) * 0.34, 1.0); }',
+        vertexShader:
+          'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader:
+          'varying float vY; void main() { gl_FragColor = vec4(vec3(1.0, 0.76, 0.28) * (1.0 - vY) * (1.0 - vY) * 0.34, 1.0); }',
       }),
     );
     this.group.add(new THREE.Mesh(this.geometry, material), this.beam);
@@ -148,10 +159,17 @@ export class RouteRibbon {
 
   constructor() {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RouteRibbon.MAX * 6), 3));
-    geometry.setAttribute('along', new THREE.BufferAttribute(new Float32Array(RouteRibbon.MAX * 4), 2));
+    geometry.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(RouteRibbon.MAX * 6), 3),
+    );
+    geometry.setAttribute(
+      'along',
+      new THREE.BufferAttribute(new Float32Array(RouteRibbon.MAX * 4), 2),
+    );
     const index: number[] = [];
-    for (let i = 0; i < RouteRibbon.MAX - 1; i += 1) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    for (let i = 0; i < RouteRibbon.MAX - 1; i += 1)
+      index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     geometry.setIndex(index);
     this.mesh = new THREE.Mesh(
       geometry,
@@ -192,7 +210,11 @@ export class RouteRibbon {
     const along = this.mesh.geometry.attributes.along as THREE.BufferAttribute;
     let count = 0;
     let travelled = 0;
-    for (let i = 0; i < points.length - 1 && count < RouteRibbon.MAX - 2 && travelled < 78; i += 1) {
+    for (
+      let i = 0;
+      i < points.length - 1 && count < RouteRibbon.MAX - 2 && travelled < 78;
+      i += 1
+    ) {
       const [ax, az] = points[i];
       const [bx, bz] = points[i + 1];
       const length = Math.hypot(bx - ax, bz - az);
@@ -233,7 +255,15 @@ export class BlobShadows {
 
   constructor(readonly capacity = 90) {
     const geometry = new THREE.CircleGeometry(0.36, 20).rotateX(-Math.PI / 2);
-    const material = new THREE.MeshBasicMaterial({ color: '#101820', transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const material = new THREE.MeshBasicMaterial({
+      color: '#101820',
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
     this.mesh = new THREE.InstancedMesh(geometry, material, capacity);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
@@ -268,7 +298,8 @@ function ballGeometry(): THREE.BufferGeometry {
   const colors = new Float32Array(position.count * 3);
   const spots = new THREE.IcosahedronGeometry(1, 0).attributes.position;
   const centers: THREE.Vector3[] = [];
-  for (let i = 0; i < spots.count; i += 1) centers.push(new THREE.Vector3().fromBufferAttribute(spots, i).normalize());
+  for (let i = 0; i < spots.count; i += 1)
+    centers.push(new THREE.Vector3().fromBufferAttribute(spots, i).normalize());
   const vertex = new THREE.Vector3();
   const dark = new THREE.Color('#2a2d38');
   const light = new THREE.Color('#fbf7ec');
@@ -300,7 +331,9 @@ export class BallView {
     const dz = at.z - this.mesh.position.z;
     const moved = Math.hypot(dx, dz);
     if (moved > 1e-4 && moved < 4)
-      this.mesh.quaternion.premultiply(this.turn.setFromAxisAngle(this.axis.set(dz / moved, 0, -dx / moved), moved / 0.24));
+      this.mesh.quaternion.premultiply(
+        this.turn.setFromAxisAngle(this.axis.set(dz / moved, 0, -dx / moved), moved / 0.24),
+      );
     this.mesh.position.set(at.x, at.y, at.z);
   }
 

@@ -1,9 +1,20 @@
 import { create } from 'zustand';
-import { DEFAULT_SETTINGS, mergeSettings, QUALITY_PRESETS, type GraphicsQuality, type Settings } from '../../shared/core/settings';
+import {
+  DEFAULT_SETTINGS,
+  mergeSettings,
+  QUALITY_PRESETS,
+  type GraphicsQuality,
+  type Settings,
+} from '../../shared/core/settings';
 import { emptyProgress, type Progress } from '../../shared/activities/quests';
 import type { Inventory } from '../../shared/activities/items';
 import type { FriendsView, GroupsView, Me, NotificationView } from '../../shared/protocol/api';
-import type { ChatMessage, PublicPlayer, ServerMessage, ToastKind } from '../../shared/protocol/messages';
+import type {
+  ChatMessage,
+  PublicPlayer,
+  ServerMessage,
+  ToastKind,
+} from '../../shared/protocol/messages';
 import type { ZoneId } from '../../shared/world/types';
 
 /**
@@ -110,7 +121,17 @@ export interface GameStore {
 
   serverAvailable: boolean | null;
   me: Me | null;
+  guestsAllowed: boolean;
+  /** Character being edited, `new` for a fresh one, or `solo` for the offline save. */
   editing: string | null;
+  /** Character the next visit uses. */
+  characterId: string | null;
+  /** Token from an emailed link. */
+  linkToken: string | null;
+  /** Email address to show on the check-your-inbox screen. */
+  pendingEmail: string;
+  /** CPU rendering: skip the live menu backdrop. */
+  softwareRenderer: boolean;
 
   connection: 'idle' | 'connecting' | 'open' | 'reconnecting';
   retry: { attempt: number; retryInMs: number } | null;
@@ -143,6 +164,7 @@ export interface GameStore {
   notifications: NotificationView[];
 
   voice: VoiceStatus;
+  voiceDetail: string | null;
   voiceMuted: boolean;
   talking: boolean;
   speakers: Record<string, boolean>;
@@ -191,6 +213,7 @@ export const freshSession = () => ({
   chatChannel: { kind: 'local' as const },
   unread: {},
   voice: 'off' as VoiceStatus,
+  voiceDetail: null,
   voiceMuted: false,
   talking: false,
   speakers: {},
@@ -206,7 +229,12 @@ export const useGameStore = create<GameStore>((set) => ({
   graphicsReady: true,
   serverAvailable: null,
   me: null,
+  guestsAllowed: true,
   editing: null,
+  characterId: null,
+  linkToken: null,
+  pendingEmail: '',
+  softwareRenderer: false,
   online: false,
   toasts: [],
   friends: null,
@@ -243,6 +271,7 @@ export const useGameStore = create<GameStore>((set) => ({
       const toast: Toast = { id: toastId, kind, title, ...(body ? { body } : {}) };
       return { toasts: [...state.toasts.slice(-3), toast] };
     }),
-  dismissToast: (id) => set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
+  dismissToast: (id) =>
+    set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
   set: (patch) => set(patch),
 }));

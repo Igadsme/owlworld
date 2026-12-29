@@ -25,9 +25,21 @@ export function owl(g: GeoBuilder, body: string, light: string, eye: string): vo
   g.sphere(0.52, body, { y: 1.5, sy: 0.88, sz: 0.9 }, 16);
   for (const side of [-1, 1]) {
     g.cylinder(0, 0.16, 0.36, body, { x: side * 0.3, y: 1.78, rz: -side * 0.42 }, 8);
-    g.cylinder(0.24, 0.24, 0.12, light, { x: side * 0.21, y: 1.55, z: 0.36, rx: Math.PI / 2, ry: side * 0.2 }, 16);
+    g.cylinder(
+      0.24,
+      0.24,
+      0.12,
+      light,
+      { x: side * 0.21, y: 1.55, z: 0.36, rx: Math.PI / 2, ry: side * 0.2 },
+      16,
+    );
     g.sphere(0.115, eye, { x: side * 0.22, y: 1.55, z: 0.49 }, 10);
-    g.sphere(0.5, body, { x: side * 0.5, y: 0.78, z: -0.05, sx: 0.32, sz: 0.72, rz: side * 0.16, shade: 0.75 }, 12);
+    g.sphere(
+      0.5,
+      body,
+      { x: side * 0.5, y: 0.78, z: -0.05, sx: 0.32, sz: 0.72, rz: side * 0.16, shade: 0.75 },
+      12,
+    );
     for (const toe of [-0.09, 0, 0.09])
       g.sphere(0.07, GOLD, { x: side * 0.24 + toe, y: 0.05, z: 0.42, sz: 1.7 }, 6);
   }
@@ -50,14 +62,19 @@ export function buildLandmarks(): BuildingParts {
     // Bronze wings
     for (const side of [-1, 1])
       for (let i = 0; i < 6; i += 1)
-        main.sphere(0.5, i % 2 ? '#b9812f' : '#cf9a3f', {
-          x: side * (0.24 + i * 0.13),
-          y: 3.35 + i * 0.13,
-          sx: 0.22,
-          sy: 1.25 - i * 0.1,
-          sz: 0.14,
-          rz: -side * (0.35 + i * 0.17),
-        }, 10);
+        main.sphere(
+          0.5,
+          i % 2 ? '#b9812f' : '#cf9a3f',
+          {
+            x: side * (0.24 + i * 0.13),
+            y: 3.35 + i * 0.13,
+            sx: 0.22,
+            sy: 1.25 - i * 0.1,
+            sz: 0.14,
+            rz: -side * (0.35 + i * 0.17),
+          },
+          10,
+        );
     main.sphere(0.24, '#cf9a3f', { y: 3.1, sy: 1.5 }, 12);
   });
 
@@ -67,13 +84,25 @@ export function buildLandmarks(): BuildingParts {
     main.box(size + 1.2, 0.8, size + 1.2, STONE_DARK, { shade: 0.8 });
     main.box(size + 0.7, 0.5, size + 0.7, STONE, { y: 0.8 });
     for (const x of [-1, 1])
-      for (const z of [-1, 1]) main.box(0.9, height - 7, 0.9, STONE, { x: (x * (size - 0.6)) / 2, y: 1, z: (z * (size - 0.6)) / 2 });
+      for (const z of [-1, 1])
+        main.box(0.9, height - 7, 0.9, STONE, {
+          x: (x * (size - 0.6)) / 2,
+          y: 1,
+          z: (z * (size - 0.6)) / 2,
+        });
     main.box(size + 0.9, 0.5, size + 0.9, STONE, { y: height - 6.6 });
     main.box(size + 0.1, 4.6, size + 0.1, '#f4ead4', { y: height - 6.1 });
     main.box(size + 1.1, 0.5, size + 1.1, STONE, { y: height - 1.6 });
     for (let i = 0; i < 4; i += 1)
       main.at(0, 0, 0, (i * Math.PI) / 2, () => {
-        main.cylinder(1.85, 1.85, 0.2, GOLD, { y: height - 3.9, z: size / 2 + 0.02, rx: Math.PI / 2 }, 30);
+        main.cylinder(
+          1.85,
+          1.85,
+          0.2,
+          GOLD,
+          { y: height - 3.9, z: size / 2 + 0.02, rx: Math.PI / 2 },
+          30,
+        );
         for (let k = 0; k < 12; k += 1) {
           const a = (k / 12) * Math.PI * 2;
           main.box(k % 3 ? 0.07 : 0.13, k % 3 ? 0.2 : 0.34, 0.04, '#2c3350', {
@@ -90,7 +119,14 @@ export function buildLandmarks(): BuildingParts {
   glow.at(tx, 0, tz, 0, () => {
     for (let i = 0; i < 4; i += 1)
       glow.at(0, 0, 0, (i * Math.PI) / 2, () =>
-        glow.cylinder(1.62, 1.62, 0.1, '#fff1cf', { y: height - 3.9, z: size / 2 + 0.17, rx: Math.PI / 2 }, 30),
+        glow.cylinder(
+          1.62,
+          1.62,
+          0.1,
+          '#fff1cf',
+          { y: height - 3.9, z: size / 2 + 0.17, rx: Math.PI / 2 },
+          30,
+        ),
       );
   });
   brick.at(tx, 0, tz, 0, () => brick.box(size, height - 6, size, '#b9634a', { y: 1, shade: 0.85 }));
@@ -108,11 +144,16 @@ export function buildLandmarks(): BuildingParts {
     main.box(2.7, 0.4, 2.7, STONE, { x: side * 7.5, y: 6.9, z: 93 });
     main.box(2.3, 0.35, 2.3, STONE, { x: side * 7.5, y: 7.3, z: 93 });
     main.at(side * 7.5, 7.6, 93, 0, () => owl(main, '#b9812f', '#d8a93c', '#2c3350'));
-    glow.box(0.3, 0.6, 0.12, '#ffe2a6', { x: side * 7.5, y: 4, z: 94.15 }).box(0.3, 0.6, 0.12, '#ffe2a6', { x: side * 7.5, y: 4, z: 91.85 });
+    glow
+      .box(0.3, 0.6, 0.12, '#ffe2a6', { x: side * 7.5, y: 4, z: 94.15 })
+      .box(0.3, 0.6, 0.12, '#ffe2a6', { x: side * 7.5, y: 4, z: 91.85 });
     for (let i = 0; i < 5; i += 1) {
       const x = side * (10 + i * 2.2);
       main.box(0.35, 1.5, 0.35, STONE, { x, z: 93 });
-      if (i < 4) main.box(1.85, 0.12, 0.1, '#2f3a40', { x: x + side * 1.1, y: 1.15, z: 93 }).box(1.85, 0.1, 0.1, '#2f3a40', { x: x + side * 1.1, y: 0.4, z: 93 });
+      if (i < 4)
+        main
+          .box(1.85, 0.12, 0.1, '#2f3a40', { x: x + side * 1.1, y: 1.15, z: 93 })
+          .box(1.85, 0.1, 0.1, '#2f3a40', { x: x + side * 1.1, y: 0.4, z: 93 });
     }
   }
   for (let i = 0; i < 16; i += 1) {
@@ -138,7 +179,12 @@ export function buildLandmarks(): BuildingParts {
     for (let i = 0; i < 6; i += 1) {
       const a = (Math.PI * 2 * (i + 0.5)) / 6;
       main.cylinder(0.11, 0.13, 3, '#fbf4e2', { x: Math.sin(a) * 3.7, z: Math.cos(a) * 3.7 }, 8);
-      main.box(3.8, 0.16, 0.12, '#fbf4e2', { x: Math.sin(a + 0.5236) * 3.2, y: 2.75, z: Math.cos(a + 0.5236) * 3.2, ry: a + 0.5236 });
+      main.box(3.8, 0.16, 0.12, '#fbf4e2', {
+        x: Math.sin(a + 0.5236) * 3.2,
+        y: 2.75,
+        z: Math.cos(a + 0.5236) * 3.2,
+        ry: a + 0.5236,
+      });
     }
     main.cylinder(0.3, 4.6, 1.7, '#c8553d', { y: 3, ry: Math.PI / 6 }, 6);
     main.cylinder(0.2, 0.7, 0.7, '#fbf4e2', { y: 4.55 }, 6);
@@ -160,12 +206,24 @@ export function buildLandmarks(): BuildingParts {
   const { stage } = AMPHITHEATER;
   main.at(stage.x, 0, AMPHITHEATER.z, 0, () => {
     main.box(stage.width, stage.height, stage.depth, '#8a5a36', { shade: 0.7 });
-    for (let i = 0; i < 12; i += 1) main.box(stage.width, 0.02, 0.92, i % 2 ? '#b98755' : '#c4925d', { y: stage.height, z: -5.5 + i });
+    for (let i = 0; i < 12; i += 1)
+      main.box(stage.width, 0.02, 0.92, i % 2 ? '#b98755' : '#c4925d', {
+        y: stage.height,
+        z: -5.5 + i,
+      });
     main.box(0.4, 5, stage.depth, TEAL, { x: -2.6 });
-    for (const z of [-5.6, 5.6]) main.box(0.3, 5.4, 0.3, '#2f3a40', { x: 2.1, z }).box(0.3, 5.4, 0.3, '#2f3a40', { x: -2.3, z });
+    for (const z of [-5.6, 5.6])
+      main
+        .box(0.3, 5.4, 0.3, '#2f3a40', { x: 2.1, z })
+        .box(0.3, 5.4, 0.3, '#2f3a40', { x: -2.3, z });
     main.box(5.6, 0.3, stage.depth + 1.4, '#c8553d', { y: 5.4, rz: 0.07 });
-    for (const z of [-4.8, 4.8]) main.soft(0.8, 1.6, 0.9, '#23282b', { x: 1.4, y: stage.height, z }).cylinder(0.26, 0.26, 0.06, '#59636a', { x: 1.8, y: 2.1, z, rz: -Math.PI / 2 }, 12);
-    main.cylinder(0.03, 0.03, 1.4, '#59636a', { x: 1, y: stage.height, z: 0 }, 6).sphere(0.07, '#23282b', { x: 1, y: stage.height + 1.45, z: 0 }, 8);
+    for (const z of [-4.8, 4.8])
+      main
+        .soft(0.8, 1.6, 0.9, '#23282b', { x: 1.4, y: stage.height, z })
+        .cylinder(0.26, 0.26, 0.06, '#59636a', { x: 1.8, y: 2.1, z, rz: -Math.PI / 2 }, 12);
+    main
+      .cylinder(0.03, 0.03, 1.4, '#59636a', { x: 1, y: stage.height, z: 0 }, 6)
+      .sphere(0.07, '#23282b', { x: 1, y: stage.height + 1.45, z: 0 }, 8);
     main.box(1.4, 0.45, 1.2, STONE, { z: stage.depth / 2 + 0.6 });
   });
   glow.at(stage.x, 0, AMPHITHEATER.z, 0, () => {
@@ -177,13 +235,22 @@ export function buildLandmarks(): BuildingParts {
   for (let i = 0; i < 26; i += 1) {
     const a = (i / 26) * Math.PI * 2;
     const r = 300 + ((i * 37) % 5) * 16;
-    main.dome(62 + ((i * 53) % 7) * 7, i % 2 ? '#6d8f5c' : '#7c9b66', { x: Math.sin(a) * r, y: -6, z: Math.cos(a) * r, sy: 0.34 }, 14);
+    main.dome(
+      62 + ((i * 53) % 7) * 7,
+      i % 2 ? '#6d8f5c' : '#7c9b66',
+      { x: Math.sin(a) * r, y: -6, z: Math.cos(a) * r, sy: 0.34 },
+      14,
+    );
   }
   return parts;
 }
 
 /** Hands for the four clock faces; the scene rotates them to the campus time. */
-export function createClockHands(material: THREE.Material): { group: THREE.Group; set: (hour: number) => void; dispose: () => void } {
+export function createClockHands(material: THREE.Material): {
+  group: THREE.Group;
+  set: (hour: number) => void;
+  dispose: () => void;
+} {
   const group = new THREE.Group();
   const hand = (length: number, width: number): THREE.BufferGeometry =>
     new GeoBuilder().box(width, length, 0.05, '#2c3350', { y: -0.15 }).build();
@@ -218,9 +285,20 @@ export function createClockHands(material: THREE.Material): { group: THREE.Group
 export function createSigns(): { group: THREE.Group; dispose: () => void } {
   const group = new THREE.Group();
   const trash: { dispose: () => void }[] = [];
-  const add = (texture: THREE.Texture, width: number, height: number, place: (mesh: THREE.Mesh) => void): void => {
+  const add = (
+    texture: THREE.Texture,
+    width: number,
+    height: number,
+    place: (mesh: THREE.Mesh) => void,
+  ): void => {
     const geometry = new THREE.PlaneGeometry(width, height);
-    const material = new THREE.MeshLambertMaterial({ map: texture, transparent: true, emissive: '#ffffff', emissiveMap: texture, emissiveIntensity: 0.22 });
+    const material = new THREE.MeshLambertMaterial({
+      map: texture,
+      transparent: true,
+      emissive: '#ffffff',
+      emissiveMap: texture,
+      emissiveIntensity: 0.22,
+    });
     const mesh = new THREE.Mesh(geometry, material);
     place(mesh);
     mesh.updateMatrix();
@@ -229,12 +307,15 @@ export function createSigns(): { group: THREE.Group; dispose: () => void } {
     trash.push(texture, geometry, material);
   };
   for (const building of BUILDINGS) {
-    const texture = textTexture([{ text: building.name, size: 76, color: '#fbf3df', weight: 700 }], {
-      width: 768,
-      height: 128,
-      background: '#2c3350',
-      radius: 22,
-    });
+    const texture = textTexture(
+      [{ text: building.name, size: 76, color: '#fbf3df', weight: 700 }],
+      {
+        width: 768,
+        height: 128,
+        background: '#2c3350',
+        radius: 22,
+      },
+    );
     const portico = building.style === 'collegiate';
     const [x, z] = doorPoint(building, portico ? 2.92 : 1.95);
     add(texture, 6, 1, (mesh) => {
@@ -242,7 +323,10 @@ export function createSigns(): { group: THREE.Group; dispose: () => void } {
       mesh.rotation.y = SIDE_ROTATION[building.door];
     });
   }
-  const gate = textTexture([{ text: 'OWLWORLD', size: 120, color: '#fbf3df', weight: 800 }], { width: 1024, height: 160 });
+  const gate = textTexture([{ text: 'OWLWORLD', size: 120, color: '#fbf3df', weight: 800 }], {
+    width: 1024,
+    height: 160,
+  });
   for (const side of [1, -1])
     add(gate, 8.4, 1.3, (mesh) => {
       mesh.position.set(0, 6.55, 93 + side * 0.32);

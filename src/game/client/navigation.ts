@@ -1,4 +1,9 @@
-import { getQuest, stepCount, type Progress, type QuestStep } from '../../../shared/activities/quests';
+import {
+  getQuest,
+  stepCount,
+  type Progress,
+  type QuestStep,
+} from '../../../shared/activities/quests';
 import { PICKUPS } from '../../../shared/activities/pickups';
 import { distance2d } from '../../../shared/core/math';
 import { getNavGrid, pathLength, type Point } from '../../../shared/nav/grid';
@@ -54,7 +59,10 @@ export function advanceRoute(route: Route, x: number, z: number): Route | null {
     const [bx, bz] = route.points[i + 1];
     const dx = bx - ax;
     const dz = bz - az;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / Math.max(1e-6, dx * dx + dz * dz)));
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - ax) * dx + (z - az) * dz) / Math.max(1e-6, dx * dx + dz * dz)),
+    );
     const point: Point = [ax + dx * t, az + dz * t];
     const distance = distance2d(x, z, point[0], point[1]);
     if (distance <= best) {
@@ -104,11 +112,21 @@ export function stepTarget(
   return best ?? step.marker ?? null;
 }
 
-export function trackedStep(progress: Progress): { quest: string; name: string; step: QuestStep; count: number; goal: number } | null {
-  const id = progress.tracked ?? Object.keys(progress.quests).find((key) => progress.quests[key].status === 'active');
+export function trackedStep(
+  progress: Progress,
+): { quest: string; name: string; step: QuestStep; count: number; goal: number } | null {
+  const id =
+    progress.tracked ??
+    Object.keys(progress.quests).find((key) => progress.quests[key].status === 'active');
   const state = id ? progress.quests[id] : undefined;
   const quest = id ? getQuest(id) : undefined;
   if (!quest || state?.status !== 'active') return null;
   const step = quest.steps[state.step];
-  return { quest: quest.id, name: quest.name, step, count: stepCount(step, state, progress), goal: step.count ?? 1 };
+  return {
+    quest: quest.id,
+    name: quest.name,
+    step,
+    count: stepCount(step, state, progress),
+    goal: step.count ?? 1,
+  };
 }

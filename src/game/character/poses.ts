@@ -321,7 +321,12 @@ export function writePose(out: Pose, clip: ClipName, time: number, cycle: number
   return out;
 }
 
-const BLEND: Partial<Record<ClipName, number>> = { landing: 0.06, jumping: 0.09, falling: 0.22, sitting: 0.28 };
+const BLEND: Partial<Record<ClipName, number>> = {
+  landing: 0.06,
+  jumping: 0.09,
+  falling: 0.22,
+  sitting: 0.28,
+};
 
 /** Plays one clip at a time and crossfades from wherever the body actually was. */
 export class Animator {

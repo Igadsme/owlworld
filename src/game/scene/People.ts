@@ -68,7 +68,9 @@ export function questBadge(npc: Npc, progress: GameStore['progress']): string | 
     const state = progress.quests[quest.id];
     if (state?.status === 'active' && quest.steps[state.step]?.match?.npc === npc.id) return '?';
   }
-  return QUESTS.some((quest) => quest.giver === npc.name && !progress.quests[quest.id]) ? '!' : undefined;
+  return QUESTS.some((quest) => quest.giver === npc.name && !progress.quests[quest.id])
+    ? '!'
+    : undefined;
 }
 
 interface NpcEntry {
@@ -118,7 +120,13 @@ export class People {
     return distance > 24 && this.frame % 2 !== 0;
   }
 
-  update(client: GameClient, dt: number, eye: THREE.Vector3, cameraDistance: number, frustum: THREE.Frustum): void {
+  update(
+    client: GameClient,
+    dt: number,
+    eye: THREE.Vector3,
+    cameraDistance: number,
+    frustum: THREE.Frustum,
+  ): void {
     this.frame += 1;
     this.labels.length = 0;
     this.blobs?.begin();
@@ -129,7 +137,12 @@ export class People {
     this.blobs?.end();
   }
 
-  private updateSelf(client: GameClient, dt: number, store: GameStore, cameraDistance: number): void {
+  private updateSelf(
+    client: GameClient,
+    dt: number,
+    store: GameStore,
+    cameraDistance: number,
+  ): void {
     if (!store.self) return;
     if (!this.self) {
       this.self = new CharacterView(store.self.appearance, this.material, this.shadows !== 'off');
@@ -138,16 +151,33 @@ export class People {
     }
     this.self.setLook(store.self.appearance);
     const [x, y, z] = client.position;
-    this.self.update({ x, y, z, facing: client.facing, clip: selfClip(client, store.seated), speed: client.speed }, dt);
+    this.self.update(
+      { x, y, z, facing: client.facing, clip: selfClip(client, store.seated), speed: client.speed },
+      dt,
+    );
     // A blocked camera ends up inside the head; better to see the room than the inside of a hat.
     this.self.group.visible = cameraDistance > 1.05;
     if (this.self.group.visible) this.blobs?.add(x, client.collision.groundHeight(x, z, y), z);
     if (client.bubble && client.bubble.until < performance.now()) client.bubble = null;
     if (client.bubble)
-      this.labels.push({ key: 'self', x, y: y + (store.seated ? 1.55 : 1.95), z, name: '', tone: 'self', bubble: client.bubble.text, opacity: 1 });
+      this.labels.push({
+        key: 'self',
+        x,
+        y: y + (store.seated ? 1.55 : 1.95),
+        z,
+        name: '',
+        tone: 'self',
+        bubble: client.bubble.text,
+        opacity: 1,
+      });
   }
 
-  private updatePlayers(client: GameClient, dt: number, store: GameStore, eye: THREE.Vector3): void {
+  private updatePlayers(
+    client: GameClient,
+    dt: number,
+    store: GameStore,
+    eye: THREE.Vector3,
+  ): void {
     const friends = new Set(store.friends?.friends.map((friend) => friend.id));
     for (const [id, view] of this.players) {
       const remote = client.remotes.get(id);
@@ -161,7 +191,12 @@ export class People {
       if (!at) continue;
       let view = this.players.get(id);
       if (!view) {
-        view = new CharacterView(remote.info.appearance, this.material, this.shadows !== 'off', remote.info.entity * 0.37);
+        view = new CharacterView(
+          remote.info.appearance,
+          this.material,
+          this.shadows !== 'off',
+          remote.info.entity * 0.37,
+        );
         this.players.set(id, view);
         this.group.add(view.group);
       }
@@ -194,14 +229,21 @@ export class People {
       const pose = client.npcPoseNow(npc);
       if (pose?.zone !== client.zone) continue;
       const distance = Math.hypot(pose.x - x, pose.z - z);
-      if (npc.named || distance < CROWD_RANGE) near.push({ npc, distance: npc.named ? -1 : distance });
+      if (npc.named || distance < CROWD_RANGE)
+        near.push({ npc, distance: npc.named ? -1 : distance });
     }
     near.sort((a, b) => a.distance - b.distance);
     const named = near.filter((entry) => entry.npc.named).length;
     return near.slice(0, named + limit).map((entry) => entry.npc);
   }
 
-  private updateNpcs(client: GameClient, dt: number, store: GameStore, eye: THREE.Vector3, frustum: THREE.Frustum): void {
+  private updateNpcs(
+    client: GameClient,
+    dt: number,
+    store: GameStore,
+    eye: THREE.Vector3,
+    frustum: THREE.Frustum,
+  ): void {
     this.crowdTimer -= dt;
     if (this.crowdTimer <= 0) {
       this.crowdTimer = 0.5;
@@ -216,7 +258,12 @@ export class People {
       keep.add(npc.id);
       let entry = this.npcs.get(npc.id);
       if (!entry) {
-        const view = new CharacterView(npc.appearance, this.material, this.shadows !== 'off', (this.npcs.size * 0.73) % 5);
+        const view = new CharacterView(
+          npc.appearance,
+          this.material,
+          this.shadows !== 'off',
+          (this.npcs.size * 0.73) % 5,
+        );
         entry = { view, x: pose.x, z: pose.z, facing: pose.facing, speed: npc.walkSpeed, dodge: 0 };
         this.npcs.set(npc.id, entry);
         this.group.add(view.group);
@@ -226,7 +273,8 @@ export class People {
       entry.x = pose.x;
       entry.z = pose.z;
       const talking = store.dialogue?.npc === npc.id;
-      const wanted = talking && pose.motion !== 'sit' ? Math.atan2(-(px - pose.x), -(pz - pose.z)) : pose.facing;
+      const wanted =
+        talking && pose.motion !== 'sit' ? Math.atan2(-(px - pose.x), -(pz - pose.z)) : pose.facing;
       entry.facing = lerpAngle(entry.facing, wanted, damp(9, dt));
       // People on a path lean around the player rather than walking through them.
       const dx = pose.x - px;
@@ -243,11 +291,19 @@ export class People {
       const skip = this.lod(entry.view, distance) || offscreen;
       const clip = talking ? (pose.motion === 'sit' ? 'sit-talk' : 'talk') : npcClip(pose);
       entry.view.update(
-        { x, y: pose.y, z, facing: entry.facing, clip: clip === 'walking' && entry.speed > 3 ? 'running' : clip, speed: entry.speed },
+        {
+          x,
+          y: pose.y,
+          z,
+          facing: entry.facing,
+          clip: clip === 'walking' && entry.speed > 3 ? 'running' : clip,
+          speed: entry.speed,
+        },
         dt,
         skip,
       );
-      if (!offscreen) this.blobs?.add(x, pose.y > 0.02 ? client.collision.groundHeight(x, z, pose.y) : 0, z);
+      if (!offscreen)
+        this.blobs?.add(x, pose.y > 0.02 ? client.collision.groundHeight(x, z, pose.y) : 0, z);
       if (offscreen || !store.settings.showNameplates || store.phase !== 'PLAYING') continue;
       const badge = questBadge(npc, store.progress);
       const range = badge ? 34 : npc.named ? 16 : 5;

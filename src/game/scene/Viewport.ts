@@ -41,7 +41,15 @@ export function isSoftwareRenderer(): boolean {
  */
 export class Viewport {
   readonly stage: Stage;
-  readonly stats: FrameStats = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, geometries: 0, textures: 0, scale: 1 };
+  readonly stats: FrameStats = {
+    fps: 0,
+    frameMs: 0,
+    drawCalls: 0,
+    triangles: 0,
+    geometries: 0,
+    textures: 0,
+    scale: 1,
+  };
   private readonly renderer: THREE.WebGLRenderer;
   private readonly governor = new ResolutionGovernor();
   private readonly limiter = new FrameLimiter();
@@ -83,11 +91,14 @@ export class Viewport {
   }
 
   async load(): Promise<void> {
+    if (useGameStore.getState().phase === 'PLAYING')
+      useGameStore.setState({ graphicsReady: false });
     await this.stage.load((fraction, label) => {
       if (!this.disposed) useGameStore.setState({ loading: { fraction, label } });
     });
     if (this.disposed) return;
     this.last = performance.now();
+    useGameStore.setState({ graphicsReady: true });
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -143,7 +154,9 @@ export class Viewport {
         const store = useGameStore.getState();
         if (store.phase !== 'PLAYING') return;
         const step = clamp(event.deltaY, -120, 120) * 0.005;
-        store.updateSettings({ cameraDistance: clamp(store.settings.cameraDistance + step, DISTANCE.min, DISTANCE.max) });
+        store.updateSettings({
+          cameraDistance: clamp(store.settings.cameraDistance + step, DISTANCE.min, DISTANCE.max),
+        });
       },
       { passive: false },
     );
@@ -155,7 +168,11 @@ export class Viewport {
     if (!client || phase !== 'PLAYING') return;
     const speed = settings.mouseSensitivity * 0.0052;
     client.camera.yaw -= dx * speed;
-    client.camera.pitch = clamp(client.camera.pitch + dy * speed * (settings.invertY ? -1 : 1), PITCH.min, PITCH.max);
+    client.camera.pitch = clamp(
+      client.camera.pitch + dy * speed * (settings.invertY ? -1 : 1),
+      PITCH.min,
+      PITCH.max,
+    );
   }
 
   /** Keyboard camera, for anyone not using a mouse. */
@@ -191,7 +208,11 @@ export class Viewport {
     this.raf = requestAnimationFrame(this.frame);
     const store = useGameStore.getState();
     const playing = store.phase === 'PLAYING' || store.phase === 'LOADING';
-    const limit = playing ? store.settings.frameLimit : store.phase === 'PAUSED' ? PAUSED_FPS : MENU_FPS;
+    const limit = playing
+      ? store.settings.frameLimit
+      : store.phase === 'PAUSED'
+        ? PAUSED_FPS
+        : MENU_FPS;
     if (!this.limiter.allow(now, limit)) return;
     const elapsed = now - this.last;
     this.last = now;
@@ -201,24 +222,35 @@ export class Viewport {
     client?.update(dt);
     getAudio().update(
       client && store.self
-        ? { zone: client.zone, x: client.position[0], z: client.position[2], now: client.now(), crowd: this.stage.stats.npcs + client.remotes.size }
+        ? {
+            zone: client.zone,
+            x: client.position[0],
+            z: client.position[2],
+            now: client.now(),
+            crowd: this.stage.stats.npcs + client.remotes.size,
+          }
         : null,
       dt,
     );
     if (this.lost || document.hidden) return;
     try {
       this.applyResolution();
-      if (client && store.self) this.stage.update(client, dt, { width: this.width, height: this.height });
+      if (client && store.self)
+        this.stage.update(client, dt, { width: this.width, height: this.height });
       else if (store.phase !== 'LOADING') this.stage.updateMenu(dt, store.settings.reducedMotion);
       else return;
       this.renderer.render(this.stage.scene, this.stage.camera);
     } catch (error) {
       this.stop();
       console.error(error);
-      store.fail('The campus stopped drawing', 'Something went wrong while drawing the scene. Your progress is saved. Try again, or lower the graphics quality in Settings.');
+      store.fail(
+        'The campus stopped drawing',
+        'Something went wrong while drawing the scene. Your progress is saved. Try again, or lower the graphics quality in Settings.',
+      );
       return;
     }
     this.framesDrawn += 1;
+    if (this.framesDrawn === 1) this.canvas.classList.add('is-drawn');
     const { info } = this.renderer;
     this.stats.frameMs += (elapsed - this.stats.frameMs) * 0.1;
     this.stats.fps = 1000 / Math.max(1, this.stats.frameMs);
@@ -229,7 +261,8 @@ export class Viewport {
     if (store.phase === 'PLAYING' && store.settings.dynamicResolution)
       this.governor.observe(elapsed, 1000 / (store.settings.frameLimit || 60));
     // The first frames compile shaders; the loading screen covers them.
-    if (store.phase === 'LOADING' && client?.sceneReady && this.framesDrawn > 2) store.setPhase('PLAYING');
+    if (store.phase === 'LOADING' && client?.sceneReady && this.framesDrawn > 2)
+      store.setPhase('PLAYING');
   };
 
   private stop(): void {

@@ -5,8 +5,18 @@ import { worldUniforms } from '../render/materials';
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex);
 const PALETTE = {
-  zenith: { day: color('#2b7fd0'), dusk: color('#4a5590'), night: color('#0c1430'), storm: color('#6d7a86') },
-  horizon: { day: color('#c2e2ee'), dusk: color('#f6a564'), night: color('#243056'), storm: color('#a5adb0') },
+  zenith: {
+    day: color('#2b7fd0'),
+    dusk: color('#4a5590'),
+    night: color('#0c1430'),
+    storm: color('#6d7a86'),
+  },
+  horizon: {
+    day: color('#c2e2ee'),
+    dusk: color('#f6a564'),
+    night: color('#243056'),
+    storm: color('#a5adb0'),
+  },
   sun: { day: color('#fff1d6'), dusk: color('#ffb26b'), night: color('#8ea6e0') },
   fill: { day: color('#c9e0ee'), dusk: color('#c9a7b5'), night: color('#5a6fb0') },
   bounce: { day: color('#8a8a5c'), dusk: color('#8a6247'), night: color('#262c40') },
@@ -109,7 +119,7 @@ export class SkyRig {
     for (let i = 0; i < drops; i += 1) {
       const x = ((i * 0.7548776) % 1) * 44 - 22;
       const y = ((i * 0.5698402) % 1) * 18;
-      const z = ((i * 0.3819660) % 1) * 44 - 22;
+      const z = ((i * 0.381966) % 1) * 44 - 22;
       seeds.set([x, y, z, x, y + 100, z], i * 6);
     }
     const rainGeometry = new THREE.BufferGeometry();
@@ -119,7 +129,11 @@ export class SkyRig {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uTime: worldUniforms.uTime, uRain: { value: 0 }, uTint: { value: new THREE.Color('#c4d4da') } },
+        uniforms: {
+          uTime: worldUniforms.uTime,
+          uRain: { value: 0 },
+          uTint: { value: new THREE.Color('#c4d4da') },
+        },
         vertexShader: `
           uniform float uTime; varying float vFade;
           void main() {
@@ -139,7 +153,13 @@ export class SkyRig {
   }
 
   /** Blends every light and colour for the current hour, weather, and viewpoint. */
-  update(hour: number, weather: Weather, focus: THREE.Vector3, eye: THREE.Vector3, indoor: boolean): void {
+  update(
+    hour: number,
+    weather: Weather,
+    focus: THREE.Vector3,
+    eye: THREE.Vector3,
+    indoor: boolean,
+  ): void {
     const day = daylight(hour);
     const gold = goldenHour(hour) * (1 - weather.cloud * 0.6);
     const night = 1 - day;
@@ -147,8 +167,14 @@ export class SkyRig {
     worldUniforms.uWetness.value = weather.wetness;
     worldUniforms.uWind.value = 0.7 + weather.cloud * 0.9;
 
-    const blend = (target: THREE.Color, set: { day: THREE.Color; dusk: THREE.Color; night: THREE.Color }): THREE.Color =>
-      target.copy(set.night).lerp(set.day, day).lerp(set.dusk, gold * 0.85);
+    const blend = (
+      target: THREE.Color,
+      set: { day: THREE.Color; dusk: THREE.Color; night: THREE.Color },
+    ): THREE.Color =>
+      target
+        .copy(set.night)
+        .lerp(set.day, day)
+        .lerp(set.dusk, gold * 0.85);
     blend(this.zenith, PALETTE.zenith).lerp(PALETTE.zenith.storm, weather.cloud * 0.72 * day);
     blend(this.horizon, PALETTE.horizon).lerp(PALETTE.horizon.storm, weather.cloud * 0.72 * day);
     blend(this.sun.color, PALETTE.sun);

@@ -21,7 +21,10 @@ export const BONES = [
   'footR',
 ] as const;
 export type BoneName = (typeof BONES)[number];
-export const BONE = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<BoneName, number>;
+export const BONE = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<
+  BoneName,
+  number
+>;
 
 /** Rest positions in metres. The model faces +Z, so its left side is +X. */
 export const JOINT: Record<BoneName, [number, number, number]> = {
@@ -64,7 +67,11 @@ const PARENT: Record<BoneName, BoneName | null> = {
   footR: 'shinR',
 };
 
-export function createSkeleton(): { root: THREE.Bone; bones: THREE.Bone[]; skeleton: THREE.Skeleton } {
+export function createSkeleton(): {
+  root: THREE.Bone;
+  bones: THREE.Bone[];
+  skeleton: THREE.Skeleton;
+} {
   const bones = BONES.map((name) => {
     const bone = new THREE.Bone();
     bone.name = name;

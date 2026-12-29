@@ -10,3 +10,5 @@ test-results
 .data
 server/dist
 .env
+
+dist-e2e

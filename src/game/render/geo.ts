@@ -66,9 +66,7 @@ export class GeoBuilder {
   at(x: number, y: number, z: number, ry: number, draw: () => void): this {
     const parent = this.stack[this.stack.length - 1];
     this.stack.push(
-      parent
-        .clone()
-        .multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)),
+      parent.clone().multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)),
     );
     draw();
     this.stack.pop();
@@ -118,11 +116,7 @@ export class GeoBuilder {
         const [a, b, w] =
           typeof this.skin === 'number'
             ? [this.skin, 0, 0]
-            : this.skin(
-                px * scale[0] * sx + x,
-                py * scale[1] * sy + y,
-                pz * scale[2] * sz + z,
-              );
+            : this.skin(px * scale[0] * sx + x, py * scale[1] * sy + y, pz * scale[2] * sz + z);
         this.skinIndex.push(a, b, 0, 0);
         this.skinWeight.push(1 - w, w, 0, 0);
       }
@@ -156,7 +150,13 @@ export class GeoBuilder {
   }
 
   /** Box whose origin is the centre of its bottom face. */
-  box(w: number, h: number, d: number, tint: string | THREE.Color, options: PartOptions = {}): this {
+  box(
+    w: number,
+    h: number,
+    d: number,
+    tint: string | THREE.Color,
+    options: PartOptions = {},
+  ): this {
     const geometry = primitive('box', () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
     return this.add(geometry, tint, options, [w, h, d], true);
   }
@@ -275,7 +275,13 @@ export class GeoBuilder {
   }
 
   /** Gabled prism running along X, base centred at the origin. */
-  gable(w: number, h: number, d: number, tint: string | THREE.Color, options: PartOptions = {}): this {
+  gable(
+    w: number,
+    h: number,
+    d: number,
+    tint: string | THREE.Color,
+    options: PartOptions = {},
+  ): this {
     const geometry = primitive('gable', () => {
       const shape = new THREE.Shape([
         new THREE.Vector2(-0.5, 0),
@@ -290,7 +296,13 @@ export class GeoBuilder {
   }
 
   /** Four-sided hip roof. */
-  hip(w: number, h: number, d: number, tint: string | THREE.Color, options: PartOptions = {}): this {
+  hip(
+    w: number,
+    h: number,
+    d: number,
+    tint: string | THREE.Color,
+    options: PartOptions = {},
+  ): this {
     const inset = Math.min(w, d) / 2;
     const rw = Math.max(0.01, w / 2 - inset);
     const rd = Math.max(0.01, d / 2 - inset);
@@ -300,18 +312,44 @@ export class GeoBuilder {
       const b = [w / 2, 0, -d / 2];
       const c = [w / 2, 0, d / 2];
       const e = [-w / 2, 0, d / 2];
-      const ridge = w >= d ? [[-rw, h, 0], [rw, h, 0]] : [[0, h, -rd], [0, h, rd]];
+      const ridge =
+        w >= d
+          ? [
+              [-rw, h, 0],
+              [rw, h, 0],
+            ]
+          : [
+              [0, h, -rd],
+              [0, h, rd],
+            ];
       const [p, q] = ridge;
       const faces =
         w >= d
-          ? [[e, c, q], [e, q, p], [b, a, p], [b, p, q], [c, b, q], [a, e, p]]
-          : [[c, b, p], [c, p, q], [a, e, q], [a, q, p], [e, c, q], [b, a, p]];
+          ? [
+              [e, c, q],
+              [e, q, p],
+              [b, a, p],
+              [b, p, q],
+              [c, b, q],
+              [a, e, p],
+            ]
+          : [
+              [c, b, p],
+              [c, p, q],
+              [a, e, q],
+              [a, q, p],
+              [e, c, q],
+              [b, a, p],
+            ];
       const tris = faces.flat();
       const result = new THREE.BufferGeometry();
       result.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
       result.setAttribute(
         'uv',
-        new THREE.Float32BufferAttribute(tris.flatMap(([x, y, z]) => [x + z, y * 1.4]), 2),
+        new THREE.Float32BufferAttribute(
+          tris.flatMap(([x, y, z]) => [x + z, y * 1.4]),
+          2,
+        ),
       );
       result.computeVertexNormals();
       return result;
@@ -403,7 +441,11 @@ function loftGeometry(
   for (let r = 0; r < rings.length; r += 1) {
     const a = r * stride;
     const b = a + segments;
-    const n = [normal.getX(a) + normal.getX(b), normal.getY(a) + normal.getY(b), normal.getZ(a) + normal.getZ(b)];
+    const n = [
+      normal.getX(a) + normal.getX(b),
+      normal.getY(a) + normal.getY(b),
+      normal.getZ(a) + normal.getZ(b),
+    ];
     const length = Math.hypot(n[0], n[1], n[2]) || 1;
     for (const i of [a, b]) normal.setXYZ(i, n[0] / length, n[1] / length, n[2] / length);
   }

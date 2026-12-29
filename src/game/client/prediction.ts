@@ -89,7 +89,8 @@ export class Predictor {
     const size = Math.hypot(error[0], error[1], error[2]);
     if (size < 0.002) return 'agreed';
     // Glide out small errors; a big one means something real happened, so snap.
-    for (let axis = 0; axis < 3; axis += 1) this.offset[axis] = size > 3 ? 0 : this.offset[axis] + error[axis];
+    for (let axis = 0; axis < 3; axis += 1)
+      this.offset[axis] = size > 3 ? 0 : this.offset[axis] + error[axis];
     this.state = replayed;
     this.previous = replayed;
     this.corrections += 1;
@@ -101,7 +102,8 @@ export class Predictor {
     const fade = 1 - damp(10, dt);
     for (let axis = 0; axis < 3; axis += 1) {
       this.offset[axis] *= fade;
-      out[axis] = lerp(this.previous.position[axis], this.state.position[axis], alpha) + this.offset[axis];
+      out[axis] =
+        lerp(this.previous.position[axis], this.state.position[axis], alpha) + this.offset[axis];
     }
     return lerpAngle(this.previous.facing, this.state.facing, alpha);
   }
@@ -123,7 +125,8 @@ export class Interpolator {
   push(time: number, entity: EntitySnapshot): void {
     const last = this.buffer[this.buffer.length - 1];
     if (last && time <= last.time) return;
-    if (last && Math.hypot(entity.x - last.entity.x, entity.z - last.entity.z) > 6) this.buffer.length = 0;
+    if (last && Math.hypot(entity.x - last.entity.x, entity.z - last.entity.z) > 6)
+      this.buffer.length = 0;
     this.buffer.push({ time, entity });
     if (this.buffer.length > 24) this.buffer.shift();
   }

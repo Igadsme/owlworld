@@ -5,7 +5,11 @@ import type { Inventory } from '../../shared/activities/items';
 import { STEP_MS } from '../../shared/sim/WorldSim';
 import { WorldSim, publicView, type PlayerSave } from '../../shared/sim/WorldSim';
 import { decodeInputs, decodeSnapshot, type Snapshot } from '../../shared/protocol/binary';
-import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '../../shared/protocol/messages';
+import {
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type ServerMessage,
+} from '../../shared/protocol/messages';
 
 export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
@@ -46,7 +50,10 @@ export class OnlineTransport implements Transport {
 
   private open(): void {
     if (this.stopped) return;
-    this.events?.state(this.attempt === 0 ? 'connecting' : 'reconnecting', { attempt: this.attempt, retryInMs: 0 });
+    this.events?.state(this.attempt === 0 ? 'connecting' : 'reconnecting', {
+      attempt: this.attempt,
+      retryInMs: 0,
+    });
     const url = new URL('/ws', window.location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     url.searchParams.set('world', this.world);
@@ -228,12 +235,19 @@ export class SoloTransport implements Transport {
   };
 
   send(message: ClientMessage): void {
-    if (message.t === 'ping') this.events?.message({ t: 'pong', time: message.time, serverTime: Date.now() });
+    if (message.t === 'ping')
+      this.events?.message({ t: 'pong', time: message.time, serverTime: Date.now() });
     else if (message.t === 'chat') {
       if (message.channel === 'local')
         this.events?.message({
           t: 'chat',
-          message: { id: `solo-${Date.now()}`, channel: 'local', from: { id: SOLO_ID, name: this.profile.name }, text: message.text, at: Date.now() },
+          message: {
+            id: `solo-${Date.now()}`,
+            channel: 'local',
+            from: { id: SOLO_ID, name: this.profile.name },
+            text: message.text,
+            at: Date.now(),
+          },
         });
       else this.events?.message({ t: 'chat-error', reason: 'Messages need an online campus.' });
     } else this.sim.handle(SOLO_ID, message);

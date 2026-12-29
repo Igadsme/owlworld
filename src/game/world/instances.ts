@@ -86,14 +86,23 @@ export class PropField {
           const name = (source.material as THREE.Material).name;
           const isFoliage = kind in FOLIAGE;
           const material =
-            name === 'glow' ? materials.glow : name === 'tint' ? (isFoliage ? materials.foliage : materials.tint) : materials.main;
+            name === 'glow'
+              ? materials.glow
+              : name === 'tint'
+                ? isFoliage
+                  ? materials.foliage
+                  : materials.tint
+                : materials.main;
           const geometry = source.geometry.clone();
           const mesh = new THREE.InstancedMesh(geometry, material, placements.length);
           // Quantised positions are stored under a node scale, so it is folded into each matrix.
           mesh.userData.scale = source.getWorldScale(new THREE.Vector3()).x;
           mesh.userData.tinted = name === 'tint';
           if (name === 'tint')
-            mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(placements.length * 3), 3);
+            mesh.instanceColor = new THREE.InstancedBufferAttribute(
+              new Float32Array(placements.length * 3),
+              3,
+            );
           mesh.count = 0;
           mesh.frustumCulled = false;
           mesh.castShadow = shadows && level === 0 && name !== 'glow';
@@ -102,7 +111,12 @@ export class PropField {
           return mesh;
         }),
       );
-      this.sets.push({ placements, near: near * distance, far: far * Math.min(1, distance + 0.25), levels });
+      this.sets.push({
+        placements,
+        near: near * distance,
+        far: far * Math.min(1, distance + 0.25),
+        levels,
+      });
     }
   }
 

@@ -311,15 +311,13 @@ export class SocialService {
     if (!this.reportLimit.allow(user.id))
       throw tooMany('You have sent several reports already. Thank you.');
     await this.target(targetId);
-    await this.db
-      .insert(reports)
-      .values({
-        reporterId: user.id,
-        targetId,
-        reason,
-        details: cleanText(details, 1000),
-        evidence,
-      });
+    await this.db.insert(reports).values({
+      reporterId: user.id,
+      targetId,
+      reason,
+      details: cleanText(details, 1000),
+      evidence,
+    });
   }
 
   // Groups

@@ -140,7 +140,8 @@ export class AudioEngine {
     const buffer = context.createBuffer(2, length, context.sampleRate);
     for (let channel = 0; channel < 2; channel += 1) {
       const data = buffer.getChannelData(channel);
-      for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3.4;
+      for (let i = 0; i < length; i += 1)
+        data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3.4;
     }
     return buffer;
   }
@@ -154,7 +155,13 @@ export class AudioEngine {
   }
 
   /** Endless filtered noise with an optional slow swell. */
-  private bed(name: Layer, type: BiquadFilterType, frequency: number, q: number, swell: number): void {
+  private bed(
+    name: Layer,
+    type: BiquadFilterType,
+    frequency: number,
+    q: number,
+    swell: number,
+  ): void {
     const context = this.context as AudioContext;
     const source = context.createBufferSource();
     source.buffer = this.noise;
@@ -219,7 +226,9 @@ export class AudioEngine {
   update(scene: AudioScene | null, dt: number): void {
     const { context } = this;
     if (!context || context.state !== 'running') return;
-    const mix = scene ? ambienceMix(scene) : { wind: 0.08, rain: 0, birds: 0.6, crickets: 0, water: 0.05, murmur: 0, room: 0, music: 0 };
+    const mix = scene
+      ? ambienceMix(scene)
+      : { wind: 0.08, rain: 0, birds: 0.6, crickets: 0, water: 0.05, murmur: 0, room: 0, music: 0 };
     for (const [layer, node] of this.layers) {
       const value = mix[layer];
       if (Math.abs((this.mix[layer] ?? -1) - value) < 0.004) continue;
@@ -253,7 +262,16 @@ export class AudioEngine {
 
   private tone(
     to: AudioNode,
-    options: { type?: OscillatorType; from: number; to?: number; at?: number; length: number; gain: number; pan?: number; attack?: number },
+    options: {
+      type?: OscillatorType;
+      from: number;
+      to?: number;
+      at?: number;
+      length: number;
+      gain: number;
+      pan?: number;
+      attack?: number;
+    },
   ): void {
     const context = this.context as AudioContext;
     const start = context.currentTime + (options.at ?? 0);
@@ -261,7 +279,8 @@ export class AudioEngine {
     const envelope = context.createGain();
     oscillator.type = options.type ?? 'sine';
     oscillator.frequency.setValueAtTime(options.from, start);
-    if (options.to) oscillator.frequency.exponentialRampToValueAtTime(options.to, start + options.length);
+    if (options.to)
+      oscillator.frequency.exponentialRampToValueAtTime(options.to, start + options.length);
     envelope.gain.setValueAtTime(0.0001, start);
     envelope.gain.exponentialRampToValueAtTime(options.gain, start + (options.attack ?? 0.008));
     envelope.gain.exponentialRampToValueAtTime(0.0001, start + options.length);
@@ -273,7 +292,17 @@ export class AudioEngine {
     oscillator.onended = () => panner.disconnect();
   }
 
-  private hit(to: AudioNode, options: { type: BiquadFilterType; frequency: number; q?: number; length: number; gain: number; at?: number }): void {
+  private hit(
+    to: AudioNode,
+    options: {
+      type: BiquadFilterType;
+      frequency: number;
+      q?: number;
+      length: number;
+      gain: number;
+      at?: number;
+    },
+  ): void {
     const context = this.context as AudioContext;
     const start = context.currentTime + (options.at ?? 0);
     const source = context.createBufferSource();
@@ -296,13 +325,27 @@ export class AudioEngine {
     const base = 2100 + Math.random() * 2100;
     const notes = 2 + Math.floor(Math.random() * 5);
     for (let i = 0; i < notes; i += 1)
-      this.tone(out, { from: base * (1 + Math.random() * 0.25), to: base * (0.8 + Math.random() * 0.6), at: i * (0.09 + Math.random() * 0.06), length: 0.08 + Math.random() * 0.07, gain: 0.045, pan });
+      this.tone(out, {
+        from: base * (1 + Math.random() * 0.25),
+        to: base * (0.8 + Math.random() * 0.6),
+        at: i * (0.09 + Math.random() * 0.06),
+        length: 0.08 + Math.random() * 0.07,
+        gain: 0.045,
+        pan,
+      });
   }
 
   private cricket(): void {
     const out = this.layers.get('crickets') as GainNode;
     const pan = Math.random() * 1.8 - 0.9;
-    for (let i = 0; i < 3; i += 1) this.tone(out, { from: 4300 + Math.random() * 120, at: i * 0.055, length: 0.045, gain: 0.05, pan });
+    for (let i = 0; i < 3; i += 1)
+      this.tone(out, {
+        from: 4300 + Math.random() * 120,
+        at: i * 0.055,
+        length: 0.045,
+        gain: 0.05,
+        pan,
+      });
   }
 
   private music(): void {
@@ -310,15 +353,25 @@ export class AudioEngine {
     const chord = CHORDS[Math.floor(this.beat / 8) % CHORDS.length];
     const step = this.beat % 8;
     this.tone(out, { type: 'triangle', from: chord[step % chord.length], length: 0.5, gain: 0.2 });
-    if (step === 0) this.tone(out, { type: 'triangle', from: chord[0] / 2, length: 1.3, gain: 0.34 });
-    if (step % 2 === 0) this.hit(out, { type: 'highpass', frequency: 6500, length: 0.05, gain: 0.07 });
-    if (step === 2 || step === 6) this.hit(out, { type: 'bandpass', frequency: 1700, length: 0.11, gain: 0.16 });
-    if (this.beat % 32 >= 16 && step % 2 === 0) this.tone(out, { from: MELODY[(this.beat / 2) % 8 | 0], length: 0.55, gain: 0.16, attack: 0.03 });
+    if (step === 0)
+      this.tone(out, { type: 'triangle', from: chord[0] / 2, length: 1.3, gain: 0.34 });
+    if (step % 2 === 0)
+      this.hit(out, { type: 'highpass', frequency: 6500, length: 0.05, gain: 0.07 });
+    if (step === 2 || step === 6)
+      this.hit(out, { type: 'bandpass', frequency: 1700, length: 0.11, gain: 0.16 });
+    if (this.beat % 32 >= 16 && step % 2 === 0)
+      this.tone(out, {
+        from: MELODY[((this.beat / 2) % 8) | 0],
+        length: 0.55,
+        gain: 0.16,
+        attack: 0.03,
+      });
     this.beat += 1;
   }
 
   private bell(count: number, scene: AudioScene): void {
-    const distance = scene.zone === 'campus' ? Math.hypot(scene.x - CLOCK_TOWER.x, scene.z - CLOCK_TOWER.z) : 160;
+    const distance =
+      scene.zone === 'campus' ? Math.hypot(scene.x - CLOCK_TOWER.x, scene.z - CLOCK_TOWER.z) : 160;
     const loud = 0.24 / (1 + distance / 45);
     for (let i = 0; i < Math.min(count, 4); i += 1)
       for (const [ratio, gain, length] of [
@@ -326,7 +379,12 @@ export class AudioEngine {
         [2.01, 0.5, 2.2],
         [2.98, 0.26, 1.3],
       ])
-        this.tone(this.ambience as GainNode, { from: 294 * ratio, at: i * 1.5, length, gain: loud * gain });
+        this.tone(this.ambience as GainNode, {
+          from: 294 * ratio,
+          at: i * 1.5,
+          length,
+          gain: loud * gain,
+        });
   }
 
   play(sound: GameSound, scene: Pick<AudioScene, 'zone' | 'x' | 'z'>): void {
@@ -346,7 +404,12 @@ export class AudioEngine {
           rubber: [460, 0.07, 0.22],
         }[surface];
         const power = sound.run ? 1.35 : 1;
-        this.hit(out, { type: surface === 'grass' ? 'highpass' : 'bandpass', frequency: frequency * (this.foot ? 1 : 1.12), length, gain: gain * power });
+        this.hit(out, {
+          type: surface === 'grass' ? 'highpass' : 'bandpass',
+          frequency: frequency * (this.foot ? 1 : 1.12),
+          length,
+          gain: gain * power,
+        });
         this.tone(out, { from: 105, to: 55, length: 0.07, gain: 0.09 * power });
         return;
       }
@@ -359,15 +422,27 @@ export class AudioEngine {
         return;
       case 'door':
         this.hit(out, { type: 'bandpass', frequency: 2300, q: 5, length: 0.04, gain: 0.45 });
-        this.tone(out, { type: 'sawtooth', from: 150, to: 205, at: 0.05, length: 0.3, gain: 0.018, attack: 0.08 });
+        this.tone(out, {
+          type: 'sawtooth',
+          from: 150,
+          to: 205,
+          at: 0.05,
+          length: 0.3,
+          gain: 0.018,
+          attack: 0.08,
+        });
         this.tone(out, { from: 95, to: 52, at: 0.34, length: 0.2, gain: 0.32 });
         this.hit(out, { type: 'lowpass', frequency: 500, length: 0.13, gain: 0.32, at: 0.34 });
         return;
       case 'pickup':
-        [784, 1046.5, 1318.5].forEach((from, i) => this.tone(out, { type: 'triangle', from, at: i * 0.07, length: 0.3, gain: 0.13 }));
+        [784, 1046.5, 1318.5].forEach((from, i) =>
+          this.tone(out, { type: 'triangle', from, at: i * 0.07, length: 0.3, gain: 0.13 }),
+        );
         return;
       case 'quest':
-        [523.3, 659.3, 784].forEach((from, i) => this.tone(out, { type: 'triangle', from, at: i * 0.11, length: 0.5, gain: 0.14 }));
+        [523.3, 659.3, 784].forEach((from, i) =>
+          this.tone(out, { type: 'triangle', from, at: i * 0.11, length: 0.5, gain: 0.14 }),
+        );
         return;
       case 'achievement':
       case 'goal':
@@ -375,7 +450,8 @@ export class AudioEngine {
           this.tone(out, { type: 'triangle', from, at: i * 0.1, length: 0.75, gain: 0.15 });
           this.tone(out, { from: from * 1.5, at: i * 0.1 + 0.02, length: 0.6, gain: 0.05 });
         });
-        if (sound.type === 'goal') this.hit(out, { type: 'bandpass', frequency: 1100, q: 0.4, length: 1.6, gain: 0.24 });
+        if (sound.type === 'goal')
+          this.hit(out, { type: 'bandpass', frequency: 1100, q: 0.4, length: 1.6, gain: 0.24 });
         return;
       case 'chat':
         this.tone(out, { from: 740, to: 880, length: 0.12, gain: 0.08 });
@@ -387,7 +463,15 @@ export class AudioEngine {
         this.tone(out, { type: 'triangle', from: 330, to: 262, length: 0.24, gain: 0.12 });
         return;
       case 'emote':
-        if (sound.emote === 'clap') for (let i = 0; i < 5; i += 1) this.hit(out, { type: 'bandpass', frequency: 1500, length: 0.06, gain: 0.4, at: 0.2 + i * 0.32 });
+        if (sound.emote === 'clap')
+          for (let i = 0; i < 5; i += 1)
+            this.hit(out, {
+              type: 'bandpass',
+              frequency: 1500,
+              length: 0.06,
+              gain: 0.4,
+              at: 0.2 + i * 0.32,
+            });
         else this.tone(out, { type: 'triangle', from: 440, to: 660, length: 0.16, gain: 0.08 });
         return;
     }

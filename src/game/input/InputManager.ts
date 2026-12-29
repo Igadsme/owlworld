@@ -1,10 +1,25 @@
 /** Keys the page must not act on (scrolling, quick find) while the campus has focus. */
-const PREVENT = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Slash']);
+const PREVENT = new Set([
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'Space',
+  'ShiftLeft',
+  'ShiftRight',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Tab',
+  'Slash',
+]);
 
 export const isFormControl = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   target.isConnected &&
-  (['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA', 'A'].includes(target.tagName) || target.isContentEditable);
+  (['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA', 'A'].includes(target.tagName) ||
+    target.isContentEditable);
 
 export class InputManager {
   private readonly keys = new Set<string>();
@@ -75,7 +90,8 @@ export class InputManager {
 
   movement(): { x: number; z: number } {
     const axis = (positive: string[], negative: string[]): number =>
-      Number(positive.some((code) => this.pressed(code))) - Number(negative.some((code) => this.pressed(code)));
+      Number(positive.some((code) => this.pressed(code))) -
+      Number(negative.some((code) => this.pressed(code)));
     return {
       x: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']),
       z: axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']),

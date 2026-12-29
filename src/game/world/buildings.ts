@@ -118,7 +118,10 @@ export function buildBuilding(building: Building): BuildingParts {
   const corners = (tint: string, size = 0.5): void => {
     for (const x of [-1, 1])
       for (const z of [-1, 1])
-        main.box(size, h, size, tint, { x: (x * (w - size + 0.2)) / 2, z: (z * (d - size + 0.2)) / 2 });
+        main.box(size, h, size, tint, {
+          x: (x * (w - size + 0.2)) / 2,
+          z: (z * (d - size + 0.2)) / 2,
+        });
   };
 
   draw(() => {
@@ -158,7 +161,12 @@ export function buildBuilding(building: Building): BuildingParts {
         glow.cylinder(2.35, 2.35, 3.3, '#ffd98f', { y: base + 2.05 }, 8);
         for (let i = 0; i < 8; i += 1) {
           const a = ((i + 0.5) / 8) * Math.PI * 2;
-          main.box(0.2, 3.5, 0.2, trim, { x: Math.sin(a) * 2.62, y: base + 2, z: Math.cos(a) * 2.62, ry: a });
+          main.box(0.2, 3.5, 0.2, trim, {
+            x: Math.sin(a) * 2.62,
+            y: base + 2,
+            z: Math.cos(a) * 2.62,
+            ry: a,
+          });
         }
         main.cylinder(3, 3, 0.3, trim, { y: base + 5.4 }, 8);
         main.dome(2.7, '#4f9187', { y: base + 5.7, sy: 0.8 }, 16);
@@ -175,12 +183,18 @@ export function buildBuilding(building: Building): BuildingParts {
               for (let i = 0; i < bays; i += 1) {
                 const x = ((i + 0.5) / bays - 0.5) * span;
                 if (floor === 0 && Math.abs(x) < DOOR * 0.8) continue;
-                (rng() < 0.7 ? lit : glass).box(span / bays - 0.12, FLOOR_HEIGHT - 0.4, 0.2, '#5c8794', {
-                  x,
-                  y: floor * FLOOR_HEIGHT + 0.25,
-                  z: 0.12,
-                  jitter: 0.3,
-                });
+                (rng() < 0.7 ? lit : glass).box(
+                  span / bays - 0.12,
+                  FLOOR_HEIGHT - 0.4,
+                  0.2,
+                  '#5c8794',
+                  {
+                    x,
+                    y: floor * FLOOR_HEIGHT + 0.25,
+                    z: 0.12,
+                    jitter: 0.3,
+                  },
+                );
               }
             for (let i = 0; i <= bays; i += 1) {
               const x = (i / bays - 0.5) * span;
@@ -189,7 +203,10 @@ export function buildBuilding(building: Building): BuildingParts {
               else main.box(0.14, h, 0.4, trim, { x, z: 0.15 });
             }
             for (let floor = 1; floor <= floors; floor += 1)
-              main.box(span + 0.3, 0.26, 0.6, '#f7f1e2', { y: floor * FLOOR_HEIGHT - 0.13, z: 0.15 });
+              main.box(span + 0.3, 0.26, 0.6, '#f7f1e2', {
+                y: floor * FLOOR_HEIGHT - 0.13,
+                z: 0.15,
+              });
             for (const side of [-1, 1])
               main.box(1.1, h + 1.6, 0.7, trim, { x: side * (span / 2 + 0.7), z: 0.1 });
             entrance(trim, 3);
@@ -204,7 +221,12 @@ export function buildBuilding(building: Building): BuildingParts {
       main.box(w * 0.34, 1.9, d * 0.34, shadeOf(wall, 0.85), { x: -w * 0.18, y: h });
       if (building.id === 'innovation')
         for (let i = 0; i < 6; i += 1)
-          main.box(3.6, 0.1, 2.1, '#26415c', { x: 1 + (i % 3) * 4.2, y: h + 0.9, z: -4 + Math.floor(i / 3) * 4.4, rx: 0.42 });
+          main.box(3.6, 0.1, 2.1, '#26415c', {
+            x: 1 + (i % 3) * 4.2,
+            y: h + 0.9,
+            z: -4 + Math.floor(i / 3) * 4.4,
+            rx: 0.42,
+          });
     } else if (style === 'brick') {
       corners(shadeOf(wall, 0.85).getStyle(), 0.7);
       for (const face of faces)
@@ -221,7 +243,8 @@ export function buildBuilding(building: Building): BuildingParts {
         main.box(12.4, 0.5, 8.4, trim, { y: h + 0.15, z: -5 });
         glass.box(12, 2.1, 8, '#8fc4b8', { y: h + 0.6, z: -5 });
         main.at(0, h + 2.7, -5, 0, () => main.gable(12.2, 1.7, 8.2, '#a9d6cb'));
-        for (let i = 0; i <= 6; i += 1) main.box(0.1, 2.2, 8.1, '#f4ead2', { x: -6 + i * 2, y: h + 0.6, z: -5 });
+        for (let i = 0; i <= 6; i += 1)
+          main.box(0.1, 2.2, 8.1, '#f4ead2', { x: -6 + i * 2, y: h + 0.6, z: -5 });
       }
       if (building.id === 'bookstore')
         onFace(faces.find((face) => face.isDoor) ?? faces[0], () => {
@@ -243,9 +266,18 @@ export function buildBuilding(building: Building): BuildingParts {
             const span = face.length / bays;
             const x = (i + 0.5) * span - face.length / 2;
             if (!(face.isDoor && Math.abs(x) < DOOR * 0.75))
-              (rng() < 0.75 ? lit : glass).box(span - 0.9, 2.5, 0.16, '#6b929a', { x, y: 0.7, z: 0.03, jitter: 0.2 });
+              (rng() < 0.75 ? lit : glass).box(span - 0.9, 2.5, 0.16, '#6b929a', {
+                x,
+                y: 0.7,
+                z: 0.03,
+                jitter: 0.2,
+              });
             if (floors > 1)
-              (rng() < 0.6 ? lit : glass).box(span - 0.9, 2.1, 0.16, '#6b929a', { x, y: FLOOR_HEIGHT + 1, z: 0.03 });
+              (rng() < 0.6 ? lit : glass).box(span - 0.9, 2.1, 0.16, '#6b929a', {
+                x,
+                y: FLOOR_HEIGHT + 1,
+                z: 0.03,
+              });
           }
           for (let i = 0; i <= bays; i += 1)
             main.box(0.34, h, 0.44, trim, { x: (i / bays - 0.5) * face.length, z: 0.06 });
@@ -260,7 +292,10 @@ export function buildBuilding(building: Building): BuildingParts {
         onFace(face, () => {
           const ribs = Math.round(face.length / 5);
           for (let i = 0; i <= ribs; i += 1)
-            main.box(0.7, h + 0.8, 0.9, trim, { x: (i / ribs - 0.5) * (face.length - 0.7), z: 0.1 });
+            main.box(0.7, h + 0.8, 0.9, trim, {
+              x: (i / ribs - 0.5) * (face.length - 0.7),
+              z: 0.1,
+            });
           for (let i = 0; i < ribs; i += 1)
             lit.box(face.length / ribs - 1.1, 1.7, 0.16, '#6b929a', {
               x: ((i + 0.5) / ribs - 0.5) * (face.length - 0.7),
@@ -324,17 +359,23 @@ export function buildBuilding(building: Building): BuildingParts {
               main.box(3.2, 0.18, 1.5, trim, { x, y, z: 0.7 });
               main.box(3.2, 0.08, 0.08, '#2f3a40', { x, y: y + 1, z: 1.4 });
               for (let i = 0; i <= 8; i += 1)
-                main.box(0.04, 0.95, 0.04, '#2f3a40', { x: x - 1.55 + i * 0.3875, y: y + 0.1, z: 1.4 });
+                main.box(0.04, 0.95, 0.04, '#2f3a40', {
+                  x: x - 1.55 + i * 0.3875,
+                  y: y + 0.1,
+                  z: 1.4,
+                });
               if (rng() < 0.7) main.sphere(0.3, '#6f9a53', { x: x + 1.1, y: y + 0.5, z: 0.8 }, 7);
             }
           brick.box(DOOR + 3.4, h + 1.4, 1, shadeOf(wall, 0.88), { z: -0.3 });
-          for (let floor = 1; floor < floors; floor += 1) pane(0, floor * FLOOR_HEIGHT + 0.9, 2.6, 2.1, 1);
+          for (let floor = 1; floor < floors; floor += 1)
+            pane(0, floor * FLOOR_HEIGHT + 0.9, 2.6, 2.1, 1);
           main.at(0, h + 1.4, 0.2, Math.PI / 2, () => main.gable(2.4, 1.8, DOOR + 4.2, trim));
           entrance(roof);
         });
       main.box(w + 0.8, 0.3, d + 0.8, trim, { y: h });
       brick.gable(w + 1.4, 4.4, d + 1.6, roof, { y: h + 0.3 });
-      for (const x of [-w * 0.32, w * 0.32]) main.box(1.2, 2.2, 1.2, shadeOf(wall, 0.8), { x, y: h + 3, z: -1.6 });
+      for (const x of [-w * 0.32, w * 0.32])
+        main.box(1.2, 2.2, 1.2, shadeOf(wall, 0.8), { x, y: h + 3, z: -1.6 });
     }
   });
   return parts;

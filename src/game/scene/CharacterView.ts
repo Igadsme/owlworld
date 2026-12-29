@@ -114,7 +114,11 @@ export class CharacterView {
     for (let i = 0; i < BONES.length; i += 1)
       this.bones[i].rotation.set(pose[i * 3], pose[i * 3 + 1], pose[i * 3 + 2]);
     const base = BONES.length * 3;
-    this.bones[0].position.set(this.hips.x + pose[base], this.hips.y + pose[base + 1], this.hips.z + pose[base + 2]);
+    this.bones[0].position.set(
+      this.hips.x + pose[base],
+      this.hips.y + pose[base + 1],
+      this.hips.z + pose[base + 2],
+    );
   }
 
   setShadow(cast: boolean): void {

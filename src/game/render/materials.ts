@@ -92,7 +92,10 @@ export function brickTexture(size = 512): THREE.CanvasTexture {
   });
 }
 
-export function floorTexture(kind: 'wood' | 'tile' | 'carpet' | 'rubber', size = 512): THREE.CanvasTexture {
+export function floorTexture(
+  kind: 'wood' | 'tile' | 'carpet' | 'rubber',
+  size = 512,
+): THREE.CanvasTexture {
   return canvasTexture(size, kind === 'wood' ? 2.4 : 2, (ctx) => {
     const rng = createRng(21);
     ctx.fillStyle = '#ffffff';
@@ -140,7 +143,13 @@ export function floorTexture(kind: 'wood' | 'tile' | 'carpet' | 'rubber', size =
 /** Paints text onto a transparent canvas for signs. Returns the texture and its aspect ratio. */
 export function textTexture(
   lines: { text: string; size: number; color: string; weight?: number }[],
-  options: { width: number; height: number; background?: string; radius?: number; align?: CanvasTextAlign },
+  options: {
+    width: number;
+    height: number;
+    background?: string;
+    radius?: number;
+    align?: CanvasTextAlign;
+  },
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = options.width;
@@ -206,12 +215,14 @@ export interface WorldMaterials {
   dispose: () => void;
 }
 
-const nightGlow = (strength: string) => (shader: THREE.WebGLProgramParametersWithUniforms): void => {
-  shader.fragmentShader = `uniform float uNight;\n${shader.fragmentShader}`.replace(
-    '#include <emissivemap_fragment>',
-    `totalEmissiveRadiance = vColor.rgb * uNight * ${strength};`,
-  );
-};
+const nightGlow =
+  (strength: string) =>
+  (shader: THREE.WebGLProgramParametersWithUniforms): void => {
+    shader.fragmentShader = `uniform float uNight;\n${shader.fragmentShader}`.replace(
+      '#include <emissivemap_fragment>',
+      `totalEmissiveRadiance = vColor.rgb * uNight * ${strength};`,
+    );
+  };
 
 export function createMaterials(textures: 'low' | 'high'): WorldMaterials {
   const brick = textures === 'high' ? brickTexture() : null;
@@ -241,16 +252,17 @@ export function createMaterials(textures: 'low' | 'high'): WorldMaterials {
     new THREE.MeshLambertMaterial({ vertexColors: true }),
     'foliage',
     (shader) => {
-      shader.vertexShader = `uniform float uTime;\nuniform float uWind;\n${shader.vertexShader}`.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+      shader.vertexShader =
+        `uniform float uTime;\nuniform float uWind;\n${shader.vertexShader}`.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
         #ifdef USE_INSTANCING
         float swayPhase = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27;
         float swayHeight = transformed.y * transformed.y * 0.9;
         transformed.x += sin(uTime * 1.3 + swayPhase) * 0.045 * swayHeight * uWind;
         transformed.z += cos(uTime * 1.07 + swayPhase * 1.4) * 0.035 * swayHeight * uWind;
         #endif`,
-      );
+        );
     },
   );
   const tint = new THREE.MeshPhongMaterial({
@@ -274,14 +286,15 @@ export function createMaterials(textures: 'low' | 'high'): WorldMaterials {
           '#include <begin_vertex>',
           '#include <begin_vertex>\nvWaterPosition = (modelMatrix * vec4(position, 1.0)).xyz;',
         );
-      shader.fragmentShader = `uniform float uTime;\nvarying vec3 vWaterPosition;\n${shader.fragmentShader}`.replace(
-        '#include <normal_fragment_maps>',
-        `vec2 ripple = vWaterPosition.xz * 5.0;
+      shader.fragmentShader =
+        `uniform float uTime;\nvarying vec3 vWaterPosition;\n${shader.fragmentShader}`.replace(
+          '#include <normal_fragment_maps>',
+          `vec2 ripple = vWaterPosition.xz * 5.0;
         normal = normalize(normal + vec3(
           sin(ripple.x + uTime * 2.1) + sin(ripple.y * 1.7 - uTime * 1.6),
           0.0,
           cos(ripple.y + uTime * 1.8) + cos(ripple.x * 1.3 + uTime * 1.2)) * 0.09);`,
-      );
+        );
     },
   );
   const all = [main, brickMaterial, glass, lit, glow, foliage, tint, water];

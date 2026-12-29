@@ -12,7 +12,12 @@ export class RequestError extends Error {
 }
 
 /** JSON over fetch. The session lives in an HttpOnly cookie, so nothing here ever sees a token. */
-export async function api<T>(method: string, path: string, body?: unknown, timeoutMs = 12_000): Promise<T> {
+export async function api<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  timeoutMs = 12_000,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -24,7 +29,11 @@ export async function api<T>(method: string, path: string, body?: unknown, timeo
         : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
-    throw new RequestError(0, 'offline', 'The campus server did not answer. Check your connection and try again.');
+    throw new RequestError(
+      0,
+      'offline',
+      'The campus server did not answer. Check your connection and try again.',
+    );
   }
   const type = response.headers.get('content-type') ?? '';
   const data: unknown = type.includes('application/json') ? await response.json() : null;
@@ -44,6 +53,8 @@ export async function api<T>(method: string, path: string, body?: unknown, timeo
 }
 
 export const get = <T>(path: string): Promise<T> => api<T>('GET', path);
-export const post = <T = unknown>(path: string, body: unknown = {}): Promise<T> => api<T>('POST', path, body);
-export const put = <T = unknown>(path: string, body: unknown): Promise<T> => api<T>('PUT', path, body);
+export const post = <T = unknown>(path: string, body: unknown = {}): Promise<T> =>
+  api<T>('POST', path, body);
+export const put = <T = unknown>(path: string, body: unknown): Promise<T> =>
+  api<T>('PUT', path, body);
 export const del = <T = unknown>(path: string): Promise<T> => api<T>('DELETE', path);

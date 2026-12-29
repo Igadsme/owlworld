@@ -9,13 +9,24 @@ import { INTERIORS, type InteriorId } from '../../../shared/world/interiors';
 import type { ZoneId } from '../../../shared/world/types';
 import { useGameStore } from '../../state/store';
 import { clockShift, type GameClient } from '../client/GameClient';
-import { createMaterials, noiseTexture, worldUniforms, type WorldMaterials } from '../render/materials';
+import {
+  createMaterials,
+  noiseTexture,
+  worldUniforms,
+  type WorldMaterials,
+} from '../render/materials';
 import { buildBuilding, type BuildingParts } from '../world/buildings';
 import { EventDecor } from '../world/events';
 import { createGround, createMarkings, GrassField, paintGroundMask } from '../world/ground';
 import { loadPropMeshes, PropField } from '../world/instances';
 import { buildInterior, type InteriorScene } from '../world/interior';
-import { buildLandmarks, createClockHands, createFountainSpray, createLampGlow, createSigns } from '../world/landmarks';
+import {
+  buildLandmarks,
+  createClockHands,
+  createFountainSpray,
+  createLampGlow,
+  createSigns,
+} from '../world/landmarks';
 import { SkyRig } from '../world/sky';
 import { CameraRig, flyover } from './CameraRig';
 import { Labels } from './Labels';
@@ -74,13 +85,26 @@ export class Stage {
     this.sky = new SkyRig(this.noise, options.shadows);
     this.scene.fog = this.sky.fog;
     this.blobs = options.shadows === 'off' ? new BlobShadows() : null;
-    this.people = new People(this.materials.main, options.shadows, this.blobs, options.graphicsQuality === 'low' ? 9 : 16);
+    this.people = new People(
+      this.materials.main,
+      options.shadows,
+      this.blobs,
+      options.graphicsQuality === 'low' ? 9 : 16,
+    );
     this.labels = labelLayer ? new Labels(labelLayer) : null;
     this.pickups = new PickupField(this.materials.glow);
     this.beacon = new Beacon(this.materials.glow);
     this.ball = new BallView(this.materials.main);
     this.decor = new EventDecor(this.materials);
-    this.scene.add(this.sky.group, this.campus, this.people.group, this.pickups.group, this.beacon.group, this.ribbon.mesh, this.ball.mesh);
+    this.scene.add(
+      this.sky.group,
+      this.campus,
+      this.people.group,
+      this.pickups.group,
+      this.beacon.group,
+      this.ribbon.mesh,
+      this.ball.mesh,
+    );
     if (this.blobs) this.scene.add(this.blobs.mesh);
     this.campus.add(this.decor.group);
   }
@@ -138,7 +162,10 @@ export class Stage {
     const lamps = createLampGlow(worldUniforms.uNight);
     const lower = new THREE.CircleGeometry(3.95, 40).rotateX(-Math.PI / 2);
     const upper = new THREE.CircleGeometry(1.65, 28).rotateX(-Math.PI / 2);
-    const pools = [new THREE.Mesh(lower, this.materials.water), new THREE.Mesh(upper, this.materials.water)];
+    const pools = [
+      new THREE.Mesh(lower, this.materials.water),
+      new THREE.Mesh(upper, this.materials.water),
+    ];
     pools[0].position.set(FOUNTAIN.x, 0.64, FOUNTAIN.z);
     pools[1].position.set(FOUNTAIN.x, 2.12, FOUNTAIN.z);
     this.campus.add(hands.group, signs.group, spray, lamps, ...pools);
@@ -154,7 +181,9 @@ export class Stage {
       });
     });
     onProgress(0.58, 'Planting trees');
-    const library = await loadPropMeshes((fraction) => onProgress(0.58 + fraction * 0.2, 'Planting trees'));
+    const library = await loadPropMeshes((fraction) =>
+      onProgress(0.58 + fraction * 0.2, 'Planting trees'),
+    );
     if (this.disposed) return;
     const reach = quality === 'high' ? 1.4 : quality === 'medium' ? 1 : 0.6;
     this.props = new PropField(library, this.materials, this.options.shadows !== 'off', reach);
@@ -211,7 +240,8 @@ export class Stage {
       this.enterZone('campus');
       this.people.dispose();
       this.labels?.clear();
-      for (const extra of [this.beacon.group, this.ribbon.mesh, this.ball.mesh]) extra.visible = false;
+      for (const extra of [this.beacon.group, this.ribbon.mesh, this.ball.mesh])
+        extra.visible = false;
       this.pickups.sync([], 0, () => 0);
     }
     flyover(this.camera, this.seconds);
@@ -246,23 +276,43 @@ export class Stage {
         ceiling: this.interior ? INTERIORS[this.interior.id].height : null,
       },
     );
-    this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    this.frustum.setFromProjectionMatrix(
+      this.projection.multiplyMatrices(
+        this.camera.projectionMatrix,
+        this.camera.matrixWorldInverse,
+      ),
+    );
     this.focus.set(client.position[0], client.position[1], client.position[2]);
-    this.sky.update(hour, weatherAt(now, weatherOverride.value), this.focus, this.camera.position, indoor);
+    this.sky.update(
+      hour,
+      weatherAt(now, weatherOverride.value),
+      this.focus,
+      this.camera.position,
+      indoor,
+    );
     this.people.update(client, dt, this.camera.position, this.rig.closeness, this.frustum);
     this.labels?.update(this.people.labels, this.camera, viewport.width, viewport.height);
 
-    const heightAt = (x: number, z: number): number => client.collision.groundHeight(x, z, client.position[1]);
+    const heightAt = (x: number, z: number): number =>
+      client.collision.groundHeight(x, z, client.position[1]);
     this.pickups.sync(client.visiblePickups(), this.seconds, heightAt);
     const target = client.target();
     const here = target?.zone === client.zone ? target : null;
     const goal = client.route?.goal;
     this.beacon.update(
-      here ? { x: here.x, y: heightAt(here.x, here.z), z: here.z } : goal ? { x: goal[0], y: 0, z: goal[1] } : null,
+      here
+        ? { x: here.x, y: heightAt(here.x, here.z), z: here.z }
+        : goal
+          ? { x: goal[0], y: 0, z: goal[1] }
+          : null,
       this.seconds,
     );
     this.ribbon.update(client.route?.points ?? null, heightAt);
-    this.ball.update(client.zone === 'campus' && client.clock.now() - client.ball.latest < 1500 ? client.ball.sample(client.remoteTime) : null);
+    this.ball.update(
+      client.zone === 'campus' && client.clock.now() - client.ball.latest < 1500
+        ? client.ball.sample(client.remoteTime)
+        : null,
+    );
 
     if (this.interior)
       for (const [id, hinge] of this.interior.scene.doors) {

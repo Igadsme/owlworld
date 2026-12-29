@@ -106,7 +106,11 @@ const materials = Object.fromEntries(
 /** Positions become 16-bit integers under a uniform node scale; normals and colours, 8-bit. */
 function addPrimitive(mesh: Mesh, level: Level, material: string, extent: number): number {
   const { position, normal, color, indices } = compact(level);
-  const pad = (source: Float32Array, map: (value: number) => number, Kind: typeof Int8Array | typeof Uint8Array) => {
+  const pad = (
+    source: Float32Array,
+    map: (value: number) => number,
+    Kind: typeof Int8Array | typeof Uint8Array,
+  ) => {
     const result = new Kind((source.length / 3) * 4);
     for (let i = 0; i < source.length / 3; i += 1) {
       for (let axis = 0; axis < 3; axis += 1) result[i * 4 + axis] = map(source[i * 3 + axis]);
@@ -161,7 +165,9 @@ for (const [name, model] of Object.entries(PROP_MODELS)) {
     material,
     level: weld(builder.build()),
   }));
-  const extent = Math.max(...parts.map(({ level }) => level.position.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
+  const extent = Math.max(
+    ...parts.map(({ level }) => level.position.reduce((m, v) => Math.max(m, Math.abs(v)), 0)),
+  );
   const counts: number[] = [];
   for (const [detail, ratio] of [
     [0, 1],
@@ -207,4 +213,6 @@ if (process.argv.includes('--check')) {
   fs.writeFileSync(MANIFEST, json);
 }
 const total = Object.values(manifest).reduce((sum, prop) => sum + prop.triangles[0], 0);
-console.log(`${Object.keys(manifest).length} props, ${total} triangles, ${(glb.byteLength / 1024).toFixed(0)} KB`);
+console.log(
+  `${Object.keys(manifest).length} props, ${total} triangles, ${(glb.byteLength / 1024).toFixed(0)} KB`,
+);

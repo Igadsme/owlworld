@@ -53,7 +53,8 @@ export class Labels {
     this.frame += 1;
     for (const item of items) {
       this.vector.set(item.x, item.y, item.z).project(camera);
-      if (this.vector.z > 1 || Math.abs(this.vector.x) > 1.15 || Math.abs(this.vector.y) > 1.2) continue;
+      if (this.vector.z > 1 || Math.abs(this.vector.x) > 1.15 || Math.abs(this.vector.y) > 1.2)
+        continue;
       let label = this.pool.get(item.key);
       if (!label) {
         label = this.create();

@@ -85,7 +85,10 @@ export class VoiceChat {
     this.active = true;
     this.host.onStatus('starting');
     try {
-      const [stream, ice] = await Promise.all([this.capture(), this.host.iceServers().catch(() => [])]);
+      const [stream, ice] = await Promise.all([
+        this.capture(),
+        this.host.iceServers().catch(() => []),
+      ]);
       if (generation !== this.generation) {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -162,7 +165,8 @@ export class VoiceChat {
     this.micAnalyser.fftSize = 256;
     this.micSource.connect(this.micAnalyser);
     for (const peer of this.peers.values())
-      for (const sender of peer.connection.getSenders()) if (sender.track?.kind === 'audio' || !sender.track) void sender.replaceTrack(track);
+      for (const sender of peer.connection.getSenders())
+        if (sender.track?.kind === 'audio' || !sender.track) void sender.replaceTrack(track);
   }
 
   /** Swaps the microphone without dropping anyone. */
@@ -178,7 +182,8 @@ export class VoiceChat {
 
   async applySpeaker(): Promise<void> {
     const { speakerId } = this.host.options();
-    const context = this.context as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
+    const context = this.context as
+      (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
     if (!context?.setSinkId) return;
     await context.setSinkId(speakerId).catch(() => undefined);
   }
@@ -236,7 +241,8 @@ export class VoiceChat {
           },
         });
     };
-    connection.ontrack = ({ streams, track }) => this.play(peer, streams[0] ?? new MediaStream([track]));
+    connection.ontrack = ({ streams, track }) =>
+      this.play(peer, streams[0] ?? new MediaStream([track]));
     connection.onconnectionstatechange = () => {
       if (connection.connectionState === 'connected') peer.restarts = 0;
       // Networks change under people; try fresh routes a few times before giving up on a peer.
@@ -270,18 +276,28 @@ export class VoiceChat {
     const { connection } = peer;
     try {
       if (signal.type === 'candidate') {
-        const candidate = { candidate: signal.candidate, sdpMid: signal.sdpMid, sdpMLineIndex: signal.sdpMLineIndex };
+        const candidate = {
+          candidate: signal.candidate,
+          sdpMid: signal.sdpMid,
+          sdpMLineIndex: signal.sdpMLineIndex,
+        };
         if (connection.remoteDescription) await connection.addIceCandidate(candidate);
         else peer.candidates.push(candidate);
         return;
       }
-      const collision = signal.type === 'offer' && (peer.makingOffer || connection.signalingState !== 'stable');
+      const collision =
+        signal.type === 'offer' && (peer.makingOffer || connection.signalingState !== 'stable');
       if (collision && !peer.polite) return;
       await connection.setRemoteDescription(signal);
-      for (const candidate of peer.candidates.splice(0)) await connection.addIceCandidate(candidate);
+      for (const candidate of peer.candidates.splice(0))
+        await connection.addIceCandidate(candidate);
       if (signal.type === 'offer') {
         await connection.setLocalDescription(await connection.createAnswer());
-        this.host.send({ t: 'rtc', to: from, signal: { type: 'answer', sdp: connection.localDescription?.sdp ?? '' } });
+        this.host.send({
+          t: 'rtc',
+          to: from,
+          signal: { type: 'answer', sdp: connection.localDescription?.sdp ?? '' },
+        });
       }
     } catch {
       // A stale signal from an earlier attempt; the next offer replaces it.
@@ -354,11 +370,18 @@ export class VoiceChat {
       const silenced = options.isMuted(peer.id);
       const gain = place && !silenced ? voiceGain(place.distance) * options.volumeOf(peer.id) : 0;
       peer.gain?.gain.setTargetAtTime(gain, at, 0.08);
-      if (place) peer.panner?.pan.setTargetAtTime(voicePan(place.dx, place.dz, this.host.listenerYaw()), at, 0.08);
+      if (place)
+        peer.panner?.pan.setTargetAtTime(
+          voicePan(place.dx, place.dz, this.host.listenerYaw()),
+          at,
+          0.08,
+        );
       peer.level = Math.max(this.level(peer.analyser), peer.level * 0.72);
       if (!silenced && gain > 0 && peer.level > 0.015) speaking[peer.id] = true;
     }
-    const changed = Object.keys(speaking).length !== Object.keys(this.speaking).length || Object.keys(speaking).some((id) => !this.speaking[id]);
+    const changed =
+      Object.keys(speaking).length !== Object.keys(this.speaking).length ||
+      Object.keys(speaking).some((id) => !this.speaking[id]);
     if (changed) {
       this.speaking = speaking;
       this.host.onSpeaking(speaking);

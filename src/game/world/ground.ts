@@ -55,7 +55,12 @@ export function paintGroundMask(): GroundMask {
         building.width + 2.6,
         building.depth + 2.6,
       );
-    ctx.fillRect(COURT.x - COURT.width / 2 - 2.5, COURT.z - COURT.length / 2 - 2.5, COURT.width + 5, COURT.length + 5);
+    ctx.fillRect(
+      COURT.x - COURT.width / 2 - 2.5,
+      COURT.z - COURT.length / 2 - 2.5,
+      COURT.width + 5,
+      COURT.length + 5,
+    );
     ctx.fillStyle = '#00f';
     for (const plaza of PLAZAS) {
       ctx.beginPath();
@@ -94,7 +99,11 @@ export function paintGroundMask(): GroundMask {
 }
 
 /** One draw call for the whole ground: the shader blends lawn, path, asphalt, and brick. */
-export function createGround(mask: THREE.Texture, noise: THREE.Texture, detail: boolean): THREE.Mesh {
+export function createGround(
+  mask: THREE.Texture,
+  noise: THREE.Texture,
+  detail: boolean,
+): THREE.Mesh {
   const geometry = new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2);
   const material = patch(
     new THREE.MeshPhongMaterial({ color: '#ffffff', shininess: 70, specular: '#000000' }),
@@ -102,7 +111,9 @@ export function createGround(mask: THREE.Texture, noise: THREE.Texture, detail: 
     (shader) => {
       shader.uniforms.uMask = { value: mask };
       shader.uniforms.uNoise = { value: noise };
-      shader.uniforms.uOrigin = { value: new THREE.Vector2(CAMPUS_BOUNDS.minX, CAMPUS_BOUNDS.minZ) };
+      shader.uniforms.uOrigin = {
+        value: new THREE.Vector2(CAMPUS_BOUNDS.minX, CAMPUS_BOUNDS.minZ),
+      };
       shader.uniforms.uSize = { value: new THREE.Vector2(WIDTH, DEPTH) };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGround;')
@@ -195,7 +206,14 @@ export function createMarkings(): THREE.Mesh {
   const flat = (x: number, z: number, w: number, d: number, tint: string, y = 0.012): void => {
     g.box(w, 0.004, d, tint, { x, y, z });
   };
-  const ring = (x: number, z: number, radius: number, tint: string, from = 0, arc = Math.PI * 2): void => {
+  const ring = (
+    x: number,
+    z: number,
+    radius: number,
+    tint: string,
+    from = 0,
+    arc = Math.PI * 2,
+  ): void => {
     const steps = Math.ceil((arc * radius) / 0.7);
     for (let i = 0; i < steps; i += 1) {
       const a = from + ((i + 0.5) / steps) * arc;
@@ -213,7 +231,14 @@ export function createMarkings(): THREE.Mesh {
   // Pitch
   const { x: sx, z: sz, length, width } = SOCCER;
   for (let i = 0; i < 10; i += 1)
-    flat(sx - length / 2 + (i + 0.5) * (length / 10), sz, length / 10, width, i % 2 ? '#5d9440' : '#6aa24a', 0.006);
+    flat(
+      sx - length / 2 + (i + 0.5) * (length / 10),
+      sz,
+      length / 10,
+      width,
+      i % 2 ? '#5d9440' : '#6aa24a',
+      0.006,
+    );
   const outline = (x: number, z: number, w: number, d: number): void => {
     flat(x, z - d / 2, w, 0.12, white, 0.016);
     flat(x, z + d / 2, w, 0.12, white, 0.016);
@@ -273,7 +298,12 @@ export function createMarkings(): THREE.Mesh {
 
   const mesh = new THREE.Mesh(
     g.build(),
-    new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
   );
   mesh.receiveShadow = true;
   return mesh;
@@ -301,25 +331,45 @@ export class GrassField {
       const cz = Math.cos(a) * 0.14;
       const lean = 0.09;
       const h = 0.13 + (i % 3) * 0.05;
-      vertices.push(cx - 0.025, 0, cz, cx + 0.025, 0, cz, cx + Math.sin(a) * lean, h, cz + Math.cos(a) * lean);
+      vertices.push(
+        cx - 0.025,
+        0,
+        cz,
+        cx + 0.025,
+        0,
+        cz,
+        cx + Math.sin(a) * lean,
+        h,
+        cz + Math.cos(a) * lean,
+      );
       tips.push(0, 0, 1);
     }
     blade.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     blade.setAttribute(
       'normal',
-      new THREE.Float32BufferAttribute(vertices.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3),
+      new THREE.Float32BufferAttribute(
+        vertices.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+        3,
+      ),
     );
-    blade.setAttribute('color', new THREE.Float32BufferAttribute(tips.flatMap((t) => [0.55 + t * 0.6, 0.55 + t * 0.6, 0.55 + t * 0.5]), 3));
+    blade.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute(
+        tips.flatMap((t) => [0.55 + t * 0.6, 0.55 + t * 0.6, 0.55 + t * 0.5]),
+        3,
+      ),
+    );
     const material = patch(
       new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       'grass-blades',
       (shader) => {
-        shader.vertexShader = `uniform float uTime;\nuniform float uWind;\n${shader.vertexShader}`.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
+        shader.vertexShader =
+          `uniform float uTime;\nuniform float uWind;\n${shader.vertexShader}`.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
           float phase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.4;
           transformed.x += sin(uTime * 1.9 + phase) * 0.22 * transformed.y * uWind;`,
-        );
+          );
         // Blades are lit like the lawn beneath them, whichever side faces the camera.
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <normal_fragment_begin>',
@@ -330,7 +380,10 @@ export class GrassField {
     this.mesh = new THREE.InstancedMesh(blade, material, this.side * this.side);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
-    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.side * this.side * 3), 3);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(
+      new Float32Array(this.side * this.side * 3),
+      3,
+    );
   }
 
   update(x: number, z: number): void {

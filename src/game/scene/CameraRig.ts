@@ -48,11 +48,18 @@ export class CameraRig {
     target: readonly [number, number, number],
     input: CameraInput,
     world: CollisionWorld,
-    options: { dt: number; seated: boolean; sprinting: boolean; reducedMotion: boolean; ceiling: number | null },
+    options: {
+      dt: number;
+      seated: boolean;
+      sprinting: boolean;
+      reducedMotion: boolean;
+      ceiling: number | null;
+    },
   ): void {
     const { dt, reducedMotion } = options;
     const height = options.seated ? 1.05 : 1.42;
-    const snap = !this.started || Math.hypot(target[0] - this.focus.x, target[2] - this.focus.z) > 7;
+    const snap =
+      !this.started || Math.hypot(target[0] - this.focus.x, target[2] - this.focus.z) > 7;
     if (snap) {
       this.focus.set(target[0], target[1] + height, target[2]);
       this.yaw = input.yaw;
@@ -67,13 +74,20 @@ export class CameraRig {
       this.pitch = lerp(this.pitch, input.pitch, turn);
     }
     const cos = Math.cos(this.pitch);
-    const direction: [number, number, number] = [Math.sin(this.yaw) * cos, Math.sin(this.pitch), Math.cos(this.yaw) * cos];
+    const direction: [number, number, number] = [
+      Math.sin(this.yaw) * cos,
+      Math.sin(this.pitch),
+      Math.cos(this.yaw) * cos,
+    ];
     const focus = this.focus.toArray() as [number, number, number];
     let wanted = clamp(input.distance, DISTANCE.min, DISTANCE.max);
     if (options.ceiling !== null && direction[1] > 0.01)
       wanted = Math.min(wanted, Math.max(1.2, (options.ceiling - 0.3 - focus[1]) / direction[1]));
     const clear = clearDistance(world, focus, direction, wanted);
-    this.distance = snap || clear < this.distance ? lerp(this.distance, clear, snap ? 1 : damp(30, dt)) : lerp(this.distance, clear, damp(4, dt));
+    this.distance =
+      snap || clear < this.distance
+        ? lerp(this.distance, clear, snap ? 1 : damp(30, dt))
+        : lerp(this.distance, clear, damp(4, dt));
     camera.position.set(
       focus[0] + direction[0] * this.distance,
       focus[1] + direction[1] * this.distance,
@@ -100,7 +114,11 @@ export class CameraRig {
 export function flyover(camera: THREE.PerspectiveCamera, seconds: number): void {
   const angle = 0.35 + Math.sin(seconds * 0.045) * 0.55;
   const radius = 58 + Math.sin(seconds * 0.06) * 8;
-  camera.position.set(Math.sin(angle) * radius, 15 + Math.sin(seconds * 0.05) * 4, 8 + Math.cos(angle) * radius);
+  camera.position.set(
+    Math.sin(angle) * radius,
+    15 + Math.sin(seconds * 0.05) * 4,
+    8 + Math.cos(angle) * radius,
+  );
   camera.lookAt(-6, 5, -12);
   camera.updateMatrixWorld();
 }
