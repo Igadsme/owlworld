@@ -104,6 +104,7 @@ export function install(): void {
       cameraYaw: client.camera.yaw.toFixed(3),
       frame: String(client.frames),
       velocityY: body.velocity[1].toFixed(3),
+      speed: Math.hypot(body.velocity[0], body.velocity[2]).toFixed(3),
       zone: client.zone,
     });
     if (!probe.isConnected) document.body.append(probe);

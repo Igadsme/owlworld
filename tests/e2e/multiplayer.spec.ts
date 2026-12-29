@@ -1,5 +1,14 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { createPlayer, enterWorld, hold, ORIGIN, place, read, uniqueName } from './support/game';
+import {
+  createPlayer,
+  enterWorld,
+  hold,
+  ORIGIN,
+  place,
+  read,
+  state,
+  uniqueName,
+} from './support/game';
 
 interface Player {
   page: Page;
@@ -52,12 +61,13 @@ test('two players see each other move, chat, and reconnect', async ({ browser })
       .poll(async () => (await remote(ada.page, ben.id))?.z ?? 1e9)
       .toBeLessThan((before?.z ?? 0) - 3);
     // Once Ben stops, both screens agree on where he stands.
-    await ben.page.waitForTimeout(700);
-    const seen = await remote(ada.page, ben.id);
-    const actual = await ben.page
-      .getByTestId('player-state')
-      .evaluate((node) => Number((node as HTMLElement).dataset.playerZ));
-    expect(Math.abs((seen?.z ?? 0) - actual)).toBeLessThan(0.15);
+    await expect.poll(async () => (await state(ben.page)).movement).toBe('idle');
+    await expect
+      .poll(async () => {
+        const [seen, actual] = await Promise.all([remote(ada.page, ben.id), state(ben.page)]);
+        return Math.abs((seen?.z ?? 1e9) - actual.z);
+      })
+      .toBeLessThan(0.05);
     await place(ben.page, 'campus', [1.2, 0, 60.6], Math.PI);
   });
 

@@ -76,37 +76,29 @@ test.describe('movement and camera', () => {
     await expect.poll(async () => (await state(page)).movement).toBe('idle');
     expect((await state(page)).x).toBeLessThan(start.x - 0.5);
 
-    const travel = async (keys: string[]): Promise<number> => {
+    // The body's own top speed, so that a slow machine or an uneven clock changes nothing.
+    const topSpeed = async (keys: string[]): Promise<number> => {
       await place(page, 'campus', [0, 0, 70]);
-      return page.evaluate(async (codes) => {
-        const store = window.__owlworld!.store;
-        const send = (type: string): void =>
-          codes.forEach((code) =>
-            window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })),
-          );
+      for (const key of keys) await page.keyboard.down(key);
+      const top = await page.evaluate(async () => {
         const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
-        const at = (): [number, number] => [
-          Number(probe.dataset.playerX),
-          Number(probe.dataset.playerZ),
-        ];
-        void store;
-        send('keydown');
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        const [x0, z0] = at();
-        const t0 = performance.now();
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        const [x1, z1] = at();
-        const seconds = (performance.now() - t0) / 1000;
-        send('keyup');
-        return Math.hypot(x1 - x0, z1 - z0) / seconds;
-      }, keys);
+        const until = performance.now() + 1500;
+        let fastest = 0;
+        while (performance.now() < until) {
+          await new Promise(requestAnimationFrame);
+          fastest = Math.max(fastest, Number(probe.dataset.speed));
+        }
+        return fastest;
+      });
+      for (const key of keys) await page.keyboard.up(key);
+      return top;
     };
-    const straight = await travel(['KeyW']);
-    const diagonal = await travel(['KeyW', 'KeyD']);
+    const straight = await topSpeed(['KeyW']);
+    const diagonal = await topSpeed(['KeyW', 'KeyD']);
     expect(straight).toBeGreaterThan(2);
     // Unnormalized input would be 41% faster on the diagonal.
-    expect(diagonal / straight).toBeGreaterThan(0.75);
-    expect(diagonal / straight).toBeLessThan(1.25);
+    expect(diagonal / straight).toBeGreaterThan(0.95);
+    expect(diagonal / straight).toBeLessThan(1.05);
   });
 
   test('collides with buildings and respects the campus edge', async ({ page }) => {
