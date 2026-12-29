@@ -66,6 +66,7 @@ const RESERVED = [
 /** Folds look-alike characters so "Adm1n", "ADMIN", and "a d m i n" compare equal. */
 export function nameKey(name: string): string {
   return unleet(name.normalize('NFKD').replace(/\p{M}/gu, ''))
+    .replace(/[l|]/g, 'i')
     .replace(/[^a-z]/g, (char) => (/[0-9]/.test(char) ? char : ''))
     .replace(/l/g, 'i')
     .replace(/vv/g, 'w')

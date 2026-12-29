@@ -1,18 +1,32 @@
 import { defineConfig } from 'vitest/config';
+
 export default defineConfig({
   test: {
-    environment: 'jsdom',
-    setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          environment: 'jsdom',
+          setupFiles: ['./tests/setup.ts'],
+          include: ['tests/unit/**/*.test.{ts,tsx}'],
+        },
+      },
+      {
+        test: {
+          name: 'integration',
+          environment: 'node',
+          env: { NODE_ENV: 'test' },
+          globalSetup: ['./tests/integration/globalSetup.ts'],
+          include: ['tests/integration/**/*.test.ts'],
+          testTimeout: 20_000,
+          hookTimeout: 40_000,
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html'],
-      include: [
-        'src/game/math/**/*.ts',
-        'src/game/input/**/*.ts',
-        'src/game/rendering.ts',
-        'src/stores/**/*.ts',
-      ],
+      reporter: ['text', 'html', 'json-summary'],
+      include: ['shared/**/*.ts', 'server/src/**/*.ts', 'src/**/*.{ts,tsx}'],
       thresholds: { statements: 80, functions: 80, lines: 80, branches: 70 },
     },
   },
