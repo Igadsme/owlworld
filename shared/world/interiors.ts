@@ -275,7 +275,7 @@ function libraryInterior(): Interior {
     wall: '#ead9bd',
     accent: '#a5523d',
     floor: 'carpet',
-    floorColor: '#46665d',
+    floorColor: '#7d9a8c',
   });
   b.slab(-19, 19, -13, -6, 4)
     .rail(-13.5, -6, 19, -6)

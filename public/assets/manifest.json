@@ -1,0 +1,139 @@
+{
+  "file": "props.glb",
+  "bytes": 211172,
+  "sha256": "8fbcf7f19b0009dca8aa028940222570291395bf94d28c56a449a5de4cc2de5b",
+  "props": {
+    "tree-oak": {
+      "triangles": [
+        620,
+        435
+      ]
+    },
+    "tree-maple": {
+      "triangles": [
+        482,
+        321
+      ]
+    },
+    "tree-pine": {
+      "triangles": [
+        208,
+        94
+      ]
+    },
+    "bush": {
+      "triangles": [
+        320,
+        256
+      ]
+    },
+    "bench": {
+      "triangles": [
+        1188,
+        328
+      ]
+    },
+    "lamp": {
+      "triangles": [
+        272,
+        94
+      ]
+    },
+    "trash": {
+      "triangles": [
+        240,
+        98
+      ]
+    },
+    "bike-rack": {
+      "triangles": [
+        1800,
+        426
+      ]
+    },
+    "planter": {
+      "triangles": [
+        736,
+        416
+      ]
+    },
+    "picnic-table": {
+      "triangles": [
+        1296,
+        324
+      ]
+    },
+    "sign": {
+      "triangles": [
+        488,
+        136
+      ]
+    },
+    "bus-shelter": {
+      "triangles": [
+        996,
+        284
+      ]
+    },
+    "car": {
+      "triangles": [
+        1464,
+        404
+      ]
+    },
+    "goal": {
+      "triangles": [
+        396,
+        118
+      ]
+    },
+    "hoop": {
+      "triangles": [
+        440,
+        120
+      ]
+    },
+    "banner": {
+      "triangles": [
+        332,
+        86
+      ]
+    },
+    "food-cart": {
+      "triangles": [
+        988,
+        242
+      ]
+    },
+    "hammock": {
+      "triangles": [
+        232,
+        52
+      ]
+    },
+    "board": {
+      "triangles": [
+        416,
+        84
+      ]
+    },
+    "bleacher": {
+      "triangles": [
+        612,
+        144
+      ]
+    },
+    "feather": {
+      "triangles": [
+        580,
+        149
+      ]
+    },
+    "ball": {
+      "triangles": [
+        1280,
+        643
+      ]
+    }
+  }
+}
