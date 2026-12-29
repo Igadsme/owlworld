@@ -4,22 +4,22 @@
 
 ## Gates
 
-| Gate                                                  | State         | Evidence                                                                                      |
-| ----------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------- |
-| Unit and integration tests                            | PASS          | [Results](IMPLEMENTATION_PROGRESS.md#results-for-100)                                         |
-| Coverage of 90/90/90/80                               | PASS          | [Results](IMPLEMENTATION_PROGRESS.md#results-for-100)                                         |
-| All 25 browser scenarios in Chromium                  | PASS          | [Scenario table](TESTING.md#the-required-scenarios)                                           |
-| Compatibility in Firefox and WebKit                   | PASS          | The `e2e` jobs of pull request 3, on Linux. WebKit there is close to Safari but is not Safari |
-| 50 players in one world                               | PASS          | [Load results](TESTING.md#load)                                                               |
-| Accessibility rules                                   | PASS          | `accessibility.spec.ts`. No person using a screen reader has tried it                         |
-| Known vulnerabilities in dependencies                 | PASS          | `npm audit` finds none                                                                        |
-| No test controls in the production build              | PASS          | `release.spec.ts`                                                                             |
-| Deployment, HTTPS, backup, restore, rollback          | PASS, locally | `npm run verify:infra` with a self-signed certificate                                         |
-| Frame rate on real graphics cards                     | UNVERIFIED    | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                        |
-| Safari on a Mac                                       | UNVERIFIED    | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                        |
-| Voice across two real networks, and through the relay | UNVERIFIED    | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                        |
-| Public domain, certificate, and email                 | BLOCKED       | Needs a server, a domain, and a mail provider. [Deployment](DEPLOYMENT.md)                    |
-| Independent security test                             | NOT DONE      | [Security](SECURITY.md) describes the internal review                                         |
+| Gate                                                  | State         | Evidence                                                                                                        |
+| ----------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------- |
+| Unit and integration tests                            | PASS          | [Results](IMPLEMENTATION_PROGRESS.md#results-for-100)                                                           |
+| Coverage of 90/90/90/80                               | PASS          | [Results](IMPLEMENTATION_PROGRESS.md#results-for-100)                                                           |
+| All 25 browser scenarios in Chromium                  | PASS          | [Scenario table](TESTING.md#the-required-scenarios)                                                             |
+| The whole game in Firefox and WebKit                  | PASS          | The `e2e` jobs of pull request 4, on Linux. WebKit there is close to Safari but is not Safari, and has no voice |
+| 50 players in one world                               | PASS          | [Load results](TESTING.md#load)                                                                                 |
+| Accessibility rules                                   | PASS          | `accessibility.spec.ts`. No person using a screen reader has tried it                                           |
+| Known vulnerabilities in dependencies                 | PASS          | `npm audit` finds none                                                                                          |
+| No test controls in the production build              | PASS          | `release.spec.ts`                                                                                               |
+| Deployment, HTTPS, backup, restore, rollback          | PASS, locally | `npm run verify:infra` with a self-signed certificate                                                           |
+| Frame rate on real graphics cards                     | UNVERIFIED    | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                                          |
+| Safari on a Mac                                       | UNVERIFIED    | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                                          |
+| Voice across two real networks, and through the relay | UNVERIFIED    | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                                          |
+| Public domain, certificate, and email                 | BLOCKED       | Needs a server, a domain, and a mail provider. [Deployment](DEPLOYMENT.md)                                      |
+| Independent security test                             | NOT DONE      | [Security](SECURITY.md) describes the internal review                                                           |
 
 ## Before opening to the public
 
