@@ -53,7 +53,7 @@ deploy/scripts/restore.sh                           # lists what there is
 deploy/scripts/restore.sh latest --yes              # replaces the live database
 ```
 
-Restoring saves the current state first and runs in one transaction. **Copy backups to another machine**; the volume dies with the disk. Practise a restore before you need one.
+Restoring saves the current state first, in a file ending in `-before-restore.dump` that `latest` skips, and runs in one transaction. **Copy backups to another machine**; the volume dies with the disk. Practise a restore before you need one.
 
 ## Watching it
 

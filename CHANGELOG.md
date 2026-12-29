@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A restore started in the same second as its backup could overwrite that backup with the current database. Backups now never replace each other, and `restore.sh latest` ignores the safety copies that restores make.
 - If the moving backdrop behind the menu cannot load, the menu shows its still picture instead of an error screen.
 - Tests cover 92.9% of statements, and the gate rose from 80/70/80/80 to 90/80/90/90 (statements, branches, functions, lines).
 - Firefox and WebKit play the whole game in CI instead of three compatibility tests.
