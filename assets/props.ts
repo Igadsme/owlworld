@@ -32,15 +32,20 @@ function foliage(
   segments = 9,
 ): void {
   blobs.forEach(([x, y, z, r], i) => {
-    g.sphere(r, shades[i % shades.length], {
-      x,
-      y,
-      z,
-      sy: 0.84,
-      ry: i * 1.3,
-      rz: i * 0.4,
-      shade: 0.62,
-    }, segments);
+    g.sphere(
+      r,
+      shades[i % shades.length],
+      {
+        x,
+        y,
+        z,
+        sy: 0.84,
+        ry: i * 1.3,
+        rz: i * 0.4,
+        shade: 0.62,
+      },
+      segments,
+    );
   });
 }
 
@@ -79,11 +84,18 @@ export const PROP_MODELS: Record<string, PropModel> = {
   'tree-pine': model(({ main, tint }) => {
     main.cylinder(0.14, 0.26, 1.5, '#5e4433', { shade: 0.7 }, 7);
     for (let i = 0; i < 5; i += 1)
-      tint.cylinder(0.02, 1.65 - i * 0.29, 1.75 - i * 0.12, i % 2 ? '#eef5ea' : '#ffffff', {
-        y: 1.1 + i * 1.02,
-        ry: i * 0.6,
-        shade: 0.55,
-      }, 9);
+      tint.cylinder(
+        0.02,
+        1.65 - i * 0.29,
+        1.75 - i * 0.12,
+        i % 2 ? '#eef5ea' : '#ffffff',
+        {
+          y: 1.1 + i * 1.02,
+          ry: i * 0.6,
+          shade: 0.55,
+        },
+        9,
+      );
   }),
   bush: model(({ tint }) =>
     foliage(
@@ -104,7 +116,8 @@ export const PROP_MODELS: Record<string, PropModel> = {
       main.soft(0.07, 0.55, 0.07, IRON, { x, y: 0.42, z: -0.22, rx: -0.18 });
       main.soft(0.06, 0.05, 0.42, IRON, { x, y: 0.66, z: 0 });
     }
-    for (const z of [-0.14, 0.02, 0.18]) main.soft(1.86, 0.045, 0.14, WOOD, { y: 0.43, z, jitter: 0.2 }, 0.015);
+    for (const z of [-0.14, 0.02, 0.18])
+      main.soft(1.86, 0.045, 0.14, WOOD, { y: 0.43, z, jitter: 0.2 }, 0.015);
     for (const [y, z] of [
       [0.6, -0.255],
       [0.78, -0.29],
@@ -126,18 +139,27 @@ export const PROP_MODELS: Record<string, PropModel> = {
   }),
   'bike-rack': model(({ main }) => {
     for (const z of [-1.2, -0.4, 0.4, 1.2])
-      main.torus(0.38, 0.03, '#7c8a8f', { y: 0.42, z }, Math.PI, 10)
+      main
+        .torus(0.38, 0.03, '#7c8a8f', { y: 0.42, z }, Math.PI, 10)
         .cylinder(0.03, 0.03, 0.42, '#7c8a8f', { x: -0.38, z }, 6)
         .cylinder(0.03, 0.03, 0.42, '#7c8a8f', { x: 0.38, z }, 6);
     const bike = (z: number, paint: string): void => {
       main.at(0.08, 0, z, 0.06, () => {
-        for (const x of [-0.5, 0.5]) main.torus(0.31, 0.025, '#23282b', { x, y: 0.33 }, undefined, 14);
+        for (const x of [-0.5, 0.5])
+          main.torus(0.31, 0.025, '#23282b', { x, y: 0.33 }, undefined, 14);
         main.cylinder(0.02, 0.02, 0.62, paint, { x: 0.36, y: 0.72, rz: Math.PI / 2 }, 6);
         main.cylinder(0.02, 0.02, 0.62, paint, { x: 0.02, y: 0.34, rz: -0.62 }, 6);
         main.cylinder(0.02, 0.02, 0.46, paint, { x: -0.12, y: 0.34, rz: 0.26 }, 6);
         main.cylinder(0.02, 0.02, 0.56, paint, { x: 0.5, y: 0.33, rz: 0.22 }, 6);
         main.soft(0.26, 0.05, 0.12, '#23282b', { x: -0.24, y: 0.82 });
-        main.cylinder(0.018, 0.018, 0.46, '#23282b', { x: 0.36, y: 0.9, z: -0.23, rx: Math.PI / 2 }, 6);
+        main.cylinder(
+          0.018,
+          0.018,
+          0.46,
+          '#23282b',
+          { x: 0.36, y: 0.9, z: -0.23, rx: Math.PI / 2 },
+          6,
+        );
       });
     };
     bike(-0.75, '#c8553d');
@@ -147,7 +169,16 @@ export const PROP_MODELS: Record<string, PropModel> = {
     main.cylinder(0.74, 0.56, 0.52, STONE, { shade: 0.78 }, 14);
     main.torus(0.73, 0.05, '#ddd2bd', { y: 0.52, rx: Math.PI / 2 }, undefined, 14);
     main.cylinder(0.66, 0.66, 0.04, '#5c4433', { y: 0.47 }, 14);
-    foliage(tint, [[0, 0.74, 0, 0.42], [0.3, 0.66, 0.2, 0.3], [-0.28, 0.66, -0.16, 0.32]], ['#ffffff', '#eaf1dc'], 8);
+    foliage(
+      tint,
+      [
+        [0, 0.74, 0, 0.42],
+        [0.3, 0.66, 0.2, 0.3],
+        [-0.28, 0.66, -0.16, 0.32],
+      ],
+      ['#ffffff', '#eaf1dc'],
+      8,
+    );
     for (const [x, z, c] of [
       [0.2, 0.42, '#e7b93f'],
       [-0.3, 0.32, '#e0715a'],
@@ -159,8 +190,10 @@ export const PROP_MODELS: Record<string, PropModel> = {
       main.sphere(0.085, c, { x, y: x === 0.04 ? 1.12 : 0.84, z }, 6);
   }),
   'picnic-table': model(({ main }) => {
-    for (const z of [-0.33, -0.11, 0.11, 0.33]) main.soft(1.9, 0.05, 0.2, WOOD, { y: 0.72, z, jitter: 0.2 }, 0.012);
-    for (const z of [-0.85, 0.85]) main.soft(1.9, 0.05, 0.28, WOOD, { y: 0.42, z, jitter: 0.2 }, 0.012);
+    for (const z of [-0.33, -0.11, 0.11, 0.33])
+      main.soft(1.9, 0.05, 0.2, WOOD, { y: 0.72, z, jitter: 0.2 }, 0.012);
+    for (const z of [-0.85, 0.85])
+      main.soft(1.9, 0.05, 0.28, WOOD, { y: 0.42, z, jitter: 0.2 }, 0.012);
     for (const x of [-0.66, 0.66]) {
       main.soft(0.08, 0.06, 1.86, WOOD_DARK, { x, y: 0.36 });
       main.soft(0.08, 0.84, 0.08, WOOD_DARK, { x, z: -0.38, rx: -0.42 });
@@ -181,7 +214,8 @@ export const PROP_MODELS: Record<string, PropModel> = {
       main.box(w, y === 1.38 ? 0.09 : 0.045, 0.012, c, { x: (w - 1.18) / 2, y, z: 0.05 });
   }),
   'bus-shelter': model(({ main, glow }) => {
-    for (const x of [-2.1, 2.1]) for (const z of [-0.85, 0.75]) main.soft(0.1, 2.55, 0.1, IRON, { x, z });
+    for (const x of [-2.1, 2.1])
+      for (const z of [-0.85, 0.75]) main.soft(0.1, 2.55, 0.1, IRON, { x, z });
     main.soft(4.7, 0.14, 2.1, '#2f6f73', { y: 2.55 });
     main.box(4.1, 0.05, 0.05, '#9fb7bd', { y: 0.35, z: -0.9 });
     main.box(4.1, 1.75, 0.03, '#a9c6cc', { y: 0.45, z: -0.9 });
@@ -201,7 +235,9 @@ export const PROP_MODELS: Record<string, PropModel> = {
         main
           .cylinder(0.33, 0.33, 0.22, '#23262a', { x: x - 0.11, y: 0.33, z, rz: -Math.PI / 2 }, 14)
           .cylinder(0.18, 0.18, 0.24, '#aab2b5', { x: x - 0.12, y: 0.33, z, rz: -Math.PI / 2 }, 10);
-    main.soft(1.7, 0.16, 0.12, '#2a3034', { y: 0.32, z: 2.02 }).soft(1.7, 0.16, 0.12, '#2a3034', { y: 0.32, z: -2.02 });
+    main
+      .soft(1.7, 0.16, 0.12, '#2a3034', { y: 0.32, z: 2.02 })
+      .soft(1.7, 0.16, 0.12, '#2a3034', { y: 0.32, z: -2.02 });
     for (const x of [-0.62, 0.62]) {
       main.soft(0.3, 0.14, 0.06, '#fff7e0', { x, y: 0.58, z: 2.04 });
       glow.soft(0.3, 0.1, 0.05, '#c23b30', { x, y: 0.6, z: -2.05 });
@@ -215,19 +251,29 @@ export const PROP_MODELS: Record<string, PropModel> = {
     }
     main.cylinder(0.06, 0.06, 7.52, white, { x: 3.76, y: 2.5, rz: Math.PI / 2 }, 8);
     main.cylinder(0.03, 0.03, 7.4, white, { x: 3.7, y: 0.03, z: -2.2, rz: Math.PI / 2 }, 6);
-    for (let x = -3.6; x <= 3.7; x += 0.6) main.box(0.015, 3.24, 0.015, '#dfe3e0', { x, z: -2.2, rx: 0.72 });
+    for (let x = -3.6; x <= 3.7; x += 0.6)
+      main.box(0.015, 3.24, 0.015, '#dfe3e0', { x, z: -2.2, rx: 0.72 });
     for (let i = 0; i < 6; i += 1)
-      main.box(7.4, 0.015, 0.015, '#dfe3e0', { y: 0.35 + i * 0.4, z: -2.2 + (0.35 + i * 0.4) * 0.88 });
+      main.box(7.4, 0.015, 0.015, '#dfe3e0', {
+        y: 0.35 + i * 0.4,
+        z: -2.2 + (0.35 + i * 0.4) * 0.88,
+      });
   }),
   hoop: model(({ main }) => {
     main.cylinder(0.1, 0.13, 3.3, IRON, {}, 8);
     main.box(0.12, 0.12, 1.1, IRON, { y: 3.2, z: 0.5 });
     main.soft(1.8, 1.1, 0.06, '#f7f5ee', { y: 2.9, z: 1.05 });
-    main.box(0.62, 0.46, 0.02, '#c8553d', { y: 3.05, z: 1.09 }).box(0.52, 0.36, 0.02, '#f7f5ee', { y: 3.1, z: 1.095 });
+    main
+      .box(0.62, 0.46, 0.02, '#c8553d', { y: 3.05, z: 1.09 })
+      .box(0.52, 0.36, 0.02, '#f7f5ee', { y: 3.1, z: 1.095 });
     main.torus(0.24, 0.02, '#e0713a', { y: 3.05, z: 1.36, rx: Math.PI / 2 }, undefined, 14);
     for (let i = 0; i < 8; i += 1) {
       const a = (i / 8) * Math.PI * 2;
-      main.box(0.012, 0.42, 0.012, '#f4f1e8', { x: Math.cos(a) * 0.2, y: 2.63, z: 1.36 + Math.sin(a) * 0.2 });
+      main.box(0.012, 0.42, 0.012, '#f4f1e8', {
+        x: Math.cos(a) * 0.2,
+        y: 2.63,
+        z: 1.36 + Math.sin(a) * 0.2,
+      });
     }
   }),
   banner: model(({ main }) => {
@@ -240,7 +286,14 @@ export const PROP_MODELS: Record<string, PropModel> = {
     main.cylinder(0.2, 0.2, 0.05, '#fbf3df', { x: 0.42, y: 3.86, z: -0.025, rx: Math.PI / 2 }, 14);
     for (const side of [-1, 1])
       main
-        .cylinder(0.075, 0.075, 0.075, '#2c3350', { x: 0.42 + side * 0.085, y: 3.89, z: -0.037, rx: Math.PI / 2 }, 10)
+        .cylinder(
+          0.075,
+          0.075,
+          0.075,
+          '#2c3350',
+          { x: 0.42 + side * 0.085, y: 3.89, z: -0.037, rx: Math.PI / 2 },
+          10,
+        )
         .box(0.1, 0.1, 0.05, '#fbf3df', { x: 0.42 + side * 0.13, y: 3.97, rz: 0.8 });
     main.box(0.06, 0.06, 0.075, '#e08a3c', { x: 0.42, y: 3.77, rz: 0.78 });
   }),
@@ -248,20 +301,28 @@ export const PROP_MODELS: Record<string, PropModel> = {
     main.soft(2.4, 0.92, 1.2, '#e08a3c', { y: 0.34, shade: 0.85 });
     main.soft(2.6, 0.08, 1.4, '#fbf3df', { y: 1.24 });
     for (const x of [-0.8, 0.8])
-      main.cylinder(0.32, 0.32, 0.08, '#2a2f33', { x, y: 0.32, z: 0.6, rx: Math.PI / 2 }, 14)
+      main
+        .cylinder(0.32, 0.32, 0.08, '#2a2f33', { x, y: 0.32, z: 0.6, rx: Math.PI / 2 }, 14)
         .cylinder(0.12, 0.12, 0.1, '#d8a93c', { x, y: 0.32, z: 0.6, rx: Math.PI / 2 }, 10);
     for (const x of [-1.15, 1.15]) main.cylinder(0.035, 0.035, 1.2, '#fbf3df', { x, y: 1.28 }, 8);
     for (let i = 0; i < 7; i += 1)
       main.box(2.8 / 7, 0.09, 1.7, i % 2 ? '#fbf3df' : '#c8553d', { x: -1.2 + i * 0.4, y: 2.42 });
     for (let i = 0; i < 7; i += 1)
-      main.box(2.8 / 7, 0.2, 0.04, i % 2 ? '#fbf3df' : '#c8553d', { x: -1.2 + i * 0.4, y: 2.24, z: 0.84 });
+      main.box(2.8 / 7, 0.2, 0.04, i % 2 ? '#fbf3df' : '#c8553d', {
+        x: -1.2 + i * 0.4,
+        y: 2.24,
+        z: 0.84,
+      });
     main.cylinder(0.12, 0.12, 0.36, '#b8c0c2', { x: -0.7, y: 1.3 }, 10);
     main.cylinder(0.12, 0.12, 0.3, '#7b4f2c', { x: -0.35, y: 1.3 }, 10);
     main.soft(0.7, 0.3, 0.5, '#f3e4c8', { x: 0.6, y: 1.3 });
-    glow.sphere(0.08, '#ffe2a6', { x: -0.6, y: 2.28, z: 0.4 }, 8).sphere(0.08, '#ffe2a6', { x: 0.6, y: 2.28, z: 0.4 }, 8);
+    glow
+      .sphere(0.08, '#ffe2a6', { x: -0.6, y: 2.28, z: 0.4 }, 8)
+      .sphere(0.08, '#ffe2a6', { x: 0.6, y: 2.28, z: 0.4 }, 8);
   }),
   hammock: model(({ main }) => {
-    for (const x of [-1.7, 1.7]) main.cylinder(0.07, 0.1, 1.9, WOOD_DARK, { x, rz: x > 0 ? -0.1 : 0.1 }, 8);
+    for (const x of [-1.7, 1.7])
+      main.cylinder(0.07, 0.1, 1.9, WOOD_DARK, { x, rz: x > 0 ? -0.1 : 0.1 }, 8);
     const stripes = ['#c8553d', '#fbf3df', '#2f6f73', '#fbf3df', '#e7b93f'];
     for (let i = 0; i < 12; i += 1) {
       const t = (i / 11) * 2 - 1;
@@ -293,18 +354,26 @@ export const PROP_MODELS: Record<string, PropModel> = {
     main.soft(12, 0.07, 0.45, '#b7bfc1', { y: 0.86, z: -0.62 });
     main.soft(12, 0.05, 0.4, '#8d979b', { y: 0.42, z: -0.42 });
     for (let x = -5.6; x <= 5.7; x += 1.6)
-      main.box(0.07, 0.42, 0.07, IRON, { x, z: 0.1 }).box(0.07, 0.88, 0.07, IRON, { x, z: -0.62 }).box(0.05, 0.05, 1.1, IRON, { x, y: 0.05, z: -0.26 });
+      main
+        .box(0.07, 0.42, 0.07, IRON, { x, z: 0.1 })
+        .box(0.07, 0.88, 0.07, IRON, { x, z: -0.62 })
+        .box(0.05, 0.05, 1.1, IRON, { x, y: 0.05, z: -0.26 });
   }),
   feather: model(({ main }) => {
     for (let i = 0; i < 7; i += 1) {
       const t = i / 6;
-      main.sphere(0.075 * (1.15 - Math.abs(t - 0.45) * 1.2), i % 2 ? '#f6cf5b' : '#ffdf80', {
-        x: Math.sin(t * 1.5) * 0.06,
-        y: 0.1 + t * 0.4,
-        sz: 0.18,
-        sy: 1.25,
-        rz: -0.12 - t * 0.2,
-      }, 8);
+      main.sphere(
+        0.075 * (1.15 - Math.abs(t - 0.45) * 1.2),
+        i % 2 ? '#f6cf5b' : '#ffdf80',
+        {
+          x: Math.sin(t * 1.5) * 0.06,
+          y: 0.1 + t * 0.4,
+          sz: 0.18,
+          sy: 1.25,
+          rz: -0.12 - t * 0.2,
+        },
+        8,
+      );
     }
     main.cylinder(0.006, 0.012, 0.6, '#b98526', { y: -0.04, rz: -0.12 }, 5);
   }),
@@ -312,12 +381,26 @@ export const PROP_MODELS: Record<string, PropModel> = {
     main.sphere(0.22, '#fbfaf5', {}, 16);
     const phi = (1 + Math.sqrt(5)) / 2;
     for (const [x, y, z] of [
-      [0, 1, phi], [0, 1, -phi], [0, -1, phi], [0, -1, -phi],
-      [1, phi, 0], [1, -phi, 0], [-1, phi, 0], [-1, -phi, 0],
-      [phi, 0, 1], [phi, 0, -1], [-phi, 0, 1], [-phi, 0, -1],
+      [0, 1, phi],
+      [0, 1, -phi],
+      [0, -1, phi],
+      [0, -1, -phi],
+      [1, phi, 0],
+      [1, -phi, 0],
+      [-1, phi, 0],
+      [-1, -phi, 0],
+      [phi, 0, 1],
+      [phi, 0, -1],
+      [-phi, 0, 1],
+      [-phi, 0, -1],
     ]) {
       const length = Math.hypot(x, y, z);
-      main.sphere(0.075, '#2c3350', { x: (x / length) * 0.16, y: (y / length) * 0.16, z: (z / length) * 0.16 }, 8);
+      main.sphere(
+        0.075,
+        '#2c3350',
+        { x: (x / length) * 0.16, y: (y / length) * 0.16, z: (z / length) * 0.16 },
+        8,
+      );
     }
   }),
 };

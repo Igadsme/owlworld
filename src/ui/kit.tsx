@@ -342,43 +342,55 @@ export interface Submission {
   run: (work: () => Promise<unknown>) => Promise<boolean>;
 }
 
-/** Runs one request at a time and turns failures into messages next to the right field. */
-export function useSubmit(): Submission {
+/**
+ * Runs one request at a time and turns failures into messages next to the right field. Forms
+ * ignore a second submit while one is running; lists of buttons pass `queue` so that answering two
+ * requests quickly does both.
+ */
+export function useSubmit(mode: 'single' | 'queue' = 'single'): Submission {
   const [state, setState] = useState<Omit<Submission, 'run'>>({
     busy: false,
     error: null,
     fields: {},
   });
   const mounted = useRef(true);
-  const active = useRef(false);
+  const active = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
-  const run = useCallback(async (work: () => Promise<unknown>): Promise<boolean> => {
-    if (active.current) return false;
-    active.current = true;
-    setState({ busy: true, error: null, fields: {} });
-    try {
-      await work();
-      if (mounted.current) setState({ busy: false, error: null, fields: {} });
-      return true;
-    } catch (error) {
-      if (!mounted.current) return false;
-      if (error instanceof RequestError) {
-        const named = Object.keys(error.fields).length > 0;
-        setState({ busy: false, error: named ? null : error.message, fields: error.fields });
-      } else {
-        console.error(error);
-        setState({ busy: false, error: 'Something went wrong. Please try again.', fields: {} });
+  const run = useCallback(
+    async (work: () => Promise<unknown>): Promise<boolean> => {
+      if (active.current && mode === 'single') return false;
+      const previous = active.current;
+      let finish = (): void => undefined;
+      const current = new Promise<void>((resolve) => (finish = resolve));
+      active.current = current;
+      await previous;
+      setState({ busy: true, error: null, fields: {} });
+      try {
+        await work();
+        if (mounted.current) setState({ busy: false, error: null, fields: {} });
+        return true;
+      } catch (error) {
+        if (!mounted.current) return false;
+        if (error instanceof RequestError) {
+          const named = Object.keys(error.fields).length > 0;
+          setState({ busy: false, error: named ? null : error.message, fields: error.fields });
+        } else {
+          console.error(error);
+          setState({ busy: false, error: 'Something went wrong. Please try again.', fields: {} });
+        }
+        return false;
+      } finally {
+        if (active.current === current) active.current = null;
+        finish();
       }
-      return false;
-    } finally {
-      active.current = false;
-    }
-  }, []);
+    },
+    [mode],
+  );
   return { ...state, run };
 }
 

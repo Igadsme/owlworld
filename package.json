@@ -1,25 +1,31 @@
 {
   "name": "owlworld",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-server.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty false",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run --project unit",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
-    "test:e2e:all": "PLAYWRIGHT_BROWSER=all playwright test",
-    "test:e2e:compat": "playwright test tests/e2e/compatibility.spec.ts",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
+    "test:e2e": "npm run build && npm run build:e2e && playwright test",
+    "test:e2e:all": "PLAYWRIGHT_BROWSER=all npm run test:e2e",
+    "test:e2e:compat": "npm run build && npm run build:e2e && playwright test tests/e2e/compatibility.spec.ts tests/e2e/webgl-diagnostic.spec.ts",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build",
+    "dev:server": "node --watch --import tsx server/src/main.ts",
+    "seed": "node --import tsx server/src/main.ts seed",
+    "build:e2e": "vite build --mode e2e",
+    "assets": "tsx scripts/build-assets.ts",
+    "assets:check": "tsx scripts/build-assets.ts --check",
+    "test:integration": "vitest run --project integration"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.2",
@@ -45,6 +51,7 @@
     "@types/three": "^0.171.0",
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "^0.25.12",
     "eslint": "^9.17.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",

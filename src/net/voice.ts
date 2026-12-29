@@ -356,6 +356,11 @@ export class VoiceChat {
     this.setTalking(open && (pushToTalk || this.level(this.micAnalyser) > 0.02));
   }
 
+  /** Volume a player is currently heard at, 0 when they are not connected. */
+  gainOf(id: string): number {
+    return this.peers.get(id)?.gain?.gain.value ?? 0;
+  }
+
   /** Ten times a second: distance gain, stereo position, and who is talking. */
   private update(): void {
     if (!this.context || !this.output) return;

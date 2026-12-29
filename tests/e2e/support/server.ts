@@ -1,9 +1,9 @@
-import { createApp } from '../../server/src/app';
-import { loadConfig } from '../../server/src/config';
-import { migrate, openDatabase } from '../../server/src/db/client';
-import type { Mail } from '../../server/src/services/mail';
-import type { ZoneId } from '../../shared/world/types';
-import { createDatabase, startPostgres } from '../support/postgres';
+import { createApp } from '../../../server/src/app';
+import { loadConfig } from '../../../server/src/config';
+import { migrate, openDatabase } from '../../../server/src/db/client';
+import type { Mail } from '../../../server/src/services/mail';
+import type { ZoneId } from '../../../shared/world/types';
+import { createDatabase, startPostgres } from '../../support/postgres';
 
 /**
  * The real server on a throwaway database, serving the test build of the client. The `/__test`

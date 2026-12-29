@@ -1,0 +1,829 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
+import { emptyProgress } from '../../../shared/activities/quests';
+import type { FriendsView, GroupsView, Me, PlayerProfile } from '../../../shared/protocol/api';
+import type { ClientMessage } from '../../../shared/protocol/messages';
+import { App } from '../../../src/App';
+import { setClient, type GameClient } from '../../../src/game/client/GameClient';
+import { Chat } from '../../../src/ui/Chat';
+import { Game, Panels } from '../../../src/ui/Game';
+import { Menu } from '../../../src/ui/Menu';
+import { Account } from '../../../src/ui/Settings';
+import { freshSession, useGameStore, type Panel } from '../../../src/state/store';
+import { stubCanvas } from './support';
+
+const store = () => useGameStore.getState();
+const set = useGameStore.setState;
+
+const me = (patch: Partial<Me> = {}): Me =>
+  ({
+    id: 'me',
+    username: 'Wren',
+    email: 'wren@example.test',
+    emailVerified: true,
+    guest: false,
+    role: 'player',
+    bio: '',
+    characters: [{ id: 'c1', name: 'Wren', appearance: DEFAULT_APPEARANCE }],
+    settings: null,
+    privacy: {
+      showOnline: true,
+      friendRequests: true,
+      shareLocation: true,
+      directMessages: 'everyone',
+      groupInvites: 'everyone',
+      voice: 'everyone',
+    },
+    progress: emptyProgress(),
+    inventory: {},
+    ...patch,
+  }) as unknown as Me;
+
+type Handler = (body: unknown) => { status?: number; body: unknown };
+let routes: Record<string, Handler>;
+let calls: { method: string; path: string; body: unknown }[];
+let sent: ClientMessage[];
+
+/** Buttons and panels talk to the game through these two seams: HTTP and client messages. */
+beforeEach(() => {
+  stubCanvas();
+  localStorage.clear();
+  routes = {};
+  calls = [];
+  sent = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init: { method?: string; body?: string } = {}) => {
+      const method = init.method ?? 'GET';
+      const body: unknown = init.body ? JSON.parse(init.body) : undefined;
+      calls.push({ method, path, body });
+      const handler = routes[`${method} ${path}`];
+      if (!handler) return new Response('<html>', { headers: { 'content-type': 'text/html' } });
+      const reply = handler(body);
+      return new Response(JSON.stringify(reply.body), {
+        status: reply.status ?? 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }),
+  );
+  set({
+    ...freshSession(),
+    phase: 'MAIN_MENU',
+    menu: 'home',
+    me: null,
+    serverAvailable: true,
+    guestsAllowed: true,
+    online: true,
+    characterId: 'c1',
+    toasts: [],
+    friends: null,
+    groups: null,
+    notifications: [],
+    mutedPlayers: {},
+    editing: null,
+    softwareRenderer: true,
+  });
+  setClient({
+    send: (message: ClientMessage) => sent.push(message),
+    emote: (emote: string) => sent.push({ t: 'emote', emote } as ClientMessage),
+    interact: vi.fn(),
+    respawn: vi.fn(),
+    dispose: vi.fn(),
+    remotes: new Map(),
+    now: () => 10 * 120_000,
+    target: () => null,
+    zone: 'campus',
+    position: [0, 0, 80],
+    camera: { yaw: 0, pitch: 0 },
+    facing: 0,
+    route: null,
+    openDoors: new Set(),
+    npcPoseNow: () => null,
+  } as unknown as GameClient);
+});
+afterEach(() => {
+  cleanup();
+  setClient(null);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const click = (name: string | RegExp): void => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+const type = (label: string | RegExp, value: string): void => {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+};
+const openPanel = (panel: Panel, subject?: { id: string; name: string }) => {
+  set({ phase: 'PLAYING' });
+  store().openPanel(panel, subject);
+  return render(<Panels />);
+};
+
+describe('menu', () => {
+  it('shows field errors from the server, then moves a new account on to the creator', async () => {
+    let first = true;
+    routes['POST /api/auth/register'] = () => {
+      if (!first) return { status: 201, body: { next: 'play' } };
+      first = false;
+      return {
+        status: 400,
+        body: {
+          error: 'bad',
+          message: 'Check the highlighted fields.',
+          fields: { email: 'Enter an email address.' },
+        },
+      };
+    };
+    routes['GET /api/session'] = () => ({
+      body: { me: me({ characters: [] }), guests: true, verification: false },
+    });
+    render(<Menu />);
+    click('Create an account');
+    expect(screen.getByRole('heading', { name: 'Create an account' })).toHaveFocus();
+    click('Create account');
+    expect(await screen.findByText('Enter an email address.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
+    type('Username', 'Wren');
+    click('Create account');
+    expect(await screen.findByRole('heading', { name: 'Make your character' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Character name')).toHaveValue('Wren');
+  });
+
+  it('sends people who must confirm their email to their inbox', async () => {
+    routes['POST /api/auth/register'] = () => ({ status: 202, body: { next: 'verify' } });
+    set({ menu: 'register' });
+    render(<Menu />);
+    type('Email', 'wren@example.test');
+    click('Create account');
+    expect(await screen.findByText(/wren@example.test/)).toBeInTheDocument();
+  });
+
+  it('logs in and shows the student card', async () => {
+    routes['POST /api/auth/login'] = () => ({ body: { ok: true } });
+    routes['GET /api/session'] = () => ({ body: { me: me(), guests: true, verification: false } });
+    set({ menu: 'login' });
+    render(<Menu />);
+    type('Email', 'wren@example.test');
+    type('Password', 'secret-words-here');
+    click('Log in');
+    expect(await screen.findByText('Student')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Campus office' })).toBeNull();
+  });
+
+  it('confirms an emailed link and offers to try again when it is stale', async () => {
+    routes['POST /api/auth/verify'] = () => ({
+      status: 400,
+      body: { error: 'x', message: 'That link has expired.' },
+    });
+    set({ menu: 'verify', linkToken: 'abc' });
+    const view = render(<Menu />);
+    expect(await screen.findByText('That link has expired.')).toBeInTheDocument();
+    view.unmount();
+    routes['POST /api/auth/verify'] = () => ({ body: { ok: true } });
+    render(<Menu />);
+    expect(await screen.findByRole('heading', { name: 'Email confirmed' })).toBeInTheDocument();
+  });
+
+  it('resets a password and visits as a guest', async () => {
+    routes['POST /api/auth/forgot'] = () => ({ body: { ok: true } });
+    routes['POST /api/auth/reset'] = () => ({ body: { ok: true } });
+    set({ menu: 'forgot' });
+    render(<Menu />);
+    type('Email', 'wren@example.test');
+    click('Send reset link');
+    expect(await screen.findByText(/reset link is on its way/)).toBeInTheDocument();
+    act(() => set({ menu: 'reset', linkToken: 'tok' }));
+    type('New password', 'another-good-one-1');
+    click('Save password');
+    await waitFor(() => expect(store().menu).toBe('login'));
+    expect(calls.at(-1)?.body).toEqual({ token: 'tok', password: 'another-good-one-1' });
+
+    routes['POST /api/auth/guest'] = () => ({ status: 201, body: { ok: true } });
+    routes['GET /api/session'] = () => ({
+      body: { me: me({ guest: true, characters: [] }), guests: true, verification: false },
+    });
+    act(() => set({ menu: 'guest' }));
+    type('Name', 'Wren');
+    click('Get a visitor pass');
+    await waitFor(() => expect(store().menu).toBe('creator'));
+  });
+
+  it('lists worlds with their crowd and closes full ones', async () => {
+    routes['GET /api/worlds'] = () => ({
+      body: [
+        { id: 'maple', name: 'Maple', players: 12, capacity: 50 },
+        { id: 'cedar', name: 'Cedar', players: 50, capacity: 50 },
+      ],
+    });
+    set({ me: me(), menu: 'worlds' });
+    render(<Menu />);
+    expect(await screen.findByRole('button', { name: /Maple/ })).toHaveTextContent('12 of 50 here');
+    expect(screen.getByRole('button', { name: /Cedar/ })).toBeDisabled();
+  });
+
+  it('manages characters: choose, edit, delete after confirming', async () => {
+    const two = me({
+      characters: [
+        { id: 'c1', name: 'Wren', appearance: DEFAULT_APPEARANCE },
+        { id: 'c2', name: 'Finch', appearance: { ...DEFAULT_APPEARANCE, hair: 'none' } },
+      ],
+    } as Partial<Me>);
+    routes['DELETE /api/characters/c2'] = () => ({ body: { ok: true } });
+    routes['GET /api/session'] = () => ({ body: { me: me(), guests: true, verification: false } });
+    set({ me: two, menu: 'characters' });
+    render(<Menu />);
+    fireEvent.click(screen.getByRole('button', { name: /^Finch/ }));
+    expect(store().characterId).toBe('c2');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[1]);
+    const confirm = screen.getByRole('group', { name: 'Delete Finch?' });
+    fireEvent.click(within(confirm).getAllByRole('button')[0]);
+    await waitFor(() => expect(store().me?.characters).toHaveLength(1));
+    click('Edit');
+    expect(screen.getByRole('heading', { name: 'Edit Wren' })).toBeInTheDocument();
+  });
+
+  it('edits a look and rejects a bad name before asking the server', async () => {
+    routes['PUT /api/characters/c1'] = () => ({ body: { id: 'c1' } });
+    routes['GET /api/session'] = () => ({ body: { me: me(), guests: true, verification: false } });
+    set({ me: me(), menu: 'creator', editing: 'c1' });
+    render(<Menu />);
+    type('Character name', '!');
+    click('Save character');
+    expect(calls).toHaveLength(0);
+    expect(screen.getByLabelText('Character name')).toHaveAttribute('aria-invalid', 'true');
+    type('Character name', 'Wrenna');
+    fireEvent.click(screen.getByRole('tab', { name: 'Clothes' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Skirt' }));
+    for (const tab of ['Face', 'Hair', 'Extras', 'Body'])
+      fireEvent.click(screen.getByRole('tab', { name: tab }));
+    click('Surprise me');
+    click('Save character');
+    await waitFor(() => expect(store().menu).toBe('worlds'));
+    expect(calls[0]).toMatchObject({ method: 'PUT', body: { name: 'Wrenna' } });
+  });
+
+  it('offers solo play when no server answers', () => {
+    set({ serverAvailable: false });
+    render(<Menu />);
+    expect(screen.getByText(/No multiplayer server answered/)).toBeInTheDocument();
+    click('Credits');
+    expect(screen.getByText(/not made, endorsed, or reviewed/)).toBeInTheDocument();
+  });
+});
+
+describe('panels', () => {
+  it('changes settings with labelled controls and moves between tabs with arrows', () => {
+    openPanel('settings');
+    fireEvent.change(screen.getByLabelText('Graphics quality'), { target: { value: 'low' } });
+    expect(store().settings).toMatchObject({ graphicsQuality: 'low', shadows: 'off' });
+    fireEvent.change(screen.getByLabelText('Frame rate limit'), { target: { value: '30' } });
+    expect(store().settings.frameLimit).toBe(30);
+    const graphics = screen.getByRole('tab', { name: 'Graphics' });
+    fireEvent.keyDown(graphics, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Camera' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.change(screen.getByLabelText('Camera distance'), { target: { value: '9' } });
+    expect(store().settings.cameraDistance).toBe(9);
+    for (const tab of ['Sound', 'Voice', 'Comfort'])
+      fireEvent.click(screen.getByRole('tab', { name: tab }));
+    fireEvent.click(screen.getByLabelText('Reduce motion'));
+    expect(store().settings.reducedMotion).toBe(true);
+    click('Reset all settings');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Reset everything here?' })).getAllByRole(
+        'button',
+      )[0],
+    );
+    expect(store().settings.reducedMotion).toBe(false);
+    click('Close settings');
+    expect(store().panel).toBeNull();
+  });
+
+  it('runs the journal: start, track, finished, and achievements', () => {
+    const progress = emptyProgress();
+    progress.quests.orientation = { status: 'active', step: 1, count: 0 } as never;
+    progress.quests['move-in'] = { status: 'done', step: 4, count: 0 } as never;
+    progress.achievements = ['first-steps'];
+    set({ progress });
+    openPanel('journal');
+    expect(screen.getByRole('heading', { name: 'Campus Orientation' })).toBeInTheDocument();
+    click('Track');
+    expect(sent.at(-1)).toEqual({ t: 'quest', action: 'track', id: 'orientation' });
+    fireEvent.click(screen.getByLabelText(/Show the way/));
+    expect(store().followQuest).toBe(false);
+    fireEvent.click(screen.getByRole('tab', { name: /Available/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Start' })[0]);
+    expect(sent.at(-1)).toMatchObject({ t: 'quest', action: 'start' });
+    fireEvent.click(screen.getByRole('tab', { name: /Finished/ }));
+    expect(screen.getByRole('heading', { name: 'Move-In Day' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Achievements/ }));
+    expect(screen.getAllByText('Not earned yet').length).toBeGreaterThan(3);
+  });
+
+  it('eats from the backpack and buys only what is affordable', () => {
+    set({ inventory: { pasta: 2, 'bucket-hat': 1 } as never });
+    const view = openPanel('backpack');
+    fireEvent.click(screen.getAllByRole('button', { name: /Eat|Drink|Wear/ })[0]);
+    expect(sent.length + Number(store().panel === 'wardrobe')).toBeGreaterThan(0);
+    view.unmount();
+    set({ progress: { ...emptyProgress(), feathers: 30 } });
+    openPanel('shop');
+    const buy = screen.getAllByRole('button', { name: /^Buy/ });
+    const [cheap] = buy.filter((button) => !(button as HTMLButtonElement).disabled);
+    fireEvent.click(cheap);
+    expect(sent.at(-1)).toMatchObject({ t: 'buy' });
+    expect(buy.some((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it('sets a course from the events board, and plays an emote', () => {
+    const view = openPanel('events');
+    fireEvent.click(screen.getAllByRole('button', { name: /Show me where|Join in/ })[0]);
+    expect(store().waypoint).toMatchObject({ zone: 'campus', source: 'pin' });
+    expect(store().panel).toBeNull();
+    view.unmount();
+    openPanel('emotes');
+    click(/Dance/);
+    expect(sent.at(-1)).toEqual({ t: 'emote', emote: 'dance' });
+  });
+
+  it('changes clothes on campus and saves the look to the character', async () => {
+    routes['PUT /api/characters/c1'] = () => ({ status: 500, body: { error: 'x', message: 'no' } });
+    set({
+      self: {
+        id: 'me',
+        entity: 1,
+        name: 'Wren',
+        appearance: DEFAULT_APPEARANCE,
+        guest: false,
+        staff: false,
+      },
+    });
+    openPanel('wardrobe');
+    fireEvent.click(screen.getByRole('tab', { name: 'Clothes' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Skirt' }));
+    click('Wear this');
+    expect(sent.at(-1)).toMatchObject({ t: 'appearance', appearance: { bottom: 'skirt' } });
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('That look was not saved'));
+  });
+
+  it('finds a place on the map and walks there', () => {
+    openPanel('map');
+    type('Find a place', 'librar');
+    click(/Lantern Library/);
+    expect(screen.getByText(/glass lantern/)).toBeInTheDocument();
+    click(/Walk|Take me|Set|route/i);
+    expect(store().waypoint?.label).toBe('Lantern Library');
+  });
+});
+
+describe('people', () => {
+  const friends: FriendsView = {
+    friends: [{ id: 'ada', name: 'Ada', online: true, world: 'Maple' }],
+    incoming: [{ id: 'ben', name: 'Ben' }],
+    outgoing: [{ id: 'cal', name: 'Cal' }],
+    blocked: [{ id: 'dot', name: 'Dot' }],
+  } as unknown as FriendsView;
+  const groups: GroupsView = {
+    group: {
+      id: 'g1',
+      name: 'Night Owls',
+      owner: 'me',
+      members: [
+        { id: 'me', name: 'Wren', online: true },
+        { id: 'eve', name: 'Eve', online: false },
+      ],
+    },
+    invites: [{ id: 'g2', name: 'Early Birds', from: 'Ada' }],
+  } as unknown as GroupsView;
+  const ok: Handler = () => ({ body: { ok: true } });
+
+  beforeEach(() => {
+    set({ me: me() });
+    routes['GET /api/friends'] = () => ({ body: friends });
+    routes['GET /api/group'] = () => ({ body: groups });
+    routes['GET /api/notifications'] = () => ({
+      body: [
+        {
+          id: 'n1',
+          text: 'Ben sent you a friend request',
+          at: new Date().toISOString(),
+          read: false,
+        },
+      ],
+    });
+    routes['POST /api/notifications/read'] = ok;
+  });
+
+  it('answers requests, messages friends, manages the group, and reads the inbox', async () => {
+    for (const path of [
+      'POST /api/friends/ben/accept',
+      'DELETE /api/friends/cal',
+      'DELETE /api/blocks/dot',
+      'POST /api/group/invites',
+      'DELETE /api/group/members/eve',
+      'POST /api/group/invites/g2/accept',
+    ])
+      routes[path] = ok;
+    openPanel('social');
+    fireEvent.click(await screen.findByRole('tab', { name: /Friends/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    click('Cancel request');
+    click('Unblock');
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/blocks/dot')).toBe(true));
+    fireEvent.click(screen.getByRole('tab', { name: /Group/ }));
+    click('Join');
+    click('Invite');
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('Invitation sent'));
+    click('Remove');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Remove Eve?' })).getAllByRole('button')[0],
+    );
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/group/members/eve')).toBe(true));
+    fireEvent.click(screen.getByRole('tab', { name: /Inbox/ }));
+    expect(await screen.findByText('Ben sent you a friend request')).toBeInTheDocument();
+    await waitFor(() => expect(store().notifications[0].read).toBe(true));
+    fireEvent.click(screen.getByRole('tab', { name: /Friends/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Message' }));
+    expect(store()).toMatchObject({ chatOpen: true, chatChannel: { kind: 'dm', id: 'ada' } });
+  });
+
+  it('shows a profile with friend, mute, volume, block, and report', async () => {
+    const profile: PlayerProfile = {
+      id: 'ada',
+      name: 'Ada',
+      bio: 'Plays the cello.',
+      level: 4,
+      guest: false,
+      staff: true,
+      online: true,
+      achievements: ['first-steps'],
+      relationship: 'none',
+    } as unknown as PlayerProfile;
+    routes['GET /api/players/ada'] = () => ({ body: profile });
+    routes['POST /api/friends'] = ok;
+    routes['POST /api/blocks'] = ok;
+    routes['POST /api/reports'] = () => ({ status: 201, body: { ok: true } });
+    openPanel('profile', { id: 'ada', name: 'Ada' });
+    expect(await screen.findByText('Plays the cello.')).toBeInTheDocument();
+    click('Add friend');
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('Friend request sent'));
+    click('Mute');
+    expect(store().mutedPlayers.ada).toBe(true);
+    fireEvent.change(screen.getByLabelText('Their voice volume'), { target: { value: '0.5' } });
+    expect(store().playerVolumes.ada).toBe(0.5);
+    click('Block');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: /^Block\?/ })).getAllByRole('button')[0],
+    );
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('Blocked'));
+    click('Report');
+    fireEvent.click(screen.getByLabelText('Spam'));
+    fireEvent.click(screen.getByRole('button', { name: /Send/ }));
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('Report sent'));
+    expect(calls.at(-1)?.body).toMatchObject({ target: 'ada', reason: 'spam' });
+  });
+
+  it('tells solo players why the list is empty', () => {
+    set({ online: false });
+    openPanel('social');
+    expect(screen.getByText(/playing solo/)).toBeInTheDocument();
+  });
+});
+
+describe('account', () => {
+  it('saves the profile, privacy, and password, and deletes the account', async () => {
+    const ok: Handler = () => ({ body: { ok: true } });
+    for (const path of [
+      'PUT /api/me/profile',
+      'PUT /api/me/privacy',
+      'POST /api/me/password',
+      'POST /api/me/verification',
+    ])
+      routes[path] = ok;
+    routes['GET /api/session'] = () => ({
+      body: { me: me({ emailVerified: false }), guests: true, verification: true },
+    });
+    routes['GET /api/me/activity'] = () => ({
+      body: [
+        { kind: 'quest', ref: 'orientation', at: new Date().toISOString() },
+        { kind: 'place', ref: 'library', at: new Date().toISOString() },
+        { kind: 'achievement', ref: 'first-steps', at: new Date().toISOString() },
+        { kind: 'login', ref: '', at: new Date().toISOString() },
+      ],
+    });
+    set({ me: me({ emailVerified: false }) });
+    render(<Account onClose={vi.fn()} />);
+    type('About you', 'Night owl.');
+    click('Save profile');
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('Profile saved'));
+    click('Send the confirmation email again');
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('Confirmation sent'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Privacy' }));
+    fireEvent.change(screen.getByLabelText('Who can message me'), { target: { value: 'friends' } });
+    await waitFor(() => expect(store().me?.privacy.directMessages).toBe('friends'));
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }));
+    expect(await screen.findByText('Finished Campus Orientation')).toBeInTheDocument();
+    expect(screen.getByText('Found Lantern Library')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Security' }));
+    type('Current password', 'old-one-here-1');
+    type('New password', 'new-one-here-1');
+    click('Change password');
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('Password changed'));
+    routes['POST /api/me/delete'] = () => ({
+      status: 400,
+      body: {
+        error: 'x',
+        message: 'Check the highlighted fields.',
+        fields: { confirm: 'Type DELETE.' },
+      },
+    });
+    click('Delete my account');
+    expect(await screen.findByText('Type DELETE.')).toBeInTheDocument();
+    routes['POST /api/me/delete'] = ok;
+    routes['GET /api/session'] = () => ({ body: { me: null, guests: true, verification: true } });
+    click('Delete my account');
+    await waitFor(() => expect(store().me).toBeNull());
+  });
+
+  it('upgrades a guest', async () => {
+    routes['POST /api/me/upgrade'] = () => ({ body: { ok: true } });
+    routes['GET /api/session'] = () => ({ body: { me: me(), guests: true, verification: false } });
+    set({ me: me({ guest: true, email: null } as Partial<Me>) });
+    render(<Account onClose={vi.fn()} />);
+    type('Email', 'wren@example.test');
+    type('Password', 'long-enough-words');
+    click('Save my progress');
+    await waitFor(() => expect(store().me?.guest).toBe(false));
+  });
+});
+
+describe('admin', () => {
+  it('shows health, handles a report, restricts, changes roles, and lists the audit log', async () => {
+    const now = new Date().toISOString();
+    routes['GET /api/admin/overview'] = () => ({
+      body: {
+        uptimeSeconds: 7300,
+        version: '1.0.0',
+        memoryMb: 120,
+        cpuPercent: 3,
+        database: 'ok',
+        users: 4,
+        openReports: 1,
+        worlds: [
+          { id: 'maple', name: 'Maple', players: 2, capacity: 50, tickMs: 0.4, tickMaxMs: 2 },
+        ],
+        sessions: [
+          { id: 'ada', name: 'Ada', world: 'maple', zone: 'campus', since: now, voice: true },
+        ],
+        traffic: { sentPerSecond: 2048, receivedPerSecond: 100, rejected: 0 },
+        errors: [{ at: now, message: 'boom', where: 'GET /x' }],
+      },
+    });
+    routes['GET /api/admin/reports?status=open'] = () => ({
+      body: [
+        {
+          id: 'r1',
+          target: { id: 'ben', name: 'Ben' },
+          reporter: null,
+          reason: 'spam',
+          details: 'So many ads',
+          evidence: [{ at: 1, text: 'buy now' }],
+          status: 'open',
+          createdAt: now,
+        },
+      ],
+    });
+    routes['GET /api/admin/users?q='] = () => ({
+      body: [
+        {
+          id: 'ben',
+          username: 'Ben',
+          email: 'b@example.test',
+          guest: false,
+          role: 'player',
+          status: 'active',
+          online: true,
+          openReports: 1,
+          lastSeenAt: now,
+          mutedUntil: null,
+          suspendedUntil: null,
+        },
+      ],
+    });
+    routes['GET /api/admin/audit'] = () => ({
+      body: [{ id: 'a1', at: now, actor: 'Wren', action: 'mute', target: 'Ben', details: 'spam' }],
+    });
+    const ok: Handler = () => ({ body: { ok: true } });
+    routes['POST /api/admin/reports/r1'] = ok;
+    routes['POST /api/admin/users/ben/restrict'] = ok;
+    routes['POST /api/admin/users/ben/kick'] = ok;
+    routes['POST /api/admin/users/ben/role'] = ok;
+    set({ me: me({ role: 'admin' }), menu: 'admin' });
+    render(<Menu />);
+    expect(await screen.findByText('2 h')).toBeInTheDocument();
+    expect(screen.getByText('boom')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Reports' }));
+    expect(await screen.findByText('So many ads')).toBeInTheDocument();
+    click('Mark as handled');
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/admin/reports/r1')).toBe(true));
+    click('Restrict');
+    type('Reason', 'Advertising');
+    click('Apply');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.find((c) => c.path.endsWith('/restrict'))?.body).toMatchObject({
+      action: 'mute',
+      minutes: 1440,
+      reason: 'Advertising',
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Players' }));
+    fireEvent.change(await screen.findByLabelText('Role of Ben'), {
+      target: { value: 'moderator' },
+    });
+    click('Kick');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'End this visit?' })).getAllByRole('button')[0],
+    );
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/kick'))).toBe(true));
+    fireEvent.click(screen.getByRole('tab', { name: 'Audit log' }));
+    expect(await screen.findByRole('cell', { name: 'spam' })).toBeInTheDocument();
+  });
+});
+
+describe('in play', () => {
+  const escape = (): void => {
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  };
+  beforeEach(() => {
+    set({
+      phase: 'PLAYING',
+      connection: 'open',
+      me: me(),
+      self: {
+        id: 'me',
+        entity: 1,
+        name: 'Wren',
+        appearance: DEFAULT_APPEARANCE,
+        guest: false,
+        staff: false,
+      },
+      world: { id: 'maple', name: 'Maple', capacity: 50 },
+    });
+  });
+
+  it('shows the prompt, first steps, place, and pauses with Escape', () => {
+    set({ prompt: { id: 'x', kind: 'npc', label: 'Rowan', verb: 'Talk' }, place: 'Welcome Gate' });
+    render(<Game />);
+    expect(screen.getByTestId('prompt')).toHaveTextContent('TalkRowan');
+    expect(screen.getByTestId('first-steps')).toBeInTheDocument();
+    expect(screen.getByTestId('place')).toHaveTextContent('Welcome Gate');
+    escape();
+    expect(store().phase).toBe('PAUSED');
+    expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
+    escape();
+    expect(store().phase).toBe('PLAYING');
+  });
+
+  it('closes the topmost thing first', () => {
+    set({ notice: { title: 'Sign', text: 'Hello' }, chatOpen: true });
+    render(<Game />);
+    escape();
+    expect(store()).toMatchObject({ notice: null, chatOpen: true, phase: 'PLAYING' });
+    escape();
+    expect(store()).toMatchObject({ chatOpen: false, phase: 'PLAYING' });
+    act(() =>
+      set({
+        dialogue: {
+          t: 'dialogue',
+          npc: 'rowan',
+          name: 'Rowan',
+          title: 'Guide',
+          text: 'Hi',
+          choices: ['Bye'],
+        } as never,
+      }),
+    );
+    escape();
+    expect(sent.at(-1)).toEqual({ t: 'end-talk' });
+  });
+
+  it('answers dialogue and quizzes with number keys', () => {
+    set({
+      dialogue: {
+        t: 'dialogue',
+        npc: 'rowan',
+        name: 'Rowan',
+        title: 'Guide',
+        text: 'Hi',
+        choices: ['One', 'Two'],
+      } as never,
+    });
+    const view = render(<Game />);
+    fireEvent.keyDown(window, { key: '2' });
+    expect(sent.at(-1)).toEqual({ t: 'choose', index: 1 });
+    view.unmount();
+    set({
+      dialogue: null,
+      minigame: {
+        game: 'quiz',
+        index: 0,
+        total: 5,
+        question: 'Why?',
+        options: ['A', 'B', 'C'],
+        previous: null,
+      } as never,
+    });
+    render(<Game />);
+    fireEvent.keyDown(window, { key: '3' });
+    expect(sent.at(-1)).toEqual({ t: 'minigame', input: { kind: 'answer', option: 2 } });
+    escape();
+    expect(sent.at(-1)).toEqual({ t: 'quit-minigame' });
+    act(() => set({ minigameResult: { t: 'minigame-end', game: 'quiz', score: 80, feathers: 8 } }));
+    expect(screen.getByTestId('minigame-score')).toHaveTextContent('80');
+  });
+
+  it('plays the pattern and rhythm games', () => {
+    vi.useFakeTimers();
+    set({ minigame: { game: 'debug', round: 3, goal: 7, sequence: [0, 2, 1] } as never });
+    const view = render(<Game />);
+    act(() => void vi.advanceTimersByTime(4000));
+    for (const pad of ['North', 'South', 'East'])
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(pad) }));
+    expect(sent.at(-1)).toEqual({ t: 'minigame', input: { kind: 'sequence', pads: [0, 2, 1] } });
+    view.unmount();
+    set({ minigame: { game: 'workout', beats: [1000, 2000], window: 170 } as never });
+    render(<Game />);
+    act(() => void vi.advanceTimersByTime(1000));
+    fireEvent.keyDown(window, { code: 'Space' });
+    expect(sent.at(-1)).toMatchObject({ t: 'minigame', input: { kind: 'tap' } });
+    act(() => void vi.advanceTimersByTime(2200));
+    expect(sent.at(-1)).toEqual({ t: 'minigame', input: { kind: 'finish' } });
+    vi.useRealTimers();
+  });
+
+  it('sends chat on the chosen channel, loads history, and shows unread counts', async () => {
+    routes['GET /api/messages/dm/ada'] = () => ({
+      body: [
+        {
+          id: 'old',
+          channel: 'dm',
+          from: { id: 'ada', name: 'Ada' },
+          to: 'me',
+          text: 'from yesterday',
+          at: 5,
+        },
+      ],
+    });
+    set({
+      chatOpen: true,
+      chatChannel: { kind: 'dm', id: 'ada', name: 'Ada' },
+      unread: { local: 2 },
+    });
+    render(<Chat />);
+    expect(await screen.findByText('from yesterday')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+      target: { value: ' hey ' },
+    });
+    click('Send');
+    expect(sent.at(-1)).toEqual({ t: 'chat', channel: 'dm', text: 'hey', to: 'ada' });
+    expect(store().chatOpen).toBe(false);
+    expect(screen.getByRole('button', { name: /Say something/ })).toHaveTextContent('2');
+  });
+
+  it('shows reconnecting, voice states, and who is talking', () => {
+    set({ connection: 'reconnecting', retry: { attempt: 3, retryInMs: 100 }, voice: 'denied' });
+    render(<Game />);
+    expect(screen.getByTestId('reconnecting')).toHaveTextContent('try 3');
+    expect(screen.getByTestId('voice')).toHaveTextContent('Microphone blocked');
+    act(() =>
+      set({
+        voice: 'on',
+        speakers: { ada: true },
+        roster: {
+          ada: {
+            id: 'ada',
+            entity: 2,
+            name: 'Ada',
+            appearance: DEFAULT_APPEARANCE,
+            guest: false,
+            staff: false,
+          },
+        },
+      }),
+    );
+    expect(screen.getByTestId('voice')).toHaveTextContent('Ada talking nearby');
+    click('Mute microphone');
+    expect(store().voiceMuted).toBe(true);
+  });
+
+  it('covers loading and errors', () => {
+    set({ phase: 'LOADING', loading: { fraction: 0.4, label: 'Planting trees' } });
+    const view = render(<Game />);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+    view.unmount();
+    vi.spyOn(document, 'createElement');
+    set({ phase: 'BOOTING' });
+    render(<App />);
+    expect(screen.getByTestId('unsupported')).toHaveTextContent('WebGL 2');
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { InputManager } from '../src/game/input/InputManager';
+import { InputManager } from '../../src/game/input/InputManager';
 
 describe('InputManager', () => {
   let input: InputManager;
@@ -19,12 +19,36 @@ describe('InputManager', () => {
     window.dispatchEvent(new Event('blur'));
     expect(input.pressed('KeyD')).toBe(false);
   });
-  it('does not capture keys from connected form controls', () => {
+  it('leaves typing alone, and lets a focused button keep only the keys that press it', () => {
+    const press = (target: HTMLElement, code: string): void => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+    };
+    const field = document.createElement('input');
     const button = document.createElement('button');
-    document.body.append(button);
-    button.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }));
+    document.body.append(field, button);
+    press(field, 'KeyW');
+    press(button, 'Space');
     expect(input.pressed('KeyW')).toBe(false);
+    expect(input.pressed('Space')).toBe(false);
+    press(button, 'KeyW');
+    expect(input.pressed('KeyW')).toBe(true);
+    field.remove();
     button.remove();
+  });
+  it('reports a press once and forgets it at the end of the frame', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
+    expect(input.consume('KeyE')).toBe(true);
+    expect(input.consume('KeyE')).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
+    input.endFrame();
+    expect(input.consume('KeyM')).toBe(false);
+  });
+  it('lets Tab reach the interface and ignores browser shortcuts', () => {
+    const tab = new KeyboardEvent('keydown', { code: 'Tab', cancelable: true });
+    window.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', ctrlKey: true }));
+    expect(input.pressed('KeyD')).toBe(false);
   });
   it('combines movement keys', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));

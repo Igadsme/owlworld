@@ -10,6 +10,8 @@ export default defineConfig({
           environment: 'jsdom',
           setupFiles: ['./tests/setup.ts'],
           include: ['tests/unit/**/*.test.{ts,tsx}'],
+          // Exhaustive sweeps, such as walking every NPC route, run several times slower with coverage.
+          testTimeout: 30_000,
         },
       },
       {
@@ -26,6 +28,7 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
+      reportOnFailure: true,
       reporter: ['text', 'html', 'json-summary'],
       include: ['shared/**/*.ts', 'server/src/**/*.ts', 'src/**/*.{ts,tsx}'],
       thresholds: { statements: 80, functions: 80, lines: 80, branches: 70 },

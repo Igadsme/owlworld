@@ -46,7 +46,7 @@ export function buildBuilding(building: Building): BuildingParts {
   const h = floors * FLOOR_HEIGHT;
   const rng = createRng(hashString(building.id));
   const shell = style === 'modern' || style === 'pavilion' || style === 'arena' ? main : brick;
-  const draw = (use: (parts: BuildingParts) => void): void => use(parts);
+  const draw = (apply: (parts: BuildingParts) => void): void => apply(parts);
   /** Runs a drawing callback in the frame of one wall: +Z out, X along, Y up. */
   const onFace = (face: Face, run: () => void): void => {
     const ry = SIDE_ROTATION[face.side];

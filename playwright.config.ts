@@ -1,34 +1,71 @@
 import { defineConfig, devices } from '@playwright/test';
 import fs from 'node:fs';
 
-const systemChromium = fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined;
-const requestedBrowser = process.env.PLAYWRIGHT_BROWSER;
-const browserSelection = requestedBrowser ?? 'chromium';
-const chromiumExecutable = process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? systemChromium;
-const chromiumUse = {
+/**
+ * `PLAYWRIGHT_BROWSER` picks chromium (default), firefox, webkit, or all. Chromium runs every spec;
+ * the other engines run the compatibility specs. Each project launches its own engine: the
+ * Chromium path and flags below never reach Firefox or WebKit.
+ */
+const selection = process.env.PLAYWRIGHT_BROWSER ?? 'chromium';
+const systemChromium = ['/usr/bin/chromium', '/opt/pw-browsers/chromium'].find((path) =>
+  fs.existsSync(path),
+);
+const chromiumPath = process.env.PLAYWRIGHT_EXECUTABLE_PATH ?? systemChromium;
+const compatibility = /(compatibility|webgl-diagnostic)\.spec\.ts/;
+const release = /release\.spec\.ts/;
+const chromium = {
   ...devices['Desktop Chrome'],
   launchOptions: {
-    ...(chromiumExecutable ? { executablePath: chromiumExecutable } : {}),
-    args: ['--no-sandbox', '--use-angle=swiftshader'],
+    ...(chromiumPath ? { executablePath: chromiumPath } : {}),
+    args: [
+      '--no-sandbox',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      '--autoplay-policy=no-user-gesture-required',
+    ],
   },
 };
 
 export default defineConfig({
   testDir: './tests/e2e',
-  timeout: 30_000,
+  timeout: 60_000,
+  expect: { timeout: 12_000 },
+  // Every page draws 3D on the CPU here, so more workers would only starve each other.
+  workers: process.env.CI ? 1 : 2,
+  forbidOnly: Boolean(process.env.CI),
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://127.0.0.1:4173',
-    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
   },
-  webServer: {
-    command: 'npm run preview -- --host 127.0.0.1',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      command: 'node --import tsx tests/e2e/support/server.ts',
+      url: 'http://127.0.0.1:4173/healthz',
+      reuseExistingServer: !process.env.CI,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 8_000 },
+    },
+    {
+      command: 'node --import tsx tests/e2e/support/releaseServer.ts',
+      url: 'http://127.0.0.1:4174/healthz',
+      reuseExistingServer: !process.env.CI,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 8_000 },
+    },
+  ],
   projects: [
-    { name: 'chromium', use: chromiumUse },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-  ].filter((project) => browserSelection === 'all' || project.name === browserSelection),
+    { name: 'chromium', use: chromium, testIgnore: release },
+    {
+      name: 'release',
+      testMatch: release,
+      use: { ...chromium, baseURL: 'http://localhost:4174' },
+    },
+    { name: 'firefox', use: devices['Desktop Firefox'], testMatch: compatibility },
+    { name: 'webkit', use: devices['Desktop Safari'], testMatch: compatibility },
+  ].filter(
+    ({ name }) =>
+      selection === 'all' || name === selection || (selection === 'chromium' && name === 'release'),
+  ),
 });

@@ -63,7 +63,7 @@ function Nearby() {
 
 function Friends() {
   const { friends, openPanel } = useGameStore();
-  const submit = useSubmit();
+  const submit = useSubmit('queue');
   if (!friends) return <Empty>Loading your friends…</Empty>;
   const act = (work: () => Promise<unknown>): void =>
     void submit.run(async () => {
@@ -158,7 +158,7 @@ function Friends() {
 
 function Group() {
   const { groups, friends, me } = useGameStore();
-  const submit = useSubmit();
+  const submit = useSubmit('queue');
   const act = (work: () => Promise<unknown>): void =>
     void submit.run(async () => {
       await work();
@@ -353,7 +353,7 @@ export function Social({ onClose }: { onClose: () => void }) {
 export function Profile({ onClose }: { onClose: () => void }) {
   const { subject, roster, mutedPlayers, playerVolumes, set, toast, openPanel } = useGameStore();
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
-  const submit = useSubmit();
+  const submit = useSubmit('queue');
   const { run } = submit;
   const id = subject?.id ?? '';
   const load = useCallback(

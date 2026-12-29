@@ -1,13 +1,13 @@
 import { createRng } from '../core/math';
 import type { MinigameId } from '../world/types';
 
-interface Card {
+export interface Card {
   question: string;
   options: [string, string, string];
   answer: number;
 }
 
-const QUIZ: Card[] = [
+export const QUIZ_CARDS: Card[] = [
   {
     question: 'Which building has a glass lantern on its roof?',
     options: ['The library', 'The arena', 'The bookstore'],
@@ -169,7 +169,7 @@ const debugView = (state: Extract<MinigameState, { game: 'debug' }>): MinigameVi
 export function startMinigame(game: MinigameId, seed: number, now: number): MinigameStep {
   const rng = createRng(seed);
   if (game === 'quiz' || game === 'focus') {
-    const deck = [...(game === 'quiz' ? QUIZ : FLASHCARDS)];
+    const deck = [...(game === 'quiz' ? QUIZ_CARDS : FLASHCARDS)];
     const cards: Card[] = [];
     while (cards.length < CARD_COUNT[game])
       cards.push(...deck.splice(Math.floor(rng() * deck.length), 1));

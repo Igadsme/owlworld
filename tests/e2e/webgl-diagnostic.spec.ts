@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { enterSolo } from './support/game';
 
 type WebGLDiagnostic = {
   context: string | null;
@@ -68,9 +69,7 @@ test('minimal WebGL diagnostic separates browser context failures from app failu
   });
   expect(minimal).toBe(true);
 
-  await page.goto('/?test=1');
-  await page.getByRole('button', { name: /enter campus/i }).click();
-  await expect(page.locator('canvas[aria-label="OwlWorld 3D campus"]')).toBeVisible();
+  await enterSolo(page);
   const application = await diagnose(page);
   expect(application.context).toBeTruthy();
   expect(application.shaderCompiled).toBe(true);

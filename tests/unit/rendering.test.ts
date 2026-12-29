@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isWebGLSupported } from '../src/game/rendering';
+import { isWebGLSupported } from '../../src/game/rendering';
 
 describe('WebGL capability detection', () => {
   it('returns false when the browser exposes no rendering context', () => {

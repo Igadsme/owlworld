@@ -198,7 +198,7 @@ function Reports() {
   const [status, setStatus] = useState<AdminReport['status']>('open');
   const [restricting, setRestricting] = useState<{ id: string; name: string } | null>(null);
   const list = useSubmit();
-  const act = useSubmit();
+  const act = useSubmit('queue');
   const [reports, reload] = useList<AdminReport[]>(`/api/admin/reports?status=${status}`, list);
   const resolve = (id: string, outcome: 'actioned' | 'dismissed'): void =>
     void act
@@ -265,7 +265,7 @@ function Players() {
   const [query, setQuery] = useState('');
   const [restricting, setRestricting] = useState<{ id: string; name: string } | null>(null);
   const list = useSubmit();
-  const act = useSubmit();
+  const act = useSubmit('queue');
   const [users, reload] = useList<AdminUser[]>(
     `/api/admin/users?q=${encodeURIComponent(query)}`,
     list,
