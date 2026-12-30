@@ -285,6 +285,17 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               checked={settings.showMinimap}
               onChange={(showMinimap) => set({ showMinimap })}
             />
+            <Toggle
+              label="Compass"
+              checked={settings.showCompass}
+              onChange={(showCompass) => set({ showCompass })}
+            />
+            <Toggle
+              label="Clear view"
+              hint="Puts the buttons away while you walk or talk. They return when you stop."
+              checked={settings.quietHud}
+              onChange={(quietHud) => set({ quietHud })}
+            />
           </>
         )}
       </Tabs>

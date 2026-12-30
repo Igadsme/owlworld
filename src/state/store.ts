@@ -1,3 +1,4 @@
+import type { WeatherKind } from '../../shared/env/clock';
 import { readNotes, type Note } from './planner';
 import type { MicState } from '../net/microphone';
 import type { VoiceLink } from '../net/voice';
@@ -115,8 +116,28 @@ export interface Waypoint {
 }
 
 export type PhotoLook = 'natural' | 'warm' | 'cool' | 'faded' | 'mono';
+/** Moves the camera makes by itself. */
+export const SHOTS = ['orbit', 'push', 'rise', 'marks'] as const;
+export type Shot = (typeof SHOTS)[number];
+/** A view the player wants the camera to pass through. */
+export interface PhotoMark {
+  at: readonly [number, number, number];
+  yaw: number;
+  pitch: number;
+}
+
 export interface PhotoSettings {
+  /** The camera moves by itself, as `shot` says. */
   drift: boolean;
+  shot?: Shot;
+  marks?: readonly PhotoMark[];
+  /** Degrees the picture leans. */
+  tilt?: number;
+  /** Lines that divide the view in thirds. They are not in the picture. */
+  grid?: boolean;
+  /** Light of another hour, and other weather, for this player's camera only. */
+  hour?: number | undefined;
+  weather?: WeatherKind | undefined;
   fov: number;
   /** Held at arm's length and pointed back at the player. */
   selfie?: boolean;

@@ -144,8 +144,14 @@ describe('riding', () => {
     sim.handle('ann', { t: 'stand' });
     expect(ride('ann')).not.toBeNull();
     expect(sent.at(-1)!.message).toMatchObject({ t: 'toast', title: 'Still moving' });
-    hold('ann', { jump: true }, 60);
+    // Asking a moment too early is remembered for a second, and no longer.
+    hold('ann', { z: -1 }, 45);
+    hold('ann', { jump: true }, 20);
+    expect(ride('ann')).not.toBeNull();
+    hold('ann', { z: -1, sprint: true }, 60);
     sim.handle('ann', { t: 'stand' });
+    expect(ride('ann')).not.toBeNull();
+    hold('ann', { jump: true }, 29);
     expect(ride('ann')).toBeNull();
     const [x, y, z] = sim.get('ann')!.state.position;
     tick(2);

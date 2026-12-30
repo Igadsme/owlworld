@@ -113,6 +113,8 @@ export const DUET_GAP: Record<Duet, number> = {
 const DUET_REACH = 3;
 const OFFER_TICKS = 12 * TICK_RATE;
 const PHOTO_REACH = 12;
+/** Metres a second at which people step off a vehicle. */
+const SLOW_ENOUGH = 2.5;
 const PHOTO_TICKS = 6 * TICK_RATE;
 /** Seconds somebody stays before an event or a gathering thanks them. */
 const STAY_SECONDS = 20;
@@ -167,6 +169,8 @@ interface PlayerRecord extends SimPlayer {
   waved: Map<string, number>;
   lastSpot: { x: number; z: number };
   hornAt: number;
+  /** Until then they get off as soon as the vehicle is slow enough. */
+  leavingUntil: number;
   /** A gesture this player is waiting for somebody to answer. */
   offer: { to: string; kind: Duet; until: number } | null;
   offeredAt: number;
@@ -281,6 +285,7 @@ export class WorldSim {
       waved: new Map(),
       lastSpot: { x: placed.state.position[0], z: placed.state.position[2] },
       hornAt: -Infinity,
+      leavingUntil: -Infinity,
       offer: null,
       offeredAt: -Infinity,
       photoAt: -Infinity,
@@ -460,6 +465,8 @@ export class WorldSim {
     const traffic = this.trafficOf(player.zone);
     const it = traffic.get(player.ride.vehicle);
     if (!it || it.kind === 'shuttle') return;
+    if (this.tick < player.leavingUntil && Math.abs(it.speed) <= SLOW_ENOUGH)
+      return this.alight(player);
     player.state = stepDrive(player.state, input, world, it.kind, player.zone, it.cap);
     const [x, y, z] = player.state.position;
     const { facing, velocity } = player.state;
@@ -532,7 +539,9 @@ export class WorldSim {
     const traffic = this.trafficOf(player.zone);
     const it = traffic.get(player.ride.vehicle);
     if (!it) return;
-    if (it.kind === 'shuttle' ? !it.doors : Math.abs(it.speed) > 2.5) {
+    if (it.kind === 'shuttle' ? !it.doors : Math.abs(it.speed) > SLOW_ENOUGH) {
+      // Braking already is as good as standing.
+      if (it.kind !== 'shuttle') player.leavingUntil = this.tick + TICK_RATE;
       const stop = traffic.nextStop(it);
       this.hooks.send(player.id, {
         t: 'toast',
@@ -564,6 +573,7 @@ export class WorldSim {
     beside(0, -length / 2 - 0.7);
     beside(0, length / 2 + 0.7);
     const { facing } = player.state;
+    player.leavingUntil = -Infinity;
     this.releaseRide(player);
     for (const [x, z] of spots) {
       const y = collision.groundHeight(x, z, it.y, MOVEMENT.radius * 0.5);

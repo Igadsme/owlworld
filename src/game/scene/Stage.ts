@@ -15,12 +15,13 @@ import {
 } from '../../../shared/env/clock';
 import { activeEvents } from '../../../shared/env/events';
 import type { Vec3 } from '../../../shared/core/movement';
-import { getNpcs, type Npc } from '../../../shared/npc/npcs';
+import { getNpc, getNpcs, type Npc } from '../../../shared/npc/npcs';
 import { npcPose } from '../../../shared/npc/routine';
 import { buildingOf, campusOf, getCampus, isOutdoors } from '../../../shared/world/campus';
 import type { CampusId, ZoneId } from '../../../shared/world/types';
+import type { AudioScene } from '../audio/AudioEngine';
 import { openPeople } from '../character/material';
-import { useGameStore } from '../../state/store';
+import { type PhotoMark, useGameStore } from '../../state/store';
 import { clockShift, type GameClient } from '../client/GameClient';
 import {
   createMaterials,
@@ -95,6 +96,8 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(55, 1, 0.12, 2000);
   readonly rig = new CameraRig();
   private readonly photo = new PhotoRig();
+  /** Whoever the player talks to, or last talked to. */
+  private readonly face = new THREE.Vector3();
   private readonly materials: WorldMaterials;
   private readonly noise = noiseTexture();
   private readonly sky: SkyRig;
@@ -412,6 +415,9 @@ export class Stage {
           dt,
           fov: photo.fov,
           drift: photo.drift,
+          shot: photo.shot,
+          marks: photo.marks,
+          tilt: ((photo.tilt ?? 0) * Math.PI) / 180,
           ceiling,
           selfie: photo.selfie ? client.facing : undefined,
         },
@@ -440,6 +446,9 @@ export class Stage {
           view: riding === 'sedan' || riding === 'suv' ? 'third' : settings.cameraView,
           side: settings.cameraSide,
           fov: settings.fieldOfView,
+          speed: client.speed,
+          landed: client.sinceLanding,
+          partner: this.partnerOf(client),
         },
       );
     }
@@ -460,10 +469,11 @@ export class Stage {
     }
     this.focus.set(x, y, z);
     this.subject.set(x, y + 1.5, z);
-    const weather = weatherAt(now, weatherOverride.value);
+    const weather = weatherAt(now, photo?.weather ?? weatherOverride.value);
+    const shown = photo?.hour ?? hour;
     const light = this.campus
-      ? this.dress(this.campus, hour, now)
-      : sunHour(hour, currentSeason(now));
+      ? this.dress(this.campus, shown, now)
+      : sunHour(shown, currentSeason(now));
     // Flashing light can hurt; whoever asked for less motion only hears the thunder.
     this.sky.strike = settings.reducedMotion
       ? 0
@@ -520,6 +530,21 @@ export class Stage {
     return true;
   }
 
+  /** The face of the person the player talks to. */
+  private partnerOf(client: GameClient): [number, number, number] | null {
+    const { dialogue } = useGameStore.getState();
+    const npc = dialogue && getNpc(dialogue.npc);
+    const pose = npc && client.npcPoseNow(npc);
+    if (!pose || pose.zone !== client.zone) return null;
+    this.face.set(pose.x, pose.y + (pose.motion === 'sit' ? 1.2 : 1.58), pose.z);
+    return this.face.toArray();
+  }
+
+  /** Where the camera of photo mode is. */
+  photoMark(client: GameClient): PhotoMark {
+    return this.photo.mark(client.camera);
+  }
+
   /** How the picture should be developed right now. */
   finish(): Finish {
     const { photo } = useGameStore.getState();
@@ -530,8 +555,34 @@ export class Stage {
       air: outdoors ? this.sky.glow : 0,
       exposure: 2 ** (photo?.exposure ?? 0),
       look: photo?.look ?? 'natural',
-      focus: photo ? this.camera.position.distanceTo(this.subject) : 5,
-      aperture: photo?.aperture ?? 0,
+      focus: photo
+        ? this.camera.position.distanceTo(this.subject)
+        : this.camera.position.distanceTo(this.face),
+      // The world behind somebody softens while they talk.
+      aperture: photo
+        ? (photo.aperture ?? 0)
+        : this.rig.talking > 0.05
+          ? this.rig.talking * 0.3
+          : 0,
+    };
+  }
+
+  /** What the ear needs to know about the scene, beyond where the player stands. */
+  heard(client: GameClient): Pick<AudioScene, 'yaw' | 'clear' | 'vehicles' | 'walkers'> {
+    const [x, y, z] = client.position;
+    const ear = [x, y + 1.6, z] as const;
+    const vehicles = isOutdoors(client.zone)
+      ? [...client.vehicles.keys()].flatMap((index) => {
+          const at = client.vehicleNow(index);
+          const kind = client.kindOf(index);
+          return at && kind ? [{ index, kind, x: at.x, y: at.y, z: at.z, speed: at.speed }] : [];
+        })
+      : [];
+    return {
+      yaw: client.camera.yaw,
+      clear: (...at) => client.collision.raycast(ear, at),
+      vehicles,
+      walkers: this.people.walkers,
     };
   }
 

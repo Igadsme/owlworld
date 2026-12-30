@@ -4,7 +4,7 @@ import { getFleet } from '../../shared/traffic/fleet';
 import type { CampusId } from '../../shared/world/types';
 import { getClient } from '../game/client/GameClient';
 import { useGameStore, type GameStore } from '../state/store';
-import { useTicker } from './Hud';
+import { useTicker } from './moment';
 
 /** Keeps arrival times fresh for as long as something shows them. */
 export function useShuttles(campus: CampusId): GameStore['arrivals'] {

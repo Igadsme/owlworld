@@ -11,14 +11,6 @@ export function voiceGain(distance: number): number {
   return (1 - t) * (1 - t);
 }
 
-/** Left/right balance of a source relative to the listener's camera yaw, -1..1. */
-export function voicePan(dx: number, dz: number, listenerYaw: number): number {
-  const distance = Math.sqrt(dx * dx + dz * dz);
-  if (distance < 0.5) return 0;
-  const right = dx * Math.cos(listenerYaw) - dz * Math.sin(listenerYaw);
-  return clamp((right / distance) * Math.min(1, distance / 4), -1, 1);
-}
-
 export interface VoiceCandidate {
   id: string;
   distance: number;

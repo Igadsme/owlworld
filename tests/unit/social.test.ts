@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectVoicePeers, VOICE, voiceGain, voicePan } from '../../shared/social/proximity';
+import { selectVoicePeers, VOICE, voiceGain } from '../../shared/social/proximity';
 import { cleanText, maskProfanity, nameKey, nameProblem } from '../../shared/social/text';
 import {
   daylight,
@@ -34,13 +34,6 @@ describe('proximity voice', () => {
     expect(voiceGain(500)).toBe(0);
     expect(voiceGain(Infinity)).toBe(0);
     expect(voiceGain(NaN)).toBe(0);
-  });
-  it('pans relative to where the camera looks', () => {
-    expect(voicePan(5, 0, 0)).toBeCloseTo(1);
-    expect(voicePan(-5, 0, 0)).toBeCloseTo(-1);
-    expect(voicePan(0, -5, 0)).toBeCloseTo(0);
-    expect(voicePan(5, 0, Math.PI)).toBeCloseTo(-1);
-    expect(voicePan(0.1, 0, 0)).toBe(0);
   });
   it('connects the nearest peers with hysteresis and a hard cap', () => {
     const edge = (VOICE.connect + VOICE.disconnect) / 2;

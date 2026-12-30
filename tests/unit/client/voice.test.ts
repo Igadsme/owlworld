@@ -104,8 +104,10 @@ const make = (): VoiceChat =>
   new VoiceChat({
     send: (message) => sent.push(message),
     ice: async () => ice,
-    locate: () => (distance === null ? null : { dx: distance, dz: 0, distance }),
+    locate: () =>
+      distance === null ? null : { dx: distance, dy: 0, dz: 0, distance, blocked: false },
     listenerYaw: () => 0,
+    space: () => ({ seconds: 0.7, wet: 0.2 }),
     options: () => options,
     onStatus: (next, detail) => status.push(detail ? `${next}: ${detail}` : next),
     onMic: (next) => mic.push(next),

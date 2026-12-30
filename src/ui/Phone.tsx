@@ -41,7 +41,7 @@ import { downloadPicture, listPictures, removePicture, type Picture } from '../s
 import { dueReminders, momentOf, NOTE_LIMIT, writeNotes } from '../state/planner';
 import { useGameStore, type PhoneApp, type SettingsTab, type Waypoint } from '../state/store';
 import { belongs, conversations, keyOf, useHistory, type Channel } from './Chat';
-import { SKY, useTicker } from './Hud';
+import { SKY, useTicker } from './moment';
 import { Icon, type IconName } from './icons';
 import { Button, ConfirmButton, Empty, Tabs, useFocusTrap } from './kit';
 import { ShuttleTimes } from './Shuttles';

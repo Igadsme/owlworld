@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { levelFor, xpForLevel } from '../../shared/activities/quests';
 import { distance2d } from '../../shared/core/math';
-import { formatHour, weatherAt, worldTime, type WeatherKind } from '../../shared/env/clock';
+import { formatHour, weatherAt, worldTime } from '../../shared/env/clock';
 import { getZone } from '../../shared/world/zones';
 import { nextStep } from '../../shared/nav/directions';
 import { floorAt } from '../../shared/nav/route';
@@ -13,21 +13,13 @@ import { weatherOverride } from '../game/scene/Stage';
 import { getViewport } from '../game/scene/Viewport';
 import { useGameStore, type Panel } from '../state/store';
 import { keyName, mainKey, type Action } from '../../shared/core/bindings';
+import { Compass } from './Compass';
+import { SKY, useTicker } from './moment';
 import { PhotoMode } from './Photo';
 import { Icon, type IconName } from './icons';
 import { Key } from './kit';
 import { VoiceButton } from './Voice';
 import { MAP, paintCampusMap, paintInteriorMap } from './mapArt';
-
-/** Re-renders on a slow timer: world time and distances change constantly but not visibly. */
-export function useTicker(ms: number): number {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick((value) => value + 1), ms);
-    return () => window.clearInterval(timer);
-  }, [ms]);
-  return tick;
-}
 
 const open = (panel: Panel): void => {
   const store = useGameStore.getState();
@@ -271,15 +263,6 @@ function Minimap() {
   );
 }
 
-export const SKY: Record<WeatherKind, [name: string, icon: IconName | null]> = {
-  clear: ['Clear', null],
-  cloudy: ['Cloudy', 'cloud'],
-  rain: ['Rain', 'rain'],
-  storm: ['Thunderstorm', 'storm'],
-  fog: ['Fog', 'fog'],
-  snow: ['Snow', 'snow'],
-};
-
 function ClockChip() {
   useTicker(1000);
   const { place, zone, world } = useGameStore();
@@ -475,15 +458,51 @@ function Debug() {
   return shown ? <DebugPanel /> : null;
 }
 
+/** How long someone walks before the buttons go, and stands before they return, in milliseconds. */
+const WALKING = 2500;
+const STANDING = 400;
+
+/** True once the player has been under way for a while. */
+function useUnderWay(on: boolean): boolean {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let since = performance.now();
+    let last = false;
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const moving = (getClient()?.speed ?? 0) > 0.5;
+      if (moving !== last) since = now;
+      last = moving;
+      if (now - since >= (moving ? WALKING : STANDING)) setAway(moving);
+    }, 100);
+    return () => {
+      window.clearInterval(timer);
+      setAway(false);
+    };
+  }, [on]);
+  return away;
+}
+
 export function Hud() {
   const showMinimap = useGameStore((state) => state.settings.showMinimap);
+  const showCompass = useGameStore((state) => state.settings.showCompass);
+  const quiet = useGameStore((state) => state.settings.quietHud);
+  const talking = useGameStore((state) => state.dialogue !== null);
+  const panel = useGameStore((state) => state.panel);
+  const underWay = useUnderWay(quiet && panel === null);
   const online = useGameStore((state) => state.online);
   const photo = useGameStore((state) => state.photo);
   const graphicsReady = useGameStore((state) => state.graphicsReady);
   if (photo) return <PhotoMode />;
   return (
     // Clicking the HUD with a mouse leaves the keyboard with the campus, so walking never stops.
-    <div className="hud" data-testid="hud" onMouseDown={(event) => event.preventDefault()}>
+    <div
+      className={`hud ${underWay ? 'is-walking' : ''} ${quiet && talking ? 'is-talking' : ''}`}
+      data-testid="hud"
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      {showCompass && <Compass />}
       <div className="hud-top-left">
         <IdTag />
         <QuestNote />

@@ -7,7 +7,7 @@ import { setViewport, Viewport } from '../game/scene/Viewport';
 import { useGameStore, type Panel } from '../state/store';
 import { Chat } from './Chat';
 import { Hud } from './Hud';
-import { OwlMark } from './icons';
+import { Icon, OwlMark, type IconName } from './icons';
 import { Button, Dialog } from './kit';
 import { CampusMap } from './CampusMap';
 import { Backpack, Emotes, EventsBoard, Journal, Shop, Wardrobe } from './Panels';
@@ -135,8 +135,16 @@ export function Loading() {
   );
 }
 
+const PAUSE_TILES: [Panel, IconName, string][] = [
+  ['map', 'map', 'Map'],
+  ['journal', 'journal', 'Journal'],
+  ['events', 'calendar', 'Events'],
+  ['settings', 'sliders', 'Settings'],
+  ['controls', 'target', 'Controls'],
+];
+
 function Pause() {
-  const { setPhase, openPanel, me, online } = useGameStore();
+  const { setPhase, openPanel, me, online, set, settings } = useGameStore();
   return (
     <Dialog title="Campus paused" size="small" onClose={() => setPhase('PLAYING')}>
       <p className="lead">
@@ -148,7 +156,24 @@ function Pause() {
         <Button kind="primary" data-autofocus onClick={() => setPhase('PLAYING')}>
           Resume
         </Button>
-        <Button onClick={() => openPanel('settings')}>Settings</Button>
+        <div className="pause-tiles">
+          {PAUSE_TILES.map(([panel, icon, label]) => (
+            <button key={panel} type="button" onClick={() => openPanel(panel)}>
+              <Icon name={icon} />
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setPhase('PLAYING');
+              set({ photo: { drift: false, fov: settings.fieldOfView } });
+            }}
+          >
+            <Icon name="camera" />
+            Photo mode
+          </button>
+        </div>
         {me && online && <Button onClick={() => openPanel('account')}>Account and privacy</Button>}
         <Button onClick={returnToGate}>Go back to the plaza</Button>
         <Button onClick={() => void leaveCampus()}>Return to menu</Button>

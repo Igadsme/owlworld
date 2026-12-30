@@ -32,6 +32,9 @@ export const settingsSchema = z.object({
   largeText: z.boolean(),
   showNameplates: z.boolean(),
   showMinimap: z.boolean(),
+  showCompass: z.boolean(),
+  /** Puts buttons away while the player is walking or talking. */
+  quietHud: z.boolean(),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -102,6 +105,8 @@ export const DEFAULT_SETTINGS: Settings = {
   largeText: false,
   showNameplates: true,
   showMinimap: true,
+  showCompass: true,
+  quietHud: true,
 };
 
 /** Keeps every valid field from stored data and falls back to defaults for the rest. */

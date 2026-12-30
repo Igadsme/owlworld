@@ -35,6 +35,9 @@ export function clearDistance(
   return Math.max(0.7, wanted * Math.min(ground, world.raycast(focus, to, 0.22)));
 }
 
+const LEAD = new THREE.Vector3();
+const PLACE = new THREE.Vector3();
+
 /** Third-person camera: follows softly, pulls in fast when blocked, and eases back out. */
 export class CameraRig {
   private readonly focus = new THREE.Vector3();
@@ -43,6 +46,12 @@ export class CameraRig {
   private fov = 55;
   /** Metres to the right of the character, eased so changing shoulder is a glide. */
   private side = 0;
+  private stride = 0;
+  /** 0 follows the player, 1 looks over their shoulder at whoever they talk to. */
+  private talk = 0;
+  private readonly partner = new THREE.Vector3();
+  private readonly look = new THREE.Vector3();
+  private over = 1;
   yaw = 0;
   pitch = 0.24;
 
@@ -67,6 +76,12 @@ export class CameraRig {
       fov: number;
       /** Metres added to the height it looks at, above a vehicle. */
       lift?: number;
+      /** How fast the player or their vehicle goes. */
+      speed?: number;
+      /** Seconds since both feet came down from a jump. */
+      landed?: number;
+      /** The face of whoever they talk to. */
+      partner?: readonly [number, number, number] | null;
     },
   ): void {
     const { dt, lift = 0 } = options;
@@ -87,6 +102,7 @@ export class CameraRig {
       this.yaw = lerp(this.yaw, input.yaw, turn);
       this.pitch = lerp(this.pitch, input.pitch, turn);
     }
+    const { sway, dip } = this.steps(options);
     const cos = Math.cos(this.pitch);
     const direction: [number, number, number] = [
       Math.sin(this.yaw) * cos,
@@ -95,12 +111,10 @@ export class CameraRig {
     ];
     if (first) {
       this.distance = 0;
-      camera.position.set(target[0], this.focus.y, target[2]);
-      camera.lookAt(
-        target[0] - direction[0],
-        this.focus.y - direction[1],
-        target[2] - direction[2],
-      );
+      const eye = this.focus.y + dip * 1.4 - Math.abs(sway) * 0.035;
+      camera.position.set(target[0], eye, target[2]);
+      camera.lookAt(target[0] - direction[0], eye - direction[1], target[2] - direction[2]);
+      camera.rotateZ(sway * 0.004);
       this.zoom(camera, options, dt);
       return;
     }
@@ -127,21 +141,98 @@ export class CameraRig {
         : lerp(this.distance, clear, damp(4, dt));
     camera.position.set(
       focus[0] + direction[0] * this.distance,
-      focus[1] + direction[1] * this.distance,
+      focus[1] + direction[1] * this.distance + dip + sway * 0.006,
       focus[2] + direction[2] * this.distance,
     );
-    camera.lookAt(focus[0], focus[1], focus[2]);
+    this.look.set(focus[0], focus[1] + dip * 0.6, focus[2]);
+    this.converse(camera, target, world, options);
+    camera.lookAt(this.look);
     this.zoom(camera, options, dt);
+  }
+
+  /** The weight of a body: a step to each side, and knees that give after a jump. */
+  private steps(options: {
+    dt: number;
+    reducedMotion: boolean;
+    speed?: number;
+    landed?: number;
+    seated: boolean;
+  }): {
+    sway: number;
+    dip: number;
+  } {
+    const { dt, reducedMotion, speed = 0, landed = Infinity, seated } = options;
+    if (reducedMotion || seated) return { sway: 0, dip: 0 };
+    this.stride += speed * dt * 3.9;
+    return {
+      sway: Math.sin(this.stride) * clamp(speed / 5, 0, 1),
+      dip: landed < 0.3 ? -0.07 * Math.sin((landed / 0.3) * Math.PI) : 0,
+    };
+  }
+
+  /** Eases to a view over the player's shoulder while they talk to somebody. */
+  private converse(
+    camera: THREE.PerspectiveCamera,
+    [x, y, z]: readonly [number, number, number],
+    world: CollisionWorld,
+    options: {
+      dt: number;
+      reducedMotion: boolean;
+      partner?: readonly [number, number, number] | null;
+    },
+  ): void {
+    const { dt, partner, reducedMotion } = options;
+    const wanted = partner && !reducedMotion ? 1 : 0;
+    if (partner) {
+      if (this.talk < 0.01) {
+        // Stay on the side the camera is already on.
+        const [ax, az] = [partner[0] - x, partner[2] - z];
+        const [bx, bz] = [camera.position.x - x, camera.position.z - z];
+        this.over = ax * bz - az * bx > 0 ? 1 : -1;
+        this.partner.set(...partner);
+      }
+      this.partner.lerp(LEAD.set(...partner), damp(10, dt));
+    }
+    this.talk = lerp(this.talk, wanted, damp(wanted ? 3.2 : 5, dt));
+    if (this.talk < 0.01) return;
+    const [dx, dz] = [this.partner.x - x, this.partner.z - z];
+    const away = Math.max(0.3, Math.hypot(dx, dz));
+    const [fx, fz] = [dx / away, dz / away];
+    const head: [number, number, number] = [x, y + 1.6, z];
+    const place: [number, number, number] = [
+      x - fx * 1.05 - fz * 0.62 * this.over,
+      y + 1.74,
+      z - fz * 1.05 + fx * 0.62 * this.over,
+    ];
+    const free = world.raycast(head, place, 0.2);
+    LEAD.set(...head).lerp(PLACE.set(...place), free);
+    const ease = this.talk * this.talk * (3 - 2 * this.talk);
+    camera.position.lerp(LEAD, ease);
+    this.look.lerp(LEAD.set(x + dx * 0.86, this.partner.y - 0.06, z + dz * 0.86), ease);
+  }
+
+  /** How far the camera has gone over to a conversation, 0 to 1. */
+  get talking(): number {
+    return this.talk;
   }
 
   /** Eases the lens towards its setting, a little wider while running. */
   private zoom(
     camera: THREE.PerspectiveCamera,
-    options: { fov: number; sprinting: boolean; reducedMotion: boolean },
+    options: {
+      fov: number;
+      sprinting: boolean;
+      reducedMotion: boolean;
+      seated: boolean;
+      speed?: number;
+    },
     dt: number,
   ): void {
-    const { reducedMotion } = options;
-    const fov = options.fov + (options.sprinting && !reducedMotion ? 5 : 0);
+    const { reducedMotion, sprinting, seated, speed = 0 } = options;
+    // Speed widens the view; a conversation narrows it.
+    const wider = sprinting ? 5 : seated ? clamp(speed / 20, 0, 1) * 9 : 0;
+    const open = options.fov + (reducedMotion ? 0 : wider);
+    const fov = lerp(open, Math.min(open, 40), this.talk);
     const nextFov = reducedMotion ? fov : lerp(this.fov, fov, damp(5, dt));
     if (Math.abs(nextFov - camera.fov) > 0.005) {
       this.fov = nextFov;

@@ -24,7 +24,7 @@ Two people behind strict networks (mobile carriers, many offices and universitie
 3. It sends `voice {enabled, mic}`. Twice a second the server pairs people who are in the same zone within 26 metres (32 to part), where at least one has a microphone, nobody is blocked or muted, and both privacy settings allow it, up to the 8 nearest. Each side gets `voice-peers`, and one of the two makes the offer.
 4. Offers, answers, and candidates travel as `rtc` messages, only between people the server paired.
 5. Every connection carries sound both ways from the start. A microphone that comes, goes, or changes only swaps the track, so nothing is renegotiated.
-6. Ten times a second the client sets volume and left-right position, and checks the links. A broken one first looks for new routes, then starts afresh, waiting up to a minute between tries.
+6. Ten times a second the client sets how loud each voice is, where around you it comes from, and how much a wall dulls it, and checks the links. Voices echo with the room you stand in. See [AUDIO_ARCHITECTURE.md](AUDIO_ARCHITECTURE.md). A broken one first looks for new routes, then starts afresh, waiting up to a minute between tries.
 
 Code: `src/net/voice.ts` (connections), `src/net/microphone.ts` (opening it, and what can go wrong), `src/net/voiceCheck.ts` (the tests a player can run), `src/ui/Voice.tsx` (everything on screen), `shared/social/proximity.ts` (distances), and `voice` in `server/src/realtime/Gateway.ts`.
 

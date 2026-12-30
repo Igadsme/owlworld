@@ -376,6 +376,7 @@ describe('camera', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     set({ panel: null, photo: { drift: true, fov: 60 } });
     render(<PhotoMode />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Camera' }));
     fireEvent.click(screen.getByLabelText(/Turn the camera on yourself/));
     expect(store().photo).toMatchObject({ selfie: true, drift: false });
     click('Group picture');
@@ -383,5 +384,38 @@ describe('camera', () => {
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(photograph).not.toHaveBeenCalled();
     await waitFor(() => expect(photograph).toHaveBeenCalledTimes(1), { timeout: 5000 });
+  });
+
+  it('shows other light and weather, remembers views, and saves in 4K', async () => {
+    const photograph = vi.fn(async () => new Blob(['x']));
+    const mark = vi.fn(() => ({ at: [1, 2, 3], yaw: 0, pitch: 0 }));
+    vi.spyOn(Viewport, 'getViewport').mockReturnValue({
+      photograph,
+      mark,
+    } as unknown as ReturnType<typeof Viewport.getViewport>);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    set({ panel: null, photo: { drift: false, fov: 60 } });
+    render(<PhotoMode />);
+    const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+    fireEvent.change(screen.getByLabelText('Picture size'), { target: { value: '4k' } });
+    tab('Light');
+    fireEvent.change(screen.getByLabelText('Time of day'), { target: { value: '19.5' } });
+    fireEvent.change(screen.getByLabelText('Weather'), { target: { value: 'storm' } });
+    expect(store().photo).toMatchObject({ hour: 19.5, weather: 'storm' });
+    fireEvent.change(screen.getByLabelText('Weather'), { target: { value: 'now' } });
+    expect(store().photo?.weather).toBeUndefined();
+    click('Back to now');
+    expect(store().photo?.hour).toBeUndefined();
+    tab('Camera');
+    for (let i = 0; i < 6; i += 1) click('Add this view');
+    expect(store().photo).toMatchObject({ shot: 'marks' });
+    expect(screen.getByRole('button', { name: 'Add this view' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Tilt'), { target: { value: '-10' } });
+    fireEvent.click(screen.getByLabelText('Lines in thirds'));
+    fireEvent.click(screen.getByLabelText('Moving camera'));
+    fireEvent.change(screen.getByLabelText('Movement'), { target: { value: 'rise' } });
+    expect(store().photo).toMatchObject({ tilt: -10, grid: true, drift: true, shot: 'rise' });
+    click('Take picture');
+    await waitFor(() => expect(photograph).toHaveBeenCalledWith(3840));
   });
 });

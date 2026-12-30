@@ -76,6 +76,7 @@ Every key can be changed in the game under Settings, Controls. A game controller
 - [Where the campuses come from](docs/GEOSPATIAL_PIPELINE.md), the [building inventory](docs/CAMPUS_INVENTORY.md), and [what is finished](docs/BUILDING_COVERAGE.md)
 - [People](docs/CHARACTER_PIPELINE.md), [graphics](docs/GRAPHICS_ARCHITECTURE.md), and [measured performance](docs/PERFORMANCE_REPORT.md)
 - [Picture review](docs/VISUAL_ACCEPTANCE.md) with known differences from the real campuses
+- [Sound](docs/AUDIO_ARCHITECTURE.md), [people of the campus](docs/NPC_SIMULATION.md), [animation](docs/ANIMATION_SYSTEM.md), and [vehicles](docs/VEHICLE_SYSTEM.md)
 - [Security and threat model](docs/SECURITY.md)
 - [Deployment and operations](docs/DEPLOYMENT.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md), [progress](docs/IMPLEMENTATION_PROGRESS.md), [roadmap](ROADMAP.md), and [changelog](CHANGELOG.md)

@@ -1700,6 +1700,103 @@ th[scope='row'] span {
   top: 0.3rem;
   right: 0.3rem;
 }
+/* Whatever is not needed on the move steps aside. A pointer or the Tab key brings it back. */
+.hud > .dock,
+.hud .id-tag,
+.hud-top-left,
+.hud-top-right {
+  transition:
+    opacity 0.35s,
+    transform 0.35s;
+}
+@media (hover: hover) {
+  .hud.is-walking > .dock:not(:hover, :focus-within) {
+    opacity: 0;
+    transform: translateX(1.2rem);
+  }
+  .hud.is-walking .id-tag:not(:hover, :focus-visible) {
+    opacity: 0;
+    transform: translateX(-1.2rem);
+  }
+}
+.hud.is-talking > .dock,
+.hud.is-talking > .compass,
+.hud.is-talking > .hud-top-left,
+.hud.is-talking > .hud-top-right {
+  opacity: 0;
+}
+.compass {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  width: min(25rem, calc(100vw - 32rem));
+  height: 1.9rem;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--plate);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  translate: -50% 0;
+  transition: opacity 0.35s;
+}
+.compass::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  height: 0.35rem;
+  background: var(--ink);
+  translate: -50% 0;
+}
+.compass > * {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+}
+.compass > span {
+  font-weight: 750;
+}
+.compass > .is-minor {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.compass > i {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--fern);
+}
+.compass > .compass-goal {
+  border-radius: 2px;
+  background: var(--marigold);
+  rotate: 45deg;
+}
+@media (max-width: 760px) {
+  .compass {
+    display: none;
+  }
+}
+.pause-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+.pause-tiles button {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0.8rem 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.pause-tiles button:hover {
+  background: var(--paper-3);
+}
 .minimap {
   position: relative;
   padding: 0;
@@ -1766,9 +1863,10 @@ th[scope='row'] span {
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 0.1rem;
-  width: 4.1rem;
-  padding: 0.35rem 0;
+  align-content: end;
+  width: 3rem;
+  height: 2.9rem;
+  padding: 0 0 0.35rem;
   border: 0;
   border-radius: 10px;
   background: none;
@@ -1778,6 +1876,24 @@ th[scope='row'] span {
 .dock button:hover,
 .dock button[aria-pressed='true'] {
   background: var(--paper-3);
+}
+.dock button > span:not(.badge) {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.55rem);
+  padding: 0.3rem 0.65rem;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  font-size: 0.86rem;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+  translate: 0 -50%;
+}
+.dock button:hover > span:not(.badge),
+.dock button:focus-visible > span:not(.badge) {
+  visibility: visible;
 }
 .dock .key {
   position: absolute;
@@ -2342,7 +2458,7 @@ th[scope='row'] span {
 }
 .toasts {
   position: fixed;
-  top: 1rem;
+  top: 3.6rem;
   left: 50%;
   z-index: 40;
   display: grid;
@@ -2423,13 +2539,15 @@ th[scope='row'] span {
 }
 @media (max-height: 800px) {
   .dock button {
-    padding: 0.15rem 0;
+    height: 2.5rem;
   }
 }
-@media (max-height: 700px) {
+@media (max-height: 640px) {
   .dock {
     grid-template-columns: 1fr 1fr;
   }
+}
+@media (max-height: 700px) {
   .brand h1 {
     font-size: 2.6rem;
   }
@@ -2464,7 +2582,7 @@ html[data-motion='reduced'] *::after {
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
-  padding: 1rem 6.4rem 0.8rem 1rem;
+  padding: 1rem 5.2rem 0.8rem 1rem;
   background: linear-gradient(90deg, transparent 45%, rgb(6 9 16 / 0.5));
   pointer-events: auto;
   animation: fade-in 0.16s;
@@ -2880,4 +2998,36 @@ html[data-motion='reduced'] .phone-scrim .phone {
   transform: translateX(-50%);
   font: 800 7rem/1 var(--display);
   text-shadow: 0 4px 30px rgb(0 0 0 / 0.6);
+}
+
+/* Lines that divide the view of photo mode in thirds. */
+.photo-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      to right,
+      transparent calc(33.33% - 1px),
+      rgb(255 255 255 / 45%) 0 33.33%,
+      transparent 0
+    ),
+    linear-gradient(
+      to right,
+      transparent calc(66.66% - 1px),
+      rgb(255 255 255 / 45%) 0 66.66%,
+      transparent 0
+    ),
+    linear-gradient(
+      to bottom,
+      transparent calc(33.33% - 1px),
+      rgb(255 255 255 / 45%) 0 33.33%,
+      transparent 0
+    ),
+    linear-gradient(
+      to bottom,
+      transparent calc(66.66% - 1px),
+      rgb(255 255 255 / 45%) 0 66.66%,
+      transparent 0
+    );
 }

@@ -289,6 +289,62 @@ const SCENES: Scene[] = [
         setTimeout(() => window.__owlworld!.gesture('handshake', 'rowan'), 1300);
       }),
   },
+  {
+    name: 'talking',
+    zone: 'kennesaw',
+    at: [36, 0, -0.6],
+    yaw: 0,
+    hour: 16,
+    ui: true,
+    before: async (page) => {
+      await page.keyboard.press('KeyE');
+      await page.getByTestId('dialogue').waitFor();
+    },
+  },
+  {
+    name: 'interface',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    ui: true,
+    before: async (page) => {
+      await page.evaluate(() =>
+        window.__owlworld!.store().set({
+          waypoint: {
+            zone: 'kennesaw',
+            x: 20,
+            z: -90,
+            floor: 0,
+            label: 'Sturgis Library',
+            source: 'pin',
+          },
+        }),
+      );
+    },
+  },
+  {
+    name: 'pause',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    ui: true,
+    before: async (page) => {
+      await page.evaluate(() => window.__owlworld!.store().setPhase('PAUSED'));
+    },
+  },
+  {
+    name: 'photo-mode',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    ui: true,
+    before: async (page) => {
+      await page.evaluate(() =>
+        window.__owlworld!.store().set({ photo: { drift: false, fov: 45, hour: 19, grid: true } }),
+      );
+      await page.getByRole('tab', { name: 'Light' }).click();
+    },
+  },
   { name: 'map-kennesaw', zone: 'kennesaw', at: [57, 0, 16], ui: true, before: open('map') },
   { name: 'map-marietta', zone: 'marietta', at: [47.5, 0, -236], ui: true, before: open('map') },
   {

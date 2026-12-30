@@ -2,21 +2,22 @@
 
 ## 3.0, in progress
 
-| Part                         | State                                                                                                       |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Audit, baseline pictures     | Done                                                                                                        |
-| Rendering                    | HDR pipeline done. No screen-space reflections, motion blur, or temporal smoothing                          |
-| Asset registry               | Done                                                                                                        |
-| Landmark exteriors           | 26 designed. Marietta fronts are invented for want of references. The rest follow campus and type           |
-| Trees, lawns                 | Done, with four seasons                                                                                     |
-| People: skin, hair, cloth    | Done, with faces, gestures for two, and planted feet                                                        |
-| Interiors                    | Raised lecture halls, varied dining. Gyms, labs, and serving areas not started                              |
-| Vehicles                     | Done: shuttles, traffic, lights, and five things to drive. [How it works](VEHICLE_SYSTEM.md)                |
-| Weather                      | Done: storms, fog, snow, puddles, umbrellas, day length                                                     |
-| Campus life                  | Done: weekly events, classes, clubs, gatherings, and people who remember. [How it works](NPC_SIMULATION.md) |
-| Phone                        | Done: eight working apps                                                                                    |
-| Sound, camera, interface     | Photo mode has lens and film controls, selfies, and group pictures. The rest is not started                 |
-| Performance on real hardware | UNVERIFIED: `npm run performance` on a computer with a graphics card                                        |
+| Part                         | State                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Audit, baseline pictures     | Done                                                                                                                |
+| Rendering                    | HDR pipeline done. No screen-space reflections, motion blur, or temporal smoothing                                  |
+| Asset registry               | Done                                                                                                                |
+| Landmark exteriors           | 26 designed. Marietta fronts are invented for want of references. The rest follow campus and type                   |
+| Trees, lawns                 | Done, with four seasons                                                                                             |
+| People: skin, hair, cloth    | Done, with faces, gestures for two, and planted feet                                                                |
+| Interiors                    | Raised lecture halls, varied dining. Gyms, labs, and serving areas not started                                      |
+| Vehicles                     | Done: shuttles, traffic, lights, and five things to drive. [How it works](VEHICLE_SYSTEM.md)                        |
+| Weather                      | Done: storms, fog, snow, puddles, umbrellas, day length                                                             |
+| Campus life                  | Done: weekly events, classes, clubs, gatherings, and people who remember. [How it works](NPC_SIMULATION.md)         |
+| Phone                        | Done: eight working apps                                                                                            |
+| Sound                        | Done: placed in space, echoes by room, engines, footsteps. [How it works](AUDIO_ARCHITECTURE.md). Not judged by ear |
+| Camera, interface            | Done: conversation camera, camera paths, 4K pictures, compass, clear view, pause menu                               |
+| Performance on real hardware | UNVERIFIED: `npm run performance` on a computer with a graphics card                                                |
 
 Everything below describes 2.0.
 

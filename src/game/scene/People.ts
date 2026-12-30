@@ -8,6 +8,7 @@ import type { AnimationName } from '../../../shared/protocol/binary';
 import { campusOf } from '../../../shared/world/campus';
 import type { Appearance } from '../../../shared/core/appearance';
 import { useGameStore, type GameStore } from '../../state/store';
+import { STEPS_HEARD, type Walker } from '../audio/AudioEngine';
 import type { Expression } from '../character/face';
 import type { ClipName } from '../character/poses';
 import type { PeopleKit } from '../character/material';
@@ -128,6 +129,8 @@ export class People {
   private crowdTimer = 0;
   private frame = 0;
   readonly labels: LabelInput[] = [];
+  /** People on foot whose steps may be heard. */
+  readonly walkers: Walker[] = [];
 
   constructor(
     private readonly shadows: Settings['shadows'],
@@ -203,6 +206,7 @@ export class People {
   ): void {
     this.frame += 1;
     this.labels.length = 0;
+    this.walkers.length = 0;
     if (!this.kit) return;
     this.fresh = 0;
     this.blobs?.begin();
@@ -297,6 +301,8 @@ export class People {
       const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
       const skip = this.lod(view, distance);
       const { y } = at;
+      if (distance < STEPS_HEARD + 8 && (at.animation === 'walking' || at.animation === 'running'))
+        this.walkers.push({ id, x: at.x, y, z: at.z, speed: at.animation === 'running' ? 5 : 1.8 });
       view.update(
         {
           ...at,
@@ -405,6 +411,8 @@ export class People {
       sphere.center.set(x, pose.y + 0.95, z);
       const offscreen = !frustum.intersectsSphere(sphere);
       const skip = this.lod(entry.view, distance) || offscreen;
+      if (pose.motion === 'walk' && gap < STEPS_HEARD)
+        this.walkers.push({ id: npc.id, x, y: pose.y, z, speed: entry.speed });
       const clip =
         client.duet?.npc === npc.id
           ? client.duet.kind

@@ -256,6 +256,7 @@ test.describe('movement and camera', () => {
     await expect(phone).toBeVisible();
     await phone.getByRole('button', { name: 'Camera' }).click();
     await phone.getByRole('button', { name: 'Selfie' }).click();
+    await page.getByRole('tab', { name: 'Camera' }).click();
     await expect(page.getByRole('switch', { name: /camera on yourself/ })).toBeChecked();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Take picture' }).click();

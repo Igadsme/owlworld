@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { keyName, mainKey } from '../../shared/core/bindings';
+import { formatHour, WEATHER_KINDS, type WeatherKind, worldTime } from '../../shared/env/clock';
 import type { Emote } from '../../shared/protocol/binary';
 import { PHOTO_WAIT_MS } from '../../shared/protocol/messages';
 import { getZone } from '../../shared/world/zones';
 import { getClient } from '../game/client/GameClient';
+import { MARKS } from '../game/scene/PhotoRig';
 import { getViewport } from '../game/scene/Viewport';
 import { downloadPicture, keepPicture } from '../state/gallery';
-import { useGameStore, type PhotoLook } from '../state/store';
+import { type PhotoLook, type PhotoSettings, type Shot, useGameStore } from '../state/store';
+import { SKY } from './moment';
 import { Icon } from './icons';
-import { Button, Key, Select, Slider, Toggle } from './kit';
+import { Button, Key, Select, Slider, Tabs, Toggle } from './kit';
 
 const POSES: { emote: Emote; label: string }[] = [
   { emote: 'wave', label: 'Wave' },
@@ -24,6 +27,28 @@ const FILMS: { value: PhotoLook; label: string }[] = [
   { value: 'faded', label: 'Faded' },
   { value: 'mono', label: 'Black and white' },
 ];
+const SIZES = [
+  { value: 'screen', label: 'As on screen' },
+  { value: '4k', label: '4K, 3840 pixels wide' },
+] as const;
+type Size = (typeof SIZES)[number]['value'];
+const MOVES: { value: Shot; label: string }[] = [
+  { value: 'orbit', label: 'Circle around you' },
+  { value: 'push', label: 'Move in slowly' },
+  { value: 'rise', label: 'Rise up' },
+  { value: 'marks', label: 'Through your views' },
+];
+const SKIES: { value: WeatherKind | 'now'; label: string }[] = [
+  { value: 'now', label: 'As it is' },
+  ...WEATHER_KINDS.map((value) => ({ value, label: SKY[value][0] })),
+];
+type Tab = 'lens' | 'camera' | 'light' | 'pose';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'lens', label: 'Lens' },
+  { id: 'camera', label: 'Camera' },
+  { id: 'light', label: 'Light' },
+  { id: 'pose', label: 'Pose' },
+];
 const stops = (value: number): string =>
   value === 0 ? 'As seen' : `${value > 0 ? '+' : ''}${value}`;
 
@@ -35,6 +60,8 @@ export function PhotoMode() {
   const toast = useGameStore((state) => state.toast);
   const [tools, setTools] = useState(true);
   const place = useGameStore((state) => state.place);
+  const [tab, setTab] = useState<Tab>('lens');
+  const [size, setSize] = useState<Size>('screen');
   const [busy, setBusy] = useState(false);
   /** Seconds until the group picture, while one is being set up. */
   const [count, setCount] = useState(0);
@@ -56,12 +83,14 @@ export function PhotoMode() {
     return () => window.clearTimeout(timer);
   }, [count]);
   if (!photo) return null;
+  const marks = photo.marks ?? [];
+  const change = (patch: Partial<PhotoSettings>): void => set({ photo: { ...photo, ...patch } });
 
   const take = async (): Promise<void> => {
     const view = getViewport();
     if (!view || busy) return;
     setBusy(true);
-    const picture = await view.photograph();
+    const picture = await view.photograph(size === '4k' ? 3840 : 0);
     setBusy(false);
     if (!picture) {
       toast('warning', 'The picture was not saved', 'The browser could not read the screen.');
@@ -81,6 +110,7 @@ export function PhotoMode() {
 
   return (
     <div className={`photo ${photo.drift ? 'is-film' : ''}`} data-testid="photo-mode">
+      {photo.grid && <div className="photo-grid" aria-hidden="true" />}
       {count > 0 && (
         <p className="photo-count" role="status">
           {count}
@@ -88,66 +118,151 @@ export function PhotoMode() {
       )}
       {tools ? (
         <section className="photo-tools" aria-label="Photo mode">
-          <Slider
-            label="Zoom"
-            min={15}
-            max={90}
-            step={1}
-            value={photo.fov}
-            format={(value) => `${value}°`}
-            onChange={(fov) => set({ photo: { ...photo, fov } })}
-          />
-          {effects === 'off' ? (
-            <p className="field-hint">
-              Blur, brightness, and film need light effects. Turn them on under Settings, Graphics.
-            </p>
-          ) : (
-            <>
-              <Slider
-                label="Background blur"
-                min={0}
-                max={1}
-                step={0.05}
-                value={photo.aperture ?? 0}
-                format={(value) => `${Math.round(value * 100)}%`}
-                onChange={(aperture) => set({ photo: { ...photo, aperture } })}
-              />
-              <Slider
-                label="Brightness"
-                min={-2}
-                max={2}
-                step={0.25}
-                value={photo.exposure ?? 0}
-                format={stops}
-                onChange={(exposure) => set({ photo: { ...photo, exposure } })}
-              />
-              <Select
-                label="Film"
-                value={photo.look ?? 'natural'}
-                options={FILMS}
-                onChange={(look) => set({ photo: { ...photo, look } })}
-              />
-            </>
-          )}
-          <Toggle
-            label="Turn the camera on yourself"
-            hint="Held at arm's length. Drag to move your arm."
-            checked={photo.selfie ?? false}
-            onChange={(selfie) => set({ photo: { ...photo, selfie, drift: false } })}
-          />
-          <Toggle
-            label="Moving camera"
-            hint="Circles you slowly, with film bars."
-            checked={photo.drift}
-            onChange={(drift) => set({ photo: { ...photo, drift, selfie: false } })}
-          />
-          <div className="row" role="group" aria-label="Pose">
-            {POSES.map(({ emote, label }) => (
-              <Button key={emote} kind="quiet" onClick={() => getClient()?.emote(emote)}>
-                {label}
-              </Button>
-            ))}
-          </div>
+          <Tabs label="Photo tools" value={tab} onChange={setTab} tabs={TABS}>
+            {tab === 'lens' && (
+              <>
+                <Slider
+                  label="Zoom"
+                  min={15}
+                  max={90}
+                  step={1}
+                  value={photo.fov}
+                  format={(value) => `${value}°`}
+                  onChange={(fov) => change({ fov })}
+                />
+                {effects === 'off' ? (
+                  <p className="field-hint">
+                    Blur, brightness, and film need light effects. Turn them on under Settings,
+                    Graphics.
+                  </p>
+                ) : (
+                  <>
+                    <Slider
+                      label="Background blur"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={photo.aperture ?? 0}
+                      format={(value) => `${Math.round(value * 100)}%`}
+                      onChange={(aperture) => change({ aperture })}
+                    />
+                    <Slider
+                      label="Brightness"
+                      min={-2}
+                      max={2}
+                      step={0.25}
+                      value={photo.exposure ?? 0}
+                      format={stops}
+                      onChange={(exposure) => change({ exposure })}
+                    />
+                    <Select
+                      label="Film"
+                      value={photo.look ?? 'natural'}
+                      options={FILMS}
+                      onChange={(look) => change({ look })}
+                    />
+                  </>
+                )}
+                <Select label="Picture size" value={size} options={SIZES} onChange={setSize} />
+              </>
+            )}
+            {tab === 'camera' && (
+              <>
+                <Toggle
+                  label="Turn the camera on yourself"
+                  hint="Held at arm's length. Drag to move your arm."
+                  checked={photo.selfie ?? false}
+                  onChange={(selfie) => change({ selfie, drift: false })}
+                />
+                <Toggle
+                  label="Moving camera"
+                  hint="It moves by itself, with film bars."
+                  checked={photo.drift}
+                  onChange={(drift) => change({ drift, selfie: false })}
+                />
+                {photo.drift && (
+                  <Select
+                    label="Movement"
+                    value={photo.shot ?? 'orbit'}
+                    options={MOVES}
+                    onChange={(shot) => change({ shot })}
+                  />
+                )}
+                <div className="row">
+                  <Button
+                    kind="quiet"
+                    disabled={photo.drift || marks.length >= MARKS}
+                    onClick={() => {
+                      const mark = getViewport()?.mark();
+                      if (mark) change({ marks: [...marks, mark], shot: 'marks' });
+                    }}
+                  >
+                    Add this view
+                  </Button>
+                  <Button
+                    kind="quiet"
+                    disabled={marks.length === 0}
+                    onClick={() => change({ marks: [] })}
+                  >
+                    Clear {marks.length} {marks.length === 1 ? 'view' : 'views'}
+                  </Button>
+                </div>
+                <Slider
+                  label="Tilt"
+                  min={-30}
+                  max={30}
+                  step={1}
+                  value={photo.tilt ?? 0}
+                  format={(value) => `${value}°`}
+                  onChange={(tilt) => change({ tilt })}
+                />
+                <Toggle
+                  label="Lines in thirds"
+                  hint="Helps with framing. They are not in the picture."
+                  checked={photo.grid ?? false}
+                  onChange={(grid) => change({ grid })}
+                />
+              </>
+            )}
+            {tab === 'light' && (
+              <>
+                <Slider
+                  label="Time of day"
+                  min={0}
+                  max={23.75}
+                  step={0.25}
+                  value={photo.hour ?? worldTime(getClient()?.now() ?? 0).hour}
+                  format={formatHour}
+                  onChange={(hour) => change({ hour })}
+                />
+                <Select
+                  label="Weather"
+                  value={photo.weather ?? 'now'}
+                  options={SKIES}
+                  onChange={(weather) =>
+                    change({ weather: weather === 'now' ? undefined : weather })
+                  }
+                />
+                <Button
+                  kind="quiet"
+                  disabled={photo.hour === undefined && photo.weather === undefined}
+                  onClick={() => change({ hour: undefined, weather: undefined })}
+                >
+                  Back to now
+                </Button>
+                <p className="field-hint">Only your camera sees this. The campus keeps its time.</p>
+              </>
+            )}
+            {tab === 'pose' && (
+              <div className="row" role="group" aria-label="Pose">
+                {POSES.map(({ emote, label }) => (
+                  <Button key={emote} kind="quiet" onClick={() => getClient()?.emote(emote)}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </Tabs>
           <p className="field-hint">
             Fly with <Key>{cap('forward')}</Key> <Key>{cap('left')}</Key> <Key>{cap('back')}</Key>{' '}
             <Key>{cap('right')}</Key>, up with <Key>{cap('jump')}</Key>, down with{' '}

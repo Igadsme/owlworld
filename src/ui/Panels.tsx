@@ -19,7 +19,7 @@ import { getClient } from '../game/client/GameClient';
 import { put } from '../net/api';
 import { DUET_NAMES, useGameStore } from '../state/store';
 import { AppearanceEditor } from './AppearanceEditor';
-import { useTicker } from './Hud';
+import { useTicker } from './moment';
 import { Icon } from './icons';
 import { Button, Dialog, Empty, Key, Tabs } from './kit';
 

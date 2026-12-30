@@ -1177,8 +1177,10 @@ describe('in play', () => {
     render(<Game />);
     expect(screen.queryByTestId('hud')).toBeNull();
     fireEvent.change(screen.getByLabelText('Zoom'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Camera' }));
     fireEvent.click(screen.getByLabelText('Moving camera'));
     expect(store().photo).toEqual({ drift: true, fov: 30, selfie: false });
+    fireEvent.click(screen.getByRole('tab', { name: 'Pose' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wave' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Take picture' }));

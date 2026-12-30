@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../../../shared/core/math';
 import { campusOf } from '../../../shared/world/campus';
 import type { CampusId } from '../../../shared/world/types';
-import { useGameStore } from '../../state/store';
+import { type PhotoMark, useGameStore } from '../../state/store';
 import { getAudio } from '../audio/AudioEngine';
 import { getClient } from '../client/GameClient';
 import { Controller, PAD_BACK, PAD_CONFIRM, PAD_START } from '../input/Controller';
@@ -76,6 +76,7 @@ export class Viewport {
   private lost = false;
   private disposed = false;
   private appliedRatio = 0;
+  private shooting = false;
   private drag: { id: number; x: number; y: number } | null = null;
   private framesDrawn = 0;
   private readonly controller = new Controller();
@@ -242,8 +243,12 @@ export class Viewport {
     const scale = settings.resolutionScale * (settings.dynamicResolution ? this.governor.scale : 1);
     const ratio = Math.min(window.devicePixelRatio || 1, PIXEL_CAP[this.quality]) * scale;
     if (Math.abs(ratio - this.appliedRatio) < 0.001) return;
-    this.appliedRatio = ratio;
     this.stats.scale = scale;
+    this.resolve(ratio);
+  }
+
+  private resolve(ratio: number): void {
+    this.appliedRatio = ratio;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width, this.height, false);
     this.pipeline?.resize(
@@ -279,11 +284,12 @@ export class Viewport {
             z: client.position[2],
             now: client.now(),
             crowd: this.stage.stats.npcs + client.remotes.size,
+            ...this.stage.heard(client),
           }
         : null,
       dt,
     );
-    if (this.lost || document.hidden) return;
+    if (this.lost || document.hidden || this.shooting) return;
     try {
       this.renderer.info.reset();
       this.applyResolution();
@@ -324,10 +330,28 @@ export class Viewport {
     else renderer.render(stage.scene, stage.camera);
   }
 
-  /** Draws one frame and hands it over as a picture. */
-  photograph(): Promise<Blob | null> {
-    this.draw();
-    return new Promise((done) => this.canvas.toBlob(done, 'image/png'));
+  /** Draws one frame and hands it over as a picture, `across` pixels wide if that is more. */
+  async photograph(across = 0): Promise<Blob | null> {
+    const { width, height } = this;
+    const limit = this.renderer.capabilities.maxTextureSize;
+    const ratio = Math.min(across / width, limit / Math.max(width, height));
+    const larger = ratio > this.appliedRatio;
+    // Frames wait while the canvas has another size.
+    this.shooting = larger;
+    try {
+      if (larger) this.resolve(ratio);
+      this.draw();
+      return await new Promise((done) => this.canvas.toBlob(done, 'image/png'));
+    } finally {
+      this.shooting = false;
+      this.applyResolution();
+    }
+  }
+
+  /** The view of photo mode's camera, to come back to. */
+  mark(): PhotoMark | null {
+    const client = getClient();
+    return client && this.stage.photoMark(client);
   }
 
   private stop(): void {

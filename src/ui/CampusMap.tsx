@@ -21,7 +21,7 @@ import { isZoneId } from '../../shared/world/zones';
 import { getClient } from '../game/client/GameClient';
 import { campusPoint } from '../game/client/navigation';
 import { useGameStore, type Waypoint } from '../state/store';
-import { useTicker } from './Hud';
+import { useTicker } from './moment';
 import { Icon, type IconName } from './icons';
 import { Button, Dialog } from './kit';
 import { ShuttleTimes, useShuttles } from './Shuttles';

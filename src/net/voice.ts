@@ -1,4 +1,5 @@
-import { voiceGain, voicePan } from '../../shared/social/proximity';
+import { pathOf, Reverb, type Space, Spot } from '../game/audio/acoustics';
+import { voiceGain } from '../../shared/social/proximity';
 import type { ClientMessage, ServerMessage, VoiceSignal } from '../../shared/protocol/messages';
 import type { VoiceStatus } from '../state/store';
 import { loudness, micFailure, mouthShape, openMicrophone, type MicState } from './microphone';
@@ -19,12 +20,24 @@ export interface VoiceLink {
   mic: boolean;
 }
 
+/** Where a speaker is, from the listener's ear, in metres. */
+export interface VoicePlace {
+  dx: number;
+  dy: number;
+  dz: number;
+  distance: number;
+  /** There is a wall between them. */
+  blocked: boolean;
+}
+
 export interface VoiceHost {
   send: (message: ClientMessage) => void;
   ice: () => Promise<IceSettings>;
   /** Offset of a player from the listener, or null when they are out of sight. */
-  locate: (playerId: string) => { dx: number; dz: number; distance: number } | null;
+  locate: (playerId: string) => VoicePlace | null;
   listenerYaw: () => number;
+  /** The room the listener stands in. */
+  space: () => Space;
   options: () => {
     microphoneId: string;
     speakerId: string;
@@ -73,7 +86,7 @@ interface Peer {
   source: MediaStreamAudioSourceNode | null;
   analyser: AnalyserNode | null;
   gain: GainNode | null;
-  panner: StereoPannerNode | null;
+  spot: Spot | null;
   level: number;
   attempts: number;
   /** When the link was last known to work, or first tried. */
@@ -109,6 +122,7 @@ export class VoiceChat {
   private stream: MediaStream | null = null;
   private context: AudioContext | null = null;
   private output: GainNode | null = null;
+  private reverb: Reverb | null = null;
   private micAnalyser: AnalyserNode | null = null;
   private micSource: MediaStreamAudioSourceNode | null = null;
   private ice: IceSettings = { iceServers: [], relayOnly: false };
@@ -149,6 +163,7 @@ export class VoiceChat {
     this.context = new AudioContext();
     this.output = this.context.createGain();
     this.output.connect(this.context.destination);
+    this.reverb = new Reverb(this.context, this.output);
     this.wake();
     try {
       // Without these the relay-only rule could not be kept, so there is no going on alone.
@@ -186,6 +201,7 @@ export class VoiceChat {
     void this.context?.close().catch(() => undefined);
     this.context = null;
     this.output = null;
+    this.reverb = null;
     this.holding = false;
     this.speaking = {};
     this.host.onSpeaking({});
@@ -341,7 +357,7 @@ export class VoiceChat {
       source: null,
       analyser: null,
       gain: null,
-      panner: null,
+      spot: null,
       level: 0,
       attempts,
       since: now,
@@ -466,15 +482,16 @@ export class VoiceChat {
     void peer.element.play().catch(() => undefined);
     peer.source?.disconnect();
     peer.gain?.disconnect();
-    peer.panner?.disconnect();
+    peer.spot?.free();
     peer.source = this.context.createMediaStreamSource(stream);
     peer.analyser = this.context.createAnalyser();
     peer.analyser.fftSize = 256;
     peer.gain = this.context.createGain();
     peer.gain.gain.value = 0;
-    peer.panner = this.context.createStereoPanner();
+    // A voice comes from where its speaker stands, and fills the room both are in.
+    peer.spot = new Spot(this.context, this.output, this.reverb?.input);
     peer.source.connect(peer.analyser);
-    peer.source.connect(peer.gain).connect(peer.panner).connect(this.output);
+    peer.source.connect(peer.gain).connect(peer.spot.input);
   }
 
   private remove(peer: Peer): void {
@@ -485,7 +502,7 @@ export class VoiceChat {
     peer.connection.close();
     peer.source?.disconnect();
     peer.gain?.disconnect();
-    peer.panner?.disconnect();
+    peer.spot?.free();
     peer.element.srcObject = null;
   }
 
@@ -572,18 +589,19 @@ export class VoiceChat {
     const options = this.host.options();
     const at = this.context.currentTime;
     this.output.gain.setTargetAtTime(options.volume, at, 0.05);
+    this.reverb?.set(this.host.space());
     const speaking: Record<string, boolean> = {};
     for (const peer of this.peers.values()) {
       const place = this.host.locate(peer.id);
       const silenced = options.isMuted(peer.id);
-      const gain = place && !silenced ? voiceGain(place.distance) * options.volumeOf(peer.id) : 0;
+      const path = place && pathOf(place.distance, place.blocked);
+      const gain =
+        place && path && !silenced
+          ? voiceGain(place.distance) * path.gain * options.volumeOf(peer.id)
+          : 0;
       peer.gain?.gain.setTargetAtTime(gain, at, 0.08);
-      if (place)
-        peer.panner?.pan.setTargetAtTime(
-          voicePan(place.dx, place.dz, this.host.listenerYaw()),
-          at,
-          0.08,
-        );
+      if (place && path)
+        peer.spot?.move(place.dx, place.dy, place.dz, this.host.listenerYaw(), path.cutoff, 0.08);
       const level = peer.analyser ? loudness(peer.analyser, this.samples) : 0;
       peer.level = Math.max(level, peer.level * 0.72);
       if (!silenced && gain > 0 && peer.level > 0.015) speaking[peer.id] = true;

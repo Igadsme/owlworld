@@ -170,6 +170,12 @@ export class FakeAudioContext {
   }
 
   createGain = () => this.node('gain', { gain: this.param(1) });
+  createPanner = () =>
+    this.node('spot', {
+      positionX: this.param(),
+      positionY: this.param(),
+      positionZ: this.param(),
+    });
   createStereoPanner = () => this.node('panner', { pan: this.param() });
   createOscillator = () => this.node('oscillator', { frequency: this.param() });
   createBiquadFilter = () =>

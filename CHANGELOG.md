@@ -23,6 +23,11 @@
 - **A week with its own days.** Career fair, film night, hackathon, open gym, and other events on their days. Weekends have no classes.
 - **Gatherings.** Call a study group, picnic, game, or walk where you stand, for everyone or only your group.
 - **People who know you.** 262 people wait in line, stand with friends, and go indoors when it rains. They remember your name, and tell you the way. See [NPC_SIMULATION.md](docs/NPC_SIMULATION.md).
+- **Sound with a place.** Voices, steps, and engines come from where they are, walls dull them, and rooms echo by their size and furnishing. Footsteps differ on seven surfaces, in the wet, and in snow. See [AUDIO_ARCHITECTURE.md](docs/AUDIO_ARCHITECTURE.md).
+- **Camera.** It moves to your shoulder for a conversation, gives a little on landing, and widens with speed. "Reduce motion" turns all of that off.
+- **More photo mode.** Other light and weather, camera moves, a path through up to six views, tilt, lines in thirds, and 4K pictures.
+- **A clearer screen.** A compass with your goal and friends, slimmer buttons that step aside while you walk or talk, and more in the pause menu. Settings has a switch for each.
+- Asking to get off a second too early, while the vehicle is still rolling, now works as soon as it is slow.
 - Two quests, First Class and Join In, and three achievements.
 - The server spent up to 60 ms every half second on doors while somebody was indoors. It now takes about 1 ms.
 - **Asset registry.** `assets/registry.json` lists every shipped picture and model with its source, licence, size, and detail levels. `npm run assets:check` fails when a file is missing, changed, unlicensed, or too big.
