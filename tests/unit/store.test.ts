@@ -43,8 +43,8 @@ describe('game lifecycle and settings', () => {
     // Nothing to measure with, as here in the tests: trust the machine.
     expect(startingQuality(null)).toBe('high');
     expect(startingQuality(3)).toBe('high');
-    expect(startingQuality(20)).toBe('medium');
-    expect(startingQuality(300)).toBe('low');
+    expect(startingQuality(9)).toBe('medium');
+    expect(startingQuality(35)).toBe('low');
   });
   it('applies a quality preset as a whole and resets settings', () => {
     store().applyPreset('low');

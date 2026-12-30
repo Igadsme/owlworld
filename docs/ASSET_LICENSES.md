@@ -12,11 +12,11 @@ The campus files in `data/geo/source` and `shared/world/data` are a derived data
 
 ## Models and pictures from other people
 
-| Asset                                                  | Made from                                                                               | Licence |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------- | ------- |
-| `public/assets/furniture.glb`                          | Poly Haven models from the npm package `fitout-assets` 1.2.0                            | CC0 1.0 |
-| Interior and wall pictures in `public/assets/textures` | Poly Haven materials from the same package, adapted by `scripts/assets/textures.py`     | CC0 1.0 |
-| `public/assets/trees.glb`, leaf and bark pictures      | Generated with `@dgreenheck/ez-tree` 1.1.0 by Daniel Greenheck and its bundled pictures | MIT     |
+| Asset                                                    | Made from                                                                               | Licence |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------- |
+| `public/assets/furniture.glb`, `public/assets/furniture` | Poly Haven models from the npm package `fitout-assets` 1.2.0                            | CC0 1.0 |
+| Interior and wall pictures in `public/assets/textures`   | Poly Haven materials from the same package, adapted by `scripts/assets/textures.py`     | CC0 1.0 |
+| `public/assets/trees.glb`, leaf and bark pictures        | Generated with `@dgreenheck/ez-tree` 1.1.0 by Daniel Greenheck and its bundled pictures | MIT     |
 
 Poly Haven artists whose work is in the packages we draw from: James Ray Cock, Kirill Sannikov, Patrik Pangerl, Vibrant Nordic, Kuutti Siitonen, Ethan Place, John Malcolm, Serhii Khromov, Rico Cilliers, Rob Tuytel, Dimitrios Savva, Amal Kumar, Charlotte Baglioni, Jenelle van Heerden, Sergej Majboroda, Caspian Fortune, Ulan Cabanilla, Fran Calvente, Flo Tasser, Amin, and colormass.
 

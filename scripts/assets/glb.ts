@@ -114,3 +114,73 @@ export function addPrimitive(
   mesh.addPrimitive(primitive);
   return indices.length / 3;
 }
+
+interface GltfJson {
+  buffers: { byteLength: number }[];
+  bufferViews: {
+    buffer: number;
+    byteOffset?: number;
+    byteLength: number;
+    extensions?: Record<string, { buffer: number; byteOffset?: number; byteLength: number }>;
+  }[];
+  accessors: { bufferView?: number }[];
+  images: { name: string; mimeType?: string; bufferView?: number; uri?: string }[];
+}
+
+/**
+ * Moves the pictures of a model into files of their own, named after their material. Pictures
+ * inside a model have to be loaded through blob addresses, which Safari does not do reliably.
+ */
+export function separatePictures(
+  glb: Uint8Array,
+  folder: string,
+): { glb: Uint8Array; pictures: Map<string, Uint8Array> } {
+  const source = Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
+  const headLength = source.readUInt32LE(12);
+  const json = JSON.parse(source.toString('utf8', 20, 20 + headLength)) as GltfJson;
+  const data = source.subarray(28 + headLength);
+  const pictures = new Map<string, Uint8Array>();
+  const moved = new Set<number>();
+  for (const image of json.images) {
+    if (image.bufferView === undefined) continue;
+    const { byteOffset = 0, byteLength } = json.bufferViews[image.bufferView];
+    pictures.set(`${image.name}.webp`, data.subarray(byteOffset, byteOffset + byteLength));
+    moved.add(image.bufferView);
+    delete image.bufferView;
+    delete image.mimeType;
+    image.uri = `${folder}/${image.name}.webp`;
+  }
+  const kept: Buffer[] = [];
+  let size = 0;
+  const places = new Map<number, number>();
+  const views = json.bufferViews.filter((view, i) => {
+    if (moved.has(i)) return false;
+    places.set(i, places.size);
+    for (const range of [view, ...Object.values(view.extensions ?? {})]) {
+      if (range.buffer !== 0) continue;
+      const from = range.byteOffset ?? 0;
+      const bytes = Buffer.alloc(Math.ceil(range.byteLength / 16) * 16);
+      data.copy(bytes, 0, from, from + range.byteLength);
+      range.byteOffset = size;
+      kept.push(bytes);
+      size += bytes.length;
+    }
+    return true;
+  });
+  json.bufferViews = views;
+  for (const accessor of json.accessors)
+    if (accessor.bufferView !== undefined) accessor.bufferView = places.get(accessor.bufferView);
+  json.buffers[0].byteLength = size;
+  const text = Buffer.from(JSON.stringify(json));
+  const head = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, ' ')]);
+  const out = Buffer.alloc(20);
+  out.write('glTF', 0);
+  out.writeUInt32LE(2, 4);
+  out.writeUInt32LE(28 + head.length + size, 8);
+  out.writeUInt32LE(head.length, 12);
+  out.write('JSON', 16);
+  const chunk = Buffer.alloc(8);
+  chunk.writeUInt32LE(size, 0);
+  chunk.write('BIN\0', 4);
+  return { glb: Buffer.concat([out, head, chunk, ...kept]), pictures };
+}

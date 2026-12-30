@@ -11,7 +11,15 @@ import {
   KHRMeshQuantization,
 } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
-import { addPrimitive, createDocument, extentOf, ready, writeGlb, type MeshData } from './glb';
+import {
+  addPrimitive,
+  createDocument,
+  extentOf,
+  ready,
+  separatePictures,
+  writeGlb,
+  type MeshData,
+} from './glb';
 
 const SOURCE = '.cache/assets/fitout-assets/package/models';
 
@@ -208,6 +216,10 @@ for (const [name, piece] of Object.entries(PIECES)) {
   }
 }
 
-const glb = await writeGlb(document);
+const { glb, pictures } = separatePictures(await writeGlb(document), 'furniture');
 fs.writeFileSync('public/assets/furniture.glb', glb);
-console.log(`furniture.glb ${(glb.byteLength / 1024).toFixed(0)} KB`);
+fs.rmSync('public/assets/furniture', { recursive: true, force: true });
+fs.mkdirSync('public/assets/furniture');
+for (const [name, bytes] of pictures) fs.writeFileSync(`public/assets/furniture/${name}`, bytes);
+const total = [glb, ...pictures.values()].reduce((sum, { byteLength }) => sum + byteLength, 0);
+console.log(`furniture.glb and ${pictures.size} pictures, ${(total / 1024).toFixed(0)} KB`);

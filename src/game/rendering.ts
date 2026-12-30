@@ -46,13 +46,14 @@ export function timeShading(): number | null {
     gl.linkProgram(program);
     gl.useProgram(program);
     const pixel = new Uint8Array(4);
-    let spent = 0;
-    // The first pass pays for compiling. Reading a pixel back makes the browser finish the work.
-    for (let pass = 0; pass < 2; pass += 1) {
+    let spent = Infinity;
+    // The first pass also pays for compiling, so the quickest one counts. Reading a pixel back
+    // makes the browser finish the work.
+    for (let pass = 0; pass < 4; pass += 1) {
       const from = performance.now();
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-      spent = performance.now() - from;
+      spent = Math.min(spent, performance.now() - from);
     }
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return spent;
@@ -64,6 +65,7 @@ export function timeShading(): number | null {
 /** The graphics quality to begin with on a computer nobody has chosen one for. */
 export function startingQuality(shading: number | null): GraphicsQuality {
   if (shading === null) return 'high';
-  if (shading > 45) return 'low';
-  return shading > 12 ? 'medium' : 'high';
+  // A processor drawing on its own was measured at 47 ms. The lower step is an estimate.
+  if (shading > 18) return 'low';
+  return shading > 6 ? 'medium' : 'high';
 }

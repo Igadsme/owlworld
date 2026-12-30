@@ -168,6 +168,8 @@ export function clearSolo(): void {
 export class SoloTransport implements Transport {
   readonly online = false;
   readonly sim: WorldSim;
+  /** Moves the simulation's clock. Only test builds touch it. */
+  shift = 0;
   private events: TransportEvents | null = null;
   private timer = 0;
   private saveTimer = 0;
@@ -178,14 +180,18 @@ export class SoloTransport implements Transport {
     private readonly profile: SoloSave,
     private readonly campus?: CampusId,
   ) {
-    this.sim = new WorldSim({
-      send: (_id, message) => this.events?.message(message),
-      sendBinary: (_id, frame) => {
-        const snapshot = decodeSnapshot(frame);
-        if (snapshot) this.events?.snapshot(snapshot);
+    this.sim = new WorldSim(
+      {
+        send: (_id, message) => this.events?.message(message),
+        sendBinary: (_id, frame) => {
+          const snapshot = decodeSnapshot(frame);
+          if (snapshot)
+            this.events?.snapshot({ ...snapshot, serverTime: snapshot.serverTime - this.shift });
+        },
+        dirty: () => this.save(),
       },
-      dirty: () => this.save(),
-    });
+      () => Date.now() + this.shift,
+    );
   }
 
   start(events: TransportEvents): void {

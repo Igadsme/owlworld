@@ -41,27 +41,22 @@ export async function loadPropMeshes(onProgress?: (fraction: number) => void): P
 }
 
 /**
- * Decodes the pictures inside a model straight from its bytes. The stock loader goes through
- * blob addresses, which WebKit refuses to load under our content security policy.
+ * Loads a model's pictures as ordinary files. The stock loader first tries out WebP support with a
+ * `data:` address, which our content security policy forbids.
  */
-function picturesFromBytes(parser: GLTFParser): GLTFLoaderPlugin {
+function pictureFiles(parser: GLTFParser): GLTFLoaderPlugin {
   return {
     name: 'OWLWORLD_pictures',
     loadTexture: async (index) => {
       const json = parser.json as {
         textures: { source?: number; extensions?: { EXT_texture_webp?: { source: number } } }[];
-        images: { bufferView: number; mimeType: string }[];
+        images: { uri: string }[];
       };
       const entry = json.textures[index];
-      const { bufferView, mimeType } =
-        json.images[entry.extensions?.EXT_texture_webp?.source ?? entry.source ?? 0];
-      const bytes = (await parser.getDependency('bufferView', bufferView)) as ArrayBuffer;
-      const texture = new THREE.Texture();
-      if (typeof createImageBitmap === 'function')
-        texture.image = await createImageBitmap(new Blob([bytes], { type: mimeType }));
+      const { uri } = json.images[entry.extensions?.EXT_texture_webp?.source ?? entry.source ?? 0];
+      const texture = await new THREE.TextureLoader().loadAsync(`/assets/${uri}`);
       texture.flipY = false;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.needsUpdate = true;
       return texture;
     },
   };
@@ -69,7 +64,7 @@ function picturesFromBytes(parser: GLTFParser): GLTFLoaderPlugin {
 
 /** Furniture keeps the photographed materials it was made with. */
 export async function loadFurniture(rich: boolean): Promise<PropMeshes> {
-  const loader = new GLTFLoader().register(picturesFromBytes);
+  const loader = new GLTFLoader().register(pictureFiles);
   loader.setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.loadAsync('/assets/furniture.glb');
   gltf.scene.updateMatrixWorld(true);

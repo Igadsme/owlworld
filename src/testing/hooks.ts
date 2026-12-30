@@ -46,6 +46,8 @@ const hooks = {
     const day = 48 * 60_000;
     const now = (getClient()?.now() ?? Date.now()) - clockShift.value;
     clockShift.value = (hour / 24) * day - (now % day);
+    const transport = getClient()?.transport;
+    if (transport instanceof SoloTransport) transport.shift = clockShift.value;
   },
   weather(kind: WeatherKind | undefined): void {
     weatherOverride.value = kind;
