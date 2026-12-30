@@ -92,6 +92,15 @@ afterEach(() => {
 });
 
 describe('api', () => {
+  it('keeps the graphics it measured, however few processor cores the browser admits to', async () => {
+    const { graphicsQuality } = store().settings;
+    vi.stubGlobal('navigator', { ...navigator, hardwareConcurrency: 2 });
+    await boot();
+    expect(store().settings.graphicsQuality).toBe(
+      store().softwareRenderer ? 'low' : graphicsQuality,
+    );
+  });
+
   it('turns server errors, outages, and web pages into messages', async () => {
     replies['POST /x'] = () => json({ error: 'taken', message: 'Taken.', fields: { a: 'b' } }, 409);
     await expect(api('POST', '/x', {})).rejects.toMatchObject({
