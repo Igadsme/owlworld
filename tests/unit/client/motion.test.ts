@@ -198,10 +198,15 @@ describe('frame pacing', () => {
     governor.reset();
     expect(governor.scale).toBe(1);
   });
-  it('ignores hitches', () => {
+  it('ignores hitches, but not a computer that is always slow', () => {
     const governor = new ResolutionGovernor();
-    feed(governor, 900, 100);
+    for (let i = 0; i < 100; i += 1) {
+      feed(governor, 900, 3);
+      feed(governor, 10, 1);
+    }
     expect(governor.scale).toBe(1);
+    feed(governor, 900, 30);
+    expect(governor.scale).toBe(0.5);
   });
   it.each([30, 60])('holds a %i fps limit on a 144 Hz screen', (limit) => {
     const limiter = new FrameLimiter();
