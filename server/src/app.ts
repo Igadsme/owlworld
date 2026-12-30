@@ -45,7 +45,7 @@ import { ModerationService } from './services/moderation';
 import { PlayerService } from './services/players';
 import { SocialService } from './services/social';
 
-export const VERSION = '1.0.0';
+export const VERSION = '2.0.0';
 const CLEANUP_MS = 30 * 60_000;
 
 declare module 'fastify' {

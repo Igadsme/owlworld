@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { CAMPUS_IDS, getCampus } from '../../shared/world/campus';
 import { getInterior } from '../../shared/world/interiors';
-import type { Building, CampusId } from '../../shared/world/types';
+import { toLocal } from '../../shared/world/geo';
+import type { Building, CampusId, Point } from '../../shared/world/types';
 
 /**
  * Writes docs/CAMPUS_INVENTORY.md and docs/BUILDING_COVERAGE.md from the campus data, so the lists
@@ -43,6 +44,83 @@ const status = (building: Building): string => {
   return seen && reviews.interior[key] ? 'Complete' : 'Collision tested';
 };
 
+/** Area and centre of an outline. */
+const measure = (ring: readonly Point[]): { area: number; x: number; z: number } => {
+  let [area, x, z] = [0, 0, 0];
+  const [ox, oz] = ring[0];
+  ring.forEach(([ax, az], i) => {
+    const [bx, bz] = ring[(i + 1) % ring.length];
+    const cross = (ax - ox) * (bz - oz) - (bx - ox) * (az - oz);
+    area += cross / 2;
+    x += ((ax + bx - 2 * ox) * cross) / 6;
+    z += ((az + bz - 2 * oz) * cross) / 6;
+  });
+  return { area: Math.abs(area), x: ox + x / area, z: oz + z / area };
+};
+
+const at = (values: number[], share: number): number =>
+  [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * share))];
+
+/** How far the finished campus is from the map data it was made from. */
+const accuracy = (id: CampusId): (string | number)[] => {
+  const campus = getCampus(id);
+  const { features } = JSON.parse(fs.readFileSync(`data/geo/source/${id}.geojson`, 'utf8')) as {
+    features: {
+      properties: { layer: string; height?: number };
+      geometry: { type: string; coordinates: unknown };
+    }[];
+  };
+  const outlines = features
+    .filter(({ properties }) => properties.layer === 'building')
+    .flatMap(({ properties, geometry }) => {
+      const polygon = (
+        geometry.type === 'Polygon'
+          ? geometry.coordinates
+          : (geometry.coordinates as unknown[] | undefined)?.[0]
+      ) as [number, number][][] | undefined;
+      if (!polygon) return [];
+      const ring = polygon[0]
+        .slice(0, -1)
+        .map(([lon, lat]) => toLocal(campus.origin, { lat, lon }));
+      return [{ ...measure(ring), height: properties.height }];
+    });
+  const pairs = own(id).map((building) => {
+    const made = measure(building.ring);
+    const away = (one: (typeof outlines)[number]): number =>
+      Math.hypot(one.x - made.x, one.z - made.z);
+    const source = outlines.reduce((a, b) => (away(b) < away(a) ? b : a));
+    return { building, made, source, shift: away(source) };
+  });
+  const shifts = pairs.map(({ shift }) => shift);
+  const areas = pairs.map(
+    ({ made, source }) => (Math.abs(made.area - source.area) / source.area) * 100,
+  );
+  const known = pairs.filter(({ source }) => source.height !== undefined);
+  const kept = known.filter(
+    ({ building, source }) => Math.abs(building.height - source.height!) <= 0.06,
+  );
+  const land = JSON.parse(fs.readFileSync(`data/geo/source/${id}.terrain.json`, 'utf8')) as {
+    cell: number;
+    minX: number;
+    minZ: number;
+    columns: number;
+    centimetres: number[];
+  };
+  const low = land.centimetres.reduce((a, b) => Math.min(a, b));
+  const errors = land.centimetres.map((value, i) => {
+    const x = land.minX + (i % land.columns) * land.cell;
+    const z = land.minZ + Math.floor(i / land.columns) * land.cell;
+    return Math.abs(campus.height(x, z) - (value - low) / 100);
+  });
+  return [
+    campus.name,
+    `${at(shifts, 0.5).toFixed(2)} m, ${at(shifts, 0.95).toFixed(2)} m, ${at(shifts, 1).toFixed(2)} m`,
+    `${at(areas, 0.5).toFixed(1)}%, ${at(areas, 0.95).toFixed(1)}%, ${at(areas, 1).toFixed(1)}%`,
+    `${kept.length} of ${pairs.length} as in the source, ${known.length - kept.length} corrected, ${pairs.length - known.length} estimated from floors`,
+    `${at(errors, 0.5).toFixed(2)} m, ${at(errors, 0.95).toFixed(2)} m, ${at(errors, 1).toFixed(2)} m`,
+  ];
+};
+
 const inventory = (): string => {
   const parts = CAMPUS_IDS.map((id) => {
     const campus = getCampus(id);
@@ -71,6 +149,21 @@ ${table(
 Written by \`npm run geo:report\` from \`shared/world/data\`. Do not edit by hand.
 
 Positions are metres east (x) and south (z) of each campus origin. How the data is made, and what was corrected by hand, is in [GEOSPATIAL_PIPELINE.md](GEOSPATIAL_PIPELINE.md). What is finished is in [BUILDING_COVERAGE.md](BUILDING_COVERAGE.md).
+
+## How close it is to the map data
+
+Differences between the game and its sources over the named buildings, as median, 95th percentile, and largest. They do not include the sources' own errors: nobody has surveyed the campuses for this.
+
+${table(
+  [
+    'Campus',
+    'Building centre moved',
+    'Footprint area changed',
+    'Building heights',
+    'Ground height off',
+  ],
+  CAMPUS_IDS.map(accuracy),
+)}
 
 ${parts.join('\n\n')}
 `;

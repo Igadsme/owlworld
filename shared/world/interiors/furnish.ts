@@ -97,6 +97,9 @@ class Placer {
     }
   }
 
+  /** Only walls between rooms count as a wall to hang things on. */
+  private indoors = false;
+
   /** True when a wall runs behind the whole width of a hung piece, with no door in it. */
   private backed(area: Bounds): boolean {
     const { layout, room } = this;
@@ -124,9 +127,10 @@ class Placer {
       const z = area.minZ + (area.maxZ - area.minZ) * t;
       return (
         layout.walls.some((w) => w.floor === room.floor && near(x, z, w.x1, w.z1, w.x2, w.z2)) ||
-        layout.ring.some(([x1, z1], i) =>
-          near(x, z, x1, z1, ...layout.ring[(i + 1) % layout.ring.length]),
-        )
+        (!this.indoors &&
+          layout.ring.some(([x1, z1], i) =>
+            near(x, z, x1, z1, ...layout.ring[(i + 1) % layout.ring.length]),
+          ))
       );
     });
   }
@@ -144,6 +148,16 @@ class Placer {
       for (const side of step === 0 ? [0] : [1, -1])
         if (this.put(kind, u + side * step, 0.08, 0, extra)) return true;
     return false;
+  }
+
+  /** Pictures along the bare side walls. Outer walls are left alone, because they have windows. */
+  pictures(step: number): void {
+    this.indoors = true;
+    for (const v of this.spread(1.9, this.depth - 1.9, step)) {
+      this.put('painting', this.left + 0.06, v, 1);
+      this.put('painting', -this.left - 0.06, v, 3);
+    }
+    this.indoors = false;
   }
 
   get left(): number {
@@ -588,8 +602,10 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     } as const;
     for (const u of p.across(1.6, 1.6)) p.put('treadmill', u, 1.3, 0, { interact: { ...cardio } });
     if (p.depth > 6.4) for (const u of p.across(1.6, 1.5)) p.put('bike', u, 4.1);
-    for (let v = 7; v < p.depth - 3.2; v += 2.8)
-      for (const u of p.across(1.6, 2.4)) p.put('weight-bench', u, v, 0, { seatTag: 'gym' });
+    // Benches near the machines, then open floor for stretching, then benches again.
+    for (let v = 7, row = 0; v < p.depth - 3.2; v += 2.8, row += 1)
+      if (row % 3 === 1) for (const u of p.across(1.9, 2.6)) p.put('mat', u, v);
+      else for (const u of p.across(1.7, 3.1)) p.put('weight-bench', u, v, 0, { seatTag: 'gym' });
     if (p.depth > 8)
       for (const u of p.across(2.6, 3.8)) p.put('dumbbell-rack', u, p.depth - 0.4, 2);
   },
@@ -693,6 +709,23 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   },
 };
 
+/** Rooms with something to look at on the side walls. */
+const PICTURED: ReadonlySet<Room['kind']> = new Set([
+  'classroom',
+  'lecture',
+  'computer-lab',
+  'science-lab',
+  'reading',
+  'study-room',
+  'meeting',
+  'lounge',
+  'dining',
+  'cafe',
+  'fitness',
+  'exercise',
+  'games',
+]);
+
 export function furnish(layout: Layout): Furniture[] {
   const list: Furniture[] = [];
   for (const room of layout.rooms) {
@@ -700,6 +733,7 @@ export function furnish(layout: Layout): Furniture[] {
     const placer = new Placer(layout, room, list);
     if (placer.width < 2 || placer.depth < 2) continue;
     FURNISHERS[room.kind]?.(placer, layout);
+    if (PICTURED.has(room.kind)) placer.pictures(room.kind === 'fitness' ? 6 : 4.2);
   }
   // A seeded shuffle of wall art keeps neighbouring corridors from looking stamped.
   for (const piece of list)

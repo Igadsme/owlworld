@@ -10,7 +10,7 @@ import {
 import { GameClient, setClient } from '../../../src/game/client/GameClient';
 import { readSolo, type Transport, type TransportEvents } from '../../../src/net/transport';
 import { freshSession, useGameStore } from '../../../src/state/store';
-import { getNpc } from '../../../shared/npc/npcs';
+import { getNpc, getNpcs } from '../../../shared/npc/npcs';
 import { npcPose } from '../../../shared/npc/routine';
 import { getCampus } from '../../../shared/world/campus';
 import { beside, COMMONS, find, LAB, onGround, UNION } from '../../support/places';
@@ -131,7 +131,16 @@ describe('playing solo', () => {
     expect(game.client.zone).toBe(UNION);
     expect(store().place).toBe('Carmichael Student Center');
 
-    const chair = find(LAB, (item) => item.kind === 'seat' && item.tag === 'computer');
+    // Other students use the lab too, so take a chair that nobody has and nobody is heading for.
+    const busy = new Set(
+      getNpcs().flatMap((npc) =>
+        [0, 15_000, 30_000].map((later) => npcPose(npc, Date.now() + later)?.seatId),
+      ),
+    );
+    const chair = find(
+      LAB,
+      (item) => item.kind === 'seat' && item.tag === 'computer' && !busy.has(item.id),
+    );
     place(game, LAB, beside(LAB, chair));
     game.client.send({ t: 'interact', id: chair.id });
     game.run(0.6);

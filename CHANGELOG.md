@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased, towards 2.0
+## 2.0.0
 
 - **Two real campuses.** The invented campus is gone. Kennesaw and Marietta follow the real footprints, heights, streets, walks, and ground, from OpenStreetMap, Overture Maps, and USGS data. Choose one when you start and take the shuttle to the other.
 - **115 interiors** with up to six storeys, stairs, and lifts. Layouts are invented to suit each building.
@@ -12,7 +12,12 @@
 - **Voice you can hear.** You can listen without a microphone, a microphone that fails says why, and broken connections keep trying instead of giving up silently. Settings has a voice check for the microphone, speakers, network, and everyone near you. A public server sends all voice through its relay, so players do not see each other's internet address. See [VOICE_CHAT.md](docs/VOICE_CHAT.md).
 - `npm run server -- --lan` lets other computers on your network join over HTTPS, which the microphone needs.
 - The campus opens about twice as fast on slow computers, and the first visit picks graphics that suit the machine.
-- Known gaps: most buildings have not been compared with the real ones by eye.
+- **Camera and controls.** First person, a photo mode with a free camera, your own keys for every action, and game controllers.
+- **New interface.** Dark, quiet panels in place of the cartoon look, on every screen.
+- **Sound.** Traffic and shuttles by distance, and rooms that sound like their size and use.
+- **A busier campus.** 212 people with timetables who study, eat, exercise, talk in groups, and use their phones.
+- Rooms have paintings, notice boards, and varied equipment. Nights are readable and rain can be seen.
+- `npm run performance` measures frame rate on your own computer, and `npm run acceptance` takes 30 review pictures from fixed places. See [VISUAL_ACCEPTANCE.md](docs/VISUAL_ACCEPTANCE.md) and [PERFORMANCE_REPORT.md](docs/PERFORMANCE_REPORT.md).
 
 Also since 1.0:
 

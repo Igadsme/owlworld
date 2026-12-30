@@ -7,7 +7,7 @@ import { getInterior } from '../world/interiors';
 import { MinHeap, NavGrid } from './grid';
 
 /** Wide enough that a line crossing a walkable one-metre cell at its corner still clears posts. */
-const AGENT_RADIUS = 0.55;
+const AGENT_RADIUS = 0.62;
 const AGENT_HEIGHT = 1.7;
 /** Steeper ground than this is a bank or a drop, not a way to walk. */
 const MAX_RISE = 0.75;

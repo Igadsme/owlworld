@@ -333,7 +333,7 @@ export function createLampGlow(id: CampusId, uNight: { value: number }): THREE.G
     new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2),
     shader(
       'varying vec2 vUv2; void main() { vUv2 = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); gl_Position.z -= 0.002 * gl_Position.w; }',
-      0.5,
+      0.8,
     ),
     lamps.length,
   );
@@ -343,7 +343,7 @@ export function createLampGlow(id: CampusId, uNight: { value: number }): THREE.G
       `varying vec2 vUv2; void main() { vUv2 = uv;
         vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         centre.xy += position.xy * 1.9; gl_Position = projectionMatrix * centre; }`,
-      0.5,
+      0.8,
     ),
     lamps.length,
   );

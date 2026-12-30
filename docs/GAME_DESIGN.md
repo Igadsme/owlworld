@@ -30,7 +30,7 @@ A day lasts 48 minutes. Everyone sees the same time, weather, and events, comput
 
 ## People
 
-116 students and staff follow timetables: classes, meals, work, rest, sleep. They walk real routes, use real chairs, and stay within a few minutes' walk, because distances are real and an hour lasts two minutes. 12 are named and have dialogue that depends on time and on your quests. They are computed from the clock, so every player sees the same person in the same place without network traffic.
+212 students and staff follow timetables: classes, meals, work, rest, sleep. They walk real routes, use real chairs, and stay within a few minutes' walk, because distances are real and an hour lasts two minutes. 12 are named and have dialogue that depends on time and on your quests. They are computed from the clock, so every player sees the same person in the same place without network traffic.
 
 ## Being together
 

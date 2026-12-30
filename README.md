@@ -26,17 +26,18 @@ Then open http://localhost:8787. To change the code and see it at once, use the 
 | `Shift`          | Run                     | `J`   | Journal         |
 | `Space`          | Jump                    | `B`   | Backpack        |
 | Drag, or `Q` `C` | Look around             | `P`   | People          |
+| `O`              | First person            | `K`   | Photo mode      |
 | `E`              | Do what the prompt says | `G`   | Emotes          |
 | `Enter`          | Chat                    | `Esc` | Close, or pause |
 
-Every key is listed in the game under Settings.
+Every key can be changed in the game under Settings, Controls. A game controller works too.
 
 ## What is in it
 
 - Two campuses with 142 named buildings, real streets, walks, and hills. 115 buildings can be entered, up to six storeys with stairs and lifts
 - A day that lasts 48 minutes, weather, and five daily events
 - 15 quests, 10 achievements, 3 minigames, a match ball, collectibles, a shop, food, and a wardrobe
-- 116 students and staff with timetables, 12 of them with a name and something to say
+- 212 students and staff with timetables, 12 of them with a name and something to say
 - A map of both campuses with search, routes, walking times, and floor plans
 - Accounts or guest passes, up to three characters each, and progress that follows you between computers
 - Shared worlds for 50 people each, with friends, groups, private messages, blocking, reporting, and moderation
@@ -62,6 +63,8 @@ Every key is listed in the game under Settings.
 | `npm run geo`              | Rebuilds the campus files from the map data                                 |
 | `npm run npcs`             | Works out everyone's day and walks again after the campus or a room changes |
 | `npm run geo:report`       | Rewrites the building inventory and coverage lists                          |
+| `npm run performance`      | Measures frame rate in the Chrome on your computer and prints a table       |
+| `npm run acceptance`       | Takes the review pictures from fixed places                                 |
 | `npm run screenshots`      | Retakes the pictures in `docs/images`                                       |
 
 ## Read more
@@ -70,6 +73,8 @@ Every key is listed in the game under Settings.
 - [Development setup](docs/DEVELOPMENT_SETUP.md), [testing](docs/TESTING.md), and [contributing rules](CLAUDE.md)
 - [Game design](docs/GAME_DESIGN.md)
 - [Where the campuses come from](docs/GEOSPATIAL_PIPELINE.md), the [building inventory](docs/CAMPUS_INVENTORY.md), and [what is finished](docs/BUILDING_COVERAGE.md)
+- [People](docs/CHARACTER_PIPELINE.md), [graphics](docs/GRAPHICS_ARCHITECTURE.md), and [measured performance](docs/PERFORMANCE_REPORT.md)
+- [Picture review](docs/VISUAL_ACCEPTANCE.md) with known differences from the real campuses
 - [Security and threat model](docs/SECURITY.md)
 - [Deployment and operations](docs/DEPLOYMENT.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md), [progress](docs/IMPLEMENTATION_PROGRESS.md), [roadmap](ROADMAP.md), and [changelog](CHANGELOG.md)

@@ -4,29 +4,28 @@ Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PR
 
 ## Milestones
 
-| #   | Milestone               | State                | What is there, and what is not                                                                                                                                                                                                                                                        |
-| --- | ----------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1  | Audit and foundation    | Complete             | Zones for two campuses, new protocol version, save migration, shuttle                                                                                                                                                                                                                 |
-| M2  | Geography               | Complete             | Real footprints, heights, streets, walks, and ground. [Pipeline](GEOSPATIAL_PIPELINE.md), [inventory](CAMPUS_INVENTORY.md)                                                                                                                                                            |
-| M3  | Graphics and exteriors  | In place             | Lit materials, terrain, trees, sky, shadows, four quality levels. Exteriors not yet compared with the real buildings one by one                                                                                                                                                       |
-| M4  | People                  | In place             | Realistic morphing bodies, faces, hair, and clothes, with planted feet and glances. [Pipeline](CHARACTER_PIPELINE.md) and its limits                                                                                                                                                  |
-| M5  | Interiors               | In place             | 115 generated, every room reached by a test. Only a handful looked at by eye                                                                                                                                                                                                          |
-| M6  | Maps and navigation     | In place             | Map per campus, search, routes, walking times, floor plans. Directions need a review pass                                                                                                                                                                                             |
-| M7  | Voice                   | Done, one check open | Rebuilt: listening without a microphone, links that recover, a voice check screen, relay-only mode. A tone sent by one browser is measured in the other, directly and through coturn. Real headsets, Safari, and two home networks are UNVERIFIED. See [VOICE_CHAT.md](VOICE_CHAT.md) |
-| M8  | Campus life, interface  | Not started          |                                                                                                                                                                                                                                                                                       |
-| M9  | Performance, acceptance | Not started          | No measurement on a real graphics card                                                                                                                                                                                                                                                |
-| M10 | Release                 | Not started          |                                                                                                                                                                                                                                                                                       |
+| #   | Milestone               | State                | What is there, and what is not                                                                                                                                                    |
+| --- | ----------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | Audit and foundation    | Complete             | Zones for two campuses, new protocol version, save migration, shuttle                                                                                                             |
+| M2  | Geography               | Complete             | Real footprints, heights, streets, walks, and ground. [Pipeline](GEOSPATIAL_PIPELINE.md), [inventory and accuracy](CAMPUS_INVENTORY.md)                                           |
+| M3  | Graphics and exteriors  | Complete             | Lit materials, terrain, trees, sky, shadows, four quality levels. 160 of 162 exteriors looked at in the game, none against photographs. [How it works](GRAPHICS_ARCHITECTURE.md)  |
+| M4  | People                  | Complete             | Realistic morphing bodies, faces, hair, and clothes. [Pipeline](CHARACTER_PIPELINE.md) and its limits                                                                             |
+| M5  | Interiors               | Complete             | 115 generated. Every room is reached by a test and every main room has been looked at                                                                                             |
+| M6  | Maps and navigation     | Complete             | Map per campus, search, routes, walking times, floor plans                                                                                                                        |
+| M7  | Voice                   | Done, one check open | A tone sent by one browser is measured in the other, directly and through coturn. Real headsets, Safari, and two home networks are UNVERIFIED. See [VOICE_CHAT.md](VOICE_CHAT.md) |
+| M8  | Campus life, interface  | Complete             | First person, photo mode, controllers, own keys, new interface, sound by distance and room, 212 people. Real controllers are UNVERIFIED                                           |
+| M9  | Performance, acceptance | Done, one check open | [Measured](PERFORMANCE_REPORT.md) without a graphics card, and [30 pictures reviewed](VISUAL_ACCEPTANCE.md). Frame rate on a real computer is UNVERIFIED                          |
+| M10 | Release                 | Complete             | Version 2.0.0, documents, and the [decision](PRODUCTION_READINESS.md)                                                                                                             |
 
 ## Latest checks
 
-| Check                   | Result on 30 December 2026                                                                     |
-| ----------------------- | ---------------------------------------------------------------------------------------------- |
-| Unit and integration    | 336 of 336 pass                                                                                |
-| Coverage                | 92.4% statements, 84.3% branches, 90.3% functions, 94.0% lines. The gate is 90/80/90/90        |
-| Browser tests, Chromium | 33 of 33 gameplay, account, multiplayer, accessibility, memory, and release tests pass locally |
-| Firefox and WebKit      | Run in CI                                                                                      |
-| Load, 50 players        | All budgets met: tick 0.9 ms and round trip 0.8 ms at the 95th percentile, 5.9 KB/s a player   |
-| Client memory           | Level at 53 MB of page heap over 20 building visits on two campuses                            |
+| Check                | Result on 30 December 2026                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| Unit and integration | 406 of 406 pass                                                                              |
+| Coverage             | 92.7% statements, 84.7% branches, 90.6% functions, 94.3% lines. The gate is 90/80/90/90      |
+| Browser tests        | Run in CI in Chromium, Firefox, and WebKit on Linux                                          |
+| Load, 50 players     | All budgets met: tick 0.8 ms and round trip 0.8 ms at the 95th percentile, 5.1 KB/s a player |
+| Deployment stack     | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`  |
 
 ## Problems found and fixed while moving to the real campuses
 
@@ -45,4 +44,4 @@ Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PR
 
 ## Next
 
-M5: look through the interiors by eye. Then M6, the map and directions.
+Try it on real computers with the [hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md). Later work is in the [roadmap](../ROADMAP.md).

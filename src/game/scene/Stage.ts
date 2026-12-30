@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Settings } from '../../../shared/core/settings';
 import { weatherAt, worldTime, type WeatherKind } from '../../../shared/env/clock';
 import { activeEvents } from '../../../shared/env/events';
+import type { Vec3 } from '../../../shared/core/movement';
 import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import { npcPose } from '../../../shared/npc/routine';
 import { buildingOf, campusOf, getCampus, isOutdoors } from '../../../shared/world/campus';
@@ -37,6 +38,8 @@ export type StageOptions = Pick<Settings, 'graphicsQuality' | 'shadows' | 'textu
 type Progress = (fraction: number, label: string) => void;
 
 /** Lets test builds hold the weather still. Never set in production builds. */
+/** Where test pictures are taken from, such as the air above a campus. */
+export const eyeOverride: { value: { from: Vec3; to: Vec3 } | undefined } = { value: undefined };
 export const weatherOverride: { value: WeatherKind | undefined } = { value: undefined };
 
 const DRAW_DISTANCE = { low: 460, medium: 720, high: 1150, ultra: 1550 } as const;
@@ -368,6 +371,11 @@ export class Stage {
           fov: settings.fieldOfView,
         },
       );
+    }
+    if (eyeOverride.value) {
+      this.camera.position.set(...eyeOverride.value.from);
+      this.camera.lookAt(...eyeOverride.value.to);
+      this.camera.updateMatrixWorld();
     }
     this.frustum.setFromProjectionMatrix(
       this.projection.multiplyMatrices(

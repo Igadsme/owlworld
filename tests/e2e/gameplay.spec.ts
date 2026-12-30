@@ -152,12 +152,14 @@ test.describe('movement and camera', () => {
     expect(await outside()).toBeGreaterThan(0);
 
     const { bounds } = getCampus('kennesaw');
+    // Software rendering on a busy runner can take most of a minute over these few metres.
+    test.setTimeout(150_000);
     await place(page, 'kennesaw', [bounds.maxX - 12, 0, 0], -Math.PI / 2);
     // How long the last metres take depends on the computer, so run until there is no going on.
     await page.keyboard.down('ShiftLeft');
     await page.keyboard.down('KeyW');
     await expect
-      .poll(async () => (await state(page)).x, { timeout: 30_000 })
+      .poll(async () => (await state(page)).x, { timeout: 75_000 })
       .toBeGreaterThan(bounds.maxX - 6);
     let edge = (await state(page)).x;
     await expect
