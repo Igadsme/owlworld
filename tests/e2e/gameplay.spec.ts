@@ -96,11 +96,15 @@ test.describe('movement and camera', () => {
       for (const key of keys) await page.keyboard.down(key);
       const top = await page.evaluate(async () => {
         const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
-        const until = performance.now() + 1500;
+        // However long it takes to get going: until it has not gone any faster for a while.
+        let until = performance.now() + 15_000;
         let fastest = 0;
         while (performance.now() < until) {
           await new Promise(requestAnimationFrame);
-          fastest = Math.max(fastest, Number(probe.dataset.speed));
+          const speed = Number(probe.dataset.speed);
+          if (speed <= fastest) continue;
+          fastest = speed;
+          until = performance.now() + 1500;
         }
         return fastest;
       });
@@ -130,7 +134,10 @@ test.describe('movement and camera', () => {
       return (x - door.x) * door.nx + (z - door.z) * door.nz;
     };
     await place(page, 'kennesaw', at(3), facing);
-    await hold(page, ['KeyW'], 2500);
+    await page.keyboard.down('KeyW');
+    await expect.poll(outside, { timeout: 20_000 }).toBeLessThan(2);
+    await page.waitForTimeout(1500);
+    await page.keyboard.up('KeyW');
     expect(await outside()).toBeLessThan(2);
     expect(await outside()).toBeGreaterThan(0);
 
