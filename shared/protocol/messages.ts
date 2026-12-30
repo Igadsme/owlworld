@@ -4,10 +4,15 @@ import type { Inventory } from '../activities/items';
 import type { Progress } from '../activities/quests';
 import { appearanceSchema, type Appearance } from '../core/appearance';
 import type { WeatherKind } from '../env/clock';
-import type { MinigameId, ZoneId } from '../world/types';
-import { EMOTES } from './binary';
+import type { Arrival } from '../traffic/Traffic';
+import type { CampusId, MinigameId, ZoneId } from '../world/types';
+import { DUETS, EMOTES, type Duet } from './binary';
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 6;
+
+/** Small get-togethers a player can call. The words are ours, so there is nothing to moderate. */
+export const GATHERINGS = ['study', 'picnic', 'music', 'sport', 'photo', 'tour'] as const;
+export type GatheringKind = (typeof GATHERINGS)[number];
 /** Larger frames are dropped before parsing. SDP offers are the biggest legitimate message. */
 export const MAX_MESSAGE_BYTES = 16 * 1024;
 
@@ -32,10 +37,34 @@ export const clientMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('choose'), index: z.number().int().min(0).max(8) }),
   z.strictObject({ t: z.literal('end-talk') }),
   z.strictObject({ t: z.literal('stand') }),
+  /** Get into the vehicle with this number, if it is near and has a free seat. */
+  z.strictObject({ t: z.literal('board'), vehicle: z.number().int().min(0).max(254) }),
+  z.strictObject({ t: z.literal('horn') }),
+  /** Picks up the ball at the player's feet, or throws the one they hold. */
+  z.strictObject({ t: z.literal('ball') }),
+  /** Asks when the next shuttle comes to each stop. */
+  z.strictObject({ t: z.literal('shuttles') }),
   z.strictObject({ t: z.literal('respawn') }),
   /** Ride the lift the player is standing at. Floors count from 0. */
   z.strictObject({ t: z.literal('lift'), floor: z.number().int().min(0).max(9) }),
   z.strictObject({ t: z.literal('emote'), emote: z.enum(EMOTES) }),
+  /** Offers a gesture to somebody close by, or accepts the one they offered. */
+  z.strictObject({ t: z.literal('gesture'), kind: z.enum(DUETS), to: id }),
+  /** Join or leave a class or a club. */
+  z.strictObject({
+    t: z.literal('join'),
+    what: z.enum(['class', 'club']),
+    id,
+    on: z.boolean(),
+  }),
+  /** Calls people together where the player stands, or ends that again. */
+  z.strictObject({
+    t: z.literal('gather'),
+    kind: z.enum(GATHERINGS).nullable(),
+    audience: z.enum(['everyone', 'group']),
+  }),
+  /** Asks everyone close by to look at the camera. */
+  z.strictObject({ t: z.literal('photo-call') }),
   z.strictObject({
     t: z.literal('minigame'),
     input: z.discriminatedUnion('kind', [
@@ -99,6 +128,32 @@ export interface ChatMessage {
 
 export type ToastKind = 'quest' | 'item' | 'achievement' | 'event' | 'info' | 'warning' | 'social';
 
+/** Where a shuttle is, for maps. */
+export interface BusSpot {
+  vehicle: number;
+  x: number;
+  z: number;
+}
+
+/** From calling a group picture until it is taken, so that people can get into it. */
+export const PHOTO_WAIT_MS = 3000;
+
+export interface Gathering {
+  /** The host, who can only hold one at a time. */
+  host: string;
+  name: string;
+  kind: GatheringKind;
+  audience: 'everyone' | 'group';
+  zone: ZoneId;
+  x: number;
+  y: number;
+  z: number;
+  /** World time when it is over. */
+  until: number;
+  /** People there now, the host included. */
+  here: number;
+}
+
 export type ServerMessage =
   | {
       t: 'welcome';
@@ -128,8 +183,23 @@ export type ServerMessage =
       title: string;
       text: string;
       choices: string[];
+      /** Somewhere they point out. */
+      way?: { zone: ZoneId; x: number; z: number; label: string };
     }
   | { t: 'dialogue-end' }
+  | { t: 'horn'; vehicle: number }
+  /** The ball the player carries now, by its number in the zone. */
+  | { t: 'holding'; ball: number | null }
+  | { t: 'basket'; by: string; metres: number }
+  /** Somebody would like to do this with the player. */
+  | { t: 'gesture-offer'; from: string; name: string; kind: Duet }
+  /** It is happening now. `with` is a player or somebody of the campus. */
+  | { t: 'gesture'; with: string; kind: Duet }
+  /** Every gathering the player may know about. */
+  | { t: 'gatherings'; list: Gathering[] }
+  /** Somebody is about to take a picture of everyone here. */
+  | { t: 'photo-call'; from: string; name: string; inMs: number }
+  | { t: 'shuttles'; campus: CampusId; arrivals: Arrival[]; buses: BusSpot[] }
   | { t: 'notice'; title: string; text: string }
   | { t: 'open'; panel: 'shop' | 'events' }
   | { t: 'open'; panel: 'lift'; floor: number; floors: number }

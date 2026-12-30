@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { articulate } from './face';
 
 /** One reusable piece of a person: skin, a garment, or hair. */
 export interface PartData {
@@ -114,16 +115,16 @@ export async function readPeople(packed: ArrayBuffer): Promise<PeopleLibrary> {
       ...(info.scale ? { scale: info.scale } : {}),
       ...(has(`${name}:hides`) ? { hides: read(`${name}:hides`, 'uint16') } : {}),
     });
-  return {
+  return articulate({
     rest: Float32Array.from(read('rest', 'int16'), (v) => v / 2000),
     bones: meta.bones,
-    boneIndex: read('bones', 'uint8'),
-    boneWeight: read('weights', 'uint8'),
+    boneIndex: read('bones', 'uint8').slice(),
+    boneWeight: read('weights', 'uint8').slice(),
     shapes,
     parts,
     tiles: meta.tiles,
     skins: meta.skins,
-  };
+  });
 }
 
 let loading: Promise<PeopleLibrary> | null = null;

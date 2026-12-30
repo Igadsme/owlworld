@@ -58,20 +58,20 @@ Two servers start by themselves. Port 4173 serves the test build with a throwawa
 
 `npm run test:load` starts the bundled server and connects 50 players who walk, turn, jump, chat, and use voice signaling. It fails when a budget is missed. Options go after `--`: `npx tsx tests/load/run.ts --players 150 --worlds 3 --seconds 600`.
 
-Measured on 29 December 2026 on a shared 4-core cloud machine that also ran the simulated players, so a real network will add its own delay:
+Measured on 30 December 2026, for 40 seconds, on a shared 4-core cloud machine that also ran the simulated players, so a real network will add its own delay:
 
-|                                      | 50 players, 1 world | 150 players, 3 worlds, 10 minutes | Budget  |
-| ------------------------------------ | ------------------- | --------------------------------- | ------- |
-| Connections dropped                  | 0                   | 0                                 | 0       |
-| Server tick, 95th percentile         | 1.1 ms              | 0.9 ms                            | 12 ms   |
-| Round trip, 95th percentile          | 1.5 ms              | 3.8 ms                            | 100 ms  |
-| Gap between snapshots, 99th          | 68 ms               | 71 ms                             | 150 ms  |
-| Processor, share of one core         | 6%                  | 12%                               |         |
-| Server memory, start to end          | 134 to 136 MB       | 147 to 149 MB                     | +80 MB  |
-| Download per player                  | 6.7 KB/s            | 2.5 KB/s                          | 40 KB/s |
-| Everyone reconnecting at once        | 0.07 s              | 0.4 s                             | 5 s     |
-| Server start, with an empty database | 0.3 s               | 0.3 s                             |         |
-| Account lookup in PostgreSQL, 95th   | 0.4 ms              | 1.5 ms                            |         |
+|                               | 50 players, 1 world | 100 players, 1 world | Budget  |
+| ----------------------------- | ------------------- | -------------------- | ------- |
+| Connections dropped           | 0                   | 0                    | 0       |
+| Server tick, 95th percentile  | 1.5 ms              | 3.4 ms               | 12 ms   |
+| Round trip, 95th percentile   | 1.1 ms              | 3.0 ms               | 100 ms  |
+| Gap between snapshots, 99th   | 69 ms               | 70 ms                | 150 ms  |
+| Processor, share of one core  | 7%                  | 13%                  |         |
+| Server memory, start to end   | 203 to 209 MB       | 212 to 219 MB        | +80 MB  |
+| Download per player           | 8.3 KB/s            | 11.3 KB/s            | 40 KB/s |
+| Everyone reconnecting at once | 0.11 s              | 0.19 s               | 5 s     |
+
+A world holds 50 players by default (`WORLD_CAPACITY`). 100 fit the budgets here, but nobody has tried 100 real people, or what a browser on a real graphics card makes of 100 players in one view, so the limit stays. The last long run, 150 players in three worlds for ten minutes, was made with 1.0.
 
 Voice audio itself is not part of this test; it goes between browsers. `npm run verify:voice` sends real sound through a real relay; it needs `turnserver` installed (`apt install coturn`, `brew install coturn`).
 

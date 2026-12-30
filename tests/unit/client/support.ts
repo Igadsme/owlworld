@@ -170,6 +170,12 @@ export class FakeAudioContext {
   }
 
   createGain = () => this.node('gain', { gain: this.param(1) });
+  createPanner = () =>
+    this.node('spot', {
+      positionX: this.param(),
+      positionY: this.param(),
+      positionZ: this.param(),
+    });
   createStereoPanner = () => this.node('panner', { pan: this.param() });
   createOscillator = () => this.node('oscillator', { frequency: this.param() });
   createBiquadFilter = () =>
@@ -181,6 +187,7 @@ export class FakeAudioContext {
   createMediaStreamSource = (stream: unknown) => this.node('stream', { stream });
   createAnalyser = () =>
     this.node('analyser', {
+      context: { sampleRate: 48_000 },
       getByteTimeDomainData: (into: Uint8Array) => into.fill(128 + this.loudness),
     });
   createBuffer = (channels: number, length: number) => {

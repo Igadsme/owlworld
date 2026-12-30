@@ -2,9 +2,12 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import config from '../playwright.config';
+import type { Season, WeatherKind } from '../shared/env/clock';
 import type { Vec3 } from '../shared/core/movement';
+import { VEHICLES } from '../shared/traffic/kinds';
 import { getNavGrid } from '../shared/nav/graph';
 import { getCampus } from '../shared/world/campus';
+import type { FurnitureKind } from '../shared/world/furniture';
 import { getInterior } from '../shared/world/interiors';
 import type { RoomKind } from '../shared/world/interiors/types';
 import type { CampusId, ZoneId } from '../shared/world/types';
@@ -19,13 +22,14 @@ import {
 
 /**
  * Takes the pictures that a person looks at before a release, always from the same spots.
- * `npm run acceptance [part/of] [name...]`, for example `1/3` for the first third.
+ * `npm run acceptance [part/of] [name...]`, for example `1/3` for the first third. A building's own
+ * name, such as `kennesaw/science-building`, takes a picture of its front door side.
  */
 const OUT = process.env.SCREENSHOT_DIR ?? 'docs/images/acceptance';
 const [part, of] = (process.argv.find((arg) => /^\d+\/\d+$/.test(arg)) ?? '1/1')
   .split('/')
   .map(Number);
-const wanted = process.argv.slice(2).filter((arg) => !arg.includes('/'));
+const wanted = process.argv.slice(2).filter((arg) => !/^\d+\/\d+$/.test(arg));
 fs.mkdirSync(OUT, { recursive: true });
 
 interface Scene {
@@ -36,7 +40,8 @@ interface Scene {
   yaw?: number;
   pitch?: number;
   hour?: number;
-  weather?: 'clear' | 'rain';
+  weather?: WeatherKind;
+  season?: Season;
   /** Camera and target, when it is not the player's own camera. */
   eye?: [Vec3, Vec3];
   /** Leave the interface on. */
@@ -52,6 +57,12 @@ const open =
         window.__owlworld!.store().set({ panel: name, ...(patch as object) } as never),
       [panel, more] as const,
     );
+const selfie = (page: Page): Promise<void> =>
+  page.evaluate(() =>
+    window.__owlworld!.store().set({
+      photo: { drift: false, fov: 50, selfie: true, aperture: 0.25 },
+    }),
+  );
 const aerial = (name: string, zone: CampusId, at: Vec3, from: Vec3, to: Vec3): Scene => ({
   name,
   zone,
@@ -59,12 +70,80 @@ const aerial = (name: string, zone: CampusId, at: Vec3, from: Vec3, to: Vec3): S
   eye: [from, to],
   hour: 11,
 });
+/** Beside a vehicle of a kind near a place, from metres right, up, and ahead of it. */
+const vehicle = (
+  name: string,
+  kind: string,
+  at: Vec3,
+  from: Vec3,
+  to: Vec3,
+  hour = 11,
+  zone: CampusId = 'kennesaw',
+): Scene => ({
+  name,
+  zone,
+  at,
+  hour,
+  before: async (page) => {
+    await page.waitForFunction(
+      (wanted) => window.__owlworld!.vehicles().some((it) => it.kind === wanted),
+      kind,
+    );
+    await page.evaluate(
+      ([wanted, a, b]) => {
+        const it = window.__owlworld!.vehicles().find((one) => one.kind === wanted)!;
+        window.__owlworld!.chase(it.index, a, b);
+      },
+      [kind, from, to] as const,
+    );
+  },
+});
+/** At the wheel, or in a seat, with the player's own camera. */
+const ride = (name: string, kind: string, at: Vec3, side = 1, hour = 11): Scene => ({
+  name,
+  zone: 'kennesaw',
+  at,
+  hour,
+  ui: true,
+  before: async (page) => {
+    const it = await page.evaluate(
+      (wanted) => window.__owlworld!.vehicles().find((one) => one.kind === wanted)!,
+      kind,
+    );
+    const { x, z, yaw } = it;
+    const out = (VEHICLES[it.kind!].width / 2 + 0.6) * side;
+    await place(page, 'kennesaw', [x - Math.cos(yaw) * out, 0, z + Math.sin(yaw) * out], yaw);
+    await page.keyboard.press('KeyE');
+    await page.getByTestId('ride-card').waitFor({ state: 'attached' });
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(2500);
+  },
+});
 /** Looks across the largest room of a kind from one corner. */
-const inside = (name: string, zone: ZoneId, kind: RoomKind, hour = 12): Scene => {
-  const { rooms, floorHeight } = getInterior(zone);
+const inside = (
+  name: string,
+  zone: ZoneId,
+  kind: RoomKind,
+  hour = 12,
+  /** Only a room that has one of these. */
+  having?: FurnitureKind,
+): Scene => {
+  const { rooms, furniture, floorHeight } = getInterior(zone);
   const size = ({ rect }: (typeof rooms)[number]): number =>
     (rect.maxX - rect.minX) * (rect.maxZ - rect.minZ);
-  const room = rooms.filter((each) => each.kind === kind).sort((a, b) => size(b) - size(a))[0];
+  const has = ({ rect, floor }: (typeof rooms)[number]): boolean =>
+    furniture.some(
+      (it) =>
+        it.kind === having &&
+        it.floor === floor &&
+        it.x > rect.minX &&
+        it.x < rect.maxX &&
+        it.z > rect.minZ &&
+        it.z < rect.maxZ,
+    );
+  const room = rooms
+    .filter((each) => each.kind === kind && (!having || has(each)))
+    .sort((a, b) => size(b) - size(a))[0];
   if (!room) throw new Error(`No ${kind} in ${zone}.`);
   const { rect } = room;
   const y = room.floor * floorHeight;
@@ -107,6 +186,24 @@ const front = (
   };
 };
 
+/** Any building, seen at an angle from in front of its door. */
+const doorSide = (key: string): Scene => {
+  const [zone, id] = key.split('/') as [CampusId, string];
+  const building = getCampus(zone).buildings.find((each) => each.id === id);
+  if (!building) throw new Error(`No building ${key}.`);
+  const { door, height, bounds } = building;
+  const size = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
+  const away = Math.min(46, Math.max(16, size * 0.42, height * 1.9));
+  const aside = away * 0.45;
+  return front(
+    `${zone}-${id}`,
+    zone,
+    [door.x + door.nx * away - door.nz * aside, door.z + door.nz * away + door.nx * aside],
+    [door.x, door.z],
+    height * 0.42,
+  );
+};
+
 const SCENES: Scene[] = [
   front('carmichael', 'kennesaw', [22, -46], [-6, -36], 4, 10),
   front('burruss', 'kennesaw', [96, -72], [91, -108], 7, 13),
@@ -118,6 +215,9 @@ const SCENES: Scene[] = [
   front('stingers', 'marietta', [-122, 74], [-150, 50], 3, 14),
   front('wilson-student-center', 'marietta', [-40, -372], [-14, -335], 4, 10),
   front('engineering-technology-center', 'marietta', [-140, -138], [-165, -105], 6, 9),
+  { ...doorSide('kennesaw/clendenin-building'), name: 'academic-hall' },
+  { ...doorSide('marietta/hornet-village-100'), name: 'residence-hall' },
+  { ...doorSide('kennesaw/west-parking-deck'), name: 'parking-deck' },
   aerial('kennesaw-aerial', 'kennesaw', [60, 0, 0], [150, 210, 330], [20, 0, -40]),
   aerial('marietta-aerial', 'marietta', [47, 0, -236], [230, 200, 60], [30, 0, -150]),
   { name: 'campus-green', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 12 },
@@ -158,21 +258,165 @@ const SCENES: Scene[] = [
     at: [31.6, 0, -5.6],
     hour: 12.1,
     eye: [
-      [39, 1.8, -1],
-      [26, 1, -11],
+      [36.4, 1.75, -2.2],
+      [26, 1, -9.5],
     ],
   },
   inside('library-reading', 'marietta/johnson-library', 'reading'),
   inside('classroom', 'kennesaw/burruss-building', 'classroom', 10.5),
   inside('lecture-hall', 'kennesaw/willingham-hall', 'lecture', 10.5),
+  inside('food-hall', 'kennesaw/the-commons', 'servery', 12.5),
+  inside('cafe', 'marietta/johnson-library', 'cafe', 10.5),
+  inside('health-lab', 'kennesaw/prillaman-health-sciences', 'science-lab', 10.5, 'exam-bed'),
+  inside('science-lab', 'kennesaw/science-building', 'science-lab', 10.5),
+  inside('maker-space', 'marietta/engineering-technology-center', 'workshop', 10.5),
+  inside('architecture-studio', 'marietta/architecture-building', 'studio', 10.5),
   inside('computer-lab', 'kennesaw/math-statistics-building', 'computer-lab', 10.5),
-  inside('dining-hall', 'kennesaw/the-commons', 'dining', 12.5),
+  inside('dining-hall', 'marietta/stingers', 'dining', 12.5),
   inside('gym', 'marietta/recreation-wellness-center', 'fitness', 17),
   inside('court', 'marietta/event-center', 'court', 17),
+  {
+    name: 'basketball',
+    zone: 'marietta/event-center',
+    at: [2.6, 0, -24.4],
+    yaw: 0.9,
+    hour: 17,
+    before: async (page) => {
+      await page.keyboard.press('KeyE');
+      await page.waitForTimeout(1500);
+      await page.evaluate(() =>
+        window.__owlworld!.eye({ from: [0.4, 1.7, -24.9], to: [2.6, 1.15, -24.4] }),
+      );
+    },
+  },
   inside('residence-lounge', 'marietta/norton-hall', 'lounge', 19),
+  {
+    name: 'street',
+    zone: 'kennesaw',
+    at: [16, 0, 186],
+    hour: 10,
+    eye: [
+      [12.6, 1.6, 171.4],
+      [-6, -0.3, 176.4],
+    ],
+  },
   { name: 'night', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 21.5 },
   front('night-hall', 'kennesaw', [150, 36], [185, 18], 6, 20.5),
   { name: 'rain', zone: 'kennesaw', at: [44, 0, -4], yaw: 1.35, hour: 15, weather: 'rain' },
+  vehicle('shuttle', 'shuttle', [57, 0, 16], [6.5, 2, 9], [0, 1.5, 0]),
+  vehicle('shuttle-night', 'shuttle', [57, 0, 16], [6, 2.2, 10], [0, 1.3, 1], 21),
+  vehicle('car', 'sedan', [57, 0, 16], [-3.6, 1.5, 4.8], [0, 0.7, 0]),
+  vehicle('suv', 'suv', [57, 0, 16], [-4, 1.5, -4.6], [0, 0.8, 0]),
+  vehicle('cart', 'cart', [12, 0, 12], [2.6, 1.6, 3], [0, 0.8, 0]),
+  vehicle('bike', 'bike', [12, 0, 12], [1.7, 1, 0.9], [0, 0.6, 0]),
+  vehicle('scooter', 'scooter', [12, 0, 12], [1.4, 1, 0.9], [0, 0.55, 0]),
+  ride('ride-bike', 'bike', [12, 0, 12], -1),
+  ride('ride-cart', 'cart', [12, 0, 12]),
+  ride('ride-car', 'sedan', [-5, 0, 76]),
+  { name: 'storm', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 16, weather: 'storm' },
+  {
+    name: 'fog',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    hour: 8,
+    weather: 'fog',
+    season: 'autumn',
+  },
+  {
+    name: 'snow',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    hour: 13,
+    weather: 'snow',
+    season: 'winter',
+  },
+  { name: 'spring', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 10, season: 'spring' },
+  { name: 'autumn', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 16.5, season: 'autumn' },
+  { name: 'winter', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 12, season: 'winter' },
+  { name: 'phone', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, ui: true, before: open('phone') },
+  ...(['maps', 'calendar', 'shuttle', 'weather'] as const).map((phoneApp) => ({
+    name: `phone-${phoneApp}`,
+    zone: 'kennesaw' as const,
+    at: [57, 0, 16] as Vec3,
+    yaw: 0.6,
+    ui: true,
+    before: open('phone', { phoneApp }),
+  })),
+  { name: 'selfie', zone: 'kennesaw', at: [66, 0, 4], yaw: 2.4, hour: 17, before: selfie },
+  {
+    name: 'greeting',
+    zone: 'kennesaw',
+    at: [36.7, 0, -2.7],
+    yaw: 0.8,
+    hour: 10,
+    eye: [
+      [38.4, 1.65, -0.9],
+      [36.3, 1.25, -2.3],
+    ],
+    // Halfway through the shake when the picture is taken.
+    before: (page) =>
+      page.evaluate(() => {
+        setTimeout(() => window.__owlworld!.gesture('handshake', 'rowan'), 1300);
+      }),
+  },
+  {
+    name: 'talking',
+    zone: 'kennesaw',
+    at: [36, 0, -0.6],
+    yaw: 0,
+    hour: 16,
+    ui: true,
+    before: async (page) => {
+      await page.keyboard.press('KeyE');
+      await page.getByTestId('dialogue').waitFor({ state: 'attached' });
+    },
+  },
+  {
+    name: 'interface',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    ui: true,
+    before: async (page) => {
+      await page.evaluate(() =>
+        window.__owlworld!.store().set({
+          waypoint: {
+            zone: 'kennesaw',
+            x: 20,
+            z: -90,
+            floor: 0,
+            label: 'Sturgis Library',
+            source: 'pin',
+          },
+        }),
+      );
+    },
+  },
+  {
+    name: 'pause',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    ui: true,
+    before: async (page) => {
+      await page.evaluate(() => window.__owlworld!.store().setPhase('PAUSED'));
+    },
+  },
+  {
+    name: 'photo-mode',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    ui: true,
+    before: async (page) => {
+      await page.evaluate(() =>
+        window.__owlworld!.store().set({ photo: { drift: false, fov: 45, hour: 19, grid: true } }),
+      );
+      await page.getByRole('tab', { name: 'Light' }).click();
+    },
+  },
   { name: 'map-kennesaw', zone: 'kennesaw', at: [57, 0, 16], ui: true, before: open('map') },
   { name: 'map-marietta', zone: 'marietta', at: [47.5, 0, -236], ui: true, before: open('map') },
   {
@@ -224,17 +468,19 @@ try {
   }
   const mine = SCENES.filter(({ name }, i) =>
     wanted.length > 0 ? wanted.includes(name) : i % of === part - 1,
-  );
+  ).concat(wanted.filter((name) => name.includes('/')).map(doorSide));
   if (mine.length > 0) {
     const page = await fresh();
     await enterSolo(page);
     await best(page);
     for (const scene of mine) {
       await page.evaluate((sky) => {
-        window.__owlworld!.store().set({ panel: null });
+        window.__owlworld!.store().set({ panel: null, photo: null });
+        window.__owlworld!.unchase();
         window.__owlworld!.eye(undefined);
         window.__owlworld!.weather(sky);
       }, scene.weather ?? 'clear');
+      await page.evaluate((season) => window.__owlworld!.season(season), scene.season ?? 'summer');
       await page.evaluate((hour) => window.__owlworld!.hour(hour), scene.hour ?? 12);
       await place(page, scene.zone, scene.at, scene.yaw ?? 0);
       await onCampus(page);
@@ -255,6 +501,7 @@ try {
         document.head.append(style);
       }, scene.ui ?? false);
       await shoot(page, scene.name);
+      await page.keyboard.up('KeyW');
     }
     await page.context().close();
   }
@@ -267,6 +514,23 @@ try {
       await page.getByRole('button', { name: 'Surprise me' }).click();
       await shoot(page, `outfit-${i}`);
     }
+    /** Picks options by the words on them, one tab at a time. */
+    const wear = async (...picks: [tab: string, ...options: string[]][]): Promise<void> => {
+      for (const [tab, ...options] of picks) {
+        await page.getByRole('tab', { name: tab }).click();
+        for (const name of options)
+          await page.getByRole('radio', { name, exact: true }).first().check({ force: true });
+      }
+      await page.waitForTimeout(2500);
+    };
+    await wear(['Clothes', 'Tee', 'Cargo pants'], ['Body', 'Masculine'], ['Hair', 'Fade']);
+    await shoot(page, 'hair-fade');
+    await wear(['Hair', 'Braids']);
+    await shoot(page, 'hair-braids');
+    await wear(['Extras', 'Watch', 'Satchel'], ['Clothes', 'Cargo pants']);
+    await shoot(page, 'clothes-cargo');
+    await wear(['Body', 'Feminine'], ['Extras', 'Bracelet'], ['Clothes', 'Tank', 'Dress']);
+    await shoot(page, 'clothes-dress');
     await page.context().close();
   }
   if (wanted.includes('multiplayer') || (wanted.length === 0 && part === 1)) {
@@ -276,7 +540,8 @@ try {
     await createPlayer(two, 'Wren');
     await enterWorld(two, 'Maple');
     await place(one, 'kennesaw', [57, 0, 16], 0.6);
-    await place(two, 'kennesaw', [55.6, 0, 13], 3.6);
+    await place(two, 'kennesaw', [57.4, 0, 12.6], 2.9);
+    for (const page of [one, two]) await page.evaluate(() => window.__owlworld!.hour(12));
     await one.evaluate(() => window.__owlworld!.look(0.6, 0.05));
     await two.keyboard.press('Enter');
     await two.getByRole('textbox', { name: 'Message' }).fill('Hi! Library or lunch first?');

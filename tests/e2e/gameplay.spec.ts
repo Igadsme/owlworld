@@ -249,6 +249,33 @@ test.describe('movement and camera', () => {
     await page.keyboard.up('KeyI');
   });
 
+  test('takes a selfie that is kept on the phone after a reload', async ({ page }) => {
+    await enterSolo(page);
+    await page.keyboard.press('KeyY');
+    const phone = page.getByTestId('phone');
+    await expect(phone).toBeVisible();
+    await phone.getByRole('button', { name: 'Camera' }).click();
+    await phone.getByRole('button', { name: 'Selfie' }).click();
+    await page.getByRole('tab', { name: 'Camera' }).click();
+    await expect(page.getByRole('switch', { name: /camera on yourself/ })).toBeChecked();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Take picture' }).click();
+    expect((await download).suggestedFilename()).toMatch(/^owlworld-.*\.png$/);
+    await expect(page.getByText('Picture saved')).toBeVisible();
+    await page.reload();
+    await enterSolo(page);
+    await page.keyboard.press('KeyY');
+    await phone.getByRole('button', { name: 'Camera' }).click();
+    await phone.getByRole('button', { name: /^Picture from/ }).click();
+    await expect(phone.getByRole('img', { name: /^Taken at/ })).toBeVisible();
+    expect(
+      await phone.getByRole('img').evaluate((node) => (node as HTMLImageElement).naturalWidth),
+    ).toBeGreaterThan(300);
+    await phone.getByRole('button', { name: 'Delete' }).click();
+    await phone.getByRole('button', { name: 'Yes' }).click();
+    await expect(phone).toContainText('Pictures you take show up here.');
+  });
+
   test('settings apply, persist, and resizing keeps the page usable', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Settings' }).click();
@@ -339,6 +366,33 @@ test.describe('world', () => {
     await page.keyboard.press('KeyM');
     await expect(page.getByTestId('campus-map')).toHaveAccessibleName(/Marietta/);
     await expect(page.getByTestId('map-player')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('rides a bicycle, gets off, and finds the next shuttle on the map', async ({ page }) => {
+    const errors = watchErrors(page);
+    await enterSolo(page);
+    await place(page, 'kennesaw', [10, 0, 6.8], Math.PI / 2);
+    await onCampus(page);
+    await interact(page, /Bicycle/);
+    await expect(page.getByTestId('ride-card')).toContainText('mph');
+    const start = await state(page);
+    await page.keyboard.down('KeyW');
+    await expect.poll(async () => (await state(page)).x).toBeLessThan(start.x - 1.5);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.down('Space');
+    await expect(page.getByTestId('ride-card')).toContainText(/^0/);
+    await page.keyboard.up('Space');
+    await page.keyboard.press('KeyE');
+    await expect(page.getByTestId('ride-card')).toBeHidden();
+
+    await page.keyboard.press('KeyM');
+    await page.getByText('Shuttle stops and times').click();
+    const stops = page.getByRole('list', { name: 'Shuttle stops' });
+    await expect(stops.getByText('Closest to you')).toBeVisible();
+    await expect(stops.getByText(/min|Here now/).first()).toBeVisible();
+    await stops.getByRole('button', { name: /Commons/ }).click();
+    await expect(page.getByTestId('campus-map')).toBeHidden();
     expect(errors).toEqual([]);
   });
 

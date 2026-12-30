@@ -104,8 +104,10 @@ const make = (): VoiceChat =>
   new VoiceChat({
     send: (message) => sent.push(message),
     ice: async () => ice,
-    locate: () => (distance === null ? null : { dx: distance, dz: 0, distance }),
+    locate: () =>
+      distance === null ? null : { dx: distance, dy: 0, dz: 0, distance, blocked: false },
     listenerYaw: () => 0,
+    space: () => ({ seconds: 0.7, wet: 0.2 }),
     options: () => options,
     onStatus: (next, detail) => status.push(detail ? `${next}: ${detail}` : next),
     onMic: (next) => mic.push(next),
@@ -219,6 +221,8 @@ describe('voice chat', () => {
     FakeAudioContext.last.loudness = 30;
     vi.advanceTimersByTime(100);
     expect(speakers).toEqual({ ada: true });
+    expect(voice.mouthOf('ada')!.open).toBeGreaterThan(0.5);
+    expect(voice.mouthOf('nobody')).toBeNull();
     expect(voice.gainOf('ada')).toBeGreaterThan(0.8);
 
     // Trying again puts the microphone into the call that is already there.
@@ -432,9 +436,12 @@ describe('voice chat', () => {
     FakeAudioContext.last.loudness = 30;
     vi.advanceTimersByTime(100);
     expect([track.enabled, talking]).toEqual([true, true]);
+    // Whoever talks moves their lips, in this player's own picture too.
+    expect(voice.mouthOf()!.open).toBeGreaterThan(0.5);
     options.muted = true;
     vi.advanceTimersByTime(100);
     expect([track.enabled, talking]).toEqual([false, false]);
+    expect(voice.mouthOf()).toBeNull();
     options.muted = false;
     options.pushToTalk = true;
     vi.advanceTimersByTime(100);

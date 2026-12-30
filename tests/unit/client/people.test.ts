@@ -7,18 +7,22 @@ import {
   DEFAULT_APPEARANCE,
   HAIR_STYLES,
   HEADWEAR,
+  WRISTWEAR,
   randomAppearance,
   SHOE_STYLES,
   TOP_STYLES,
   type Appearance,
 } from '../../../shared/core/appearance';
+import { wrapAngle } from '../../../shared/core/math';
+import type { Duet } from '../../../shared/protocol/binary';
+import { DUET_GAP } from '../../../shared/sim/WorldSim';
 import { getNpcs } from '../../../shared/npc/npcs';
 import { buildPerson, LODS } from '../../../src/game/character/build';
 import { readPeople } from '../../../src/game/character/library';
 import { openPeople, type PeopleKit } from '../../../src/game/character/material';
 import type { ClipName } from '../../../src/game/character/poses';
 import { BONE, BONES, PARENT } from '../../../src/game/character/rig';
-import { CharacterView } from '../../../src/game/scene/CharacterView';
+import { CharacterView, type CharacterFrame } from '../../../src/game/scene/CharacterView';
 import { serveAssets } from './support';
 
 let kit: PeopleKit;
@@ -84,6 +88,7 @@ describe('buildPerson', () => {
     for (const bottom of BOTTOM_STYLES) check(dressed({ bottom, frame: 'masculine' }));
     for (const shoes of SHOE_STYLES) check(dressed({ shoes, age: 'older' }));
     for (const head of HEADWEAR) check(dressed({ head }));
+    for (const wrist of WRISTWEAR) check(dressed({ wrist, top: 'tee' }));
     for (let seed = 0; seed < 12; seed += 1) check(randomAppearance(seed));
   }, 60_000);
 
@@ -190,6 +195,132 @@ describe('movement', () => {
     expect(Math.abs(right - left)).toBeGreaterThan(0.4);
     expect(Math.abs(turn([0.1, 1.6, 4]))).toBeLessThan(0.35);
     view.dispose();
+  });
+
+  it('keeps its feet where they stand while the body turns, then steps after it', () => {
+    const view = new CharacterView(DEFAULT_APPEARANCE, kit, false);
+    const point = (name: string): THREE.Vector3 => {
+      view.group.updateMatrixWorld(true);
+      return view.group.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+    };
+    const pointing = (side: string): number => {
+      const toe = point(`toe${side}`).sub(point(`foot${side}`));
+      return Math.atan2(-toe.x, -toe.z);
+    };
+    let facing = 0;
+    const turn = (rate: number, seconds: number): number => {
+      let lifted = 0;
+      const floor = Math.min(point('footL').y, point('footR').y);
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        facing += rate / 60;
+        view.update({ x: 0, y: 0, z: 0, facing, clip: 'idle', speed: 0 }, 1 / 60);
+        lifted = Math.max(lifted, Math.max(point('footL').y, point('footR').y) - floor);
+      }
+      return lifted;
+    };
+    turn(0, 1);
+    const before = pointing('L');
+    turn(0.9, 0.3);
+    expect(Math.abs(pointing('L') - before)).toBeLessThan(0.06);
+    expect(turn(2, 0.8)).toBeGreaterThan(0.025);
+    turn(0, 1.6);
+    expect(Math.abs(wrapAngle(pointing('L') - before - facing))).toBeLessThan(0.14);
+    view.dispose();
+  });
+
+  it('leans into a bend, and into speeding up', () => {
+    const view = new CharacterView(DEFAULT_APPEARANCE, kit, false);
+    const head = (): THREE.Vector3 =>
+      view.group.worldToLocal(
+        view.group.getObjectByName('head')!.getWorldPosition(new THREE.Vector3()),
+      );
+    const run = (spin: number, speed: (t: number) => number, seconds: number): THREE.Vector3 => {
+      let [x, z, facing] = [0, 0, 0];
+      const sum = new THREE.Vector3();
+      const steps = Math.round(seconds * 60);
+      for (let i = 0; i < steps; i += 1) {
+        const pace = speed(i / 60);
+        facing += spin / 60;
+        x -= (Math.sin(facing) * pace) / 60;
+        z -= (Math.cos(facing) * pace) / 60;
+        view.update({ x, y: 0, z, facing, clip: 'running', speed: pace }, 1 / 60);
+        view.group.updateMatrixWorld(true);
+        sum.add(head());
+      }
+      return sum.divideScalar(steps);
+    };
+    const straight = run(0, () => 5, 1.2);
+    // Turning left leans to the left, which is +X for a figure facing +Z.
+    expect(run(1.8, () => 5, 1.2).x - straight.x).toBeGreaterThan(0.05);
+    expect(run(0, (t) => 1.5 + t * 6, 0.8).z - straight.z).toBeGreaterThan(0.01);
+    view.dispose();
+  });
+
+  it('smiles, speaks, and raises its brows with the skin, not only the bones', () => {
+    const view = new CharacterView(DEFAULT_APPEARANCE, kit, false);
+    const mesh = view.group.children[0] as THREE.SkinnedMesh;
+    const { skinIndex, skinWeight } = mesh.geometry.attributes;
+    const shareOf = (bone: number): number => {
+      let sum = 0;
+      for (let i = 0; i < skinIndex.count; i += 1)
+        for (let k = 0; k < 4; k += 1)
+          if (skinIndex.getComponent(i, k) === bone) sum += skinWeight.getComponent(i, k);
+      return sum;
+    };
+    for (const bone of ['browL', 'browR', 'cornerL', 'cornerR'] as const)
+      expect(shareOf(BONE[bone]), bone).toBeGreaterThan(8);
+    const place = (name: string): THREE.Vector3 =>
+      view.group.getObjectByName(name)!.position.clone();
+    const hold = (frame: Partial<CharacterFrame>): void => {
+      for (let i = 0; i < 90; i += 1)
+        view.update({ x: 0, y: 0, z: 0, facing: 0, clip: 'idle', speed: 0, ...frame }, 1 / 60);
+    };
+    hold({});
+    const [corner, brow] = [place('cornerL'), place('browL')];
+    hold({ feeling: { smile: 1, brows: 1 } });
+    expect(place('cornerL').y - corner.y).toBeGreaterThan(0.007);
+    expect(place('cornerL').x).toBeGreaterThan(corner.x);
+    expect(place('cornerR').x).toBeLessThan(-corner.x + 0.004);
+    expect(place('browL').y - brow.y).toBeGreaterThan(0.004);
+    const jaw = view.group.getObjectByName('jaw')!;
+    hold({ mouth: { open: 1, wide: -1 } });
+    expect(jaw.rotation.x).toBeGreaterThan(0.12);
+    expect(place('cornerL').x).toBeLessThan(corner.x);
+    hold({ mouth: null });
+    expect(jaw.rotation.x).toBeLessThan(0.02);
+    view.dispose();
+  });
+
+  it('joins hands exactly in the middle, whoever the two are', () => {
+    const pair = [dressed({ height: 0.94 }), dressed({ height: 1.06, frame: 'masculine' })].map(
+      (look) => new CharacterView(look, kit, false),
+    );
+    const wrists = (kind: Duet, at: number): THREE.Vector3[] => {
+      const half = DUET_GAP[kind] / 2;
+      for (const view of pair)
+        view.update({ x: 0, y: 0, z: 0, facing: 0, clip: 'idle', speed: 0 }, 1);
+      for (let t = 0; t < at; t += 1 / 60)
+        pair.forEach((view, i) =>
+          view.update(
+            { x: 0, y: 0, z: i ? -half : half, facing: i ? Math.PI : 0, clip: kind, speed: 0 },
+            1 / 60,
+          ),
+        );
+      return pair.map((view) => {
+        view.group.updateMatrixWorld(true);
+        return view.group.getObjectByName('handR')!.getWorldPosition(new THREE.Vector3());
+      });
+    };
+    for (const [kind, at, gap] of [
+      ['handshake', 1.2, 0.2],
+      ['high-five', 0.6, 0.1],
+      ['fist-bump', 0.65, 0.24],
+    ] as const) {
+      const [one, two] = wrists(kind, at);
+      expect(one.distanceTo(two), kind).toBeLessThan(gap);
+      expect(Math.abs(one.y - two.y), kind).toBeLessThan(0.02);
+    }
+    for (const view of pair) view.dispose();
   });
 
   it('has a bone for every name', () => {

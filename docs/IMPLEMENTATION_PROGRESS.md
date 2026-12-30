@@ -1,19 +1,27 @@
 # Implementation progress
 
-## 3.0, in progress
+## 3.0
 
-| Part                                  | State                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Audit, baseline pictures              | Done                                                                                              |
-| Rendering                             | HDR pipeline done. No screen-space reflections, motion blur, or temporal smoothing                |
-| Asset registry                        | Done                                                                                              |
-| Landmark exteriors                    | 26 designed. Marietta fronts are invented for want of references. The rest follow campus and type |
-| Trees, lawns                          | Done. No seasons yet                                                                              |
-| People: skin, hair, cloth             | Done. Movement and faces not started                                                              |
-| Interiors                             | Raised lecture halls, varied dining. Gyms, labs, and serving areas not started                    |
-| Campus life, vehicles, weather, sound | Not started                                                                                       |
-| Phone, interface, photo mode          | Photo mode has lens and film controls. The rest is not started                                    |
-| Performance on real hardware          | UNVERIFIED: `npm run performance` on a computer with a graphics card                              |
+| Part                         | State                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Audit, baseline pictures     | Done                                                                                                                |
+| Rendering                    | HDR pipeline done. No screen-space reflections, motion blur, or temporal smoothing                                  |
+| Asset registry               | Done                                                                                                                |
+| Landmark exteriors           | 26 designed. Marietta fronts are invented for want of references                                                    |
+| Other exteriors              | Done by type: roofs, porches, balconies, entrances, parking decks. None follows a reference                         |
+| Streets                      | Done: kerbs, drains, crossings, kept bays. Kerbs are drawn, not raised                                              |
+| Trees, lawns                 | Done, with four seasons                                                                                             |
+| People: skin, hair, cloth    | Done, with faces, gestures for two, and planted feet                                                                |
+| Interiors                    | Done: raised lecture halls, food halls, cafés, labs by subject, studios, workshops, gyms. Every layout is invented  |
+| Vehicles                     | Done: shuttles, traffic, lights, and five things to drive. [How it works](VEHICLE_SYSTEM.md)                        |
+| Weather                      | Done: storms, fog, snow, puddles, umbrellas, day length                                                             |
+| Campus life                  | Done: weekly events, classes, clubs, gatherings, and people who remember. [How it works](NPC_SIMULATION.md)         |
+| Phone                        | Done: eight working apps                                                                                            |
+| Sound                        | Done: placed in space, echoes by room, engines, footsteps. [How it works](AUDIO_ARCHITECTURE.md). Not judged by ear |
+| Camera, interface            | Done: conversation camera, camera paths, 4K pictures, compass, clear view, pause menu                               |
+| Balls                        | Done: basketballs and beach balls, decided by the server                                                            |
+| Facts about buildings        | Done: map data and inventions are shown apart. No live data from the university                                     |
+| Performance on real hardware | UNVERIFIED: `npm run performance` on a computer with a graphics card                                                |
 
 Everything below describes 2.0.
 
@@ -36,13 +44,14 @@ Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PR
 
 ## Latest checks
 
-| Check                | Result on 30 December 2026                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| Unit and integration | 406 of 406 pass                                                                              |
-| Coverage             | 92.7% statements, 84.7% branches, 90.6% functions, 94.3% lines. The gate is 90/80/90/90      |
-| Browser tests        | Run in CI in Chromium, Firefox, and WebKit on Linux                                          |
-| Load, 50 players     | All budgets met: tick 0.8 ms and round trip 0.8 ms at the 95th percentile, 5.1 KB/s a player |
-| Deployment stack     | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`  |
+| Check                          | Result on 30 December 2026                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Unit and integration           | 545 of 545 pass                                                                                           |
+| Coverage                       | 93.6% statements, 86.2% branches, 91.1% functions, 95.1% lines. The gate is 90/80/90/90                   |
+| Browser tests                  | 42 of 42 pass in Chromium. Firefox and WebKit run in CI                                                   |
+| Load, 50 players               | All budgets met with traffic: tick 1.5 ms and round trip 1.1 ms at the 95th percentile, 8.3 KB/s a player |
+| Load, 100 players in one world | All budgets met: tick 3.4 ms, round trip 3.0 ms, 11.3 KB/s a player. The limit stays 50                   |
+| Deployment stack               | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`               |
 
 ## Problems found and fixed while moving to the real campuses
 

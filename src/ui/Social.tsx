@@ -7,7 +7,7 @@ import { getClient } from '../game/client/GameClient';
 import { refreshSocial } from '../game/session';
 import { useGameStore } from '../state/store';
 import { openChat } from './Chat';
-import { useTicker } from './Hud';
+import { useTicker } from './moment';
 import {
   Button,
   ConfirmButton,

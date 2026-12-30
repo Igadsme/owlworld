@@ -1,3 +1,4 @@
+import { Phone, useReminders } from './Phone';
 import { useEffect, useRef } from 'react';
 import { keysFor, type Action } from '../../shared/core/bindings';
 import { getClient } from '../game/client/GameClient';
@@ -6,7 +7,7 @@ import { setViewport, Viewport } from '../game/scene/Viewport';
 import { useGameStore, type Panel } from '../state/store';
 import { Chat } from './Chat';
 import { Hud } from './Hud';
-import { OwlMark } from './icons';
+import { Icon, OwlMark, type IconName } from './icons';
 import { Button, Dialog } from './kit';
 import { CampusMap } from './CampusMap';
 import { Backpack, Emotes, EventsBoard, Journal, Shop, Wardrobe } from './Panels';
@@ -73,6 +74,7 @@ const PANELS: Record<Panel, (props: { onClose: () => void }) => React.ReactNode>
   account: Account,
   voice: VoiceIntro,
   lift: LiftPanel,
+  phone: Phone,
 };
 
 /** Floor buttons, shown while the player stands at a lift. */
@@ -133,8 +135,16 @@ export function Loading() {
   );
 }
 
+const PAUSE_TILES: [Panel, IconName, string][] = [
+  ['settings', 'sliders', 'Settings'],
+  ['map', 'map', 'Map'],
+  ['journal', 'journal', 'Journal'],
+  ['events', 'calendar', 'Events'],
+  ['controls', 'target', 'Controls'],
+];
+
 function Pause() {
-  const { setPhase, openPanel, me, online } = useGameStore();
+  const { setPhase, openPanel, me, online, set, settings } = useGameStore();
   return (
     <Dialog title="Campus paused" size="small" onClose={() => setPhase('PLAYING')}>
       <p className="lead">
@@ -146,7 +156,24 @@ function Pause() {
         <Button kind="primary" data-autofocus onClick={() => setPhase('PLAYING')}>
           Resume
         </Button>
-        <Button onClick={() => openPanel('settings')}>Settings</Button>
+        <div className="pause-tiles">
+          {PAUSE_TILES.map(([panel, icon, label]) => (
+            <button key={panel} type="button" onClick={() => openPanel(panel)}>
+              <Icon name={icon} />
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setPhase('PLAYING');
+              set({ photo: { drift: false, fov: settings.fieldOfView } });
+            }}
+          >
+            <Icon name="camera" />
+            Photo mode
+          </button>
+        </div>
         {me && online && <Button onClick={() => openPanel('account')}>Account and privacy</Button>}
         <Button onClick={returnToGate}>Go back to the plaza</Button>
         <Button onClick={() => void leaveCampus()}>Return to menu</Button>
@@ -206,6 +233,7 @@ function useEscape(): void {
 
 /** The same key that opens a panel closes it. */
 const PANEL_ACTIONS: [Action, Panel][] = [
+  ['phone', 'phone'],
   ['map', 'map'],
   ['journal', 'journal'],
   ['backpack', 'backpack'],
@@ -246,6 +274,7 @@ function usePanelKeys(): void {
 export function Game() {
   useEscape();
   usePanelKeys();
+  useReminders();
   const { phase, dialogue, notice, minigame, minigameResult, panel, photo } = useGameStore();
   if (phase === 'LOADING') return <Loading />;
   return (

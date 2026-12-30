@@ -21,9 +21,12 @@ import { isZoneId } from '../../shared/world/zones';
 import { getClient } from '../game/client/GameClient';
 import { campusPoint } from '../game/client/navigation';
 import { useGameStore, type Waypoint } from '../state/store';
-import { useTicker } from './Hud';
+import { BuildingFacts } from './BuildingFacts';
+import { useTicker } from './moment';
 import { Icon, type IconName } from './icons';
 import { Button, Dialog } from './kit';
+import { ShuttleTimes, useShuttles } from './Shuttles';
+import { getFleet } from '../../shared/traffic/fleet';
 import {
   CATEGORY_COLOR,
   CATEGORY_NAME,
@@ -580,6 +583,24 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
               </ul>
             </>
           )}
+          {!chosen && !wanted && tab === home && (
+            <details className="map-shuttles">
+              <summary>Shuttle stops and times</summary>
+              <ShuttleTimes
+                campus={campus}
+                onGo={(stop) => {
+                  walkTo({
+                    zone: campus,
+                    x: stop.x,
+                    z: stop.z,
+                    floor: 0,
+                    label: `${stop.name} shuttle stop`,
+                  });
+                  onClose();
+                }}
+              />
+            </details>
+          )}
           {waypoint && (
             <div className="row place-heading">
               <span>
@@ -700,6 +721,7 @@ function PlaceCard({
             : `${Math.round(metres)} m away, ${minutes(metres)} on foot.`}
         </p>
       )}
+      {building && <BuildingFacts building={building} />}
       <div className="row">
         <Button kind="primary" icon="pin" onClick={onGo}>
           Take me there
@@ -752,6 +774,8 @@ function Outdoors({
   );
   const events = now === null ? [] : activeEvents(now).filter((event) => event.campus === id);
   const { shuttle } = campus.anchors;
+  const { stops } = getFleet(id);
+  const buses = useShuttles(id)?.buses ?? [];
   return (
     <Sheet
       view={view}
@@ -833,6 +857,26 @@ function Outdoors({
                   className="map-route"
                 />
               ))}
+            {stops.map((stop) => {
+              const [sx, sy] = project(stop.x, stop.z);
+              return (
+                <g key={stop.id} transform={`translate(${sx} ${sy})`}>
+                  <circle r="6" className="map-stop" />
+                  <circle r="2" className="map-stop-dot" />
+                  <title>{`Shuttle stop: ${stop.name}`}</title>
+                </g>
+              );
+            })}
+            {buses.map((bus) => {
+              const [bx, by] = project(bus.x, bus.z);
+              return (
+                <g key={bus.vehicle} transform={`translate(${bx} ${by})`} className="map-bus">
+                  <rect x="-9" y="-6" width="18" height="12" rx="3" />
+                  <path d="M-6-3h12v3.5h-12zM-5 4h2M3 4h2" />
+                  <title>Campus shuttle</title>
+                </g>
+              );
+            })}
             {labels.map(({ place, lines, at }) => (
               <text
                 key={place.id}

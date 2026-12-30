@@ -3,6 +3,7 @@ import * as THREE from 'three';
 /**
  * Bone order is fixed: geometry, poses and the people file all refer to bones by number.
  * scripts/assets/people.py writes the same list, and a test compares the two.
+ * The face bones at the end are our own: `face.ts` adds them when the file is read.
  */
 const SIDE = [
   'clav',
@@ -19,7 +20,8 @@ const SIDE = [
   'eye',
   'lid',
 ] as const;
-export type SidedBone = (typeof SIDE)[number];
+const FACE = ['brow', 'corner'] as const;
+export type SidedBone = (typeof SIDE)[number] | (typeof FACE)[number];
 type CentreBone = 'hips' | 'spine' | 'chest' | 'neck' | 'head' | 'jaw';
 export type BoneName = CentreBone | `${SidedBone}${'L' | 'R'}`;
 export const BONES: readonly BoneName[] = [
@@ -31,7 +33,11 @@ export const BONES: readonly BoneName[] = [
   'jaw',
   ...SIDE.map((bone): BoneName => `${bone}L`),
   ...SIDE.map((bone): BoneName => `${bone}R`),
+  ...FACE.map((bone): BoneName => `${bone}L`),
+  ...FACE.map((bone): BoneName => `${bone}R`),
 ];
+/** From here on bones slide instead of turning: brows and the corners of the mouth. */
+export const FIRST_SLIDING = BONES.length - FACE.length * 2;
 export const BONE = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<
   BoneName,
   number
@@ -51,6 +57,8 @@ const SIDED_PARENT: Record<SidedBone, CentreBone | SidedBone> = {
   toe: 'foot',
   eye: 'head',
   lid: 'head',
+  brow: 'head',
+  corner: 'head',
 };
 
 export const PARENT: readonly number[] = BONES.map((name) => {

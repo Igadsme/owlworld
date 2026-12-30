@@ -13,21 +13,13 @@ import { weatherOverride } from '../game/scene/Stage';
 import { getViewport } from '../game/scene/Viewport';
 import { useGameStore, type Panel } from '../state/store';
 import { keyName, mainKey, type Action } from '../../shared/core/bindings';
+import { Compass } from './Compass';
+import { SKY, useTicker } from './moment';
 import { PhotoMode } from './Photo';
 import { Icon, type IconName } from './icons';
 import { Key } from './kit';
 import { VoiceButton } from './Voice';
 import { MAP, paintCampusMap, paintInteriorMap } from './mapArt';
-
-/** Re-renders on a slow timer: world time and distances change constantly but not visibly. */
-export function useTicker(ms: number): number {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick((value) => value + 1), ms);
-    return () => window.clearInterval(timer);
-  }, [ms]);
-  return tick;
-}
 
 const open = (panel: Panel): void => {
   const store = useGameStore.getState();
@@ -213,6 +205,10 @@ function Minimap() {
         ctx.fill();
         ctx.stroke();
       };
+      for (const [index, track] of client.vehicles) {
+        if (client.kindOf(index) !== 'shuttle' || !track.newest) continue;
+        dot(track.newest.x, track.newest.z, '#e3a92c', 5);
+      }
       const friends = new Set(useGameStore.getState().friends?.friends.map((friend) => friend.id));
       for (const remote of client.remotes.values()) {
         if (!client.isPresent(remote)) continue;
@@ -274,9 +270,8 @@ function ClockChip() {
   const { hour } = worldTime(now);
   const weather = weatherAt(now, weatherOverride.value);
   const night = hour < 6 || hour >= 20;
-  const icon: IconName =
-    weather.kind === 'rain' ? 'rain' : weather.kind === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun';
-  const name = { rain: 'Rain', cloudy: 'Cloudy', clear: 'Clear' }[weather.kind];
+  const [name, wet] = SKY[weather.kind];
+  const icon = wet ?? (night ? 'moon' : 'sun');
   return (
     <div className="clock-chip">
       <span title={name}>
@@ -293,6 +288,7 @@ function ClockChip() {
 }
 
 const DOCK: { panel: Panel; icon: IconName; label: string; action: Action }[] = [
+  { panel: 'phone', icon: 'phone', label: 'Phone', action: 'phone' },
   { panel: 'map', icon: 'map', label: 'Map', action: 'map' },
   { panel: 'journal', icon: 'journal', label: 'Journal', action: 'journal' },
   { panel: 'backpack', icon: 'backpack', label: 'Backpack', action: 'backpack' },
@@ -312,7 +308,11 @@ function Dock() {
           type="button"
           aria-label={item.label}
           aria-pressed={panel === item.panel}
-          onClick={() => open(item.panel)}
+          onClick={() =>
+            item.panel === 'phone' && panel !== 'phone'
+              ? getClient()?.openPhone()
+              : open(item.panel)
+          }
         >
           <Icon name={item.icon} />
           <span>{item.label}</span>
@@ -352,6 +352,29 @@ function PromptCard() {
       <span className="prompt-verb">{prompt.verb}</span>
       <span className="prompt-label">{prompt.label}</span>
     </button>
+  );
+}
+
+/** Speed and controls for a driver, the next stop for a passenger. */
+function RideCard() {
+  const ride = useGameStore((state) => state.ride);
+  if (!ride) return null;
+  return (
+    <div className="ride-card" data-testid="ride-card">
+      {ride.next ? (
+        <strong>{ride.next}</strong>
+      ) : (
+        <strong>
+          {ride.mph} <small>mph</small>
+        </strong>
+      )}
+      {ride.driving && (
+        <span>
+          <Bound action="run" /> faster, <Bound action="jump" /> brake, <Bound action="horn" />{' '}
+          {ride.kind === 'bike' || ride.kind === 'scooter' ? 'bell' : 'horn'}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -435,15 +458,51 @@ function Debug() {
   return shown ? <DebugPanel /> : null;
 }
 
+/** How long someone walks before the buttons go, and stands before they return, in milliseconds. */
+const WALKING = 2500;
+const STANDING = 400;
+
+/** True once the player has been under way for a while. */
+function useUnderWay(on: boolean): boolean {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let since = performance.now();
+    let last = false;
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const moving = (getClient()?.speed ?? 0) > 0.5;
+      if (moving !== last) since = now;
+      last = moving;
+      if (now - since >= (moving ? WALKING : STANDING)) setAway(moving);
+    }, 100);
+    return () => {
+      window.clearInterval(timer);
+      setAway(false);
+    };
+  }, [on]);
+  return away;
+}
+
 export function Hud() {
   const showMinimap = useGameStore((state) => state.settings.showMinimap);
+  const showCompass = useGameStore((state) => state.settings.showCompass);
+  const quiet = useGameStore((state) => state.settings.quietHud);
+  const talking = useGameStore((state) => state.dialogue !== null);
+  const panel = useGameStore((state) => state.panel);
+  const underWay = useUnderWay(quiet && panel === null);
   const online = useGameStore((state) => state.online);
   const photo = useGameStore((state) => state.photo);
   const graphicsReady = useGameStore((state) => state.graphicsReady);
   if (photo) return <PhotoMode />;
   return (
     // Clicking the HUD with a mouse leaves the keyboard with the campus, so walking never stops.
-    <div className="hud" data-testid="hud" onMouseDown={(event) => event.preventDefault()}>
+    <div
+      className={`hud ${underWay ? 'is-walking' : ''} ${quiet && talking ? 'is-talking' : ''}`}
+      data-testid="hud"
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      {showCompass && <Compass />}
       <div className="hud-top-left">
         <IdTag />
         <QuestNote />
@@ -454,6 +513,7 @@ export function Hud() {
       </div>
       <Dock />
       <div className="hud-bottom">
+        <RideCard />
         <PromptCard />
       </div>
       {online && <VoiceButton />}

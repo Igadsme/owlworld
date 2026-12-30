@@ -1,3 +1,5 @@
+import type { WeatherKind } from '../../shared/env/clock';
+import { readNotes, type Note } from './planner';
 import type { MicState } from '../net/microphone';
 import type { VoiceLink } from '../net/voice';
 import { create } from 'zustand';
@@ -13,11 +15,16 @@ import { emptyProgress, type Progress } from '../../shared/activities/quests';
 import type { Inventory } from '../../shared/activities/items';
 import type { FriendsView, GroupsView, Me, NotificationView } from '../../shared/protocol/api';
 import type {
+  Gathering,
+  BusSpot,
   ChatMessage,
   PublicPlayer,
   ServerMessage,
   ToastKind,
 } from '../../shared/protocol/messages';
+import type { Arrival } from '../../shared/traffic/Traffic';
+import type { Duet } from '../../shared/protocol/binary';
+import type { VehicleKind } from '../../shared/traffic/kinds';
 import type { CampusId, ZoneId } from '../../shared/world/types';
 
 /**
@@ -54,7 +61,11 @@ export type Panel =
   | 'report'
   | 'voice'
   | 'account'
-  | 'lift';
+  | 'lift'
+  | 'phone';
+
+export type PhoneApp =
+  'maps' | 'messages' | 'camera' | 'friends' | 'calendar' | 'shuttle' | 'weather' | 'settings';
 
 export interface Toast {
   id: number;
@@ -65,9 +76,33 @@ export interface Toast {
 
 export interface Prompt {
   id: string;
-  kind: 'interactable' | 'pickup' | 'npc' | 'player';
+  kind: 'interactable' | 'pickup' | 'npc' | 'player' | 'vehicle' | 'leave' | 'gesture' | 'ball';
   label: string;
   verb: string;
+}
+
+/** Somebody nearby wants to shake hands, or more. */
+export interface Offer {
+  from: string;
+  name: string;
+  kind: Duet;
+  until: number;
+}
+export const DUET_NAMES: Record<Duet, string> = {
+  handshake: 'Shake hands',
+  'high-five': 'High five',
+  'fist-bump': 'Fist bump',
+  hug: 'Hug',
+};
+
+/** What the player sits in or on. */
+export interface RideInfo {
+  vehicle: number;
+  kind: VehicleKind;
+  driving: boolean;
+  mph: number;
+  /** Where a shuttle stops next. */
+  next: string | null;
 }
 
 export interface Waypoint {
@@ -81,9 +116,31 @@ export interface Waypoint {
 }
 
 export type PhotoLook = 'natural' | 'warm' | 'cool' | 'faded' | 'mono';
+/** Moves the camera makes by itself. */
+export const SHOTS = ['orbit', 'push', 'rise', 'marks'] as const;
+export type Shot = (typeof SHOTS)[number];
+/** A view the player wants the camera to pass through. */
+export interface PhotoMark {
+  at: readonly [number, number, number];
+  yaw: number;
+  pitch: number;
+}
+
 export interface PhotoSettings {
+  /** The camera moves by itself, as `shot` says. */
   drift: boolean;
+  shot?: Shot;
+  marks?: readonly PhotoMark[];
+  /** Degrees the picture leans. */
+  tilt?: number;
+  /** Lines that divide the view in thirds. They are not in the picture. */
+  grid?: boolean;
+  /** Light of another hour, and other weather, for this player's camera only. */
+  hour?: number | undefined;
+  weather?: WeatherKind | undefined;
   fov: number;
+  /** Held at arm's length and pointed back at the player. */
+  selfie?: boolean;
   look?: PhotoLook;
   /** Stops brighter or darker. */
   exposure?: number;
@@ -187,6 +244,15 @@ export interface GameStore {
   waypoint: Waypoint | null;
   followQuest: boolean;
   seated: boolean;
+  ride: RideInfo | null;
+  offer: Offer | null;
+  /** What other players are getting people together for. */
+  gatherings: Gathering[];
+  notes: Note[];
+  /** The app on the phone's screen, or null for its home screen. */
+  phoneApp: PhoneApp | null;
+  /** When shuttles come, as last asked. */
+  arrivals: { campus: CampusId; at: number; list: Arrival[]; buses: BusSpot[] } | null;
   /** Set while taking a photo: the lens, the film, and whether the camera drifts by itself. */
   photo: PhotoSettings | null;
 
@@ -245,6 +311,8 @@ export const freshSession = () => ({
   progress: emptyProgress(),
   inventory: {},
   prompt: null,
+  gatherings: [] as Gathering[],
+  phoneApp: null,
   place: null,
   dialogue: null,
   notice: null,
@@ -253,6 +321,9 @@ export const freshSession = () => ({
   waypoint: null,
   followQuest: true,
   seated: false,
+  ride: null,
+  offer: null,
+  arrivals: null,
   photo: null,
   chat: [],
   chatOpen: false,
@@ -275,6 +346,7 @@ export const useGameStore = create<GameStore>((set) => ({
   error: null,
   menu: 'home',
   settings: readSettings(),
+  notes: readNotes(),
   loading: { fraction: 0, label: 'Unlocking the gates' },
   sessionId: 0,
   graphicsReady: true,

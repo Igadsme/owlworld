@@ -23,7 +23,8 @@ browser                                   server (one Node.js process)          
 | `shared/core`       | Maths, movement and collision, appearance, settings                                         |
 | `shared/world`      | Both campuses, generated interiors, furniture, and what can be used where                   |
 | `data/geo`          | Licensed map data and hand-written corrections that `npm run geo` turns into campus files   |
-| `shared/sim`        | `WorldSim`: players, doors, seats, quests, minigames, the ball, snapshots                   |
+| `shared/sim`        | `WorldSim`: players, doors, seats, vehicles, balls, classes, quests, minigames, snapshots   |
+| `shared/traffic`    | Lanes, stops, traffic, and driving                                                          |
 | `shared/npc`, `nav` | NPC timetables, routes, dialogue, and the walking grid                                      |
 | `shared/protocol`   | Message schemas, the binary format, and the HTTP types                                      |
 | `server/src`        | HTTP routes, services, realtime gateway, database access, metrics                           |

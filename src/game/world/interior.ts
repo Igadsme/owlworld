@@ -62,8 +62,26 @@ export function roomAt(interior: Interior, floor: number, x: number, z: number):
   return null;
 }
 
+/** Rooms without a hung ceiling: the concrete, the ducts, and the lamps are there to see. */
+const BARE: ReadonlySet<RoomKind> = new Set([
+  'servery',
+  'dining',
+  'cafe',
+  'studio',
+  'workshop',
+  'games',
+]);
+const BARE_CEILING = 3.88;
+
+const isBare = (interior: Interior, room: Room | null): boolean =>
+  room !== null && BARE.has(room.kind) && interior.floorHeight <= 4;
+
 const ceilingOf = (interior: Interior, room: Room | null): number =>
-  room && HALLS.has(room.kind) && interior.floorHeight > 4 ? interior.floorHeight : CEILING;
+  room && HALLS.has(room.kind) && interior.floorHeight > 4
+    ? interior.floorHeight
+    : isBare(interior, room)
+      ? BARE_CEILING
+      : CEILING;
 
 /** Height the camera has to stay under. */
 export function ceilingAt(zone: ZoneId, x: number, y: number, z: number): number {
@@ -204,7 +222,7 @@ export class InteriorScene {
     const y0 = floor * interior.floorHeight;
     const signs: Sign[] = [];
 
-    drawFloors(interior, floor, y0, parts);
+    drawFloors(interior, floor, y0, parts, metal);
     drawPartitions(interior, floor, y0, parts);
     drawOuterWalls(interior, floor, y0, parts, signs);
     drawCore(interior, floor, y0, parts, metal, signs);
@@ -471,6 +489,7 @@ function drawFloors(
   floor: number,
   y0: number,
   parts: MesherSet<Channel>,
+  metal: GeoBuilder,
 ): void {
   const { core, floors, floorHeight } = interior;
   const wide = { minX: -1e4, maxX: 1e4, minZ: -1e4, maxZ: 1e4 };
@@ -481,7 +500,8 @@ function drawFloors(
     const { surface, tint } = FLOORS[room.finish];
     const colour = tone(tint);
     const top = y0 + ceilingOf(interior, room);
-    const hall = top - y0 > CEILING;
+    const bare = isBare(interior, room);
+    const hall = !bare && top - y0 > CEILING;
     for (const patch of room.patches) {
       for (const piece of below) {
         const area = clip(patch, piece);
@@ -490,10 +510,18 @@ function drawFloors(
       for (const piece of above) {
         const area = clip(patch, piece);
         if (area)
-          sheet(parts, hall ? 'metal' : 'ceiling', area, top, false, hall ? ALUMINIUM : WHITE);
+          sheet(
+            parts,
+            hall ? 'metal' : bare ? 'floor-concrete' : 'ceiling',
+            area,
+            top,
+            false,
+            hall ? ALUMINIUM : bare ? tone('#a3a4a2') : WHITE,
+          );
       }
-      lights(parts, core && floor < floors - 1 ? core.stairs : null, patch, top, hall);
+      if (!bare) lights(parts, core && floor < floors - 1 ? core.stairs : null, patch, top, hall);
     }
+    if (bare) services(parts, metal, interior, room, y0);
     if (hall) trusses(parts, room, top);
     if (room.kind === 'court' || room.kind === 'arena') courtLines(parts, room, y0);
   }
@@ -547,6 +575,96 @@ function lights(
       sheet(parts, 'bright', area, top - drop, false, PANEL_LIGHT);
       if (hall) parts.on('main').box([x, top - drop + 0.004, z], [long, 0.12, wide], 0, FRAME, {});
     }
+}
+
+/** Ducts, pipes, and hanging lamps under a bare ceiling, and the edge towards lower ceilings. */
+function services(
+  parts: MesherSet<Channel>,
+  metal: GeoBuilder,
+  interior: Interior,
+  room: Room,
+  y0: number,
+): void {
+  const inside = (x: number, z: number): boolean => roomAt(interior, room.floor, x, z) === room;
+  const top = y0 + BARE_CEILING;
+  const low = y0 + CEILING;
+  const wall = parts.on('plaster');
+  for (const { minX, maxX, minZ, maxZ } of room.patches) {
+    const edge = (x0: number, z0: number, x1: number, z1: number, ox: number, oz: number): void => {
+      const run = Math.hypot(x1 - x0, z1 - z0);
+      const count = Math.max(1, Math.round(run));
+      for (let i = 0; i < count; i += 1) {
+        const at = (t: number): [number, number] => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
+        const [mx, mz] = at((i + 0.5) / count);
+        if (inside(mx + ox * 0.3, mz + oz * 0.3)) continue;
+        const [ax, az] = at(i / count);
+        const [bx, bz] = at((i + 1) / count);
+        wall.quad([ax, low, az], [bx, low, bz], [bx, top, bz], [ax, top, az], PAINT);
+      }
+    };
+    edge(minX, minZ, maxX, minZ, 0, -1);
+    edge(maxX, minZ, maxX, maxZ, 1, 0);
+    edge(maxX, maxZ, minX, maxZ, 0, 1);
+    edge(minX, maxZ, minX, minZ, -1, 0);
+  }
+  const { minX, maxX, minZ, maxZ } = room.rect;
+  const [w, d] = [maxX - minX, maxZ - minZ];
+  if (w < 3 || d < 3) return;
+  const alongX = w >= d;
+  const [run, across] = alongX ? [w, d] : [d, w];
+  const steel = '#b4b9bb';
+  metal.at((minX + maxX) / 2, y0, (minZ + maxZ) / 2, alongX ? 0 : Math.PI / 2, () => {
+    // One duct down the room, with a grille every few metres, and thin pipes beside it.
+    const z = across * 0.27;
+    metal.cylinder(
+      0.2,
+      0.2,
+      run - 0.6,
+      steel,
+      { x: run / 2 - 0.3, y: 3.58, z, rz: Math.PI / 2 },
+      16,
+    );
+    for (let x = -run / 2 + 1.6; x < run / 2 - 0.8; x += 3.2)
+      metal
+        .cylinder(0.215, 0.215, 0.05, '#8d9396', { x, y: 3.58, z, rz: Math.PI / 2 }, 16)
+        .box(0.6, 0.03, 0.18, '#7d8386', { x: x + 1.2, y: 3.37, z });
+    for (const [offset, tint] of [
+      [0.42, '#a5483a'],
+      [0.54, '#8d9396'],
+    ] as const)
+      metal.cylinder(
+        0.028,
+        0.028,
+        run - 0.3,
+        tint,
+        { x: run / 2 - 0.15, y: 3.74, z: z - offset, rz: Math.PI / 2 },
+        8,
+      );
+    const columns = Math.max(1, Math.round(run / 2.6));
+    const rows = Math.max(1, Math.round(across / 2.9));
+    const homely = room.kind !== 'studio' && room.kind !== 'workshop';
+    for (let c = 0; c < columns; c += 1)
+      for (let r = 0; r < rows; r += 1) {
+        const x = ((c + 0.5) / columns - 0.5) * run;
+        const at = ((r + 0.5) / rows - 0.5) * across;
+        const [px, pz] = alongX ? [x, at] : [at, -x];
+        const spot: V3 = [(minX + maxX) / 2 + px, 0, (minZ + maxZ) / 2 + pz];
+        if (homely) {
+          metal
+            .cylinder(0.006, 0.006, 0.95, '#1d2022', { x, y: 2.92, z: at }, 5)
+            .cylinder(0.05, 0.24, 0.2, '#2b3034', { x, y: 2.72, z: at }, 20);
+          parts
+            .on('bright')
+            .box([spot[0], y0 + 2.716, spot[2]], [0.2, 0.02, 0.2], Math.PI / 4, tone('#ffe2ae'));
+        } else {
+          for (const end of [-0.6, 0.6])
+            metal.cylinder(0.005, 0.005, 0.7, '#1d2022', { x: x + end, y: 3.17, z: at }, 5);
+          metal.box(1.5, 0.07, 0.12, '#2b3034', { x, y: 3.1, z: at });
+          const [lx, lz] = alongX ? [1.44, 0.09] : [0.09, 1.44];
+          parts.on('bright').box([spot[0], y0 + 3.085, spot[2]], [lx, 0.02, lz], 0, PANEL_LIGHT);
+        }
+      }
+  });
 }
 
 /** Steel joists under the roof of a hall. */
@@ -623,7 +741,8 @@ function drawPartitions(
   y0: number,
   parts: MesherSet<Channel>,
 ): void {
-  const h = interior.floorHeight > 4 ? interior.floorHeight : CEILING;
+  // Above a hung ceiling nobody sees them, next to a bare one they have to reach it.
+  const h = interior.floorHeight > 4 ? interior.floorHeight : BARE_CEILING;
   const wall = parts.on('plaster');
   const base = parts.on('main');
   for (const { x1, z1, x2, z2, floor: level } of interior.walls) {
@@ -751,7 +870,7 @@ function drawOuterWalls(
     };
     const door = floor === 0 ? -ox * ux - oz * uz : NaN;
     const hasDoor = Math.abs(ox * nx + oz * nz) < 0.3 && door > 0.5 && door < length - 0.5;
-    const height = tall ? floorHeight : CEILING;
+    const height = tall ? floorHeight : BARE_CEILING;
     const cuts = [0, length];
     if (hasDoor) cuts.push(Math.max(0, door - 1.5), Math.min(length, door + 1.5));
     for (const [x, z] of ends) {
@@ -797,7 +916,7 @@ function drawOuterWalls(
       }
       const [px, , pz] = at(mid, 0, 1);
       const room = roomAt(interior, floor, px, pz);
-      const hall = room !== null && ceilingOf(interior, room) > CEILING;
+      const hall = room !== null && ceilingOf(interior, room) > 4;
       const [sill, head] = hall
         ? [floorHeight - 3.6, floorHeight - 1.6]
         : homely
@@ -946,6 +1065,15 @@ function drawCore(
     ry: liftFacing,
     tone: 'plaque',
   });
+  // Which floor this is, and the ways the lift can go from here.
+  signs.push({
+    text: `${climbs ? '▲ ' : ''}${floor + 1}${floor > 0 ? ' ▼' : ''}`,
+    x: lx + fx * (out + 0.05),
+    y: y0 + 2.45,
+    z: lz + fz * (out + 0.05),
+    ry: liftFacing,
+    tone: 'lift',
+  });
 }
 
 interface Sign {
@@ -954,7 +1082,7 @@ interface Sign {
   y: number;
   z: number;
   ry: number;
-  tone: 'plaque' | 'exit';
+  tone: 'plaque' | 'exit' | 'lift';
 }
 
 /** All the lettering on a floor in one texture and one draw call. */
@@ -974,9 +1102,9 @@ function signMesh(signs: Sign[]): { mesh: THREE.Mesh; dispose: () => void } {
     slot.set(key, [column, row]);
     if (!ctx) return;
     const exit = sign.tone === 'exit';
-    ctx.fillStyle = exit ? '#f7f4ee' : '#2b3036';
+    ctx.fillStyle = exit ? '#f7f4ee' : sign.tone === 'lift' ? '#0d0f10' : '#2b3036';
     ctx.fillRect(column * cell.w, row * cell.h, cell.w, cell.h);
-    ctx.fillStyle = exit ? '#c02a1c' : '#f3f2ee';
+    ctx.fillStyle = exit ? '#c02a1c' : sign.tone === 'lift' ? '#ffb347' : '#f3f2ee';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     let size = exit ? 78 : 50;
@@ -997,7 +1125,7 @@ function signMesh(signs: Sign[]): { mesh: THREE.Mesh; dispose: () => void } {
   const index: number[] = [];
   for (const sign of signs) {
     const [column, row] = slot.get(`${sign.tone}:${sign.text}`) ?? [0, 0];
-    const half = sign.tone === 'exit' ? 0.26 : 0.52;
+    const half = sign.tone === 'plaque' ? 0.52 : 0.26;
     const tall = half * (cell.h / cell.w);
     const [rx, rz] = [Math.cos(sign.ry), -Math.sin(sign.ry)];
     const base = position.length / 3;

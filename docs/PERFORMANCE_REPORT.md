@@ -13,39 +13,40 @@ It opens Chrome, plays by itself for a few minutes, and prints the table below w
 
 ## What was measured
 
-Linux, Intel Xeon 2.3 GHz, 4 threads, SwiftShader (drawing on the processor), Chromium, 1440 by 810 pixels, noon, clear weather.
+Version 3.0.0 on Linux, Intel Xeon 2.1 GHz, 4 threads, SwiftShader (drawing on the processor), Chromium, 1440 by 810 pixels, noon, clear weather.
 
-| Quality | Place          | Scene ready | Average FPS | Slowest 1% | Script a frame | Draw calls | Triangles | Page memory |
-| ------- | -------------- | ----------- | ----------- | ---------- | -------------- | ---------- | --------- | ----------- |
-| Low     | Campus Green   | 3.5 s       | 4           | 4          | 4.6 ms         | 336        | 0.28 M    | 96 MB       |
-| Low     | Student center | 1.9 s       | 10          | 9          | 3.9 ms         | 110        | 0.72 M    | 63 MB       |
-| Low     | Library        | 1.2 s       | 10          | 9          | 2.8 ms         | 62         | 0.56 M    | 58 MB       |
-| Low     | Marietta       | 1.8 s       | 5           | 5          | 3.7 ms         | 164        | 0.18 M    | 64 MB       |
-| Medium  | Campus Green   | 9.3 s       | 1           | 1          | 9.1 ms         | 584        | 0.38 M    | 129 MB      |
-| Medium  | Student center | 10.0 s      | 2           | 2          | 6.0 ms         | 113        | 0.75 M    | 76 MB       |
-| Medium  | Library        | 8.6 s       | 2           | 2          | 4.1 ms         | 68         | 0.60 M    | 59 MB       |
-| Medium  | Marietta       | 5.8 s       | 1           | 1          | 9.2 ms         | 190        | 0.27 M    | 47 MB       |
-| High    | Campus Green   | 10.3 s      | 1           | 1          | 9.6 ms         | 793        | 0.55 M    | 140 MB      |
-| High    | Student center | 15.3 s      | 2           | 2          | 7.3 ms         | 114        | 0.75 M    | 104 MB      |
-| High    | Library        | 12.2 s      | 2           | 2          | 4.5 ms         | 68         | 0.61 M    | 111 MB      |
-| Ultra   | Campus Green   | 11.6 s      | 1           | 1          | 9.2 ms         | 799        | 0.85 M    | 114 MB      |
-| Ultra   | Student center | 20.5 s      | 2           | 2          | 7.9 ms         | 117        | 0.81 M    | 89 MB       |
-| Ultra   | Library        | 13.8 s      | 2           | 2          | 8.2 ms         | 68         | 0.63 M    | 92 MB       |
+| Quality | Place          | Scene ready | Average FPS | Script a frame | Draw calls | Triangles | Page memory |
+| ------- | -------------- | ----------- | ----------- | -------------- | ---------- | --------- | ----------- |
+| Low     | Campus Green   | 5.1 s       | 3           | 19.4 ms        | 418        | 0.43 M    | 68 MB       |
+| Low     | Student center | 2.3 s       | 10          | 4.9 ms         | 77         | 0.43 M    | 75 MB       |
+| Low     | Library        | 1.5 s       | 8           | 4.8 ms         | 84         | 0.59 M    | 78 MB       |
+| Low     | Marietta       | 2.7 s       | 4           | 6.3 ms         | 251        | 0.34 M    | 120 MB      |
+| Medium  | Campus Green   | 12.7 s      | 1           | 15.3 ms        | 733        | 0.76 M    | 74 MB       |
+| Medium  | Student center | 12.0 s      | 2           | 10.1 ms        | 178        | 0.74 M    | 82 MB       |
+| Medium  | Library        | 11.9 s      | 1           | 7.3 ms         | 167        | 1.24 M    | 88 MB       |
+| Medium  | Marietta       | 7.5 s       | 1           | 21.3 ms        | 365        | 0.60 M    | 88 MB       |
+| High    | Campus Green   | 14.8 s      | 1           | 45.6 ms        | 932        | 1.23 M    | 80 MB       |
+| High    | Student center | 14.8 s      | 1           | 10.3 ms        | 205        | 0.87 M    | 115 MB      |
+| High    | Library        | 16.3 s      | 1           | 6.8 ms         | 171        | 1.27 M    | 63 MB       |
+| High    | Marietta       | 7.9 s       | 1           | 46.3 ms        | 384        | 0.82 M    | 80 MB       |
+| Ultra   | Campus Green   | 17.7 s      | 1           | 47.8 ms        | 1002       | 1.72 M    | 76 MB       |
+| Ultra   | Student center | 20.0 s      | 1           | 7.4 ms         | 186        | 0.90 M    | 80 MB       |
+| Ultra   | Library        | 17.1 s      | 1           | 7.2 ms         | 164        | 1.26 M    | 97 MB       |
+| Ultra   | Marietta       | 9.5 s       | 1           | 11.6 ms        | 416        | 1.00 M    | 73 MB       |
 
-Marietta on High and Ultra was not measured: the run was stopped before it got there.
-
-- **Scene ready** on the first row of a level is a page reload to standing on campus. On the other rows it is the change of place, so the Marietta rows are the campus switch.
-- **Script a frame** is time spent in the game's own code, without drawing. At one or two frames a second each frame also catches up on up to a quarter second of play, so the Medium, High, and Ultra figures are higher than they would be at full speed.
+- **Scene ready** on the first row of a level is a page reload to standing on campus. On the other rows it is the change of place.
+- **Script a frame** divides all script work by the pictures drawn. At one picture a second every picture also catches up on a quarter second of play, and work that happens once, such as building a tree nearby, falls on very few pictures. The figures for Medium and above are therefore upper bounds, and jump about.
+- A profile of the Green on High, over 28 pictures, shows **13 ms** for the game's own code in each: 10 ms preparing the drawing, and the rest traffic, people, and movement.
 
 ## What it does tell
 
-- The game's own code fits in a 60 FPS frame (16.7 ms) on this slow processor at every level.
-- Draw calls and triangles are modest for a desktop graphics card. The Green on High is the heaviest view measured.
-- The full download is about 13 MB, of which 9 MB is models and pictures. Afterwards the browser keeps them.
+- The game's own code fits in a 60 FPS frame (16.7 ms) on this slow processor, with less room to spare than 2.0 had.
+- The Green is the heaviest view. On High it draws 1.2 million triangles in 930 calls, against 0.55 million in 790 in 2.0. The richer fronts, trees, vehicles, and people cost that. It is modest for a desktop graphics card, and may be too much for an old laptop, which should use Low (0.43 million).
+- The full download is about 15 MB. Afterwards the browser keeps it.
 
 ## Server and network
 
-From [TESTING.md](TESTING.md#load), with 50 simulated players in one world: a server step takes 0.9 ms and a round trip 0.8 ms at the 95th percentile, and each player downloads 5.9 KB a second.
+From [TESTING.md](TESTING.md#load): with 50 simulated players in one world a server step takes 1.5 ms and a round trip 1.1 ms at the 95th percentile, and each player downloads 8.3 KB a second. With 100 players it is 3.4 ms, 3.0 ms, and 11.3 KB.
 
 ## Not measured
 

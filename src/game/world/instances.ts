@@ -5,12 +5,14 @@ import {
   type GLTFParser,
 } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { createRng, hashString } from '../../../shared/core/math';
+import { createRng, hashString, lerp } from '../../../shared/core/math';
+import type { Season } from '../../../shared/env/clock';
 import { getCampus, isTree, onRoad } from '../../../shared/world/campus';
 import type { CampusId, Prop, PropKind } from '../../../shared/world/types';
 import { loadPicture } from '../render/pictures';
 import type { WorldMaterials } from '../render/materials';
 import type { LeafName } from '../render/textures';
+import { parkedCar } from './vehicles';
 
 export type PropMeshes = Map<string, THREE.Mesh[]>;
 
@@ -39,6 +41,24 @@ export async function loadPropMeshes(onProgress?: (fraction: number) => void): P
   );
   if (result.size === 0) throw new Error('The prop library is empty.');
   return result;
+}
+
+/** Parked cars close by get the same bodies as the ones that drive. */
+export function parkCars(library: PropMeshes): void {
+  for (const kind of ['sedan', 'suv'] as const) {
+    const key = `car-${kind}_LOD0`;
+    const old = library.get(key);
+    if (!old) continue;
+    library.set(
+      key,
+      [...parkedCar(kind)].map(([part, geometry]) => {
+        const material = new THREE.MeshStandardMaterial();
+        material.name = part;
+        return new THREE.Mesh(geometry, material);
+      }),
+    );
+    disposeMeshes(new Map([[key, old]]));
+  }
 }
 
 /**
@@ -116,14 +136,59 @@ const MODELS: Partial<Record<PropKind, string[]>> = {
   car: ['car-sedan', 'car-suv'],
 };
 
-/** Two ends of the range each plant's leaves are tinted over. */
-const FOLIAGE: Partial<Record<PropKind, [string, string]>> = {
-  'tree-oak': ['#9aa679', '#c9cf9a'],
-  'tree-maple': ['#a8a56c', '#d8c98c'],
-  'tree-pine': ['#8a9a7d', '#b4bd98'],
-  'tree-myrtle': ['#a3ad85', '#d3d6a5'],
-  bush: ['#7f8f68', '#b6bd8c'],
+type Shade = readonly [number, number, number];
+/**
+ * Two ends of the range each plant's leaves are tinted over, by season. The leaf pictures are
+ * summer green, so autumn needs more red than white has.
+ */
+const SUMMER: Partial<Record<PropKind, [Shade, Shade]>> = {
+  'tree-oak': [tone('#9aa679'), tone('#c9cf9a')],
+  'tree-maple': [tone('#a8a56c'), tone('#d8c98c')],
+  'tree-pine': [tone('#8a9a7d'), tone('#b4bd98')],
+  'tree-myrtle': [tone('#a3ad85'), tone('#d3d6a5')],
+  bush: [tone('#7f8f68'), tone('#b6bd8c')],
 };
+const FOLIAGE: Record<Season, typeof SUMMER> = {
+  summer: SUMMER,
+  spring: {
+    ...SUMMER,
+    'tree-oak': [
+      [0.5, 0.62, 0.27],
+      [0.74, 0.8, 0.38],
+    ],
+    'tree-maple': [
+      [0.58, 0.6, 0.27],
+      [0.86, 0.8, 0.4],
+    ],
+    // Crape myrtles stand in for the spring blossom of redbuds and cherries.
+    'tree-myrtle': [
+      [2.3, 1.0, 2.6],
+      [3.2, 1.7, 3.6],
+    ],
+  },
+  autumn: {
+    ...SUMMER,
+    'tree-oak': [
+      [1.7, 0.52, 0.2],
+      [2.4, 0.95, 0.16],
+    ],
+    'tree-maple': [
+      [2.7, 0.42, 0.18],
+      [2.9, 1.15, 0.12],
+    ],
+    'tree-myrtle': [
+      [1.9, 0.5, 0.25],
+      [2.3, 0.95, 0.18],
+    ],
+    bush: [tone('#8a8a5a'), tone('#b0a86c')],
+  },
+  winter: {
+    ...SUMMER,
+    'tree-pine': [tone('#7d8d74'), tone('#a4ad8c')],
+    bush: [tone('#6d7a5c'), tone('#97a07a')],
+  },
+};
+const isDeciduous = (kind: PropKind): boolean => isTree(kind) && kind !== 'tree-pine';
 const PAINT = [
   '#d9dadb',
   '#eceded',
@@ -139,7 +204,14 @@ const PAINT = [
   '#6f7377',
 ].map((hex) => new THREE.Color(hex));
 
+function tone(hex: string): Shade {
+  const { r, g, b } = new THREE.Color(hex);
+  return [r, g, b];
+}
+
 interface Placement {
+  /** 0..1, picks a shade. */
+  tint: number;
   matrix: THREE.Matrix4;
   x: number;
   y: number;
@@ -194,7 +266,9 @@ function photograph(
   names.forEach((name, i) => {
     const group = new THREE.Group();
     const used: THREE.Material[] = [];
-    for (const source of library.get(`${name}_LOD0`) ?? []) {
+    const bare = name.endsWith('-bare');
+    const model = library.get(`${name.replace('-bare', '')}_LOD0`) ?? [];
+    for (const source of model) {
       const kind = (source.material as THREE.Material).name;
       const flat = new THREE.MeshBasicMaterial({
         map: kind.startsWith('leaf')
@@ -207,6 +281,8 @@ function photograph(
       used.push(flat);
       const mesh = new THREE.Mesh(source.geometry, flat);
       source.getWorldScale(mesh.scale);
+      // Left in for the measurements, so that both pictures of a tree have the same frame.
+      if (bare && kind.startsWith('leaf')) mesh.layers.set(1);
       group.add(mesh);
     }
     scene.add(group);
@@ -276,7 +352,9 @@ class TreeCards {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
         `vec4 card = texture2D(map, vMapUv);
-        diffuseColor.rgb *= card.rgb / max(card.a, 0.2);
+        // Bark keeps its own colour; only leaves are tinted.
+        vec3 seen = card.rgb / max(card.a, 0.2);
+        diffuseColor.rgb = seen * mix(vec3(1.0), diffuseColor.rgb, smoothstep(1.0, 1.15, seen.g / max(seen.r, 0.001)));
         diffuseColor.a = card.a * 1.25;`,
       );
     };
@@ -331,7 +409,9 @@ export function photographTrees(
 ): TreePhotos {
   const names = Object.entries(MODELS)
     .filter(([kind]) => isTree(kind as PropKind))
-    .flatMap(([, models]) => models);
+    .flatMap(([kind, models]) =>
+      isDeciduous(kind as PropKind) ? [...models, ...models.map((name) => `${name}-bare`)] : models,
+    );
   return { ...photograph(renderer, library, materials, names), names };
 }
 
@@ -342,6 +422,7 @@ export function photographTrees(
 export class PropField {
   readonly group = new THREE.Group();
   private readonly sets: {
+    kind: PropKind;
     range: Range;
     tree: boolean;
     model: string;
@@ -354,6 +435,7 @@ export class PropField {
   private readonly sphere = new THREE.Sphere();
   private readonly lastPosition = new THREE.Vector3(Infinity, 0, 0);
   private readonly lastQuaternion = new THREE.Quaternion();
+  private season: Season | null = null;
   visible = 0;
 
   constructor(
@@ -401,6 +483,7 @@ export class PropField {
           // Quantised positions are stored under a node scale, so it is folded into each matrix.
           mesh.userData.scale = source.getWorldScale(new THREE.Vector3()).x;
           mesh.userData.tinted = name === 'tint' || leaf;
+          mesh.userData.leaf = leaf;
           if (mesh.userData.tinted)
             mesh.instanceColor = new THREE.InstancedBufferAttribute(
               new Float32Array(placements.length * 3),
@@ -414,7 +497,7 @@ export class PropField {
           return mesh;
         }),
       );
-      this.sets.push({ range: reach, tree: isTree(kind), model, placements, levels });
+      this.sets.push({ kind, range: reach, tree: isTree(kind), model, placements, levels });
     }
     if (photos) {
       this.cards = new TreeCards(photos.texture, photos.names.length, trees);
@@ -440,11 +523,11 @@ export class PropField {
     }
     matrix.scale(new THREE.Vector3(prop.scale, prop.scale, prop.scale));
     matrix.setPosition(prop.x, prop.y - (isTree(prop.kind) ? 0.12 : 0), prop.z);
-    const pair = FOLIAGE[prop.kind];
-    const color = pair
-      ? new THREE.Color(pair[0]).lerp(new THREE.Color(pair[1]), (prop.tint * 7.3) % 1)
+    const color = SUMMER[prop.kind]
+      ? new THREE.Color()
       : PAINT[Math.floor(prop.tint * 1000) % PAINT.length];
     return {
+      tint: (prop.tint * 7.3) % 1,
       matrix,
       x: prop.x,
       y: prop.y + reach.height * prop.scale,
@@ -452,6 +535,23 @@ export class PropField {
       radius: reach.radius * prop.scale,
       color,
     };
+  }
+
+  /** Repaints the leaves, or takes them down for the winter. */
+  dress(season: Season): void {
+    if (season === this.season) return;
+    this.season = season;
+    this.lastPosition.x = Infinity;
+    for (const { kind, placements } of this.sets) {
+      const pair = FOLIAGE[season][kind];
+      if (!pair) continue;
+      for (const { color, tint } of placements)
+        color.setRGB(
+          lerp(pair[0][0], pair[1][0], tint),
+          lerp(pair[0][1], pair[1][1], tint),
+          lerp(pair[0][2], pair[1][2], tint),
+        );
+    }
   }
 
   /** `around` draws what lies in every direction, for a panorama. */
@@ -468,6 +568,8 @@ export class PropField {
     );
     const { reach, far } = this.options;
     const { x: cx, y: cy, z: cz } = camera.position;
+    if (!this.season) this.dress('summer');
+    const winter = this.season === 'winter';
     const scaled = new THREE.Matrix4();
     const scale = new THREE.Vector3();
     let cards = 0;
@@ -490,7 +592,9 @@ export class PropField {
           this.cards.put(
             cards,
             item,
-            this.photos.names.indexOf(set.model),
+            this.photos.names.indexOf(
+              winter && isDeciduous(set.kind) ? `${set.model}-bare` : set.model,
+            ),
             size,
             item.matrix.getMaxScaleOnAxis(),
           );
@@ -509,7 +613,8 @@ export class PropField {
       set.levels.forEach((meshes, level) => {
         for (const mesh of meshes) {
           mesh.count = counts[level];
-          mesh.visible = counts[level] > 0;
+          mesh.visible =
+            counts[level] > 0 && !(winter && mesh.userData.leaf && isDeciduous(set.kind));
           if (counts[level] === 0) continue;
           mesh.instanceMatrix.clearUpdateRanges();
           mesh.instanceMatrix.addUpdateRange(0, counts[level] * 16);

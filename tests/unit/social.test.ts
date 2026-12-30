@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectVoicePeers, VOICE, voiceGain, voicePan } from '../../shared/social/proximity';
+import { selectVoicePeers, VOICE, voiceGain } from '../../shared/social/proximity';
 import { cleanText, maskProfanity, nameKey, nameProblem } from '../../shared/social/text';
 import {
   daylight,
@@ -9,6 +9,13 @@ import {
   lightDirection,
   weatherAt,
   weatherKindAt,
+  WEATHER_KINDS,
+  SEASONS,
+  SEASON_DAYS,
+  seasonAt,
+  sunHour,
+  strikeAt,
+  flash,
   worldTime,
   DAY_MS,
 } from '../../shared/env/clock';
@@ -27,13 +34,6 @@ describe('proximity voice', () => {
     expect(voiceGain(500)).toBe(0);
     expect(voiceGain(Infinity)).toBe(0);
     expect(voiceGain(NaN)).toBe(0);
-  });
-  it('pans relative to where the camera looks', () => {
-    expect(voicePan(5, 0, 0)).toBeCloseTo(1);
-    expect(voicePan(-5, 0, 0)).toBeCloseTo(-1);
-    expect(voicePan(0, -5, 0)).toBeCloseTo(0);
-    expect(voicePan(5, 0, Math.PI)).toBeCloseTo(-1);
-    expect(voicePan(0.1, 0, 0)).toBe(0);
   });
   it('connects the nearest peers with hysteresis and a hard cap', () => {
     const edge = (VOICE.connect + VOICE.disconnect) / 2;
@@ -93,8 +93,8 @@ describe('world clock', () => {
     for (let hour = 0; hour < 24; hour += 0.5) expect(lightDirection(hour)[1]).toBeGreaterThan(0.1);
   });
   it('changes weather smoothly and visits every kind', () => {
-    const kinds = new Set(Array.from({ length: 60 }, (_, i) => weatherKindAt(i)));
-    expect(kinds.size).toBe(3);
+    const year = Array.from({ length: 48 * 4 }, (_, i) => weatherKindAt(i));
+    expect([...new Set(year)].sort()).toEqual([...WEATHER_KINDS].sort());
     let previous = weatherAt(0);
     for (let t = 1000; t < 3 * 3600_000; t += 1000) {
       const now = weatherAt(t);
@@ -102,7 +102,64 @@ describe('world clock', () => {
       expect(Math.abs(now.rain - previous.rain)).toBeLessThan(0.05);
       previous = now;
     }
-    expect(weatherAt(0, 'rain')).toMatchObject({ kind: 'rain', rain: 1 });
+    expect(weatherAt(0, 'rain')).toMatchObject({ kind: 'rain', wetness: 1 });
+    expect(weatherAt(0, 'snow')).toMatchObject({ rain: 0, snow: 1, cover: 1 });
+  });
+  it('lets snow settle and melt without a jump, and only in winter', () => {
+    const step = 8 * 60_000;
+    for (let i = 0; i < 4000; i += 1)
+      if (weatherKindAt(i) === 'snow') expect(seasonAt(i * step)).toBe('winter');
+    const first = Array.from({ length: 4000 }, (_, i) => i).find(
+      (i) => weatherKindAt(i) === 'snow' && weatherKindAt(i + 1) !== 'snow',
+    )!;
+    let previous = weatherAt(first * step - 1000);
+    let deepest = 0;
+    for (let t = first * step; t < (first + 3) * step; t += 1000) {
+      const now = weatherAt(t);
+      for (const key of ['cover', 'fog', 'snow', 'wetness', 'wind'] as const) {
+        expect(Math.abs(now[key] - previous[key]), key).toBeLessThan(0.06);
+        expect(now[key]).toBeGreaterThanOrEqual(0);
+      }
+      deepest = Math.max(deepest, now.cover);
+      previous = now;
+    }
+    expect(deepest).toBeGreaterThan(0.95);
+    expect(weatherAt((first + 2) * step).cover).toBe(0);
+  });
+  it('moves sunrise and sunset with the seasons, and never the clock', () => {
+    const seasons = SEASONS.map((_, i) => seasonAt((i * SEASON_DAYS + 1) * DAY_MS));
+    expect(seasons).toEqual([...SEASONS]);
+    for (const season of SEASONS) {
+      expect(daylight(sunHour(13, season))).toBe(1);
+      expect(daylight(sunHour(1, season))).toBe(0);
+      let last = sunHour(0, season);
+      for (let hour = 0.1; hour < 24; hour += 0.1) {
+        const now = sunHour(hour, season);
+        expect((now - last + 24) % 24).toBeLessThan(0.2);
+        last = now;
+      }
+    }
+    expect(sunHour(13, 'spring')).toBeCloseTo(13);
+    expect(daylight(sunHour(18.8, 'winter'))).toBeLessThan(daylight(sunHour(18.8, 'summer')));
+  });
+  it('strikes the same lightning for everyone, softly, and only in a storm', () => {
+    expect(strikeAt(5e9, false)).toBeNull();
+    let strikes = 0;
+    let last = 0;
+    for (let t = 5e9; t < 5e9 + 300_000; t += 50) {
+      const strike = strikeAt(t, true);
+      expect(flash(strike, t)).toBeLessThanOrEqual(1);
+      if (strike && strike.at !== last) {
+        expect(strike.at).toBeLessThanOrEqual(t);
+        last = strike.at;
+        strikes += 1;
+      }
+    }
+    expect(strikes).toBeGreaterThan(8);
+    expect(strikes).toBeLessThan(32);
+    expect(flash(null, 0)).toBe(0);
+    expect(flash({ at: 1000, distance: 600, side: 0 }, 1010)).toBeGreaterThan(0.4);
+    expect(flash({ at: 1000, distance: 600, side: 0 }, 3000)).toBe(0);
   });
   it('knows what is on now and next', () => {
     expect(activeEvents(19 * HOUR_MS).map((event) => event.id)).toEqual(['sunset-sessions']);

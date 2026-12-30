@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Season } from '../../../shared/env/clock';
 import type { GraphicsQuality, Settings } from '../../../shared/core/settings';
 import { getCampus } from '../../../shared/world/campus';
 import type { Building, CampusId } from '../../../shared/world/types';
@@ -161,6 +162,10 @@ export class CampusScene {
       group.add(mesh);
     }
     return group;
+  }
+
+  dress(season: Season): void {
+    this.props?.dress(season);
   }
 
   /** Swaps detail in and out around the viewer. At most one building is refined in a frame. */

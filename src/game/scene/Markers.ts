@@ -1,3 +1,5 @@
+import type { ZoneId } from '../../../shared/world/types';
+import { BALLS, ballsIn, type BallKind } from '../../../shared/sim/LooseBalls';
 import * as THREE from 'three';
 import type { Pickup } from '../../../shared/activities/pickups';
 import type { Point } from '../../../shared/nav/grid';
@@ -298,6 +300,40 @@ export class BlobShadows {
   }
 }
 
+type BallLook = 'football' | BallKind;
+
+const PANELS = ['#f4f1e8', '#d8553f', '#f4f1e8', '#2f7fb8', '#f4f1e8', '#e8b53a'];
+
+const LEATHER = new THREE.Color('#b9592a');
+const SEAM = new THREE.Color('#2b1c15');
+
+/** Colour of one spot on a ball, `at` being a unit vector. */
+function looseBallColor(kind: BallKind, at: THREE.Vector3, color: THREE.Color): THREE.Color {
+  if (kind === 'beach') {
+    if (Math.abs(at.y) > 0.965) return color.set(PANELS[0]);
+    const turn = Math.atan2(at.z, at.x) / (Math.PI * 2) + 0.5;
+    return color.set(PANELS[Math.floor(turn * 6) % 6]);
+  }
+  // Two great circles, and a curve on either side that bows away from the middle.
+  const curve = Math.abs(Math.abs(at.x) - 0.5 - 0.22 * at.z * at.z);
+  const off = Math.min(Math.abs(at.x), Math.abs(at.y), curve);
+  return color.lerpColors(SEAM, LEATHER, THREE.MathUtils.smoothstep(off, 0.015, 0.06));
+}
+
+function looseBallGeometry(kind: BallKind): THREE.BufferGeometry {
+  const geometry = new THREE.SphereGeometry(BALLS[kind].radius, 60, 40);
+  const position = geometry.attributes.position;
+  const colors = new Float32Array(position.count * 3);
+  const vertex = new THREE.Vector3();
+  const color = new THREE.Color();
+  for (let i = 0; i < position.count; i += 1) {
+    vertex.fromBufferAttribute(position, i).normalize();
+    looseBallColor(kind, vertex, color).toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
+}
+
 function ballGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.IcosahedronGeometry(0.24, 3);
   const position = geometry.attributes.position;
@@ -318,14 +354,20 @@ function ballGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
-/** The match ball, rolling by however far it moved. */
+/** A ball, rolling by however far it moved. */
 export class BallView {
   readonly mesh: THREE.Mesh;
   private readonly axis = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
 
-  constructor(material: THREE.Material) {
-    this.mesh = new THREE.Mesh(ballGeometry(), material);
+  private readonly radius: number;
+
+  constructor(material: THREE.Material, look: BallLook = 'football') {
+    this.radius = look === 'football' ? 0.24 : BALLS[look].radius;
+    this.mesh = new THREE.Mesh(
+      look === 'football' ? ballGeometry() : looseBallGeometry(look),
+      material,
+    );
     this.mesh.castShadow = true;
     this.mesh.visible = false;
   }
@@ -338,7 +380,7 @@ export class BallView {
     const moved = Math.hypot(dx, dz);
     if (moved > 1e-4 && moved < 4)
       this.mesh.quaternion.premultiply(
-        this.turn.setFromAxisAngle(this.axis.set(dz / moved, 0, -dx / moved), moved / 0.24),
+        this.turn.setFromAxisAngle(this.axis.set(dz / moved, 0, -dx / moved), moved / this.radius),
       );
     this.mesh.position.set(at.x, at.y, at.z);
   }
@@ -346,5 +388,37 @@ export class BallView {
   dispose(): void {
     this.mesh.geometry.dispose();
     this.mesh.removeFromParent();
+  }
+}
+
+/** Every ball a player can pick up in the zone on screen. */
+export class LooseBallField {
+  readonly group = new THREE.Group();
+  private readonly views = new Map<number, BallView>();
+  private zone: ZoneId | null = null;
+
+  constructor(private readonly material: THREE.Material) {}
+
+  update(
+    zone: ZoneId | null,
+    at: (index: number) => { x: number; y: number; z: number } | null,
+  ): void {
+    if (zone !== this.zone) {
+      this.dispose();
+      this.zone = zone;
+      if (zone)
+        for (const { index, kind } of ballsIn(zone)) {
+          const view = new BallView(this.material, kind);
+          this.views.set(index, view);
+          this.group.add(view.mesh);
+        }
+    }
+    for (const [index, view] of this.views) view.update(at(index));
+  }
+
+  dispose(): void {
+    for (const view of this.views.values()) view.dispose();
+    this.views.clear();
+    this.zone = null;
   }
 }

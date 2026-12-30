@@ -55,6 +55,19 @@ export class Mesher {
     this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
 
+  /** A quad whose picture lies straight on it, also when its upper side is shorter than the lower. */
+  slope(a: V3, b: V3, c: V3, d: V3, tint: THREE.Color, v = 0): void {
+    this.quad(a, b, c, d, tint, [0, v]);
+    const along = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const run = Math.hypot(...along) || 1;
+    const place = (point: V3): [number, number] => {
+      const off = [point[0] - a[0], point[1] - a[1], point[2] - a[2]];
+      const u = (off[0] * along[0] + off[1] * along[1] + off[2] * along[2]) / run;
+      return [u, v + Math.sqrt(Math.max(0, Math.hypot(...off) ** 2 - u * u))];
+    };
+    this.uv.splice(-4, 4, ...place(c), ...place(d));
+  }
+
   /** Triangles sharing one direction, such as a floor or roof cut from a polygon. */
   polygon(points: readonly V3[], triangles: readonly number[], up: V3, tint: THREE.Color): void {
     const base = this.position.length / 3;

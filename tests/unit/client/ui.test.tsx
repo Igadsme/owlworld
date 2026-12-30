@@ -8,7 +8,7 @@ import { getInterior } from '../../../shared/world/interiors';
 import { LIBRARY, onGround } from '../../support/places';
 import type { ClientMessage } from '../../../shared/protocol/messages';
 import { App } from '../../../src/App';
-import { setClient, type GameClient } from '../../../src/game/client/GameClient';
+import { getClient, setClient, type GameClient } from '../../../src/game/client/GameClient';
 import { setViewport, type Viewport } from '../../../src/game/scene/Viewport';
 import { Chat } from '../../../src/ui/Chat';
 import * as session from '../../../src/game/session';
@@ -94,6 +94,8 @@ beforeEach(() => {
   setClient({
     send: (message: ClientMessage) => sent.push(message),
     emote: (emote: string) => sent.push({ t: 'emote', emote } as ClientMessage),
+    gesture: (kind: string, to: string) => sent.push({ t: 'gesture', kind, to } as ClientMessage),
+    companion: () => null,
     interact: vi.fn(),
     respawn: vi.fn(),
     dispose: vi.fn(),
@@ -106,6 +108,8 @@ beforeEach(() => {
     facing: 0,
     route: null,
     openDoors: new Set(),
+    vehicles: new Map(),
+    kindOf: () => 'shuttle',
     npcPoseNow: () => null,
   } as unknown as GameClient);
 });
@@ -325,12 +329,12 @@ describe('panels', () => {
       fireEvent.click(screen.getByRole('button', { name }));
       fireEvent.keyDown(window, { code });
     };
-    choose('Map: M. Change', 'KeyN');
-    expect(store().settings.keys).toEqual({ map: 'KeyN' });
-    choose('Map: N. Change', 'F5');
+    choose('Map: M. Change', 'KeyL');
+    expect(store().settings.keys).toEqual({ map: 'KeyL' });
+    choose('Map: L. Change', 'F5');
     expect(store().toasts.at(-1)?.title).toBe('That key is taken');
-    choose('Map: N. Change', 'Escape');
-    expect(store().settings.keys).toEqual({ map: 'KeyN' });
+    choose('Map: L. Change', 'Escape');
+    expect(store().settings.keys).toEqual({ map: 'KeyL' });
     expect(store().panel).toBe('settings');
     fireEvent.click(screen.getByRole('button', { name: 'Put the usual keys back' }));
     expect(store().settings.keys).toEqual({});
@@ -529,6 +533,19 @@ describe('panels', () => {
     expect(sent.at(-1)).toEqual({ t: 'emote', emote: 'dance' });
   });
 
+  it('offers a gesture to whoever stands close, and none when nobody does', () => {
+    const view = openPanel('emotes');
+    expect(screen.getByRole('button', { name: 'High five' })).toBeDisabled();
+    view.unmount();
+    getClient()!.companion = () => ({ id: 'ada', name: 'Ada', player: true });
+    openPanel('emotes');
+    expect(screen.getByText('Ada is asked first.')).toBeTruthy();
+    click('High five');
+    expect(sent.at(-1)).toEqual({ t: 'gesture', kind: 'high-five', to: 'ada' });
+    expect(store().toasts.at(-1)).toMatchObject({ title: 'High five?', body: 'Waiting for Ada.' });
+    expect(store().panel).toBeNull();
+  });
+
   it('changes clothes on campus and saves the look to the character', async () => {
     routes['PUT /api/characters/c1'] = () => ({ status: 500, body: { error: 'x', message: 'no' } });
     set({
@@ -556,6 +573,16 @@ describe('panels', () => {
     expect(screen.getByText(/Kennesaw Campus/, { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText('You can go inside.')).toBeInTheDocument();
     expect(screen.getByText(/ m away, \d+ minutes? on foot/)).toBeInTheDocument();
+    // What the map data says is kept apart from what the game made up.
+    fireEvent.click(screen.getByText('About the real building'));
+    const known = screen.getByRole('heading', { name: 'From public map data' });
+    const invented = screen.getByRole('heading', { name: 'Made for the game' });
+    expect(known.compareDocumentPosition(invented)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText(/m above sea level/)).toBeInTheDocument();
+    expect(screen.getByText(/This is not a floor plan/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /on OpenStreetMap/ });
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/www\.openstreetmap\.org\/\?mlat=34\.0/);
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     click('Take me there');
     expect(store().waypoint?.label).toContain('Sturgis Library');
   });
@@ -614,6 +641,34 @@ describe('panels', () => {
     expect(screen.getByRole('button', { name: 'Floor 1, you are here' })).toBeDisabled();
     click('Floor 3');
     expect(sent.at(-1)).toEqual({ t: 'lift', floor: 2 });
+    expect(store().panel).toBeNull();
+  });
+
+  it('tells when the next shuttle comes, and leads to its stop', () => {
+    openPanel('map');
+    // Times count down between two answers from the server.
+    expect(sent).toContainEqual({ t: 'shuttles' });
+    expect(screen.getAllByText('No time yet').length).toBeGreaterThan(3);
+    act(() =>
+      set({
+        arrivals: {
+          campus: 'kennesaw',
+          at: Date.now(),
+          list: [
+            { stop: 'green', vehicle: 0, seconds: 0 },
+            { stop: 'commons', vehicle: 0, seconds: 40 },
+            { stop: 'west', vehicle: 1, seconds: 300 },
+          ],
+          buses: [{ vehicle: 0, x: 4, z: -20 }],
+        },
+      }),
+    );
+    const times = within(screen.getByLabelText('Shuttle stops'));
+    for (const text of ['Here now', 'Under a minute', '5 min', 'Closest to you'])
+      expect(times.getByText(text)).toBeTruthy();
+    expect(within(screen.getByTestId('campus-map')).getByText('Campus shuttle')).toBeTruthy();
+    fireEvent.click(times.getByLabelText('Walk to Campus Green stop'));
+    expect(store().waypoint).toMatchObject({ label: 'Campus Green shuttle stop' });
     expect(store().panel).toBeNull();
   });
 
@@ -1132,8 +1187,10 @@ describe('in play', () => {
     render(<Game />);
     expect(screen.queryByTestId('hud')).toBeNull();
     fireEvent.change(screen.getByLabelText('Zoom'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Camera' }));
     fireEvent.click(screen.getByLabelText('Moving camera'));
-    expect(store().photo).toEqual({ drift: true, fov: 30 });
+    expect(store().photo).toEqual({ drift: true, fov: 30, selfie: false });
+    fireEvent.click(screen.getByRole('tab', { name: 'Pose' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wave' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Take picture' }));

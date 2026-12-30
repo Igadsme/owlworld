@@ -85,6 +85,17 @@ test('the game and every panel pass WCAG AA checks', async ({ page }) => {
     'wardrobe',
     'voice',
   ] as const;
+  const apps = [
+    null,
+    'maps',
+    'messages',
+    'camera',
+    'friends',
+    'calendar',
+    'shuttle',
+    'weather',
+    'settings',
+  ] as const;
   for (const panel of panels) {
     await page.evaluate((name) => window.__owlworld!.store().openPanel(name), panel);
     const dialog = page.getByRole('dialog').first();
@@ -97,6 +108,18 @@ test('the game and every panel pass WCAG AA checks', async ({ page }) => {
     }
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+  }
+  for (const phoneApp of apps) {
+    await page.evaluate(
+      (app) => window.__owlworld!.store().set({ panel: 'phone', phoneApp: app }),
+      phoneApp,
+    );
+    await expect(page.getByTestId('phone')).toBeVisible();
+    await check(page, `phone, ${phoneApp ?? 'home'}`);
+    for (const tab of (await page.getByRole('tab').all()).slice(1)) {
+      await tab.click();
+      await check(page, `phone, ${await tab.innerText()}`);
+    }
   }
 });
 

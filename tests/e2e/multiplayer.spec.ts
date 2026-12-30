@@ -67,6 +67,56 @@ test('two players see each other move, chat, and reconnect', async ({ browser })
   await close(players);
 });
 
+test('two players shake hands and meet up', async ({ browser }) => {
+  const players = await pair(browser, 'Juniper');
+  const [ada, ben] = players;
+  const shown = (page: Page, id: string) =>
+    page.evaluate((who) => window.__owlworld!.shownBy(who), id);
+  /** Counted by the server, for each player who shook hands. */
+  const shaken = (page: Page) => read(page, (store) => store.progress.stats.gesture ?? 0);
+
+  await test.step('nothing happens until both agree', async () => {
+    await expect.poll(async () => (await remote(ada.page, ben.id))?.name).toBe(ben.name);
+    await expect.poll(async () => (await remote(ben.page, ada.id))?.name).toBe(ada.name);
+    await shown(ada.page, ben.id);
+    await shown(ben.page, ada.id);
+    await ada.page.keyboard.press('KeyG');
+    await ada.page.getByRole('button', { name: /handshake|shake hands/i }).click();
+    // Standing close already offers Ada's profile under the same key, so wait for the offer itself.
+    await expect(ben.page.getByTestId('prompt')).toContainText(`with ${ada.name}`);
+    expect(await shown(ben.page, ada.id)).not.toContain('handshake');
+    expect([await shaken(ada.page), await shaken(ben.page)]).toEqual([0, 0]);
+    await ben.page.keyboard.press('KeyE');
+    await expect.poll(() => shown(ada.page, ben.id)).toContain('handshake');
+    await expect.poll(() => shown(ben.page, ada.id)).toContain('handshake');
+    await expect.poll(() => shaken(ada.page)).toBe(1);
+    await expect.poll(() => shaken(ben.page)).toBe(1);
+  });
+
+  await test.step('a gathering shows up on the other phone, with directions', async () => {
+    await ada.page.keyboard.press('KeyY');
+    await ada.page.getByRole('button', { name: 'Calendar' }).click();
+    await ada.page.getByRole('tab', { name: /^Meet/ }).click();
+    await ada.page.getByRole('combobox', { name: 'What for' }).selectOption('picnic');
+    await ada.page.getByRole('button', { name: 'Start here' }).click();
+    await expect(ada.page.getByTestId('phone')).toContainText('Picnic with');
+
+    // Far enough off that there is a way to go.
+    await place(ben.page, 'kennesaw', [57, 0, 16]);
+    await ben.page.keyboard.press('KeyY');
+    await ben.page.getByRole('button', { name: /^\d*\s*Calendar/ }).click();
+    await ben.page.getByRole('tab', { name: /^Meet/ }).click();
+    await ben.page.getByRole('button', { name: `Go to ${ada.name}'s picnic` }).click();
+    await expect
+      .poll(() => read(ben.page, (store) => store.waypoint?.label))
+      .toBe(`Picnic with ${ada.name}`);
+
+    await ada.page.getByRole('button', { name: 'End it' }).click();
+    await expect.poll(() => read(ben.page, (store) => store.gatherings.length)).toBe(0);
+  });
+  await close(players);
+});
+
 test('friend request, acceptance, private message, and blocking', async ({ browser }) => {
   const players = await pair(browser, 'Cedar');
   const [ada, ben] = players;

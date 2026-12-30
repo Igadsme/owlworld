@@ -14,6 +14,7 @@ import {
 } from '../net/transport';
 import { VoiceChat, type IceSettings } from '../net/voice';
 import { freshSession, hasStoredSettings, useGameStore } from '../state/store';
+import { spaceAt } from './audio/acoustics';
 import { getAudio } from './audio/AudioEngine';
 import { GameClient, getClient, setClient } from './client/GameClient';
 import { getViewport, isSoftwareRenderer } from './scene/Viewport';
@@ -129,6 +130,7 @@ function launch(transport: Transport): void {
   client.onSocial = (what) => void refreshSocial(what);
   voice?.stop();
   voice = transport.online ? createVoice(client) : null;
+  client.mouthOf = (id) => voice?.mouthOf(id) ?? null;
   client.onVoice = (message) => voice?.receive(message);
   client.onPadTalk = (down) => voice?.holdPad(down);
   client.onRejoin = () => voice?.rejoin();
@@ -235,8 +237,12 @@ function createVoice(client: GameClient): VoiceChat {
       if (!at) return null;
       const dx = at.x - client.position[0];
       const dz = at.z - client.position[2];
-      return { dx, dz, distance: Math.hypot(dx, dz, at.y - client.position[1]) };
+      const dy = at.y - client.position[1];
+      const [x, y, z] = client.position;
+      const clear = client.collision.raycast([x, y + 1.6, z], [at.x, at.y + 1.6, at.z]);
+      return { dx, dy, dz, distance: Math.hypot(dx, dy, dz), blocked: clear < 0.99 };
     },
+    space: () => spaceAt(client.zone, ...client.position),
     listenerYaw: () => client.camera.yaw,
     options: () => {
       const state = store.getState();

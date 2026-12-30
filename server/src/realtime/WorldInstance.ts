@@ -1,4 +1,4 @@
-import { STEP_MS, WorldSim } from '../../../shared/sim/WorldSim';
+import { type SimHooks, STEP_MS, WorldSim } from '../../../shared/sim/WorldSim';
 import type { WorldSummary } from '../../../shared/protocol/api';
 import type { Connection } from './Connection';
 
@@ -19,7 +19,10 @@ export class WorldInstance {
     readonly name: string,
     readonly capacity: number,
     clock: () => number,
-    hooks: { activity: (userId: string, kind: string, ref: string) => void },
+    hooks: {
+      activity: (userId: string, kind: string, ref: string) => void;
+      line?: SimHooks['line'];
+    },
     private readonly onError: (error: unknown) => void,
   ) {
     this.sim = new WorldSim(
@@ -28,6 +31,11 @@ export class WorldInstance {
         sendBinary: (id, frame) => this.connections.get(id)?.sendBinary(frame),
         dirty: (player) => this.dirty.add(player.id),
         activity: (player, kind, ref) => hooks.activity(player.id, kind, ref),
+        grouped: (a, b) => {
+          const group = this.connections.get(a)?.groupId;
+          return Boolean(group) && group === this.connections.get(b)?.groupId;
+        },
+        ...(hooks.line ? { line: hooks.line } : {}),
         hidden: (a, b) => this.connections.get(a)?.blocked.has(b) ?? false,
       },
       clock,

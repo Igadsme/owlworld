@@ -47,6 +47,9 @@ const environmentSchema = z.object({
   TLS_CERT: z.string().optional(),
   TLS_KEY: z.string().optional(),
   METRICS_TOKEN: z.string().min(16).optional(),
+  /** A service that puts the small talk of the crowd into fresh words. Off when empty. */
+  NPC_LINES_URL: z.url({ protocol: /^https?$/ }).optional(),
+  NPC_LINES_TOKEN: z.string().optional(),
   /** Shifts the campus clock; staging and tests use it to pick a time of day. */
   CLOCK_OFFSET_MS: z.coerce.number().default(0),
   RATE_LIMIT_SCALE: z.coerce.number().min(1).max(1000).default(1),
@@ -77,6 +80,7 @@ export interface Config {
   voiceRelayOnly: boolean;
   tls: { cert: string; key: string } | null;
   metricsToken: string | null;
+  lines: { url: string; token: string | null } | null;
   clockOffsetMs: number;
   rateLimitScale: number;
   secureCookies: boolean;
@@ -108,6 +112,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   }
   if (env.VOICE_RELAY_ONLY && (env.TURN_URLS.length === 0 || !env.TURN_SECRET))
     problems.push('VOICE_RELAY_ONLY needs TURN_URLS and TURN_SECRET, or nobody could hear anyone.');
+  if (production && env.NPC_LINES_URL?.startsWith('http:'))
+    problems.push('NPC_LINES_URL must use https.');
   if (Boolean(env.TLS_CERT) !== Boolean(env.TLS_KEY))
     problems.push('TLS_CERT and TLS_KEY go together.');
   if (problems.length > 0) throw new Error(`Refusing to start:\n  ${problems.join('\n  ')}`);
@@ -139,6 +145,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     turnSecret: env.TURN_SECRET ?? null,
     voiceRelayOnly: env.VOICE_RELAY_ONLY,
     tls: env.TLS_CERT && env.TLS_KEY ? { cert: env.TLS_CERT, key: env.TLS_KEY } : null,
+    lines: env.NPC_LINES_URL
+      ? { url: env.NPC_LINES_URL, token: env.NPC_LINES_TOKEN ?? null }
+      : null,
     metricsToken: env.METRICS_TOKEN ?? null,
     clockOffsetMs: env.CLOCK_OFFSET_MS,
     rateLimitScale: env.RATE_LIMIT_SCALE,

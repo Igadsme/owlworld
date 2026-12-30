@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0-alpha.1
+## 3.0.0
 
 - **Landmark buildings.** 26 buildings have their own front: Kennesaw Hall's glass drum, the gate and round tower of the Carmichael Student Center, Burruss's stepped tower, and more. [BUILDING_COVERAGE.md](docs/BUILDING_COVERAGE.md) says for each whether it follows a photograph, a published text, or only its type. Kennesaw is tan brick, as in the photographs, and Marietta red.
 - **Rooms behind every window**, with ceiling lights, furniture, and blinds, lit after dark.
@@ -9,6 +9,34 @@
 - **People up close.** Pores, strands, coils, natural hairlines, weave, and folds.
 - **Raised lecture halls** in 57 rooms. Dining halls are split into areas.
 - The Carmichael Student Center opens onto Campus Green, and the Academic Learning Center has five floors.
+- **Things that move.** Shuttles run a route with six or eight stops on each campus, and cars, traffic lights, and stop signs fill the roads. Drive a car or a cart, or ride a bicycle or a scooter. See [VEHICLE_SYSTEM.md](docs/VEHICLE_SYSTEM.md).
+- **Shuttle times.** The map shows stops, shuttles, and when the next one comes.
+- **Weather and seasons.** Storms with thunder that follows the lightning, fog, and snow. Four seasons change leaves, lawns, and the length of the day. People open umbrellas in the rain.
+- A new quest, Getting Around, and a new achievement.
+- **Movement.** Feet stay where they stand while the body turns, and people lean into bends and into speeding up.
+- **Faces.** Smiles, frowns, raised brows, and squints. Mouths follow the sound of a voice in voice chat; nothing is recorded.
+- **Gestures for two.** Offer a handshake, a high five, a fist bump, or a hug to somebody close by. It only happens when they accept.
+- People on campus make calls, drink coffee, read, and write. See [ANIMATION_SYSTEM.md](docs/ANIMATION_SYSTEM.md).
+- **Balls to play with.** Pick up a basketball in a gym, or the beach ball on either campus, and throw it. Facing a basket, you shoot. The server works out where it goes and who scored.
+- **Rooms with something in them.** Food halls have serving stations, cafés a counter with a menu board, and labs, studios, workshops, and gyms the equipment for their subject. Water fountains, vending machines, and recycling stand where you expect them, and lifts show their floor.
+- **Every other building.** Residences have sloped roofs, porches, and balconies. Halls have a tall glass entrance, a stone base, and rain pipes. Parking decks show the cars and lights inside.
+- **Streets.** Kerbs cast an edge, drains and manholes sit in the road, old asphalt is cracked, crossings end at the pavement, and the bays nearest a door are kept for people who need them. Parked cars have the same rounded bodies as moving ones.
+- **About the real building.** The map tells what public map data says about each building, and separately what the game made up.
+- About 950 rooms that should have been open were locked by mistake since 2.0. They are open now.
+- **A phone.** Press `Y` for maps, messages, a camera with a gallery, friends, a calendar with reminders, shuttle times, the forecast, and settings. Pictures stay in the browser and are never uploaded.
+- **Selfies and group pictures.** Hold the camera at arm's length, or call everyone close by together with a countdown.
+- **Classes and clubs.** Sign up for one of six invented courses and take a seat while it is on, or join a club for double feathers at its meetings.
+- **A week with its own days.** Career fair, film night, hackathon, open gym, and other events on their days. Weekends have no classes.
+- **Gatherings.** Call a study group, picnic, game, or walk where you stand, for everyone or only your group.
+- **People who know you.** 262 people wait in line, stand with friends, and go indoors when it rains. They remember your name, and tell you the way. See [NPC_SIMULATION.md](docs/NPC_SIMULATION.md).
+- **Sound with a place.** Voices, steps, and engines come from where they are, walls dull them, and rooms echo by their size and furnishing. Footsteps differ on seven surfaces, in the wet, and in snow. See [AUDIO_ARCHITECTURE.md](docs/AUDIO_ARCHITECTURE.md).
+- **Camera.** It moves to your shoulder for a conversation, gives a little on landing, and widens with speed. "Reduce motion" turns all of that off.
+- **More photo mode.** Other light and weather, camera moves, a path through up to six views, tilt, lines in thirds, and 4K pictures.
+- **A clearer screen.** A compass with your goal and friends, slimmer buttons that step aside while you walk or talk, and more in the pause menu. Settings has a switch for each.
+- Asking to get off a second too early, while the vehicle is still rolling, now works as soon as it is slow.
+- Two quests, First Class and Join In, and three achievements.
+- The server spent up to 60 ms every half second on doors while somebody was indoors. It now takes about 1 ms.
+- **More to wear.** A fade haircut, cargo trousers, short and long dresses, watches, and bracelets.
 - **Asset registry.** `assets/registry.json` lists every shipped picture and model with its source, licence, size, and detail levels. `npm run assets:check` fails when a file is missing, changed, unlicensed, or too big.
 
 ## 2.0.0

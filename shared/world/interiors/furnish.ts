@@ -3,6 +3,7 @@ import { furnitureSpec, type FurnitureKind } from '../furniture';
 import { FLOOR_HEIGHT, type Layout } from './layout';
 import type { Bounds } from '../../core/movement';
 import type { Furniture, Room } from './types';
+import { usesOf } from './uses';
 
 type Extra = Pick<Furniture, 'interact' | 'seatTag'>;
 
@@ -21,7 +22,16 @@ export function turnOffset(x: number, z: number, turn: number): [number, number]
 }
 
 /** Pieces that hang on a wall and need one behind them. */
-const HUNG: ReadonlySet<FurnitureKind> = new Set(['whiteboard', 'tv', 'notice-board', 'painting']);
+const HUNG: ReadonlySet<FurnitureKind> = new Set([
+  'whiteboard',
+  'tv',
+  'notice-board',
+  'painting',
+  'projector-screen',
+  'water-fountain',
+  'tray-return',
+  'gym-mirror',
+]);
 const LANE = 0.8;
 /** How far each row of a lecture hall stands above the one in front. */
 export const TIER = 0.24;
@@ -103,7 +113,7 @@ class Placer {
   private indoors = false;
 
   /** True when a wall runs behind the whole width of a hung piece, with no door in it. */
-  private backed(area: Bounds): boolean {
+  private backed(area: Bounds, deep: number): boolean {
     const { layout, room } = this;
     if (
       layout.doors.some(
@@ -122,7 +132,7 @@ class Placer {
         0,
         Math.min(1, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz || 1)),
       );
-      return Math.hypot(x - x1 - dx * t, z - z1 - dz * t) < 0.2;
+      return Math.hypot(x - x1 - dx * t, z - z1 - dz * t) < Math.max(0.2, deep / 2 + 0.03);
     };
     return [0.05, 0.5, 0.95].every((t) => {
       const x = area.minX + (area.maxX - area.minX) * t;
@@ -148,7 +158,10 @@ class Placer {
   hang(kind: FurnitureKind, u: number, extra: Extra = {}): boolean {
     for (let step = 0; step < this.width; step += 0.5)
       for (const side of step === 0 ? [0] : [1, -1])
-        if (this.put(kind, u + side * step, 0.08, 0, extra)) return true;
+        if (
+          this.put(kind, u + side * step, Math.max(0.08, furnitureSpec(kind).depth / 2), 0, extra)
+        )
+          return true;
     return false;
   }
 
@@ -159,6 +172,15 @@ class Placer {
       this.put('painting', this.left + 0.06, v, 1);
       this.put('painting', -this.left - 0.06, v, 3);
     }
+    this.indoors = false;
+  }
+
+  /** Something along a bare side wall, on the side given by its sign. */
+  beside(kind: FurnitureKind, side: number, step: number): void {
+    const { width, depth } = furnitureSpec(kind);
+    this.indoors = true;
+    for (const v of this.spread(width / 2 + 0.4, this.depth - width / 2 - 0.4, step))
+      this.put(kind, side * (this.width / 2 - depth / 2), v, side > 0 ? 3 : 1);
     this.indoors = false;
   }
 
@@ -229,7 +251,7 @@ class Placer {
       // The wall can be a little behind the furnished part, so slide back until it is flush.
       const [bx, bz] = turnOffset(0, -0.05, facing);
       let slides = 0;
-      while (!this.backed(area)) {
+      while (!this.backed(area, spec.depth)) {
         if ((slides += 1) > 24) return false;
         area.minX += bx;
         area.maxX += bx;
@@ -373,7 +395,8 @@ function lobbyDesk(layout: Layout): Extra['interact'] {
 const teachingRoom =
   (long: boolean): Furnisher =>
   (p) => {
-    p.hang('whiteboard', 0);
+    if (p.width > 8.4 && p.hang('projector-screen', 2)) p.hang('whiteboard', -2.1);
+    else p.hang('whiteboard', 0);
     p.put('lectern', Math.min(2.6, p.width / 2 - 0.8), 1.2, 0, {
       interact: {
         kind: 'station',
@@ -415,6 +438,8 @@ const lectureHall: Furnisher = (p, layout) => {
   const wall = p.depth - 0.08;
   for (let step = 0; step < p.width; step += 0.5)
     if ((step ? [1, -1] : [0]).some((side) => p.put('whiteboard', side * step, wall, 2))) break;
+  for (let step = 3.8; step < p.width / 2 - 1.6; step += 0.4)
+    if ([1, -1].some((side) => p.put('projector-screen', side * step, wall, 2))) break;
   const quiz = {
     kind: 'station',
     label: 'Quiz lectern',
@@ -473,19 +498,27 @@ const tables: Furnisher = (p) => {
   if (p.width >= 16)
     for (let u = p.left + 11; u < -p.left - 3; u += 11)
       for (let v = 3.1; v < p.depth - 3; v += 2.9) p.put('plant', u, v);
-  p.put('trash', p.left + 0.3, p.depth - 0.3);
+  if (!p.put('tray-return', p.left + 0.5, p.depth - 2, 1))
+    p.put('trash', p.left + 0.3, p.depth - 0.3);
+  p.put('recycling', -p.left - 0.35, p.depth - 1.4, 3);
 };
 
+/** The stations of a food hall, in the order they line the back wall. */
 const MEALS = [
-  ['Pasta bar', 'pasta', 'Fill a plate'],
-  ['Grill', 'burger', 'Order'],
-  ['Salad bar', 'salad', 'Build a salad'],
-  ['Dessert case', 'pie', 'Take a slice'],
-  ['Smoothie bar', 'smoothie', 'Order'],
-];
+  ['pizza-oven', 'Pizza oven', 'pizza', 'Take a slice'],
+  ['grill', 'Grill', 'burger', 'Order'],
+  ['food-counter', 'Pasta bar', 'pasta', 'Fill a plate'],
+  ['pastry-case', 'Dessert case', 'pie', 'Take a slice'],
+  ['food-counter', 'Smoothie bar', 'smoothie', 'Order'],
+] as const;
+
+const meal = (label: string, item: string, prompt: string): Extra => ({
+  interact: { kind: 'food', label, prompt, item, tag: 'meal' },
+});
 
 const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   corridor: (p) => {
+    for (const u of p.across(5, 34)) p.hang('water-fountain', u);
     for (const u of p.across(3, 7)) p.put('painting', u, 0.08);
     for (const u of p.across(6.5, 7)) p.put('painting', u, p.depth - 0.08, 2);
   },
@@ -502,7 +535,8 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     p.put('notice-board', p.left + 0.08, p.depth / 2, 1, {
       interact: { kind: 'board', label: 'Noticeboard', prompt: 'Read' },
     });
-    p.put('trash', p.left + 0.3, 0.4);
+    p.put('recycling', p.left + 0.95, 0.35);
+    p.put('vending', -p.left - 0.6, 0.5, 0, { interact: { ...snack } });
   },
   classroom: teachingRoom(false),
   lecture: lectureHall,
@@ -519,12 +553,30 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
         );
     p.put('printer', -p.left - 0.45, 0.5);
   },
-  'science-lab': (p) => {
+  'science-lab': (p, layout) => {
+    const kind = labOf(layout, p.room);
+    if (kind === 'care') {
+      // A skills room for nurses: beds along the walls and room to walk between them.
+      p.hang('whiteboard', 0);
+      for (const v of p.spread(2.6, p.depth - 2.2, 2.3)) {
+        p.put('exam-bed', p.left + 1.15, v, 1);
+        p.put('exam-bed', -p.left - 1.15, v, 3);
+      }
+      p.put('skeleton', p.left + 0.5, 0.5);
+      p.put('sink-counter', Math.min(3.4, p.width / 2 - 1.4), 0.4);
+      p.tableSet(0, p.depth / 2 + 0.4, 'classroom');
+      return;
+    }
     p.hang('whiteboard', -1.5);
-    for (const u of p.spread(1.8, p.width / 2 - 1, 2)) p.put('fume-hood', u, 0.5);
+    if (kind === 'chemistry')
+      for (const u of p.spread(1.8, p.width / 2 - 1, 2)) p.put('fume-hood', u, 0.5);
+    else {
+      p.put('skeleton', Math.min(1.6, p.width / 2 - 0.5), 0.5);
+      for (const u of p.spread(3.4, p.width / 2 - 1.4, 2.7)) p.put('bookshelf', u, 0.3);
+    }
     for (let v = 2.4; v < p.depth - 2.25; v += 2.4)
       for (const u of p.across(2.6, 4)) {
-        const at = p.fit('lab-bench', u, v);
+        const at = p.fit(kind === 'chemistry' ? 'lab-bench' : 'microscope-bench', u, v);
         if (at === null) continue;
         for (const x of [-0.9, 0, 0.9])
           p.put('stool', at + x, v + 0.8, 2, { seatTag: 'classroom' });
@@ -533,6 +585,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   },
   workshop: (p) => {
     p.hang('whiteboard', 0);
+    p.put('robot-cell', -p.left - 1.3, p.depth - 3.1);
     for (let v = 2; v < p.depth - 2.25; v += 2.6)
       for (const u of p.across(2.2, 3.4))
         if (p.put('workbench', u, v)) {
@@ -550,7 +603,17 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     });
     p.put('server-rack', -p.left - 0.5, 0.6);
   },
-  studio: (p) => {
+  studio: (p, layout) => {
+    if (/architect|design/i.test(layout.name)) {
+      p.hang('projector-screen', 0);
+      const model = p.depth > 7.4 && p.fit('model-table', 0, 2.2) !== null;
+      for (let v = model ? 4.4 : 1.7; v < p.depth - 1.6; v += 2.1)
+        for (const u of p.across(1.3, 2.1))
+          if (p.put('drafting-table', u, v))
+            p.put('stool', u, v + 0.8, 2, { seatTag: 'classroom' });
+      p.beside('notice-board', 1, 3);
+      return;
+    }
     for (let v = 1.8; v < p.depth - 2.25; v += 2.8)
       for (const u of p.across(2.2, 3.8))
         if (p.put('workbench', u, v)) p.put('stool', u, v + 0.85, 2);
@@ -634,22 +697,30 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     p.workstation(p.left + 0.9, 0.7, 'focus', 'Study station');
   },
   servery: (p) => {
-    p.across(1.9, 3.7).forEach((u, i) => {
-      const [label, item, prompt] = MEALS[i % MEALS.length];
-      p.put('food-counter', u, 1.6, 0, {
-        interact: { kind: 'food', label, prompt, item, tag: 'meal' },
-      });
-      p.put('fridge', u, 0.4);
+    p.across(1.9, 3.8).forEach((u, i) => {
+      const [kind, label, item, prompt] = MEALS[i % MEALS.length];
+      p.put(kind, u, 1.7, 0, meal(label, item, prompt));
+      // Boards hang from the ceiling over the staff.
+      p.put('menu-board', u, 0.9);
+      p.put('fridge', u - 1.2, 0.35);
     });
-    for (let v = 5; v < p.depth - 1.2; v += 2.9)
+    // Everybody walks past the salads to the drinks and the till.
+    p.fit('salad-bar', -2.2, 4.6, meal('Salad bar', 'salad', 'Build a salad'));
+    p.fit('till', 2.4, 4.6);
+    p.put('drink-station', p.left + 0.45, 5.2, 1, meal('Drinks', 'soda', 'Fill a cup'));
+    p.put('tray-return', -p.left - 0.45, 5.2, 3);
+    for (let v = 7.6; v < p.depth - 1.2; v += 2.9)
       for (const u of p.across(1.9, 3.6)) p.tableSet(u, v, 'dining');
-    p.put('trash', p.left + 0.3, p.depth - 0.4);
+    p.put('recycling', p.left + 0.35, p.depth - 1.2, 1);
   },
   dining: tables,
   cafe: (p) => {
-    p.put('food-counter', 0, 1.5, 0, {
+    const at = p.fit('espresso-bar', -0.6, 1.6, {
       interact: { kind: 'food', label: 'Coffee bar', prompt: 'Order', item: 'coffee', tag: 'cart' },
     });
+    if (at !== null) p.put('pastry-case', at + 2.6, 1.6, 0, meal('Pastries', 'muffin', 'Pick one'));
+    p.put('menu-board', at ?? 0, 0.8);
+    p.put('recycling', p.left + 0.35, p.depth - 1.4, 1);
     for (let v = 4; v < p.depth - 1.1; v += 2.7)
       for (const u of p.across(1.6, 3.1)) p.tableSet(u, v, 'dining');
   },
@@ -688,6 +759,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     const reach = Math.min(p.width / 2 - 1, 14);
     p.put('hoop', -reach, v, 1);
     p.put('hoop', reach, v, 3);
+    for (const u of [-p.left - 1.2, p.left + 1.2]) p.put('ball-rack', u, p.depth - 0.5, 2);
     for (const u of p.across(3.4, 7)) p.put('bleachers', u, 1.3, 0, { seatTag: 'gym' });
   },
   fitness: (p) => {
@@ -699,11 +771,16 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
       tag: 'workout',
     } as const;
     for (const u of p.across(1.6, 1.6)) p.put('treadmill', u, 1.3, 0, { interact: { ...cardio } });
-    if (p.depth > 6.4) for (const u of p.across(1.6, 1.5)) p.put('bike', u, 4.1);
+    if (p.depth > 6.4)
+      for (const u of p.across(1.6, 1.5)) p.put(u < 0 ? 'bike' : 'rower', u, u < 0 ? 4.1 : 4.7);
     // Benches near the machines, then open floor for stretching, then benches again.
-    for (let v = 7, row = 0; v < p.depth - 3.2; v += 2.8, row += 1)
+    for (let v = 7.4, row = 0; v < p.depth - 3.2; v += 2.8, row += 1)
       if (row % 3 === 1) for (const u of p.across(1.9, 2.6)) p.put('mat', u, v);
+      else if (row % 3 === 2)
+        p.across(2.2, 3.8).forEach((u, i) => p.put(i % 2 ? 'cable-machine' : 'squat-rack', u, v));
       else for (const u of p.across(1.7, 3.1)) p.put('weight-bench', u, v, 0, { seatTag: 'gym' });
+    p.beside('gym-mirror', 1, 3.7);
+    p.beside('gym-mirror', -1, 3.7);
     if (p.depth > 8)
       for (const u of p.across(2.6, 3.8)) p.put('dumbbell-rack', u, p.depth - 0.4, 2);
   },
@@ -726,6 +803,8 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     for (let v = 1.8; v < p.depth - 1.2; v += 2.6)
       for (const u of p.across(1.8, 3.6)) p.put('mat', u, v);
     p.put('dumbbell-rack', 0, 0.4);
+    p.beside('gym-mirror', 1, 3.7);
+    p.beside('gym-mirror', -1, 3.7);
   },
   lockers: (p) => {
     for (const u of p.across(1.3, 2.5)) p.put('locker', u, 0.3);
@@ -803,7 +882,8 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   },
   laundry: (p) => {
     for (const u of p.across(0.5, 0.85)) p.put('washer', u, 0.4);
-    p.put('bench', 0, p.depth - 1.8, 0);
+    // Never so close to the machines that nobody gets past.
+    if (p.depth > 4.6 && p.width > 5.4) p.put('bench', 0, p.depth - 1.8, 0);
   },
 };
 
@@ -824,6 +904,12 @@ const PICTURED: ReadonlySet<Room['kind']> = new Set([
   'games',
 ]);
 
+/** What a teaching lab is fitted out for, by the building it is in. */
+function labOf({ name, building }: Layout, room: Room): 'chemistry' | 'biology' | 'care' {
+  if (/health|nursing/i.test(name)) return room.index % 3 === 0 ? 'biology' : 'care';
+  return hashString(`${building}:${room.floor}:${room.index}`) % 2 ? 'chemistry' : 'biology';
+}
+
 export function furnish(layout: Layout): Furniture[] {
   const list: Furniture[] = [];
   for (const room of layout.rooms) {
@@ -840,5 +926,10 @@ export function furnish(layout: Layout): Furniture[] {
       hashString(`${layout.building}:${piece.x}:${piece.z}`) % 4 === 0
     )
       piece.kind = 'notice-board';
+  for (const piece of list) {
+    const use =
+      piece.interact ?? usesOf(piece.kind, hashString(`${layout.building}:${piece.x}:${piece.z}`));
+    if (use) piece.interact = use;
+  }
   return list;
 }

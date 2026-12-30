@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { LOOSE_BALLS } from '../../shared/protocol/binary';
 import { iceServers } from '../../server/src/app';
 import { loadConfig } from '../../server/src/config';
 import { onGround } from '../support/places';
@@ -146,10 +147,11 @@ describe('blocking', () => {
     const [a, b] = [await h.player('Blocker'), await h.player('Pest')];
     await befriend(a, b);
     const [sa, sb] = [await a.join(), await b.join()];
-    await until(() => sa.snapshot?.entities.length, 'see each other');
+    await until(() => sa.snapshot?.entities.some(({ id }) => id < LOOSE_BALLS), 'see each other');
     expect((await a.post('/api/blocks', { id: b.id })).status).toBe(200);
     await sb.waitFor('player-leave', (message) => message.id === a.id);
-    await until(() => sa.snapshot?.entities.length === 0, 'vanish');
+    // Balls lie about whoever is there.
+    await until(() => sa.snapshot?.entities.every(({ id }) => id >= LOOSE_BALLS), 'vanish');
     sb.send({ t: 'chat', channel: 'local', text: 'can you hear me' });
     await sb.waitFor('chat');
     sb.send({ t: 'chat', channel: 'dm', to: a.id, text: 'hey' });

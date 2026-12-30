@@ -5,7 +5,7 @@ OwlWorld draws with three.js 0.171 on WebGL 2. This page says how a frame is mad
 ## From map to picture
 
 1. **Ground.** The height grid of the campus becomes a mesh cut along the edges of streets, walks, lots, and lawns, so a kerb is a real edge and not a blurry picture (`world/ground.ts`).
-2. **Buildings.** Each real footprint is raised to its real height (`world/buildings.ts`). What goes on it comes from its design in `world/designs.ts`: bricks, window bays, glass fronts, crowns, and how well each of these is known. Towers, vaults, gates, and other parts that only one building has are in `world/monuments.ts`. Two versions exist: a full one for nearby and a plain one for far away. The full one is built a few milliseconds at a time as you come closer.
+2. **Buildings.** Each real footprint is raised to its real height (`world/buildings.ts`). What goes on it comes from its design in `world/designs.ts`: bricks, window bays, glass fronts, crowns, and how well each of these is known. Towers, vaults, gates, and other parts that only one building has are in `world/monuments.ts`. Buildings without a design get what suits their type from `world/trimmings.ts`: porches, balconies, rain pipes, tall entrances. `world/roofs.ts` raises a slope from every side of any outline. Two versions exist: a full one for nearby and a plain one for far away. The full one is built a few milliseconds at a time as you come closer.
 3. **Trees and street furniture.** Placed by the map build and drawn as instances with two levels of detail. Far trees are flat pictures taken of the real models when the game starts (`world/instances.ts`).
 4. **Rooms.** Built floor by floor when you go in, and freed when you leave (`world/interior.ts`). Windows show a picture of the campus taken from where you stand (`world/outside.ts`).
 5. **People.** One skinned mesh each, three levels of detail, one shared picture atlas ([CHARACTER_PIPELINE.md](CHARACTER_PIPELINE.md)).
@@ -14,6 +14,8 @@ OwlWorld draws with three.js 0.171 on WebGL 2. This page says how a frame is mad
 
 - Colour, relief, and roughness pictures drive physically based materials on Medium and above. Low uses a cheaper material with the same colours.
 - The sun and sky follow the campus clock and weather. The sky is photographed into an environment map that lights everything and shows in the glass.
+- Weather and season are functions of the clock (`shared/env/clock.ts`), so they need no messages. A year is 32 campus days. Materials share a few numbers for rain, snow, overcast light, dry grass, and fallen leaves: snow settles on whatever faces the sky, grass sinks into it, and deciduous trees lose their leaves in winter.
+- Lightning brightens the sky for a moment and thunder follows after the time sound needs. Reduced motion turns the flash off.
 - Sun shadows follow the player. Soft discs sit under people where real shadows are off.
 - Windows have rooms behind them. The pane's shader follows the view ray into an invented room and draws its walls, ceiling lights, furniture, and blinds, so one flat quad per window is enough. After dark about six rooms in ten are lit. These rooms are not the rooms you walk into.
 - Skin, hair, and cloth share one material. A vertex attribute says which is which, and relief for pores, strands, coils, weave, and folds is worked out from the figure at rest.

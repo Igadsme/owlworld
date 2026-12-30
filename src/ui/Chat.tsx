@@ -6,10 +6,11 @@ import { getClient } from '../game/client/GameClient';
 import { useGameStore, type GameStore } from '../state/store';
 import { Icon } from './icons';
 
-type Channel = GameStore['chatChannel'];
-const keyOf = (channel: Channel): string => (channel.kind === 'dm' ? channel.id : channel.kind);
+export type Channel = GameStore['chatChannel'];
+export const keyOf = (channel: Channel): string =>
+  channel.kind === 'dm' ? channel.id : channel.kind;
 
-function belongs(message: ChatMessage, channel: Channel, me: string): boolean {
+export function belongs(message: ChatMessage, channel: Channel, me: string): boolean {
   if (channel.kind === 'dm')
     return (
       message.channel === 'dm' &&
@@ -29,45 +30,20 @@ export function openChat(channel: Channel): void {
   });
 }
 
-export function Chat() {
-  const { chat, chatOpen, chatChannel, unread, self, groups, online, mutedPlayers, set } =
-    useGameStore();
-  const [text, setText] = useState('');
-  const [now, setNow] = useState(() => Date.now());
-  const input = useRef<HTMLInputElement>(null);
-  const log = useRef<HTMLOListElement>(null);
-  const loaded = useRef(new Set<string>());
-  const me = self?.id ?? '';
-  const group = groups?.group ?? null;
-
-  const channels = useMemo(() => {
-    const list: { channel: Channel; label: string }[] = [
-      { channel: { kind: 'local' }, label: 'Nearby' },
-    ];
-    if (group) list.push({ channel: { kind: 'group' }, label: group.name });
-    const people = new Map<string, string>();
-    for (const message of chat) {
-      if (message.channel !== 'dm') continue;
-      if (message.from.id !== me) people.set(message.from.id, message.from.name);
-    }
-    if (chatChannel.kind === 'dm') people.set(chatChannel.id, chatChannel.name);
-    for (const [id, name] of people) list.push({ channel: { kind: 'dm', id, name }, label: name });
-    return list;
-  }, [chat, chatChannel, group, me]);
-
-  const messages = chat.filter(
-    (message) => belongs(message, chatChannel, me) && !mutedPlayers[message.from.id],
-  );
-
-  // Older messages come from the server the first time a conversation is opened.
+const loaded = new Set<string>();
+/** Older messages come from the server the first time a conversation is opened in a visit. */
+export function useHistory(channel: Channel, wanted: boolean): void {
+  const online = useGameStore((state) => state.online);
+  const session = useGameStore((state) => state.self?.entity);
+  const groupId = useGameStore((state) => state.groups?.group?.id);
   useEffect(() => {
-    if (!chatOpen || !online || chatChannel.kind === 'local') return;
-    const id = chatChannel.kind === 'dm' ? chatChannel.id : group?.id;
+    if (!wanted || !online || channel.kind === 'local') return;
+    const id = channel.kind === 'dm' ? channel.id : groupId;
     if (!id) return;
-    const key = `${chatChannel.kind}:${id}`;
-    if (loaded.current.has(key)) return;
-    loaded.current.add(key);
-    get<ChatMessage[]>(`/api/messages/${chatChannel.kind}/${id}`)
+    const key = `${session}:${channel.kind}:${id}`;
+    if (loaded.has(key)) return;
+    loaded.add(key);
+    get<ChatMessage[]>(`/api/messages/${channel.kind}/${id}`)
       .then((history) => {
         const current = useGameStore.getState().chat;
         const known = new Set(current.map((message) => message.id));
@@ -76,9 +52,50 @@ export function Chat() {
         );
         useGameStore.setState({ chat: merged });
       })
-      .catch(() => loaded.current.delete(key));
-  }, [chatOpen, chatChannel, group, online]);
+      .catch(() => loaded.delete(key));
+  }, [wanted, channel, groupId, online, session]);
+}
 
+/** Everyone the player has a conversation with, the group first. */
+export function conversations(
+  { chat, groups, self }: Pick<GameStore, 'chat' | 'groups' | 'self'>,
+  current?: Channel,
+): { channel: Channel; label: string }[] {
+  const list: { channel: Channel; label: string }[] = [];
+  const group = groups?.group;
+  if (group) list.push({ channel: { kind: 'group' }, label: group.name });
+  const people = new Map<string, string>();
+  for (const message of chat)
+    if (message.channel === 'dm' && message.from.id !== self?.id)
+      people.set(message.from.id, message.from.name);
+  if (current?.kind === 'dm') people.set(current.id, current.name);
+  for (const [id, name] of people) list.push({ channel: { kind: 'dm', id, name }, label: name });
+  return list;
+}
+
+export function Chat() {
+  const { chat, chatOpen, chatChannel, unread, self, groups, online, mutedPlayers, set } =
+    useGameStore();
+  const [text, setText] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  const input = useRef<HTMLInputElement>(null);
+  const log = useRef<HTMLOListElement>(null);
+  const me = self?.id ?? '';
+  const group = groups?.group ?? null;
+
+  const channels = useMemo(
+    () => [
+      { channel: { kind: 'local' } as const, label: 'Nearby' },
+      ...conversations({ chat, groups, self }, chatChannel),
+    ],
+    [chat, chatChannel, groups, self],
+  );
+
+  const messages = chat.filter(
+    (message) => belongs(message, chatChannel, me) && !mutedPlayers[message.from.id],
+  );
+
+  useHistory(chatChannel, chatOpen);
   useEffect(() => {
     if (chatOpen) input.current?.focus();
   }, [chatOpen, chatChannel]);

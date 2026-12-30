@@ -70,6 +70,7 @@ export const HAIR_STYLES = [
   'fringe',
   'straight',
   'plait',
+  'fade',
 ] as const;
 export const FRAMES = ['feminine', 'neutral', 'masculine'] as const;
 export const AGES = ['young', 'older'] as const;
@@ -98,6 +99,9 @@ export const BOTTOM_STYLES = [
   'skirt',
   'chinos',
   'long-skirt',
+  'cargo-pants',
+  'dress',
+  'long-dress',
 ] as const;
 export const SHOE_STYLES = ['sneakers', 'high-tops', 'boots', 'sandals'] as const;
 export const HEADWEAR = [
@@ -113,6 +117,8 @@ export const HEADWEAR = [
 ] as const;
 export const EYEWEAR = ['none', 'glasses', 'round-glasses', 'sunglasses'] as const;
 export const BACKWEAR = ['none', 'backpack', 'satchel', 'scarf', 'owl-wings'] as const;
+
+export const WRISTWEAR = ['none', 'watch', 'smartwatch', 'bracelet'] as const;
 
 /** Wearables that must be bought or earned before they can be worn. */
 export const LOCKED_WEARABLES: Record<string, string> = {
@@ -162,6 +168,8 @@ export const appearanceSchema = z.strictObject({
   head: z.enum(HEADWEAR),
   eyewear: z.enum(EYEWEAR),
   back: z.enum(BACKWEAR),
+  // New in 3.0; everyone from before then has bare wrists.
+  wrist: z.enum(WRISTWEAR).default('none'),
 });
 
 export type Appearance = z.infer<typeof appearanceSchema>;
@@ -197,6 +205,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   head: 'none',
   eyewear: 'none',
   back: 'backpack',
+  wrist: 'none',
 };
 
 export function randomAppearance(seed: number): Appearance {
@@ -205,20 +214,25 @@ export function randomAppearance(seed: number): Appearance {
   // Most people dress in quiet colours, with something brighter now and then.
   const color = (): number =>
     rng() < 0.6 ? pick([0, 1, 2, 9, 12, 13]) : Math.floor(rng() * CLOTH_COLORS.length);
-  const trousers = { jeans: [9, 8, 1, 2, 9], chinos: [13, 12, 9, 1, 2], joggers: [1, 2, 9] };
+  const trousers = {
+    jeans: [9, 8, 1, 2, 9],
+    chinos: [13, 12, 9, 1, 2],
+    joggers: [1, 2, 9],
+    'cargo-pants': [13, 6, 1, 2],
+  };
   const free = <T extends string>(list: readonly T[]): T =>
     pick(list.filter((item) => !(item in LOCKED_WEARABLES)));
   const frame = rng() < 0.12 ? 'neutral' : pick(['feminine', 'masculine'] as const);
   const womanly = frame === 'feminine';
   const skin = Math.floor(rng() * SKIN_TONES.length);
   const styles: readonly Appearance['hair'][] = womanly
-    ? HAIR_STYLES.filter((style) => !['none', 'buzz', 'crop', 'short'].includes(style))
+    ? HAIR_STYLES.filter((style) => !['none', 'buzz', 'crop', 'short', 'fade'].includes(style))
     : frame === 'masculine'
-      ? ['buzz', 'short', 'swept', 'curly', 'waves', 'crop', 'afro', 'locs', 'short', 'crop']
+      ? ['buzz', 'short', 'swept', 'curly', 'waves', 'crop', 'afro', 'locs', 'fade', 'crop']
       : HAIR_STYLES.slice(1);
   const natural = skin >= 5 ? [0, 0, 1, 1, 2] : [0, 1, 2, 3, 4, 5, 6];
   const bottom = pick(
-    womanly ? BOTTOM_STYLES : BOTTOM_STYLES.filter((style) => !style.includes('skirt')),
+    womanly ? BOTTOM_STYLES : BOTTOM_STYLES.filter((style) => !/skirt|dress/.test(style)),
   );
   const facial = womanly
     ? (['none', 'freckles', 'blush'] as const)
@@ -248,6 +262,7 @@ export function randomAppearance(seed: number): Appearance {
     head: rng() < 0.65 ? 'none' : free(HEADWEAR),
     eyewear: rng() < 0.7 ? 'none' : free(EYEWEAR),
     back: rng() < 0.5 ? 'backpack' : free(BACKWEAR),
+    wrist: rng() < 0.55 ? 'none' : pick(WRISTWEAR),
   };
 }
 
