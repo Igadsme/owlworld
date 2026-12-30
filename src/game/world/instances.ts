@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { createRng, hashString } from '../../../shared/core/math';
 import { getCampus, isTree, onRoad } from '../../../shared/world/campus';
 import type { CampusId, Prop, PropKind } from '../../../shared/world/types';
+import { loadPicture } from '../render/pictures';
 import type { WorldMaterials } from '../render/materials';
 import type { LeafName } from '../render/textures';
 
@@ -54,7 +55,7 @@ function pictureFiles(parser: GLTFParser): GLTFLoaderPlugin {
       };
       const entry = json.textures[index];
       const { uri } = json.images[entry.extensions?.EXT_texture_webp?.source ?? entry.source ?? 0];
-      const texture = await new THREE.TextureLoader().loadAsync(`/assets/${uri}`);
+      const texture = await loadPicture(`/assets/${uri}`);
       texture.flipY = false;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       return texture;

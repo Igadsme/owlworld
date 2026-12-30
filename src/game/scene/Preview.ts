@@ -66,7 +66,9 @@ export class Preview {
         this.scene.add(this.view.group);
         this.canvas.dataset.ready = 'true';
       })
-      .catch((error: unknown) => console.error(error));
+      .catch((error: unknown) => {
+        if (!this.gone) console.error(error);
+      });
     this.plinth = new GeoBuilder()
       .cylinder(0.62, 0.64, 0.05, '#b9b4a9', { y: -0.05 }, 64)
       .cylinder(0.64, 0.66, 0.05, '#8d887d', { y: -0.1 }, 64)

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadPicture } from '../render/pictures';
 import { TINT_SCALE } from './build';
 import { loadPeople, type PeopleLibrary } from './library';
 
@@ -90,28 +91,20 @@ roughnessFactor = clamp(vSurface.x, 0.05, 1.0);`,
 }
 
 /** Loads the picture atlas. `limit` halves it for graphics cards with little memory. */
-export function loadAtlas(limit = 4096): Promise<THREE.Texture> {
-  return new Promise((resolve, reject) => {
-    new THREE.TextureLoader().load(
-      '/assets/people.webp',
-      (texture) => {
-        const image = texture.image as HTMLImageElement | undefined;
-        if (image && image.width > limit && typeof document !== 'undefined') {
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = limit;
-          canvas.getContext('2d')?.drawImage(image, 0, 0, limit, limit);
-          texture.image = canvas;
-        }
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.flipY = false;
-        texture.anisotropy = 4;
-        texture.needsUpdate = true;
-        resolve(texture);
-      },
-      undefined,
-      reject,
-    );
-  });
+export async function loadAtlas(limit = 4096): Promise<THREE.Texture> {
+  const texture = await loadPicture('/assets/people.webp');
+  const image = texture.image as HTMLImageElement | undefined;
+  if (image && image.width > limit && typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = limit;
+    canvas.getContext('2d')?.drawImage(image, 0, 0, limit, limit);
+    texture.image = canvas;
+  }
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** Everything needed to draw people in one renderer. */
