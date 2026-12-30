@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0-alpha.1
+## 3.0.0
 
 - **Landmark buildings.** 26 buildings have their own front: Kennesaw Hall's glass drum, the gate and round tower of the Carmichael Student Center, Burruss's stepped tower, and more. [BUILDING_COVERAGE.md](docs/BUILDING_COVERAGE.md) says for each whether it follows a photograph, a published text, or only its type. Kennesaw is tan brick, as in the photographs, and Marietta red.
 - **Rooms behind every window**, with ceiling lights, furniture, and blinds, lit after dark.

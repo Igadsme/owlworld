@@ -1,8 +1,8 @@
 # Production readiness
 
-**Decision for 2.0.0: CONDITIONAL GO.** The software is ready for a staging site and an invited group. Open it to the public only after the conditions below are met.
+**Decision for 3.0.0: CONDITIONAL GO.** The software is ready for a staging site and an invited group. Open it to the public only after the conditions below are met.
 
-The [engineering report](history/REPORT_2_0.md) explains what was built and measured.
+The [engineering report](history/REPORT_3_0.md) explains what was built and measured.
 
 ## Gates
 
@@ -12,12 +12,12 @@ The [engineering report](history/REPORT_2_0.md) explains what was built and meas
 | Coverage of 90/90/90/80                               | PASS               | [Results](IMPLEMENTATION_PROGRESS.md#latest-checks)                                                                 |
 | All 25 browser scenarios in Chromium                  | PASS               | [Scenario table](TESTING.md#the-required-scenarios)                                                                 |
 | The whole game in Firefox and WebKit                  | PASS               | The `e2e` jobs of every pull request, on Linux. WebKit there is close to Safari but is not Safari, and has no voice |
-| 50 players in one world                               | PASS               | [Load results](TESTING.md#load)                                                                                     |
+| 50 players in one world, and 100 as a trial           | PASS               | [Load results](TESTING.md#load)                                                                                     |
 | Accessibility rules                                   | PASS               | `accessibility.spec.ts`. No person using a screen reader has tried it                                               |
 | Known vulnerabilities in dependencies                 | PASS               | `npm audit` finds none                                                                                              |
 | No test controls in the production build              | PASS               | `release.spec.ts`                                                                                                   |
 | Deployment, HTTPS, backup, restore, rollback          | PASS, locally      | `npm run verify:infra` with a self-signed certificate                                                               |
-| Look of both campuses, people, and rooms              | REVIEWED BY CLAUDE | [30 pictures](VISUAL_ACCEPTANCE.md). A person still has to sign them off                                            |
+| Look of both campuses, people, and rooms              | REVIEWED BY CLAUDE | [83 pictures](VISUAL_ACCEPTANCE.md). A person still has to sign them off                                            |
 | Frame rate on real graphics cards                     | UNVERIFIED         | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                                              |
 | Safari on a Mac                                       | UNVERIFIED         | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                                              |
 | Voice across two real networks, and through the relay | UNVERIFIED         | [Hardware checklist](HARDWARE_ACCEPTANCE_CHECKLIST.md)                                                              |
@@ -33,7 +33,7 @@ The [engineering report](history/REPORT_2_0.md) explains what was built and meas
 5. Copy backups to a second place. The stack keeps them on the same server.
 6. Point an alert at `/readyz` and the metrics listed in [Deployment](DEPLOYMENT.md).
 
-## Accepted for 2.0
+## Accepted for 3.0
 
 - A deploy interrupts play for a few seconds, because one process holds the worlds.
 - Voice goes through the relay on a public server, so players do not see each other's internet address. On a home network it goes directly.

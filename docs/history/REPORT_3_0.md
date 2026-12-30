@@ -71,7 +71,16 @@ Sound is synthesised in the browser and placed in space. Tests measure it, but *
 
 ## 13. Playing together
 
-@@LOAD@@
+Two browsers see each other move, chat, shake hands, become friends, block, and reconnect. With simulated players in one world:
+
+| Measure                              | 50 players | 100 players | Limit   |
+| ------------------------------------ | ---------- | ----------- | ------- |
+| Server step, 95th percentile         | 1.5 ms     | 3.4 ms      | 12 ms   |
+| Round trip, 95th percentile          | 1.1 ms     | 3.0 ms      | 100 ms  |
+| Gap between updates, 99th percentile | 69 ms      | 70 ms       | 150 ms  |
+| Download for each player             | 8.3 KB/s   | 11.3 KB/s   | 40 KB/s |
+| Everyone reconnecting                | 0.11 s     | 0.19 s      | 5 s     |
+| Dropped connections                  | 0          | 0           | 0       |
 
 The players ran on the same machine as the server, so a real network adds its own delay. The advertised limit stays 50 to a world.
 
@@ -85,13 +94,23 @@ Maps, messages, camera with gallery, friends, calendar, shuttle, weather, and se
 
 ## 16. Tests
 
-@@TESTS@@
+| Check                    | Result                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| Unit and integration     | 545 of 545 pass                                                                         |
+| Coverage                 | 93.6% statements, 86.2% branches, 91.1% functions, 95.1% lines. The gate is 90/80/90/90 |
+| Browser tests            | 42 of 42 pass in Chromium                                                               |
+| Formatting, lint, types  | Pass, with 13 lint warnings about hot reload in development                             |
+| Security tests and audit | 48 of 48 pass, no known vulnerabilities                                                 |
+| Load                     | Pass with 50 and with 100 players                                                       |
+| Assets                   | 84 files, all accounted for                                                             |
+
+The last run found that a change of ours made the server take 6 seconds to start and the page do the same work before its first picture. The server is back to 0.8 seconds.
 
 No test was skipped and no limit was lowered.
 
 ## 17. Browsers
 
-@@BROWSERS@@
+All 42 browser tests pass in Chromium. Firefox and WebKit play the whole game in the checks of [pull request 10](https://github.com/Igadsme/owlworld/pull/10), which has to pass before it is merged. WebKit on Linux is close to Safari but is not Safari.
 
 ## 18. Security
 
@@ -99,7 +118,7 @@ Every server, protocol, and simulation change was read against the [threat model
 
 ## 19. Performance
 
-@@PERF@@
+**Speed on a real computer is not known.** The machine used has no graphics card and draws one to ten pictures a second. What was measured: the game's own code takes about 13 ms of a 16.7 ms frame on High on this slow processor, and the heaviest view on High draws 1.2 million triangles in 930 calls, about twice as many triangles as 2.0. Low draws 0.43 million. Run `npm run performance` to get the real numbers. [Report](../PERFORMANCE_REPORT.md).
 
 ## 20. Pictures
 
@@ -131,7 +150,7 @@ Follow [Deployment](../DEPLOYMENT.md): fill in `deploy/.env`, start the Compose 
 
 ## 24. Where the work is
 
-@@PRS@@
+In two pull requests: [9](https://github.com/Igadsme/owlworld/pull/9) light, landmarks, trees, and people up close, and [10](https://github.com/Igadsme/owlworld/pull/10) everything else. The version is 3.0.0.
 
 ## 25. Decision
 

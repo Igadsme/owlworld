@@ -64,6 +64,17 @@ const metric = async (cdp: CDPSession, name: string): Promise<number> => {
   return metrics.find((each) => each.name === name)?.value ?? 0;
 };
 
+/** Waits until fine detail nearby has been built, so that loading is not counted as playing. */
+const settle = async (page: Page): Promise<void> => {
+  let [before, same] = [-1, 0];
+  for (let i = 0; i < 20 && same < 3; i += 1) {
+    await page.waitForTimeout(1500);
+    const { geometries } = await page.evaluate(() => window.__owlworld!.stats());
+    same = geometries === before ? same + 1 : 0;
+    before = geometries ?? 0;
+  }
+};
+
 const room = (zone: ZoneId): [number, number, number] => {
   const { rooms } = getInterior(zone);
   const lobby = rooms.find((each) => each.kind === 'lobby') ?? rooms[0];
@@ -131,7 +142,7 @@ try {
       await onCampus(page);
       const ready = i === 0 ? opened : Date.now() - before;
       await page.evaluate(([yaw]) => window.__owlworld!.look(yaw, 0.08), [spot.yaw]);
-      await page.waitForTimeout(1500);
+      await settle(page);
       const script = await metric(cdp, 'ScriptDuration');
       const sample = await watch(page);
       const busy =

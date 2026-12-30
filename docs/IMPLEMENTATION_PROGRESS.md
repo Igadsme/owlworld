@@ -1,6 +1,6 @@
 # Implementation progress
 
-## 3.0, in progress
+## 3.0
 
 | Part                         | State                                                                                                               |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -44,13 +44,14 @@ Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PR
 
 ## Latest checks
 
-| Check                | Result on 30 December 2026                                                                                |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| Unit and integration | 459 of 459 pass                                                                                           |
-| Coverage             | 93.4% statements, 85.5% branches, 91.1% functions, 95.0% lines. The gate is 90/80/90/90                   |
-| Browser tests        | 40 of 40 pass in Chromium. Firefox and WebKit run in CI                                                   |
-| Load, 50 players     | All budgets met with traffic: tick 3.0 ms and round trip 1.4 ms at the 95th percentile, 8.2 KB/s a player |
-| Deployment stack     | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`               |
+| Check                          | Result on 30 December 2026                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Unit and integration           | 545 of 545 pass                                                                                           |
+| Coverage                       | 93.6% statements, 86.2% branches, 91.1% functions, 95.1% lines. The gate is 90/80/90/90                   |
+| Browser tests                  | 42 of 42 pass in Chromium. Firefox and WebKit run in CI                                                   |
+| Load, 50 players               | All budgets met with traffic: tick 1.5 ms and round trip 1.1 ms at the 95th percentile, 8.3 KB/s a player |
+| Load, 100 players in one world | All budgets met: tick 3.4 ms, round trip 3.0 ms, 11.3 KB/s a player. The limit stays 50                   |
+| Deployment stack               | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`               |
 
 ## Problems found and fixed while moving to the real campuses
 

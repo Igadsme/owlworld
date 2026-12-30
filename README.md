@@ -2,7 +2,7 @@
 
 A multiplayer 3D university campus you walk around in a browser. Make a character, meet people, talk to them by voice when you stand close, go inside more than a hundred buildings, take the shuttle between campuses, and catch the sunset concert.
 
-![Kennesaw Campus in the morning](docs/images/campus.jpg)
+![A campus shuttle, a cyclist, and Kennesaw Campus in the morning](docs/images/acceptance/road.jpg)
 
 OwlWorld follows the real geography of Kennesaw State University's Kennesaw and Marietta campuses, built from OpenStreetMap, Overture Maps, and USGS data. Buildings stand where they really stand, at their real size; their rooms are our own invention. It is not made, endorsed, or sponsored by the university and uses none of its logos or artwork.
 
@@ -29,23 +29,26 @@ Then open http://localhost:8787. To change the code and see it at once, use the 
 | `O`              | First person            | `K`   | Photo mode      |
 | `E`              | Do what the prompt says | `G`   | Emotes          |
 | `Enter`          | Chat                    | `Esc` | Close, or pause |
+| `Y`              | Phone                   | `N`   | Horn or bell    |
 
 Every key can be changed in the game under Settings, Controls. A game controller works too.
 
 ## What is in it
 
 - Two campuses with 142 named buildings, real streets, walks, and hills. 115 buildings can be entered, up to six storeys with stairs and lifts
-- A day that lasts 48 minutes, four seasons, storms, fog, and snow, and five daily events
+- A day that lasts 48 minutes, four seasons, storms, fog, and snow, and a week with its own events, classes, and clubs
 - Shuttles with stops and times, traffic, and bicycles, scooters, carts, and cars to drive
-- 15 quests, 10 achievements, 3 minigames, a match ball, collectibles, a shop, food, and a wardrobe
-- 212 students and staff with timetables, 12 of them with a name and something to say
+- 18 quests, 15 achievements, 3 minigames, a match ball, collectibles, a shop, food, and a wardrobe
+- 262 students and staff with timetables who queue, shelter from the rain, and remember you, 12 of them with a name and something to say
+- A phone with maps, messages, camera, calendar, shuttle times, and more
+- Basketballs to shoot, gestures for two, selfies, and a photo mode with 4K pictures
 - A map of both campuses with search, routes, walking times, and floor plans
 - Accounts or guest passes, up to three characters each, and progress that follows you between computers
 - Shared worlds for 50 people each, with friends, groups, private messages, blocking, reporting, and moderation
 - Voice chat between people standing near each other, with or without a microphone of your own. It is off until you turn it on and is never recorded. [How it works, and what to do when it does not](docs/VOICE_CHAT.md)
 - Keyboard-only play, large text, reduced motion, and WCAG AA contrast on every screen
 
-![Inside the library](docs/images/library.jpg)
+![Inside the library](docs/images/acceptance/library-reading.jpg)
 
 ## Commands
 
@@ -66,6 +69,7 @@ Every key can be changed in the game under Settings, Controls. A game controller
 | `npm run geo:report`       | Rewrites the building inventory and coverage lists                          |
 | `npm run performance`      | Measures frame rate in the Chrome on your computer and prints a table       |
 | `npm run acceptance`       | Takes the review pictures from fixed places                                 |
+| `npm run demo`             | Films short pieces of play, frame by frame                                  |
 | `npm run screenshots`      | Retakes the pictures in `docs/images`                                       |
 
 ## Read more
