@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { EVENTS } from '../../shared/env/events';
 import { UNION } from '../support/places';
 import {
   createPlayer,
@@ -85,7 +86,12 @@ test('a newcomer signs up, makes a character, finishes a quest, and finds it all
     const after = await read(page, (store) => store.progress);
     expect(after.quests.orientation.status).toBe('done');
     expect(after.xp).toBe(before.xp);
-    expect(after.feathers).toBe(before.feathers);
+    // A campus event nearby may have thanked them in the meantime, which is saved as well.
+    const thanked = EVENTS.filter(({ id }) => {
+      const key = `attended:${id}`;
+      return after.stats[key] !== before.stats[key];
+    }).reduce((sum, event) => sum + event.reward, 0);
+    expect(after.feathers).toBe(before.feathers + thanked);
     // They come back beside Rowan, where they stood.
     const { x, z } = await state(page);
     expect(Math.hypot(x - 36, z + 0.6)).toBeLessThan(1);

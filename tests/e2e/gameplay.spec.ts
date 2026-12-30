@@ -197,6 +197,15 @@ test.describe('movement and camera', () => {
       expect(fits).toBe(true);
       await expect(page.getByRole('button', { name: 'Pause game' })).toBeInViewport();
     }
+    // The best-looking everyday setting has to draw in every browser, however slowly.
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByLabel('Graphics quality').selectOption('high');
+    await expect(page.getByTestId('render-ready')).toHaveAttribute(
+      'data-graphics-quality',
+      'high',
+      { timeout: 60_000 },
+    );
   });
 
   test('returning to the plaza and to the menu cleans up each visit', async ({ page }) => {

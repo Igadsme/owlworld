@@ -6,6 +6,7 @@ import {
   type GraphicsQuality,
   type Settings,
 } from '../../shared/core/settings';
+import { startingQuality, timeShading } from '../game/rendering';
 import { emptyProgress, type Progress } from '../../shared/activities/quests';
 import type { Inventory } from '../../shared/activities/items';
 import type { FriendsView, GroupsView, Me, NotificationView } from '../../shared/protocol/api';
@@ -85,9 +86,18 @@ type MinigameResult = Extract<ServerMessage, { t: 'minigame-end' }>;
 
 const SETTINGS_KEY = 'owlworld.settings.v1';
 
+let suited: GraphicsQuality | undefined;
+
+/** Defaults, with graphics that suit this computer. Measured once per visit. */
+function freshSettings(): Settings {
+  suited ??= startingQuality(timeShading());
+  return { ...DEFAULT_SETTINGS, graphicsQuality: suited, ...QUALITY_PRESETS[suited] };
+}
+
 export function readSettings(): Settings {
   try {
-    return mergeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null'));
+    const stored = localStorage.getItem(SETTINGS_KEY);
+    return stored === null ? freshSettings() : mergeSettings(JSON.parse(stored));
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -279,8 +289,9 @@ export const useGameStore = create<GameStore>((set) => ({
       return { settings };
     }),
   resetSettings: () => {
-    persistSettings(DEFAULT_SETTINGS);
-    set({ settings: { ...DEFAULT_SETTINGS } });
+    const settings = freshSettings();
+    persistSettings(settings);
+    set({ settings });
   },
   restartSession: () => set((state) => ({ sessionId: state.sessionId + 1 })),
   toast: (kind, title, body) =>
