@@ -62,7 +62,7 @@ export const characters = pgTable('characters', {
   name: text('name').notNull(),
   nameKey: text('name_key').notNull(),
   appearance: jsonb('appearance').$type<Appearance>().notNull(),
-  zone: text('zone').notNull().default('campus'),
+  zone: text('zone').notNull().default('kennesaw'),
   x: real('x'),
   y: real('y'),
   z: real('z'),

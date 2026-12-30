@@ -134,7 +134,7 @@ export function enterWorld(world: string): void {
     store.setState({ menu: 'characters' });
     return;
   }
-  launch(new OnlineTransport(world, characterId));
+  launch(new OnlineTransport(world, characterId, store.getState().campus ?? undefined));
 }
 
 export function enterSolo(): void {
@@ -143,7 +143,7 @@ export function enterSolo(): void {
     store.setState({ editing: 'solo', menu: 'creator' });
     return;
   }
-  launch(new SoloTransport(profile));
+  launch(new SoloTransport(profile, store.getState().campus ?? undefined));
 }
 
 export function saveSoloCharacter(name: string, appearance: SoloSave['appearance']): void {

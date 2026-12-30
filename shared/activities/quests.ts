@@ -448,6 +448,23 @@ export const emptyProgress = (): Progress => ({
   stats: {},
 });
 
+/**
+ * Reads progress saved by any release. Places from the fictional campus are dropped, and a quest
+ * that has fewer steps than it used to resumes at its last one.
+ */
+export function readProgress(saved: Partial<Progress> | null | undefined): Progress {
+  const progress = { ...emptyProgress(), ...saved };
+  const quests = Object.fromEntries(
+    Object.entries(progress.quests).flatMap(([id, state]) => {
+      const quest = getQuest(id);
+      if (!quest) return [];
+      const last = quest.steps.length - 1;
+      return [[id, state.status === 'active' && state.step > last ? { ...state, step: last, count: 0 } : state]];
+    }),
+  );
+  return { ...progress, quests, places: progress.places.filter((id) => id.includes(':')) };
+}
+
 export const levelFor = (xp: number): number => 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 60));
 export const xpForLevel = (level: number): number => (level - 1) * (level - 1) * 60;
 

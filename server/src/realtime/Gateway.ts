@@ -3,6 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { FastifyBaseLogger } from 'fastify';
 import { WebSocketServer, type RawData } from 'ws';
+import { isCampusId } from '../../../shared/world/campus';
 import type { Role, WorldSummary } from '../../../shared/protocol/api';
 import { decodeInputs } from '../../../shared/protocol/binary';
 import {
@@ -148,7 +149,12 @@ export class Gateway {
       }
       const world = this.world(url.searchParams.get('world') ?? '');
       const characterId = url.searchParams.get('character') ?? '';
-      if (!world || !/^[0-9a-f-]{36}$/i.test(characterId)) {
+      const choice = url.searchParams.get('campus');
+      if (
+        !world ||
+        !/^[0-9a-f-]{36}$/i.test(characterId) ||
+        (choice !== null && !isCampusId(choice))
+      ) {
         release();
         return refuse(400, 'Bad Request');
       }
@@ -183,6 +189,7 @@ export class Gateway {
         this.admit(connection, world, {
           ...state,
           appearance: character.appearance,
+          ...(choice ? { campus: choice } : {}),
           save:
             character.x === null || character.y === null || character.z === null
               ? null
@@ -205,7 +212,7 @@ export class Gateway {
     world: WorldInstance,
     loaded: Pick<
       Parameters<WorldInstance['sim']['join']>[0],
-      'progress' | 'inventory' | 'appearance' | 'save'
+      'progress' | 'inventory' | 'appearance' | 'save' | 'campus'
     >,
   ): void {
     const { user, socket } = connection;

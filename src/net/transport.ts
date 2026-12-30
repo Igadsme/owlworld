@@ -1,7 +1,8 @@
 import type { Appearance } from '../../shared/core/appearance';
 import { appearanceSchema, DEFAULT_APPEARANCE } from '../../shared/core/appearance';
-import { emptyProgress, type Progress } from '../../shared/activities/quests';
+import { emptyProgress, readProgress, type Progress } from '../../shared/activities/quests';
 import type { Inventory } from '../../shared/activities/items';
+import type { CampusId } from '../../shared/world/types';
 import { STEP_MS } from '../../shared/sim/WorldSim';
 import { WorldSim, publicView, type PlayerSave } from '../../shared/sim/WorldSim';
 import { decodeInputs, decodeSnapshot, type Snapshot } from '../../shared/protocol/binary';
@@ -41,6 +42,8 @@ export class OnlineTransport implements Transport {
   constructor(
     private readonly world: string,
     private readonly character: string,
+    /** Where to arrive. Only the first connection asks; a dropped one picks up where it was. */
+    private campus?: CampusId,
   ) {}
 
   start(events: TransportEvents): void {
@@ -58,6 +61,7 @@ export class OnlineTransport implements Transport {
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     url.searchParams.set('world', this.world);
     url.searchParams.set('character', this.character);
+    if (this.campus) url.searchParams.set('campus', this.campus);
     const socket = new WebSocket(url);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
@@ -70,6 +74,7 @@ export class OnlineTransport implements Transport {
       const message = JSON.parse(event.data) as ServerMessage;
       if (message.t === 'welcome') {
         this.attempt = 0;
+        delete this.campus;
         this.events?.state('open');
       }
       // A restart is the one removal that is worth coming back from.
@@ -134,7 +139,7 @@ export function readSolo(): SoloSave | null {
     return {
       name: stored.name,
       appearance: appearance.success ? appearance.data : DEFAULT_APPEARANCE,
-      progress: { ...emptyProgress(), ...stored.progress },
+      progress: readProgress(stored.progress),
       inventory: stored.inventory ?? {},
       save: stored.save ?? null,
     };
@@ -169,7 +174,10 @@ export class SoloTransport implements Transport {
   private last = 0;
   private owed = 0;
 
-  constructor(private readonly profile: SoloSave) {
+  constructor(
+    private readonly profile: SoloSave,
+    private readonly campus?: CampusId,
+  ) {
     this.sim = new WorldSim({
       send: (_id, message) => this.events?.message(message),
       sendBinary: (_id, frame) => {
@@ -191,13 +199,14 @@ export class SoloTransport implements Transport {
       progress: this.profile.progress,
       inventory: this.profile.inventory,
       save: this.profile.save,
+      ...(this.campus ? { campus: this.campus } : {}),
     });
     events.state('open');
     events.message({
       t: 'welcome',
       protocol: PROTOCOL_VERSION,
       self: publicView(player),
-      world: { id: 'solo', name: 'Solo campus', capacity: 1 },
+      world: { id: 'solo', name: 'Solo', capacity: 1 },
       serverTime: Date.now(),
       players: [],
       zone: player.zone,

@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Inventory } from '../../../shared/activities/items';
 import { getItem } from '../../../shared/activities/items';
-import { emptyProgress, type Progress } from '../../../shared/activities/quests';
+import { readProgress, type Progress } from '../../../shared/activities/quests';
 import { requiredItems, type Appearance } from '../../../shared/core/appearance';
 import type { Settings } from '../../../shared/core/settings';
 import {
@@ -153,7 +153,7 @@ export class PlayerService {
       this.db.select().from(inventoryItems).where(eq(inventoryItems.userId, userId)),
     ]);
     return {
-      progress: { ...emptyProgress(), ...saved[0]?.data },
+      progress: readProgress(saved[0]?.data),
       inventory: Object.fromEntries(
         items.filter((item) => getItem(item.itemId)).map((item) => [item.itemId, item.quantity]),
       ),
