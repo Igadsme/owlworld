@@ -1,2 +1,5 @@
 # Written by scripts/build-assets.ts
 public/assets/manifest.json
+# Written by scripts/geo
+data/geo/
+shared/world/data/

@@ -1,0 +1,18 @@
+{
+  "release": "2026-12-16.0",
+  "dem": "GA_Statewide_2018_B18_DRRA",
+  "campuses": [
+    {
+      "id": "kennesaw",
+      "name": "Kennesaw Campus",
+      "origin": { "lat": 34.0382, "lon": -84.5828 },
+      "bounds": { "minX": -350, "maxX": 338, "minZ": -880, "maxZ": 744 }
+    },
+    {
+      "id": "marietta",
+      "name": "Marietta Campus",
+      "origin": { "lat": 33.9378, "lon": -84.5205 },
+      "bounds": { "minX": -712, "maxX": 456, "minZ": -484, "maxZ": 436 }
+    }
+  ]
+}
