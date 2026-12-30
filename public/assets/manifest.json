@@ -1,42 +1,48 @@
 {
   "file": "props.glb",
-  "bytes": 211172,
-  "sha256": "8fbcf7f19b0009dca8aa028940222570291395bf94d28c56a449a5de4cc2de5b",
+  "bytes": 225480,
+  "sha256": "a59d798c71eb913c790e61f338a30f8a8eed6bde922574837a2ec6cd96ed84a0",
   "props": {
-    "tree-oak": {
+    "car-sedan": {
       "triangles": [
-        620,
-        435
+        2754,
+        719
       ]
     },
-    "tree-maple": {
+    "car-suv": {
       "triangles": [
-        482,
-        321
-      ]
-    },
-    "tree-pine": {
-      "triangles": [
-        208,
-        94
-      ]
-    },
-    "bush": {
-      "triangles": [
-        320,
-        256
+        2754,
+        734
       ]
     },
     "bench": {
       "triangles": [
-        1188,
-        328
+        2268,
+        660
       ]
     },
     "lamp": {
       "triangles": [
-        272,
-        94
+        352,
+        164
+      ]
+    },
+    "planter": {
+      "triangles": [
+        224,
+        120
+      ]
+    },
+    "sign": {
+      "triangles": [
+        492,
+        136
+      ]
+    },
+    "bus-shelter": {
+      "triangles": [
+        1508,
+        426
       ]
     },
     "trash": {
@@ -51,34 +57,10 @@
         426
       ]
     },
-    "planter": {
-      "triangles": [
-        736,
-        416
-      ]
-    },
     "picnic-table": {
       "triangles": [
         1296,
         324
-      ]
-    },
-    "sign": {
-      "triangles": [
-        488,
-        136
-      ]
-    },
-    "bus-shelter": {
-      "triangles": [
-        996,
-        284
-      ]
-    },
-    "car": {
-      "triangles": [
-        1464,
-        404
       ]
     },
     "goal": {
@@ -101,8 +83,8 @@
     },
     "food-cart": {
       "triangles": [
-        988,
-        242
+        1374,
+        374
       ]
     },
     "hammock": {

@@ -15,3 +15,4 @@ dist-e2e
 deploy/.env
 deploy/.deployed*
 backups
+.cache/

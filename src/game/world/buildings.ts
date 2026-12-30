@@ -1,384 +1,979 @@
 import * as THREE from 'three';
 import { createRng, hashString } from '../../../shared/core/math';
-import { FLOOR_HEIGHT } from '../../../shared/world/campus';
-import type { Building, Side } from '../../../shared/world/types';
-import { GeoBuilder } from '../render/geo';
+import { insideRing, ringDistance } from '../../../shared/world/polygon';
+import type { Building, Point } from '../../../shared/world/types';
+import { MesherSet, type V3 } from '../render/mesher';
+import type { SurfaceName } from '../render/textures';
+import { fillRing, growRing, orientedBox, signedArea } from './shape';
 
-export type BuildingChannel = 'main' | 'brick' | 'glass' | 'lit' | 'glow';
-export type BuildingParts = Record<BuildingChannel, GeoBuilder>;
+export type BuildingChannel = SurfaceName | 'main' | 'glass' | 'lit' | 'glow';
+export type BuildingParts = MesherSet<BuildingChannel>;
 
-export const createParts = (): BuildingParts => ({
-  main: new GeoBuilder(),
-  brick: new GeoBuilder(),
-  glass: new GeoBuilder(),
-  lit: new GeoBuilder(),
-  glow: new GeoBuilder(),
+/**
+ * Exteriors drawn from the mapped footprint, height, and floor count of every building. Openings,
+ * materials, and roofs follow the style given to each building in the map data. They are an
+ * approximation of the real facades, not a survey of them.
+ */
+interface Look {
+  wall: SurfaceName;
+  tints: string[];
+  /** A second material above this floor. */
+  upper?: { from: number; wall: SurfaceName; tints: string[] };
+  trim: string;
+  frame: string;
+  bay: number;
+  window: { width: number; height: number; sill: number };
+  /** Share of long walls given over to glass from floor to roof. */
+  curtain: number;
+  bands: boolean;
+  roof: 'flat' | 'pitched';
+  roofTint: string;
+}
+
+const BRICK_TINTS = ['#ffffff', '#f4e4da', '#e9d6cc', '#fbeee4', '#ddc9be'];
+const look = (overrides: Partial<Look>): Look => ({
+  wall: 'brick',
+  tints: BRICK_TINTS,
+  trim: '#e6dfd1',
+  frame: '#3a3f42',
+  bay: 3.7,
+  window: { width: 1.7, height: 1.95, sill: 0.95 },
+  curtain: 0,
+  bands: true,
+  roof: 'flat',
+  roofTint: '#c9c8c4',
+  ...overrides,
 });
 
-/** Rotation that turns local +Z into the outward direction of a side. */
-export const SIDE_ROTATION: Record<Side, number> = {
-  south: 0,
-  east: Math.PI / 2,
-  north: Math.PI,
-  west: -Math.PI / 2,
+const LOOKS: Record<string, Look> = {
+  brick: look({}),
+  'brick-glass': look({ curtain: 0.42, window: { width: 2.1, height: 2.2, sill: 0.85 } }),
+  glass: look({
+    wall: 'precast',
+    tints: ['#f4f2ec', '#dcdad4'],
+    curtain: 0.86,
+    trim: '#d5d6d4',
+    frame: '#a4abaf',
+  }),
+  concrete: look({
+    wall: 'precast',
+    tints: ['#cfcbc3', '#c3bfb7'],
+    trim: '#a9a69f',
+    window: { width: 2.6, height: 1.8, sill: 1 },
+    curtain: 0.2,
+  }),
+  metal: look({
+    wall: 'metal',
+    tints: ['#c9cbc8', '#b6bcbd', '#c8bda8'],
+    bay: 6,
+    window: { width: 1.4, height: 1, sill: 1.6 },
+    bands: false,
+    roof: 'pitched',
+    roofTint: '#8c9294',
+  }),
+  residence: look({
+    upper: { from: 2, wall: 'siding', tints: ['#c9bb9c', '#bdb196', '#cbc0a6'] },
+    trim: '#efeae0',
+    frame: '#efece4',
+    bay: 3.1,
+    window: { width: 1.25, height: 1.55, sill: 0.9 },
+    roof: 'pitched',
+    roofTint: '#6d665f',
+  }),
+  siding: look({
+    wall: 'siding',
+    tints: ['#c6b894', '#b3b5a4', '#c9bfa6', '#a9aca6'],
+    trim: '#f0ece3',
+    frame: '#f0ece3',
+    bay: 3.1,
+    window: { width: 1.2, height: 1.5, sill: 0.9 },
+    bands: false,
+    roof: 'pitched',
+    roofTint: '#5f5a55',
+  }),
+  house: look({
+    wall: 'siding',
+    tints: ['#d9d0b8', '#b8bbae', '#c9b794', '#b3b3ac', '#dcd5c2'],
+    trim: '#f4f1ea',
+    frame: '#f4f1ea',
+    bay: 3,
+    window: { width: 1.05, height: 1.45, sill: 0.85 },
+    bands: false,
+    roof: 'pitched',
+    roofTint: '#6a6560',
+  }),
+  commercial: look({
+    wall: 'precast',
+    tints: ['#d9cdb8', '#cfc8bb', '#c9b9a2'],
+    bay: 5,
+    window: { width: 3.4, height: 2.1, sill: 0.6 },
+  }),
+  shed: look({
+    wall: 'siding',
+    tints: ['#c7bfae', '#aeb0a8'],
+    bay: 5,
+    window: { width: 0.9, height: 0.8, sill: 1.4 },
+    bands: false,
+    roof: 'pitched',
+    roofTint: '#5f5a55',
+  }),
 };
-const SIDES: Side[] = ['south', 'east', 'north', 'west'];
 
-const GLASS = '#49697a';
-const DOOR = 3.4;
+const GLASS = new THREE.Color('#1d2a31');
+const LIT = new THREE.Color('#26323a');
+const SPANDREL = new THREE.Color('#3b4a52');
+const DARK = new THREE.Color('#131516');
+const FOUNDATION = new THREE.Color('#b9b2a5');
 
+export const DOOR_WIDTH = 3.6;
+const REVEAL = 0.17;
+
+/** A stretch of wall: `at(u, y, out)` gives points along it, up it, and out from it. */
 interface Face {
-  side: Side;
-  /** Width along the wall and distance of the wall from the building centre. */
   length: number;
-  reach: number;
-  isDoor: boolean;
+  at: (u: number, y: number, out: number) => V3;
+  middle: (u: number) => Point;
 }
 
-const shadeOf = (hex: string, amount: number): THREE.Color =>
-  new THREE.Color(hex).multiplyScalar(amount);
+function faceOf(a: Point, b: Point, sign: number): Face {
+  const [from, to] = sign > 0 ? [b, a] : [a, b];
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+  // Seen from outside, u runs left to right and the wall faces (-uz, ux).
+  return {
+    length,
+    at: (u, y, out) => [from[0] + ux * u - uz * out, y, from[1] + uz * u + ux * out],
+    middle: (u) => [from[0] + ux * u, from[1] + uz * u],
+  };
+}
 
-/** Builds the full exterior around the origin. The caller positions the result. */
-export function buildBuilding(building: Building): BuildingParts {
-  const parts = createParts();
-  const { main, brick, glass, lit, glow } = parts;
-  const { width: w, depth: d, floors, style, trim, roof, wall } = building;
-  const h = floors * FLOOR_HEIGHT;
-  const rng = createRng(hashString(building.id));
-  const shell = style === 'modern' || style === 'pavilion' || style === 'arena' ? main : brick;
-  const draw = (apply: (parts: BuildingParts) => void): void => apply(parts);
-  /** Runs a drawing callback in the frame of one wall: +Z out, X along, Y up. */
-  const onFace = (face: Face, run: () => void): void => {
-    const ry = SIDE_ROTATION[face.side];
-    const x = Math.sin(ry) * face.reach;
-    const z = Math.cos(ry) * face.reach;
-    const nest = (index: number, list: GeoBuilder[]): void => {
-      if (index === list.length) run();
-      else list[index].at(x, 0, z, ry, () => nest(index + 1, list));
-    };
-    nest(0, [main, brick, glass, lit, glow]);
-  };
-  const faces: Face[] = SIDES.map((side) => ({
-    side,
-    length: side === 'south' || side === 'north' ? w : d,
-    reach: (side === 'south' || side === 'north' ? d : w) / 2,
-    isDoor: side === building.door,
-  }));
+class Exterior {
+  readonly parts: BuildingParts = new MesherSet<BuildingChannel>();
+  private readonly rng: () => number;
+  private readonly look: Look;
+  private readonly wall: THREE.Color;
+  private readonly upper: THREE.Color;
+  private readonly trim: THREE.Color;
+  private readonly frame: THREE.Color;
+  private readonly ring: Point[];
+  private readonly sign: number;
+  private readonly top: number;
+  private readonly storey: number;
 
-  main.box(w + 0.5, 0.5, d + 0.5, '#a79c8a', { shade: 0.8 });
-  shell.box(w, h, d, wall, { shade: 0.86 });
+  constructor(
+    private readonly building: Building,
+    private readonly ground: (x: number, z: number) => number,
+    private readonly detailed: boolean,
+  ) {
+    const { style, base, height, floors } = building;
+    this.rng = createRng(hashString(`exterior:${building.id}`));
+    this.look = LOOKS[style] ?? LOOKS.brick;
+    const pick = (from: string[]): THREE.Color =>
+      new THREE.Color(from[Math.floor(this.rng() * from.length)]);
+    this.wall = pick(this.look.tints);
+    this.upper = this.look.upper ? pick(this.look.upper.tints) : this.wall;
+    this.trim = new THREE.Color(this.look.trim);
+    this.frame = new THREE.Color(this.look.frame);
+    this.ring = building.ring;
+    this.sign = signedArea(this.ring);
+    this.top = base + height;
+    // Pitched roofs take part of the mapped height.
+    const eaves = this.look.roof === 'pitched' ? height * (floors > 2 ? 0.86 : 0.72) : height - 0.9;
+    this.storey = eaves / floors;
+  }
 
-  const pane = (x: number, y: number, pw: number, ph: number, chance = 0.55): void => {
-    main.box(pw + 0.24, ph + 0.24, 0.1, trim, { x, y: y - 0.12, z: 0.02 });
-    main.box(pw + 0.36, 0.12, 0.24, trim, { x, y: y - 0.2, z: 0.06 });
-    (rng() < chance ? lit : glass).box(pw, ph, 0.1, GLASS, { x, y, z: 0.05, jitter: 0.25 });
-    if (pw > 0.9) main.box(0.07, ph, 0.1, trim, { x, y, z: 0.075 });
-    main.box(pw, 0.07, 0.1, trim, { x, y: y + ph * 0.58, z: 0.075 });
-  };
-  const row = (
-    face: Face,
-    spacing: number,
-    pw: number,
-    ph: number,
-    sill: number,
-    fromFloor = 0,
-  ): void => {
-    const count = Math.max(1, Math.floor((face.length - 1.6) / spacing));
-    for (let floor = fromFloor; floor < floors; floor += 1)
-      for (let i = 0; i < count; i += 1) {
-        const x = (i - (count - 1) / 2) * spacing;
-        if (face.isDoor && floor === 0 && Math.abs(x) < DOOR + pw / 2) continue;
-        pane(x, floor * FLOOR_HEIGHT + sill, pw, ph);
-      }
-  };
-  const entrance = (canopy: string, tall = 3.1): void => {
-    main.box(DOOR + 0.9, tall + 0.4, 0.5, trim, { z: 0.05 });
-    lit.box(DOOR, tall, 0.3, GLASS, { z: 0.2 });
-    main.box(0.12, tall, 0.12, trim, { z: 0.36 });
-    for (const x of [-DOOR / 2, DOOR / 2]) main.box(0.12, tall, 0.12, trim, { x, z: 0.36 });
-    main.box(DOOR, 0.1, 0.12, trim, { y: 2.25, z: 0.36 });
-    for (const x of [-0.24, 0.24]) main.box(0.05, 0.7, 0.08, '#d8a93c', { x, y: 0.85, z: 0.42 });
-    main.soft(DOOR + 2, 0.22, 2, canopy, { y: tall + 0.42, z: 0.9 });
-    glow.box(DOOR, 0.05, 0.3, '#ffe2a6', { y: tall + 0.38, z: 0.9 });
-    main.box(DOOR + 1.6, 0.05, 1.6, '#8d8372', { z: 0.9, y: 0.005 });
-  };
-  const parapet = (tint: string, height = 0.9): void => {
-    for (const face of faces)
-      onFace(face, () => main.box(face.length + 0.3, height, 0.35, tint, { y: h, z: -0.05 }));
-    main.box(w - 0.3, 0.15, d - 0.3, shadeOf(roof, 0.9), { y: h });
-  };
-  const rooftopUnits = (count: number): void => {
-    for (let i = 0; i < count; i += 1) {
-      const x = (rng() - 0.5) * (w - 8);
-      const z = (rng() - 0.5) * (d - 8);
-      main.soft(2.4, 1.3, 1.8, '#9aa5a8', { x, y: h + 0.1, z });
-      main.cylinder(0.5, 0.5, 0.12, '#5f6a6e', { x, y: h + 1.4, z }, 10);
+  build(): BuildingParts {
+    const { style } = this.building;
+    if (style === 'canopy' || style === 'gazebo') this.canopy(style === 'gazebo');
+    else if (style === 'deck') this.deck();
+    else if (style === 'grandstand') this.grandstand();
+    else {
+      this.walls();
+      this.roof();
     }
-  };
-  const corners = (tint: string, size = 0.5): void => {
-    for (const x of [-1, 1])
-      for (const z of [-1, 1])
-        main.box(size, h, size, tint, {
-          x: (x * (w - size + 0.2)) / 2,
-          z: (z * (d - size + 0.2)) / 2,
-        });
-  };
+    return this.parts;
+  }
 
-  draw(() => {
-    if (style === 'collegiate') {
-      corners(trim);
-      for (const face of faces)
-        onFace(face, () => {
-          for (let floor = 1; floor <= floors; floor += 1)
-            main.box(face.length + 0.24, 0.22, 0.3, trim, { y: floor * FLOOR_HEIGHT - 0.2 });
-          row(face, 3.1, 1.25, 2.1, 1.05);
-          if (!face.isDoor) return;
-          // Portico: four columns under a pediment.
-          const span = DOOR + 6.2;
-          main.box(span + 0.6, 0.14, 3, '#cfc3ab', { z: 1.3 });
-          for (const x of [-1, -0.42, 0.42, 1])
-            main
-              .cylinder(0.27, 0.32, 6.5, '#fbf4e2', { x: (x * span) / 2, y: 0.3, z: 2.3 }, 12)
-              .box(0.8, 0.3, 0.8, '#efe4cb', { x: (x * span) / 2, y: 0.1, z: 2.3 })
-              .box(0.8, 0.24, 0.8, '#efe4cb', { x: (x * span) / 2, y: 6.75, z: 2.3 });
-          main.box(span + 1.1, 0.7, 3, trim, { y: 6.95, z: 1.3 });
-          main.at(0, 7.65, 1.3, Math.PI / 2, () => main.gable(3.1, 1.7, span + 1.2, trim));
-          main.cylinder(0.55, 0.55, 0.12, '#d8a93c', { y: 8.25, z: 2.88, rx: Math.PI / 2 }, 18);
-          entrance(roof, 3.3);
-        });
-      main.box(w + 0.9, 0.35, d + 0.9, trim, { y: h });
-      brick.hip(w + 1.3, Math.min(w, d) * 0.27, d + 1.3, roof, { y: h + 0.35 });
-      const along = w >= d;
-      for (const at of [-0.28, 0.28]) {
-        const x = along ? at * w : 0;
-        const z = along ? 0 : at * d;
-        main.box(1.1, 2, 1.1, '#8d4a36', { x, y: h + Math.min(w, d) * 0.2, z });
+  private wallAt(floor: number): { surface: SurfaceName; tint: THREE.Color } {
+    const { upper, wall } = this.look;
+    return upper && floor >= upper.from && this.building.floors > upper.from
+      ? { surface: upper.wall, tint: this.upper }
+      : { surface: wall, tint: this.wall };
+  }
+
+  /** Flat rectangle on a face. */
+  private panel(
+    face: Face,
+    channel: BuildingChannel,
+    tint: THREE.Color,
+    u0: number,
+    u1: number,
+    y0: number,
+    y1: number,
+    out = 0,
+  ): void {
+    if (u1 - u0 < 0.005 || y1 - y0 < 0.005) return;
+    this.parts
+      .on(channel)
+      .quad(
+        face.at(u0, y0, out),
+        face.at(u1, y0, out),
+        face.at(u1, y1, out),
+        face.at(u0, y1, out),
+        tint,
+        [u0, y0],
+      );
+  }
+
+  /** A bar standing proud of the face, drawn without its hidden back. */
+  private bar(
+    face: Face,
+    channel: BuildingChannel,
+    tint: THREE.Color,
+    u0: number,
+    u1: number,
+    y0: number,
+    y1: number,
+    back: number,
+    front: number,
+  ): void {
+    const mesher = this.parts.on(channel);
+    const at = face.at;
+    this.panel(face, channel, tint, u0, u1, y0, y1, front);
+    mesher.quad(at(u0, y1, front), at(u1, y1, front), at(u1, y1, back), at(u0, y1, back), tint);
+    mesher.quad(at(u0, y0, back), at(u1, y0, back), at(u1, y0, front), at(u0, y0, front), tint);
+    mesher.quad(at(u0, y0, back), at(u0, y0, front), at(u0, y1, front), at(u0, y1, back), tint);
+    mesher.quad(at(u1, y0, front), at(u1, y0, back), at(u1, y1, back), at(u1, y1, front), tint);
+  }
+
+  private walls(): void {
+    const { building, look, ring } = this;
+    const { base, floors, door, context } = building;
+    const hasDoor = door.nx !== 0 || door.nz !== 0;
+    const longest = Math.max(
+      ...ring.map((point, i) => {
+        const next = ring[(i + 1) % ring.length];
+        return Math.hypot(next[0] - point[0], next[1] - point[1]);
+      }),
+    );
+    let entrance: { face: Face; u: number } | null = null;
+    let nearest = 1.2;
+    const faces: { face: Face; low: number }[] = [];
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) return;
+      const face = faceOf(a, b, this.sign);
+      const steps = Math.max(1, Math.ceil(face.length / 4));
+      let low = base;
+      for (let k = 0; k <= steps; k += 1)
+        low = Math.min(low, this.ground(...face.middle((face.length * k) / steps)));
+      faces.push({ face, low: low - 0.4 });
+      if (!hasDoor) return;
+      const origin = face.middle(0);
+      const end = face.middle(face.length);
+      const u =
+        ((door.x - origin[0]) * (end[0] - origin[0]) +
+          (door.z - origin[1]) * (end[1] - origin[1])) /
+        face.length;
+      const spot = face.middle(Math.min(face.length, Math.max(0, u)));
+      const distance = Math.hypot(spot[0] - door.x, spot[1] - door.z);
+      const facing =
+        (-(end[1] - origin[1]) * door.nx + (end[0] - origin[0]) * door.nz) / face.length;
+      if (distance < nearest && facing > 0.7) {
+        nearest = distance;
+        entrance = { face, u };
       }
-      if (building.id === 'library') {
-        const base = h + d * 0.27 - 1.5;
-        main.box(6.4, 2, 6.4, trim, { y: base });
-        lit.cylinder(2.6, 2.6, 3.4, '#8fb4b8', { y: base + 2 }, 8);
-        glow.cylinder(2.35, 2.35, 3.3, '#ffd98f', { y: base + 2.05 }, 8);
-        for (let i = 0; i < 8; i += 1) {
-          const a = ((i + 0.5) / 8) * Math.PI * 2;
-          main.box(0.2, 3.5, 0.2, trim, {
-            x: Math.sin(a) * 2.62,
-            y: base + 2,
-            z: Math.cos(a) * 2.62,
-            ry: a,
-          });
+    });
+    const eaves = base + floors * this.storey;
+    for (const { face, low } of faces) {
+      const { length } = face;
+      this.panel(face, 'concrete', FOUNDATION, 0, length, low, base + 0.12, 0.03);
+      const isEntrance = entrance !== null && (entrance as { face: Face }).face === face;
+      let sections: [number, number][] = [[0, length]];
+      let doorway: [number, number] | null = null;
+      if (isEntrance && entrance) {
+        const width = Math.min(length, context || building.style === 'house' ? 1.6 : DOOR_WIDTH);
+        const u = Math.min(length - width / 2, Math.max(width / 2, (entrance as { u: number }).u));
+        doorway = [u - width / 2, u + width / 2];
+        sections = [
+          [0, doorway[0]],
+          [doorway[1], length],
+        ];
+      }
+      for (const [from, to] of sections) this.section(face, from, to, longest);
+      if (doorway) this.entrance(face, doorway[0], doorway[1], eaves);
+      if (look.bands && this.detailed && length > 1)
+        for (let floor = 1; floor < floors; floor += 1) {
+          if (floors > 3 && floor % 2 === 0 && floor !== floors - 1) continue;
+          const y = base + floor * this.storey;
+          this.bar(face, 'precast', this.trim, 0, length, y - 0.16, y + 0.1, 0, 0.05);
         }
-        main.cylinder(3, 3, 0.3, trim, { y: base + 5.4 }, 8);
-        main.dome(2.7, '#4f9187', { y: base + 5.7, sy: 0.8 }, 16);
-        main.cylinder(0.05, 0.12, 1.8, '#d8a93c', { y: base + 7.7 }, 8);
-      }
-    } else if (style === 'modern') {
-      for (const face of faces)
-        onFace(face, () => {
-          if (face.isDoor) {
-            // Curtain wall
-            const span = face.length * 0.62;
-            const bays = Math.round(span / 2);
-            for (let floor = 0; floor < floors; floor += 1)
-              for (let i = 0; i < bays; i += 1) {
-                const x = ((i + 0.5) / bays - 0.5) * span;
-                if (floor === 0 && Math.abs(x) < DOOR * 0.8) continue;
-                (rng() < 0.7 ? lit : glass).box(
-                  span / bays - 0.12,
-                  FLOOR_HEIGHT - 0.4,
-                  0.2,
-                  '#5c8794',
-                  {
-                    x,
-                    y: floor * FLOOR_HEIGHT + 0.25,
-                    z: 0.12,
-                    jitter: 0.3,
-                  },
-                );
-              }
-            for (let i = 0; i <= bays; i += 1) {
-              const x = (i / bays - 0.5) * span;
-              if (Math.abs(x) < DOOR * 0.7)
-                main.box(0.14, h - FLOOR_HEIGHT, 0.4, trim, { x, y: FLOOR_HEIGHT, z: 0.15 });
-              else main.box(0.14, h, 0.4, trim, { x, z: 0.15 });
-            }
-            for (let floor = 1; floor <= floors; floor += 1)
-              main.box(span + 0.3, 0.26, 0.6, '#f7f1e2', {
-                y: floor * FLOOR_HEIGHT - 0.13,
-                z: 0.15,
-              });
-            for (const side of [-1, 1])
-              main.box(1.1, h + 1.6, 0.7, trim, { x: side * (span / 2 + 0.7), z: 0.1 });
-            entrance(trim, 3);
-          } else {
-            row(face, 4.2, 2.9, 1.7, 1.2);
-            for (let floor = 1; floor < floors; floor += 1)
-              main.box(face.length, 0.12, 0.12, shadeOf(wall, 0.72), { y: floor * FLOOR_HEIGHT });
-          }
-        });
-      parapet('#f7f1e2', 0.75);
-      rooftopUnits(4);
-      main.box(w * 0.34, 1.9, d * 0.34, shadeOf(wall, 0.85), { x: -w * 0.18, y: h });
-      if (building.id === 'innovation')
-        for (let i = 0; i < 6; i += 1)
-          main.box(3.6, 0.1, 2.1, '#26415c', {
-            x: 1 + (i % 3) * 4.2,
-            y: h + 0.9,
-            z: -4 + Math.floor(i / 3) * 4.4,
-            rx: 0.42,
-          });
-    } else if (style === 'brick') {
-      corners(shadeOf(wall, 0.85).getStyle(), 0.7);
-      for (const face of faces)
-        onFace(face, () => {
-          row(face, 3.4, 1.7, 1.8, 1.15);
-          for (let floor = 1; floor < floors; floor += 1)
-            main.box(face.length + 0.2, 0.18, 0.22, trim, { y: floor * FLOOR_HEIGHT - 0.1 });
-          main.box(face.length + 0.7, 0.4, 0.6, trim, { y: h - 0.35 });
-          if (face.isDoor) entrance(roof);
-        });
-      parapet(wall, 0.8);
-      rooftopUnits(building.floors === 1 ? 2 : 3);
-      if (building.id === 'science') {
-        main.box(12.4, 0.5, 8.4, trim, { y: h + 0.15, z: -5 });
-        glass.box(12, 2.1, 8, '#8fc4b8', { y: h + 0.6, z: -5 });
-        main.at(0, h + 2.7, -5, 0, () => main.gable(12.2, 1.7, 8.2, '#a9d6cb'));
-        for (let i = 0; i <= 6; i += 1)
-          main.box(0.1, 2.2, 8.1, '#f4ead2', { x: -6 + i * 2, y: h + 0.6, z: -5 });
-      }
-      if (building.id === 'bookstore')
-        onFace(faces.find((face) => face.isDoor) ?? faces[0], () => {
-          for (const x of [-7, 7]) {
-            for (let i = 0; i < 8; i += 1)
-              main.box(0.56, 0.08, 1.4, i % 2 ? '#fbf3df' : trimStripe, {
-                x: x - 1.96 + i * 0.56,
-                y: 3,
-                z: 0.7,
-                rx: 0.36,
-              });
-          }
-        });
-    } else if (style === 'pavilion') {
-      for (const face of faces)
-        onFace(face, () => {
-          const bays = Math.max(3, Math.round(face.length / 3.6));
-          for (let i = 0; i < bays; i += 1) {
-            const span = face.length / bays;
-            const x = (i + 0.5) * span - face.length / 2;
-            if (!(face.isDoor && Math.abs(x) < DOOR * 0.75))
-              (rng() < 0.75 ? lit : glass).box(span - 0.9, 2.5, 0.16, '#6b929a', {
-                x,
-                y: 0.7,
-                z: 0.03,
-                jitter: 0.2,
-              });
-            if (floors > 1)
-              (rng() < 0.6 ? lit : glass).box(span - 0.9, 2.1, 0.16, '#6b929a', {
-                x,
-                y: FLOOR_HEIGHT + 1,
-                z: 0.03,
-              });
-          }
-          for (let i = 0; i <= bays; i += 1)
-            main.box(0.34, h, 0.44, trim, { x: (i / bays - 0.5) * face.length, z: 0.06 });
-          if (face.isDoor) entrance(roof, 2.8);
-        });
-      main.box(w + 3.2, 0.3, d + 3.2, '#8a5a36', { y: h });
-      brick.hip(w + 3.8, 3.6, d + 3.8, roof, { y: h + 0.3 });
-      main.box(4.4, 1.5, 3, trim, { y: h + 3 });
-      main.hip(5.6, 1.3, 4.2, roof, { y: h + 4.5 });
-    } else if (style === 'arena') {
-      for (const face of faces)
-        onFace(face, () => {
-          const ribs = Math.round(face.length / 5);
-          for (let i = 0; i <= ribs; i += 1)
-            main.box(0.7, h + 0.8, 0.9, trim, {
-              x: (i / ribs - 0.5) * (face.length - 0.7),
-              z: 0.1,
-            });
-          for (let i = 0; i < ribs; i += 1)
-            lit.box(face.length / ribs - 1.1, 1.7, 0.16, '#6b929a', {
-              x: ((i + 0.5) / ribs - 0.5) * (face.length - 0.7),
-              y: h - 2.6,
-              z: 0.05,
-              jitter: 0.2,
-            });
-          main.box(face.length, 1, 0.14, shadeOf(trim, 0.8), { y: 0.5 });
-          if (face.isDoor) entrance(trim, 3.2);
-        });
-      main.box(w + 0.8, 0.5, d + 0.8, '#f4ead6', { y: h + 0.4 });
-      // Shallow barrel roof
-      const across = w >= d;
-      const span = across ? d : w;
-      const run = across ? w : d;
-      const steps = 9;
-      for (let i = 0; i < steps; i += 1) {
-        const t0 = (i / steps) * 2 - 1;
-        const t1 = ((i + 1) / steps) * 2 - 1;
-        const y0 = (1 - t0 * t0) * span * 0.16;
-        const y1 = (1 - t1 * t1) * span * 0.16;
-        const mid = ((t0 + t1) / 4) * span;
-        const slope = Math.atan2(y1 - y0, span / steps);
-        const size = Math.hypot(span / steps, y1 - y0) + 0.06;
-        main.box(
-          across ? run + 0.6 : size,
-          0.4,
-          across ? size : run + 0.6,
-          i % 2 ? roof : shadeOf(roof, 0.92),
-          {
-            x: across ? 0 : mid,
-            z: across ? mid : 0,
-            y: h + 0.75 + (y0 + y1) / 2,
-            rx: across ? -slope : 0,
-            rz: across ? 0 : slope,
-          },
+    }
+  }
+
+  private section(face: Face, from: number, to: number, longest: number): void {
+    const { building, look } = this;
+    const { base, floors } = building;
+    const width = to - from;
+    if (width < 0.01) return;
+    const bays = width < 2.3 ? 0 : Math.max(1, Math.round(width / look.bay));
+    const eaves = base + floors * this.storey;
+    // Glass bays run the full height, in the middle of the longer walls.
+    const share = width > 9 ? look.curtain : width > 4 && look.curtain > 0.6 ? 1 : 0;
+    const glazed = Math.round(bays * share);
+    const first = Math.floor((bays - glazed) / 2);
+    if (bays === 0) {
+      for (let floor = 0; floor < floors; floor += 1) {
+        const { surface, tint } = this.wallAt(floor);
+        this.panel(
+          face,
+          surface,
+          tint,
+          from,
+          to,
+          base + floor * this.storey,
+          base + (floor + 1) * this.storey,
         );
       }
-      for (const side of [-1, 1])
-        for (let i = 0; i < steps; i += 1) {
-          const t = ((i + 0.5) / steps) * 2 - 1;
-          const height = (1 - t * t) * span * 0.16 + 0.2;
-          main.box(across ? 0.3 : span / steps, height, across ? span / steps : 0.3, wall, {
-            x: across ? (side * run) / 2 : (t * span) / 2,
-            z: across ? (t * span) / 2 : (side * run) / 2,
-            y: h + 0.8,
-          });
-        }
-    } else {
-      // Residence hall
-      corners(trim, 0.4);
-      for (const face of faces)
-        onFace(face, () => {
-          row(face, 2.9, 1.2, 1.6, 1.15);
-          for (let floor = 1; floor < floors; floor += 1)
-            main.box(face.length + 0.16, 0.14, 0.18, trim, { y: floor * FLOOR_HEIGHT - 0.1 });
-          if (!face.isDoor) return;
-          for (const x of [-11.6, 11.6])
-            for (let floor = 1; floor < floors; floor += 1) {
-              const y = floor * FLOOR_HEIGHT;
-              main.box(3.2, 0.18, 1.5, trim, { x, y, z: 0.7 });
-              main.box(3.2, 0.08, 0.08, '#2f3a40', { x, y: y + 1, z: 1.4 });
-              for (let i = 0; i <= 8; i += 1)
-                main.box(0.04, 0.95, 0.04, '#2f3a40', {
-                  x: x - 1.55 + i * 0.3875,
-                  y: y + 0.1,
-                  z: 1.4,
-                });
-              if (rng() < 0.7) main.sphere(0.3, '#6f9a53', { x: x + 1.1, y: y + 0.5, z: 0.8 }, 7);
-            }
-          brick.box(DOOR + 3.4, h + 1.4, 1, shadeOf(wall, 0.88), { z: -0.3 });
-          for (let floor = 1; floor < floors; floor += 1)
-            pane(0, floor * FLOOR_HEIGHT + 0.9, 2.6, 2.1, 1);
-          main.at(0, h + 1.4, 0.2, Math.PI / 2, () => main.gable(2.4, 1.8, DOOR + 4.2, trim));
-          entrance(roof);
-        });
-      main.box(w + 0.8, 0.3, d + 0.8, trim, { y: h });
-      brick.gable(w + 1.4, 4.4, d + 1.6, roof, { y: h + 0.3 });
-      for (const x of [-w * 0.32, w * 0.32])
-        main.box(1.2, 2.2, 1.2, shadeOf(wall, 0.8), { x, y: h + 3, z: -1.6 });
+      return;
     }
-  });
-  return parts;
+    const bay = width / bays;
+    for (let i = 0; i < bays; i += 1) {
+      const u0 = from + i * bay;
+      const u1 = u0 + bay;
+      const [x, z] = face.middle((u0 + u1) / 2);
+      const soil = this.ground(x, z);
+      if (i >= first && i < first + glazed && soil < base + 1) {
+        if (i === first) this.curtain(face, u0, u0 + glazed * bay, base, eaves);
+        continue;
+      }
+      for (let floor = 0; floor < floors; floor += 1) {
+        const y = base + floor * this.storey;
+        const { surface, tint } = this.wallAt(floor);
+        const plain =
+          soil > y + look.window.sill - 0.1 ||
+          (building.context && longest > 30 && this.rng() < 0.3) ||
+          (building.style === 'shed' && this.rng() < 0.6);
+        if (plain) this.panel(face, surface, tint, u0, u1, y, y + this.storey);
+        else this.window(face, surface, tint, u0, u1, y);
+      }
+    }
+  }
+
+  private window(
+    face: Face,
+    surface: SurfaceName,
+    tint: THREE.Color,
+    u0: number,
+    u1: number,
+    y: number,
+  ): void {
+    const { width, height, sill } = this.look.window;
+    const w = Math.min(width, (u1 - u0) * 0.72);
+    const h = Math.min(height, this.storey - sill - 0.35);
+    const [a, b] = [(u0 + u1 - w) / 2, (u0 + u1 + w) / 2];
+    const [low, high] = [y + sill, y + sill + h];
+    const top = y + this.storey;
+    const pane: BuildingChannel = this.rng() < 0.34 ? 'lit' : 'glass';
+    const tone = pane === 'lit' ? LIT : GLASS;
+    if (!this.detailed || h < 0.3) {
+      this.panel(face, surface, tint, u0, u1, y, top);
+      if (h >= 0.3) this.panel(face, pane, tone, a, b, low, high, 0.03);
+      return;
+    }
+    this.panel(face, surface, tint, u0, u1, y, low);
+    this.panel(face, surface, tint, u0, u1, high, top);
+    this.panel(face, surface, tint, u0, a, low, high);
+    this.panel(face, surface, tint, b, u1, low, high);
+    const { at } = face;
+    const side = this.parts.on(surface);
+    const shaded = tint.clone().multiplyScalar(0.72);
+    side.quad(at(a, low, 0), at(a, low, -REVEAL), at(a, high, -REVEAL), at(a, high, 0), shaded, [
+      0,
+      low,
+    ]);
+    side.quad(at(b, low, -REVEAL), at(b, low, 0), at(b, high, 0), at(b, high, -REVEAL), shaded, [
+      0,
+      low,
+    ]);
+    side.quad(at(a, high, -REVEAL), at(b, high, -REVEAL), at(b, high, 0), at(a, high, 0), shaded, [
+      a,
+      0,
+    ]);
+    // A sill that throws rain clear of the wall, and a header over the opening.
+    this.bar(face, 'precast', this.trim, a - 0.08, b + 0.08, low - 0.13, low, -REVEAL, 0.07);
+    if (this.look.wall === 'brick')
+      this.panel(face, 'precast', this.trim, a - 0.12, b + 0.12, high, high + 0.2, 0.012);
+    else this.bar(face, 'main', this.trim, a - 0.1, b + 0.1, high, high + 0.12, 0, 0.03);
+    this.panel(face, pane, tone, a, b, low, high, -REVEAL);
+    const bar = 0.055;
+    const depth = -REVEAL + 0.035;
+    const strip = (x0: number, x1: number, y0: number, y1: number): void =>
+      this.panel(face, 'main', this.frame, x0, x1, y0, y1, depth);
+    strip(a, a + bar, low, high);
+    strip(b - bar, b, low, high);
+    strip(a + bar, b - bar, high - bar, high);
+    strip(a + bar, b - bar, low, low + bar);
+    if (w > 1.5) strip((a + b) / 2 - bar / 2, (a + b) / 2 + bar / 2, low, high);
+    if (this.look.roof === 'pitched')
+      strip(a, b, (low + high) / 2 - 0.025, (low + high) / 2 + 0.025);
+    else if (h > 1.7) strip(a, b, high - 0.55, high - 0.5);
+  }
+
+  private curtain(face: Face, u0: number, u1: number, base: number, top: number): void {
+    const { floors } = this.building;
+    const lift = this.detailed ? -0.08 : 0;
+    for (let floor = 0; floor < floors; floor += 1) {
+      const y = base + floor * this.storey;
+      const ceiling = floor === floors - 1 ? top : y + this.storey;
+      const panes = Math.max(1, Math.round((u1 - u0) / 1.5));
+      const step = (u1 - u0) / panes;
+      this.panel(face, 'glass', SPANDREL, u0, u1, ceiling - 0.95, ceiling, lift);
+      for (let i = 0; i < panes; i += this.detailed ? 1 : 3) {
+        const pane: BuildingChannel = this.rng() < 0.4 ? 'lit' : 'glass';
+        const end = Math.min(u1, u0 + (i + (this.detailed ? 1 : 3)) * step);
+        this.panel(
+          face,
+          pane,
+          pane === 'lit' ? LIT : GLASS,
+          u0 + i * step,
+          end,
+          y,
+          ceiling - 0.95,
+          lift,
+        );
+      }
+      if (!this.detailed) continue;
+      for (const line of [y + 0.08, y + 2.3, ceiling - 0.95, ceiling - 0.04])
+        this.panel(face, 'main', this.frame, u0, u1, line - 0.035, line + 0.035, lift + 0.03);
+      for (let i = 0; i <= panes; i += 1) {
+        const u = Math.min(u1 - 0.04, Math.max(u0 + 0.04, u0 + i * step));
+        this.bar(face, 'main', this.frame, u - 0.032, u + 0.032, y, ceiling, lift, lift + 0.13);
+      }
+    }
+    if (!this.detailed) return;
+    const { at } = face;
+    const jamb = this.parts.on('main');
+    jamb.quad(
+      at(u0, base, 0.02),
+      at(u0, base, lift),
+      at(u0, top, lift),
+      at(u0, top, 0.02),
+      this.frame,
+    );
+    jamb.quad(
+      at(u1, base, lift),
+      at(u1, base, 0.02),
+      at(u1, top, 0.02),
+      at(u1, top, lift),
+      this.frame,
+    );
+  }
+
+  private entrance(face: Face, u0: number, u1: number, eaves: number): void {
+    const { building, look } = this;
+    const { base, floors } = building;
+    const head = Math.min(this.storey - 0.35, 2.75);
+    const home = building.style === 'house' || building.style === 'siding' || building.context;
+    // Wall, or glass on the glassier buildings, above the doorway.
+    if (look.curtain > 0.3 && u1 - u0 > 3) {
+      this.curtainAbove(face, u0, u1, base + head + 0.35, eaves);
+      this.panel(face, 'main', this.frame, u0, u1, base + head, base + head + 0.35);
+    } else
+      for (let floor = 0; floor < floors; floor += 1) {
+        const { surface, tint } = this.wallAt(floor);
+        const y = base + floor * this.storey;
+        if (floor === 0) this.panel(face, surface, tint, u0, u1, y + head, y + this.storey);
+        else if (u1 - u0 > 2.3) this.window(face, surface, tint, u0, u1, y);
+        else this.panel(face, surface, tint, u0, u1, y, y + this.storey);
+      }
+    const inset = -0.32;
+    const { at } = face;
+    const jamb = this.parts.on(look.wall);
+    const shade = this.wall.clone().multiplyScalar(0.7);
+    const [low, high] = [base, base + head];
+    jamb.quad(at(u0, low, 0), at(u0, low, inset), at(u0, high, inset), at(u0, high, 0), shade);
+    jamb.quad(at(u1, low, inset), at(u1, low, 0), at(u1, high, 0), at(u1, high, inset), shade);
+    jamb.quad(at(u0, high, inset), at(u1, high, inset), at(u1, high, 0), at(u0, high, 0), shade);
+    this.parts
+      .on('concrete')
+      .quad(
+        at(u0, low + 0.02, 0.6),
+        at(u1, low + 0.02, 0.6),
+        at(u1, low + 0.02, inset),
+        at(u0, low + 0.02, inset),
+        FOUNDATION,
+      );
+    if (home) {
+      const paint = new THREE.Color(
+        ['#5b2f2a', '#2f4350', '#39463a', '#3b322b'][Math.floor(this.rng() * 4)],
+      );
+      const middle = (u0 + u1) / 2;
+      this.panel(face, 'main', this.trim, u0, u1, low, high, inset);
+      this.bar(
+        face,
+        'main',
+        paint,
+        middle - 0.46,
+        middle + 0.46,
+        low + 0.04,
+        low + 2.1,
+        inset,
+        inset + 0.05,
+      );
+      for (const [y0, y1] of [
+        [0.25, 0.9],
+        [1.05, 1.85],
+      ])
+        this.panel(
+          face,
+          'main',
+          paint.clone().multiplyScalar(0.8),
+          middle - 0.32,
+          middle + 0.32,
+          low + y0,
+          low + y1,
+          inset + 0.056,
+        );
+      return;
+    }
+    this.panel(face, 'lit', LIT, u0, u1, low, high, inset);
+    const metal = this.frame;
+    const frame = (x0: number, x1: number, y0: number, y1: number): void =>
+      this.bar(face, 'main', metal, x0, x1, y0, y1, inset, inset + 0.06);
+    const middle = (u0 + u1) / 2;
+    for (const u of [u0 + 0.04, middle - 0.95, middle, middle + 0.95, u1 - 0.04])
+      frame(u - 0.035, u + 0.035, low, high);
+    frame(u0, u1, low + 2.15, low + 2.22);
+    frame(u0, u1, high - 0.07, high);
+    frame(u0, u1, low, low + 0.1);
+    const steel = new THREE.Color('#b9bdbe');
+    for (const side of [-1, 1])
+      this.bar(
+        face,
+        'main',
+        steel,
+        middle + side * 0.12 - 0.015,
+        middle + side * 0.12 + 0.015,
+        low + 0.85,
+        low + 1.35,
+        inset + 0.09,
+        inset + 0.12,
+      );
+    // A steel canopy over the doors.
+    const canopy = new THREE.Color('#34383a');
+    const y = high + 0.1;
+    this.bar(face, 'main', canopy, u0 - 0.6, u1 + 0.6, y, y + 0.22, 0, 1.9);
+    this.panel(
+      face,
+      'glow',
+      new THREE.Color('#fff0d0'),
+      middle - 0.6,
+      middle + 0.6,
+      y - 0.012,
+      y - 0.004,
+      1.2,
+    );
+  }
+
+  private curtainAbove(face: Face, u0: number, u1: number, low: number, top: number): void {
+    const panes = Math.max(1, Math.round((u1 - u0) / 1.3));
+    const step = (u1 - u0) / panes;
+    this.panel(face, 'glass', GLASS, u0, u1, low, top, -0.06);
+    if (!this.detailed) return;
+    for (let i = 0; i <= panes; i += 1) {
+      const u = Math.min(u1 - 0.035, Math.max(u0 + 0.035, u0 + i * step));
+      this.bar(face, 'main', this.frame, u - 0.03, u + 0.03, low, top, -0.06, 0.07);
+    }
+    for (let y = low + 1.6; y < top - 0.4; y += 1.6)
+      this.panel(face, 'main', this.frame, u0, u1, y - 0.03, y + 0.03, -0.03);
+  }
+
+  // Roofs --------------------------------------------------------------------------------------------
+
+  private edges(ring: readonly Point[], draw: (a: Point, b: Point, i: number) => void): void {
+    // Seen from outside, left to right.
+    ring.forEach((point, i) => {
+      const next = ring[(i + 1) % ring.length];
+      if (this.sign > 0) draw(next, point, i);
+      else draw(point, next, i);
+    });
+  }
+
+  private roof(): void {
+    if (this.look.roof === 'pitched' && this.pitched()) return;
+    const { base, floors } = this.building;
+    const eaves = base + floors * this.storey;
+    const rim = this.look.roof === 'pitched' ? eaves + 0.5 : this.top;
+    const { surface, tint } = this.wallAt(floors - 1);
+    const inner = growRing(this.ring, -0.34);
+    const outer = growRing(this.ring, 0.07);
+    const parapet = this.parts.on(surface);
+    this.edges(this.ring, (a, b) =>
+      parapet.quad(
+        [a[0], eaves, a[1]],
+        [b[0], eaves, b[1]],
+        [b[0], rim, b[1]],
+        [a[0], rim, a[1]],
+        tint,
+        [0, eaves],
+      ),
+    );
+    const coping = this.parts.on(this.look.wall === 'metal' ? 'main' : 'precast');
+    const at = (ring: Point[], i: number, y: number): V3 => {
+      const [x, z] = ring[i % ring.length];
+      return [x, y, z];
+    };
+    const count = this.ring.length;
+    for (let i = 0; i < count; i += 1) {
+      const [p, q] = this.sign > 0 ? [i + 1, i] : [i, i + 1];
+      coping.quad(
+        at(outer, p, rim - 0.14),
+        at(outer, q, rim - 0.14),
+        at(outer, q, rim + 0.06),
+        at(outer, p, rim + 0.06),
+        this.trim,
+      );
+      coping.quad(
+        at(outer, p, rim + 0.06),
+        at(outer, q, rim + 0.06),
+        at(inner, q, rim + 0.06),
+        at(inner, p, rim + 0.06),
+        this.trim,
+      );
+      if (this.detailed)
+        coping.quad(
+          at(inner, q, eaves),
+          at(inner, p, eaves),
+          at(inner, p, rim + 0.06),
+          at(inner, q, rim + 0.06),
+          this.trim,
+        );
+    }
+    const deck = eaves + 0.06;
+    this.parts.on('concrete').polygon(
+      this.ring.map(([x, z]) => [x, deck, z] as const),
+      fillRing(this.ring),
+      [0, 1, 0],
+      new THREE.Color(this.look.roofTint),
+    );
+    if (!this.building.context) this.plant(deck);
+  }
+
+  /** Air handlers and vents, kept back from the edge. */
+  private plant(y: number): void {
+    const { bounds, floors } = this.building;
+    const area = Math.abs(this.sign);
+    if (area < 180) return;
+    const grey = new THREE.Color('#a9adac');
+    const turn = orientedBox(this.ring).turn;
+    const placed: Point[] = [];
+    const wanted = Math.min(7, Math.floor(area / 420) + 1);
+    for (let i = 0; i < 60 && placed.length < wanted; i += 1) {
+      const x = bounds.minX + this.rng() * (bounds.maxX - bounds.minX);
+      const z = bounds.minZ + this.rng() * (bounds.maxZ - bounds.minZ);
+      if (!insideRing(this.ring, x, z) || ringDistance(this.ring, x, z) < 4) continue;
+      if (placed.some(([px, pz]) => Math.hypot(px - x, pz - z) < 7)) continue;
+      placed.push([x, z]);
+      const size: V3 = [
+        2.2 + this.rng() * 2.6,
+        1.1 + this.rng() * (floors > 2 ? 1 : 0.5),
+        1.8 + this.rng(),
+      ];
+      this.parts.on('metal').box([x, y, z], size, turn, grey);
+      this.parts
+        .on('main')
+        .box([x, y + size[1], z], [size[0] * 0.5, 0.16, size[2] * 0.6], turn, DARK);
+    }
+  }
+
+  /** A hipped roof grown inwards from the eaves; false when the outline is too intricate for it. */
+  private pitched(): boolean {
+    const { base, floors } = this.building;
+    const eaves = base + floors * this.storey;
+    const rise = this.top - eaves;
+    const box = orientedBox(this.ring);
+    const tint = new THREE.Color(this.look.roofTint);
+    const surface: SurfaceName = this.look.wall === 'metal' ? 'metal' : 'shingle';
+    if (box.fill > 0.86) {
+      this.gable(box, eaves, rise, tint, surface);
+      return true;
+    }
+    const simple = tidy(this.ring);
+    const eave = growRing(simple, 0.5);
+    for (let run = Math.min(8, box.width / 2 - 0.1); run > 1.4; run *= 0.8) {
+      const inner = growRing(simple, -run);
+      if (!sameShape(simple, inner)) continue;
+      const height = Math.min(rise + 1, run * 0.55);
+      const slope = this.parts.on(surface);
+      const fascia = this.parts.on('main');
+      const count = simple.length;
+      const sign = signedArea(simple);
+      for (let i = 0; i < count; i += 1) {
+        const [p, q] = sign > 0 ? [(i + 1) % count, i] : [i, (i + 1) % count];
+        const y = eaves - 0.12;
+        const [a, b, c, d] = [eave[p], eave[q], inner[q], inner[p]];
+        slope.quad(
+          [a[0], y + 0.18, a[1]],
+          [b[0], y + 0.18, b[1]],
+          [c[0], eaves + height, c[1]],
+          [d[0], eaves + height, d[1]],
+          tint,
+        );
+        fascia.quad(
+          [a[0], y, a[1]],
+          [b[0], y, b[1]],
+          [b[0], y + 0.18, b[1]],
+          [a[0], y + 0.18, a[1]],
+          this.trim,
+        );
+        const [e, f] = [simple[q], simple[p]];
+        fascia.quad([f[0], y, f[1]], [e[0], y, e[1]], [b[0], y, b[1]], [a[0], y, a[1]], this.trim);
+      }
+      slope.polygon(
+        inner.map(([x, z]) => [x, eaves + height, z] as const),
+        fillRing(inner),
+        [0, 1, 0],
+        tint,
+      );
+      return true;
+    }
+    return false;
+  }
+
+  private gable(
+    box: ReturnType<typeof orientedBox>,
+    eaves: number,
+    rise: number,
+    tint: THREE.Color,
+    surface: SurfaceName,
+  ): void {
+    const { center, axis, length, width } = box;
+    const over = 0.45;
+    const [l, w] = [length / 2, width / 2];
+    const peak = eaves + Math.min(rise, w * 0.75);
+    const at = (u: number, v: number, y: number): V3 => [
+      center[0] + axis[0] * u - axis[1] * v,
+      y,
+      center[1] + axis[1] * u + axis[0] * v,
+    ];
+    const drop = ((peak - eaves) / w) * over;
+    const slope = this.parts.on(surface);
+    const trim = this.parts.on('main');
+    const { surface: wall, tint: wallTint } = this.wallAt(this.building.floors - 1);
+    // Big houses get hipped ends, small ones gables.
+    const hip = this.building.floors > 2 || length > 32 ? Math.min(w, l * 0.8) : 0;
+    for (const side of [-1, 1]) {
+      const low = eaves - drop;
+      const [e0, e1] = [
+        at(-side * -(l + over), side * (w + over), low),
+        at(side * -(l + over), side * (w + over), low),
+      ];
+      const [r0, r1] = [
+        at(side * (l + (hip ? -hip : over)), 0, peak),
+        at(-side * (l + (hip ? -hip : over)), 0, peak),
+      ];
+      // Left to right seen from outside depends on the side.
+      slope.quad(e1, e0, r0, r1, tint);
+      trim.quad([e1[0], e1[1] - 0.2, e1[2]], [e0[0], e0[1] - 0.2, e0[2]], e0, e1, this.trim);
+      trim.quad(
+        at(-side * l * -1, side * w, low - 0.2),
+        at(-side * l, side * w, low - 0.2),
+        [e1[0], e1[1] - 0.2, e1[2]],
+        [e0[0], e0[1] - 0.2, e0[2]],
+        this.trim,
+      );
+      if (hip) {
+        const [a, b] = [
+          at(side * (l + over), -side * (w + over), low),
+          at(side * (l + over), side * (w + over), low),
+        ];
+        const r = at(side * (l - hip), 0, peak);
+        slope.quad(b, a, r, r, tint);
+        trim.quad([b[0], low - 0.2, b[2]], [a[0], low - 0.2, a[2]], a, b, this.trim);
+      } else {
+        const [a, b, r] = [
+          at(side * l, -side * w, eaves),
+          at(side * l, side * w, eaves),
+          at(side * l, 0, peak),
+        ];
+        this.parts.on(wall).quad(b, a, r, r, wallTint);
+        // The underside of the overhang at the gable end.
+        const lip = at(side * (l + over), 0, peak);
+        const [c, d] = [
+          at(side * (l + over), -side * (w + over), low),
+          at(side * (l + over), side * (w + over), low),
+        ];
+        const down = (p: V3): V3 => [p[0], p[1] - 0.2, p[2]];
+        trim.quad(down(d), down(lip), lip, d, this.trim);
+        trim.quad(down(lip), down(c), c, lip, this.trim);
+      }
+    }
+  }
+
+  // Open structures --------------------------------------------------------------------------------
+
+  private canopy(peaked: boolean): void {
+    const { base, height, context } = this.building;
+    const steel = new THREE.Color(peaked ? '#efeae0' : '#5c6264');
+    const top = base + Math.min(height, 5.4);
+    const main = this.parts.on('main');
+    const roof = growRing(this.ring, 0.4);
+    this.edges(roof, (a, b) =>
+      main.quad(
+        [a[0], top - 0.35, a[1]],
+        [b[0], top - 0.35, b[1]],
+        [b[0], top, b[1]],
+        [a[0], top, a[1]],
+        steel,
+      ),
+    );
+    const flat = fillRing(roof);
+    this.parts.on(peaked ? 'shingle' : 'metal').polygon(
+      roof.map(([x, z]) => [x, top, z] as const),
+      flat,
+      [0, 1, 0],
+      new THREE.Color(peaked ? '#6a6560' : '#b9bdbc'),
+    );
+    main.polygon(
+      roof.map(([x, z]) => [x, top - 0.35, z] as const),
+      flat.slice().reverse(),
+      [0, -1, 0],
+      steel,
+    );
+    if (peaked) {
+      const [cx, cz] = this.building.center;
+      this.edges(roof, (a, b) =>
+        this.parts
+          .on('shingle')
+          .quad(
+            [a[0], top, a[1]],
+            [b[0], top, b[1]],
+            [cx, top + 1.9, cz],
+            [cx, top + 1.9, cz],
+            new THREE.Color('#6a6560'),
+          ),
+      );
+    }
+    if (context) return;
+    this.edges(this.ring, (a, b) => {
+      const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const posts = Math.max(1, Math.round(run / 5));
+      if (run < 1.5) return;
+      for (let i = 0; i < posts; i += 1) {
+        const x = a[0] + ((b[0] - a[0]) * i) / posts;
+        const z = a[1] + ((b[1] - a[1]) * i) / posts;
+        const low = this.ground(x, z) - 0.1;
+        main.box([x, low, z], [0.2, top - 0.3 - low, 0.2], 0, steel);
+      }
+    });
+  }
+
+  private deck(): void {
+    const { base, height, floors } = this.building;
+    const pale = new THREE.Color('#d3cec4');
+    const step = height / floors;
+    const inner = growRing(this.ring, -0.5);
+    this.edges(this.ring, (a, b) => {
+      const face = faceOf(a, b, -1);
+      let low = base;
+      for (let k = 0; k <= 8; k += 1)
+        low = Math.min(low, this.ground(...face.middle((face.length * k) / 8)));
+      this.panel(face, 'precast', pale, 0, face.length, low - 0.4, base + 0.5);
+      for (let floor = 1; floor <= floors; floor += 1) {
+        const y = base + floor * step;
+        this.bar(face, 'precast', pale, 0, face.length, y - 0.75, y + 0.45, -0.25, 0.02);
+      }
+      const columns = Math.max(1, Math.round(face.length / 8));
+      for (let i = 0; i <= columns; i += 1) {
+        const u = Math.min(face.length - 0.3, Math.max(0.3, (i / columns) * face.length));
+        this.bar(
+          face,
+          'precast',
+          pale,
+          u - 0.28,
+          u + 0.28,
+          low - 0.4,
+          base + height + 0.45,
+          -0.4,
+          0.06,
+        );
+      }
+    });
+    // Dark interior behind the openings, and the top level to park on.
+    this.edges(inner, (a, b) =>
+      this.parts
+        .on('main')
+        .quad(
+          [a[0], base, a[1]],
+          [b[0], base, b[1]],
+          [b[0], base + height - 0.1, b[1]],
+          [a[0], base + height - 0.1, a[1]],
+          DARK,
+        ),
+    );
+    const triangles = fillRing(this.ring);
+    for (let floor = 1; floor <= floors; floor += 1)
+      this.parts.on('concrete').polygon(
+        this.ring.map(([x, z]) => [x, base + floor * step - 0.1, z] as const),
+        triangles,
+        [0, 1, 0],
+        new THREE.Color('#aaa69d'),
+      );
+  }
+
+  private grandstand(): void {
+    const { base, height } = this.building;
+    const { center, axis, length, width, turn } = orientedBox(this.ring);
+    const rows = 8;
+    const metal = new THREE.Color('#b4b8b8');
+    // The seats climb away from the field, which lies on the side the door faces.
+    const { door } = this.building;
+    const side = -axis[1] * door.nx + axis[0] * door.nz > 0 ? 1 : -1;
+    for (let i = 0; i < rows; i += 1) {
+      const v = side * (width / 2 - ((i + 0.5) * width) / rows);
+      const h = 0.45 + (i / rows) * (height - 2.4);
+      this.parts
+        .on('metal')
+        .box(
+          [center[0] - axis[1] * v, base, center[1] + axis[0] * v],
+          [length, h, width / rows],
+          turn,
+          metal,
+        );
+    }
+  }
 }
 
-const trimStripe = '#35606b';
+/** Drops points that barely change the outline, so a roof can follow it. */
+function tidy(ring: readonly Point[]): Point[] {
+  let points = [...ring];
+  for (;;) {
+    const at = points.findIndex((b, i) => {
+      const a = points[(i + points.length - 1) % points.length];
+      const c = points[(i + 1) % points.length];
+      const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+      return area / Math.max(0.1, Math.hypot(c[0] - a[0], c[1] - a[1])) < 0.9;
+    });
+    if (at < 0 || points.length <= 4) return points;
+    points = points.filter((_, i) => i !== at);
+  }
+}
+
+/** True while every edge still runs the way it did, which means the outline has not folded over. */
+function sameShape(before: readonly Point[], after: readonly Point[]): boolean {
+  if (signedArea(before) * signedArea(after) <= 0) return false;
+  return before.every((a, i) => {
+    const j = (i + 1) % before.length;
+    const b = before[j];
+    const [p, q] = [after[i], after[j]];
+    return (b[0] - a[0]) * (q[0] - p[0]) + (b[1] - a[1]) * (q[1] - p[1]) >= -0.01;
+  });
+}
+
+/** Builds one exterior in campus coordinates. `detailed` adds window reveals, frames, and trim. */
+export const buildExterior = (
+  building: Building,
+  ground: (x: number, z: number) => number,
+  detailed: boolean,
+): BuildingParts => new Exterior(building, ground, detailed).build();

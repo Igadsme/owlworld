@@ -1,0 +1,233 @@
+import * as THREE from 'three';
+import type { GraphicsQuality, Settings } from '../../../shared/core/settings';
+import { getCampus } from '../../../shared/world/campus';
+import type { Building, CampusId } from '../../../shared/world/types';
+import { worldUniforms, type WorldMaterials } from '../render/materials';
+import { buildExterior, type BuildingChannel } from './buildings';
+import { EventDecor } from './events';
+import { createMarkings, createPonds, createTerrain, GrassField, paintGroundMask } from './ground';
+import { PropField, type PropMeshes, type TreePhotos } from './instances';
+import { buildLandmarks, createFountainSpray, createLampGlow, createSigns } from './landmarks';
+
+export interface SceneAssets {
+  materials: WorldMaterials;
+  noise: THREE.Texture;
+  library: PropMeshes;
+  photos: TreePhotos | null;
+}
+
+/** Beyond these distances a building is drawn without its window frames, or not at all. */
+const REACH: Record<
+  GraphicsQuality,
+  { detail: number; far: number; trees: number; props: number }
+> = {
+  low: { detail: 45, far: 420, trees: 420, props: 0.6 },
+  medium: { detail: 90, far: 700, trees: 700, props: 0.9 },
+  high: { detail: 150, far: 1100, trees: 1100, props: 1.3 },
+  ultra: { detail: 260, far: 1500, trees: 1500, props: 2.2 },
+};
+
+interface Block {
+  building: Building;
+  sphere: THREE.Sphere;
+  near: THREE.Group | null;
+  far: THREE.Group;
+}
+
+export const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Everything that stands outdoors on one campus. */
+export class CampusScene {
+  readonly group = new THREE.Group();
+  readonly decor: EventDecor;
+  private readonly blocks: Block[] = [];
+  private readonly disposers: (() => void)[] = [];
+  private props: PropField | null = null;
+  private grass: GrassField | null = null;
+  private pending: Block | null = null;
+  private disposed = false;
+
+  constructor(
+    readonly id: CampusId,
+    private readonly assets: SceneAssets,
+    private readonly options: Pick<Settings, 'graphicsQuality' | 'shadows'>,
+  ) {
+    this.group.name = id;
+    this.decor = new EventDecor(assets.materials, id);
+    this.group.add(this.decor.group);
+  }
+
+  /** Builds in slices so that the progress bar moves and the page stays responsive. */
+  async build(onProgress: (fraction: number, label: string) => void): Promise<boolean> {
+    const { graphicsQuality: quality } = this.options;
+    const { materials, noise, library, photos } = this.assets;
+    const campus = getCampus(this.id);
+    onProgress(0, `Surveying the ${campus.name}`);
+    await pause();
+    const mask = paintGroundMask(this.id, quality);
+    const terrain = createTerrain(this.id, mask, noise, materials);
+    const markings = createMarkings(this.id, materials.rich);
+    const ponds = createPonds(this.id, materials.water);
+    this.group.add(terrain.group, markings, ...ponds);
+    this.disposers.push(mask.dispose, terrain.dispose, () => {
+      markings.geometry.dispose();
+      (markings.material as THREE.Material).dispose();
+      ponds.forEach((pond) => pond.geometry.dispose());
+    });
+    if (quality !== 'low') {
+      this.grass = new GrassField(this.id, mask, quality);
+      this.group.add(this.grass.mesh);
+    }
+    let started = performance.now();
+    for (let i = 0; i < campus.buildings.length; i += 1) {
+      if (this.disposed) return false;
+      const building = campus.buildings[i];
+      if (performance.now() - started > 40) {
+        onProgress(
+          0.15 + (i / campus.buildings.length) * 0.55,
+          `Opening ${building.name ?? 'the neighbourhood'}`,
+        );
+        await pause();
+        started = performance.now();
+      }
+      const { bounds, base, height } = building;
+      const far = this.raise(building, false);
+      this.group.add(far);
+      this.blocks.push({
+        building,
+        far,
+        near: null,
+        sphere: new THREE.Sphere(
+          new THREE.Vector3(
+            (bounds.minX + bounds.maxX) / 2,
+            base + height / 2,
+            (bounds.minZ + bounds.maxZ) / 2,
+          ),
+          Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ, height) / 2 + 3,
+        ),
+      });
+    }
+    onProgress(0.72, 'Planting trees');
+    await pause();
+    if (this.disposed) return false;
+    this.props = new PropField(this.id, library, materials, photos, {
+      shadows: this.options.shadows !== 'off',
+      reach: REACH[quality].props,
+      far: REACH[quality].trees,
+    });
+    this.group.add(this.props.group);
+    onProgress(0.9, 'Hanging the signs');
+    await pause();
+    if (this.disposed) return false;
+    const landmarks = buildLandmarks(this.id, materials);
+    const signs = createSigns(this.id);
+    const lamps = createLampGlow(this.id, worldUniforms.uNight);
+    this.group.add(landmarks.group, signs.mesh, lamps);
+    this.disposers.push(landmarks.dispose, signs.dispose, () =>
+      lamps.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        (child.geometry as THREE.BufferGeometry).dispose();
+        (child.material as THREE.Material).dispose();
+      }),
+    );
+    for (const mark of campus.landmarks) {
+      if (mark.kind !== 'fountain') continue;
+      const spray = createFountainSpray(worldUniforms.uTime, mark.radius);
+      spray.position.set(mark.x, campus.height(mark.x, mark.z), mark.z);
+      this.group.add(spray);
+      this.disposers.push(() => {
+        spray.geometry.dispose();
+        (spray.material as THREE.Material).dispose();
+      });
+    }
+    onProgress(1, 'Ready');
+    return true;
+  }
+
+  private raise(building: Building, detailed: boolean): THREE.Group {
+    const { materials } = this.assets;
+    const { height } = getCampus(this.id);
+    const group = new THREE.Group();
+    const material = (channel: BuildingChannel): THREE.Material =>
+      channel === 'main' || channel === 'glass' || channel === 'lit' || channel === 'glow'
+        ? materials[channel]
+        : materials.surface(channel);
+    for (const [channel, part] of buildExterior(building, height, detailed).parts) {
+      if (part.empty) continue;
+      const mesh = new THREE.Mesh(part.build(), material(channel));
+      mesh.castShadow = channel !== 'glass' && channel !== 'lit' && channel !== 'glow';
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      group.add(mesh);
+    }
+    return group;
+  }
+
+  /** Swaps detail in and out around the viewer. At most one building is refined in a frame. */
+  update(camera: THREE.Camera, x: number, z: number): void {
+    this.props?.update(camera);
+    this.grass?.update(x, z);
+    const { detail, far } = REACH[this.options.graphicsQuality];
+    let closest = Infinity;
+    this.pending = null;
+    for (const block of this.blocks) {
+      const distance = Math.max(
+        0,
+        camera.position.distanceTo(block.sphere.center) - block.sphere.radius,
+      );
+      const near = distance < detail;
+      if (near && !block.near && distance < closest) {
+        closest = distance;
+        this.pending = block;
+      }
+      if (block.near && distance > detail * 1.6) {
+        release(block.near);
+        block.near = null;
+      }
+      const refined = near && block.near !== null;
+      if (block.near) block.near.visible = refined;
+      block.far.visible = !refined && distance < far;
+    }
+    if (this.pending) this.refine(this.pending);
+  }
+
+  private refine(block: Block): void {
+    block.near = this.raise(block.building, true);
+    this.group.add(block.near);
+    block.near.visible = true;
+    block.far.visible = false;
+  }
+
+  /** Brings everything around a point to full detail at once, behind a loading screen. */
+  settle(camera: THREE.Camera, x: number, z: number): void {
+    for (let i = 0; i < 40; i += 1) {
+      this.update(camera, x, z);
+      if (!this.pending) return;
+    }
+  }
+
+  get visibleProps(): number {
+    return this.props?.visible ?? 0;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.group.removeFromParent();
+    for (const block of this.blocks) {
+      release(block.far);
+      if (block.near) release(block.near);
+    }
+    this.blocks.length = 0;
+    this.disposers.forEach((dispose) => dispose());
+    this.props?.dispose();
+    this.grass?.dispose();
+    this.decor.dispose();
+    this.group.clear();
+  }
+}
+
+function release(group: THREE.Group): void {
+  for (const mesh of group.children) (mesh as THREE.Mesh).geometry.dispose();
+  group.removeFromParent();
+}

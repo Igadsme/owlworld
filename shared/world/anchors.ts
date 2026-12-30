@@ -8,6 +8,8 @@ import type { CampusId, Point, PropKind } from './types';
 export interface CampusAnchors {
   spawn: Point;
   spawnFacing: number;
+  /** Paved circle that people arrive on. */
+  plaza: { x: number; z: number; radius: number };
   shuttle: { x: number; z: number; facing: number };
   /** Generated trees and furniture stay out of these circles. */
   clear: { x: number; z: number; radius: number }[];
@@ -41,6 +43,7 @@ export const ANCHORS: Record<CampusId, CampusAnchors> = {
     // The small round plaza where the paths meet west of the Campus Green.
     spawn: [31.6, -5.6],
     spawnFacing: -Math.PI / 2,
+    plaza: { x: 31.6, z: -5.6, radius: 4.5 },
     shuttle: { x: 32, z: -167, facing: Math.PI / 2 },
     clear: [
       { x: 31.6, z: -5.6, radius: 7 },
@@ -64,6 +67,7 @@ export const ANCHORS: Record<CampusId, CampusAnchors> = {
     // North edge of the round plaza at the Globe, in front of the Administration Building.
     spawn: [47.5, -240],
     spawnFacing: 0,
+    plaza: { x: 47, z: -253, radius: 14.5 },
     shuttle: { x: 54, z: -361, facing: 0 },
     clear: [
       { x: 47, z: -253, radius: 15 },
