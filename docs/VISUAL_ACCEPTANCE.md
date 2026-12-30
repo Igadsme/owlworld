@@ -1,6 +1,6 @@
 # Visual acceptance
 
-NNN pictures taken on 30 December 2026 on High quality, from fixed places, by `npm run acceptance`. Run it again after a visual change and compare: the places, hours, and weather are written in `scripts/acceptance.ts`.
+83 pictures taken on 30 December 2026 on High quality, from fixed places, by `npm run acceptance`. Run it again after a visual change and compare: the places, hours, and weather are written in `scripts/acceptance.ts`.
 
 **Who has looked.** Claude looked at every picture and wrote the findings below. No person has signed them off yet, and only the buildings marked in [BUILDING_COVERAGE.md](BUILDING_COVERAGE.md) as read off photographs were designed from pictures of the real place. That is a separate check; tick it in the last column.
 

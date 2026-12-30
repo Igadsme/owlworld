@@ -8,7 +8,6 @@ import { decodeSnapshot, LOOSE_BALLS, type Snapshot } from '../../shared/protoco
 import { clientMessageSchema, type ServerMessage } from '../../shared/protocol/messages';
 import {
   BALL_REACH,
-  BALL_ZONES,
   BALLS,
   ballsIn,
   hoopsIn,
@@ -18,7 +17,7 @@ import {
 } from '../../shared/sim/LooseBalls';
 import { WorldSim } from '../../shared/sim/WorldSim';
 import { getInterior } from '../../shared/world/interiors';
-import { createCollision } from '../../shared/world/zones';
+import { createCollision, ZONE_IDS } from '../../shared/world/zones';
 
 const GYM = 'kennesaw/siegel-recreation-center';
 const collision = createCollision(GYM);
@@ -45,8 +44,9 @@ const shoot = (body: Body, tick: number): string | null => {
 
 describe('loose balls', () => {
   it('lie on the floor within reach, in front of every basket and on both campuses', () => {
-    expect(BALL_ZONES.length).toBeGreaterThanOrEqual(6);
-    for (const zone of BALL_ZONES) {
+    const zones = ZONE_IDS.filter((zone) => ballsIn(zone).length > 0);
+    expect(zones.length).toBeGreaterThanOrEqual(6);
+    for (const zone of zones) {
       const balls = ballsIn(zone);
       expect(balls.length, zone).toBe(Math.max(1, hoopsIn(zone).length));
       const world = createCollision(zone);

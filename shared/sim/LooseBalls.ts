@@ -2,7 +2,7 @@ import { MOVEMENT, TICK_RATE, TICK_SECONDS } from '../core/controller';
 import type { CollisionWorld } from '../core/collision';
 import { createRng, distance2d, hashString, wrapAngle } from '../core/math';
 import { isOutdoors } from '../world/campus';
-import { getInterior, INTERIOR_IDS, turnOffset } from '../world/interiors';
+import { getInterior, turnOffset } from '../world/interiors';
 import { createCollision, getZone } from '../world/zones';
 import type { ZoneId } from '../world/types';
 
@@ -104,13 +104,6 @@ export function ballsIn(zone: ZoneId): BallSpec[] {
   }
   return list;
 }
-
-/** Zones that have balls in them. */
-export const BALL_ZONES: readonly ZoneId[] = [
-  'kennesaw',
-  'marietta',
-  ...INTERIOR_IDS.filter((zone) => hoopsIn(zone).length > 0),
-];
 
 /** A player as the balls feel them. */
 export interface Body {

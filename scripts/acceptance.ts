@@ -370,7 +370,7 @@ const SCENES: Scene[] = [
     ui: true,
     before: async (page) => {
       await page.keyboard.press('KeyE');
-      await page.getByTestId('dialogue').waitFor();
+      await page.getByTestId('dialogue').waitFor({ state: 'attached' });
     },
   },
   {
