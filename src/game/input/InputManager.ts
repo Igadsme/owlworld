@@ -74,7 +74,9 @@ export class InputManager {
     if (this.enabled === enabled) return;
     this.enabled = enabled;
     this.spent = enabled ? window.event : undefined;
-    this.clear();
+    // A key that is still down when play goes on counts again, so nobody has to let go and press
+    // it anew after a door or a message. Presses made in between do not fire late.
+    this.pressedOnce.clear();
   }
 
   clearKeys(): void {

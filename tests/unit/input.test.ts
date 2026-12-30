@@ -50,6 +50,21 @@ describe('InputManager', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', ctrlKey: true }));
     expect(input.pressed('KeyD')).toBe(false);
   });
+  it('goes on walking after an interruption if the key is still down, and only then', () => {
+    const press = (type: string, code: string) =>
+      window.dispatchEvent(new KeyboardEvent(type, { code }));
+    press('keydown', 'KeyW');
+    press('keydown', 'KeyD');
+    press('keydown', 'KeyE');
+    input.setEnabled(false);
+    press('keyup', 'KeyD');
+    press('keydown', 'KeyA');
+    input.setEnabled(true);
+    expect(input.movement()).toEqual({ x: 0, z: -1 });
+    expect(input.consume('KeyE')).toBe(false);
+    window.dispatchEvent(new Event('blur'));
+    expect(input.movement()).toEqual({ x: 0, z: 0 });
+  });
   it('combines movement keys', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
