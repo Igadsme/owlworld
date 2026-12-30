@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { QUALITY_PRESETS } from '../../shared/core/settings';
 import {
   createPlayer,
   enterWorld,
@@ -19,10 +20,25 @@ interface Player {
 /** An arm's length from where the first player of a pair stands. */
 const BESIDE: [number, number, number] = [105.2, 0, 30.6];
 
+const LIGHT = {
+  graphicsQuality: 'low',
+  ...QUALITY_PRESETS.low,
+  resolutionScale: 0.5,
+  crowdDensity: 'off',
+};
+
 /** Two signed-in players in separate browser contexts, standing face to face. */
 async function pair(browser: Browser, world: string): Promise<[Player, Player]> {
   const join = async (prefix: string): Promise<Player> => {
-    const context = await browser.newContext({ baseURL: ORIGIN });
+    // One machine draws both pages without a graphics card, and these tests are not about the
+    // picture, so it is a small and simple one.
+    const context = await browser.newContext({
+      baseURL: ORIGIN,
+      viewport: { width: 960, height: 600 },
+    });
+    await context.addInitScript((settings) => {
+      localStorage.setItem('owlworld.settings.v1', settings);
+    }, JSON.stringify(LIGHT));
     const page = await context.newPage();
     const { name, id } = await createPlayer(page, uniqueName(prefix));
     await enterWorld(page, world);
@@ -44,7 +60,7 @@ const say = async (page: Page, text: string): Promise<void> => {
   await page.keyboard.press('Enter');
 };
 
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 240_000 });
 
 test('two players see each other move, chat, and reconnect', async ({ browser }) => {
   const players = await pair(browser, 'Maple');
