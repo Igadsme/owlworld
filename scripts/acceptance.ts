@@ -22,13 +22,14 @@ import {
 
 /**
  * Takes the pictures that a person looks at before a release, always from the same spots.
- * `npm run acceptance [part/of] [name...]`, for example `1/3` for the first third.
+ * `npm run acceptance [part/of] [name...]`, for example `1/3` for the first third. A building's own
+ * name, such as `kennesaw/science-building`, takes a picture of its front door side.
  */
 const OUT = process.env.SCREENSHOT_DIR ?? 'docs/images/acceptance';
 const [part, of] = (process.argv.find((arg) => /^\d+\/\d+$/.test(arg)) ?? '1/1')
   .split('/')
   .map(Number);
-const wanted = process.argv.slice(2).filter((arg) => !arg.includes('/'));
+const wanted = process.argv.slice(2).filter((arg) => !/^\d+\/\d+$/.test(arg));
 fs.mkdirSync(OUT, { recursive: true });
 
 interface Scene {
@@ -397,6 +398,24 @@ const SCENES: Scene[] = [
   },
 ];
 
+/** Any building, seen at an angle from in front of its door. */
+const doorSide = (key: string): Scene => {
+  const [zone, id] = key.split('/') as [CampusId, string];
+  const building = getCampus(zone).buildings.find((each) => each.id === id);
+  if (!building) throw new Error(`No building ${key}.`);
+  const { door, height, bounds } = building;
+  const size = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
+  const away = Math.min(46, Math.max(16, size * 0.42, height * 1.9));
+  const aside = away * 0.45;
+  return front(
+    `${zone}-${id}`,
+    zone,
+    [door.x + door.nx * away - door.nz * aside, door.z + door.nz * away + door.nx * aside],
+    [door.x, door.z],
+    height * 0.42,
+  );
+};
+
 const server = spawn(process.execPath, ['--import', 'tsx', 'tests/e2e/support/server.ts'], {
   stdio: 'ignore',
 });
@@ -436,7 +455,7 @@ try {
   }
   const mine = SCENES.filter(({ name }, i) =>
     wanted.length > 0 ? wanted.includes(name) : i % of === part - 1,
-  );
+  ).concat(wanted.filter((name) => name.includes('/')).map(doorSide));
   if (mine.length > 0) {
     const page = await fresh();
     await enterSolo(page);

@@ -6,19 +6,23 @@ import { MesherSet, type V3 } from '../render/mesher';
 import type { SurfaceName } from '../render/textures';
 import { designOf, lookOf, wallMode, type Look, type WallMode } from './designs';
 import { addMonuments } from './monuments';
+import { hipRoof } from './roofs';
 import { fillRing, growRing, orientedBox, signedArea } from './shape';
+import { balcony, deckCar, downpipe, porch, portal, type Pen } from './trimmings';
 
 export type BuildingChannel = SurfaceName | 'main' | 'glass' | 'pane' | 'glow';
 export type BuildingParts = MesherSet<BuildingChannel>;
 
 const DARK = new THREE.Color('#131516');
+/** What the middle of a parking deck looks like from outside. */
+const SHADE = new THREE.Color('#2c2d2c');
 const FOUNDATION = new THREE.Color('#b9b2a5');
 
 export const DOOR_WIDTH = 3.6;
 const REVEAL = 0.2;
 
 /** A stretch of wall: `at(u, y, out)` gives points along it, up it, and out from it. */
-interface Face {
+export interface Face {
   length: number;
   at: (u: number, y: number, out: number) => V3;
   middle: (u: number) => Point;
@@ -57,6 +61,11 @@ class Exterior {
   private readonly sign: number;
   private readonly top: number;
   private readonly storey: number;
+  private readonly pen: Pen;
+  /** A house or a hall of residence, with a porch and balconies. */
+  private readonly home: boolean;
+  /** A university hall without a front of its own. */
+  private readonly hall: boolean;
 
   constructor(
     private readonly building: Building,
@@ -77,6 +86,10 @@ class Exterior {
     this.trim = new THREE.Color(this.look.trim);
     this.frame = new THREE.Color(this.look.frame);
     this.ring = building.ring;
+    this.pen = { parts: this.parts, bar: this.bar.bind(this) };
+    const own = !building.context && designOf(building) === undefined;
+    this.home = own && ['residence', 'siding', 'house'].includes(building.style);
+    this.hall = own && ['brick', 'brick-glass'].includes(building.style) && height > 5;
     this.sign = signedArea(this.ring);
     this.top = base + height;
     // Pitched roofs take part of the mapped height.
@@ -214,10 +227,44 @@ class Exterior {
           [doorway[1], length],
         ];
       }
+      // Halls get glass on both sides of the door, as far up as the building goes.
+      const flank =
+        doorway && this.hall ? Math.min(1.9, doorway[0] - 0.7, length - doorway[1] - 0.7) : 0;
+      const tall = flank > 0.9;
+      if (doorway && tall) {
+        const [a, b] = doorway;
+        this.curtain(face, a - flank, a, base, eaves);
+        this.curtain(face, b, b + flank, base, eaves);
+        sections = [
+          [0, a - flank],
+          [b + flank, length],
+        ];
+      }
       for (const [from, to] of sections) this.section(face, from, to, longest, mode);
       if (doorway)
-        this.entrance(face, doorway[0], doorway[1], eaves, mode === 'curtain' || mode === 'bands');
+        this.entrance(
+          face,
+          doorway[0],
+          doorway[1],
+          eaves,
+          tall || mode === 'curtain' || mode === 'bands',
+        );
+      if (doorway && tall && this.detailed)
+        portal(
+          this.pen,
+          face,
+          [doorway[0] - flank, doorway[1] + flank],
+          low,
+          floors > 1 ? eaves - 0.35 : eaves + 0.3,
+          this.shift % 7.2 < 3.6 ? 'precast' : look.wall,
+          this.shift % 7.2 < 3.6 ? this.trim : this.wall,
+        );
       if (!this.detailed || length < 1 || mode === 'curtain' || mode === 'bands') continue;
+      if (this.home || this.hall) this.pipes(face, eaves, low, doorway);
+      if (this.hall)
+        for (const [from, to] of sections)
+          if (to - from > 0.5)
+            this.bar(face, 'precast', this.trim, from, to, base + 0.1, base + 0.62, 0, 0.06);
       if (look.bands)
         for (let floor = 1; floor < floors; floor += 1) {
           if (floors > 3 && floor % 2 === 0 && floor !== floors - 1) continue;
@@ -230,6 +277,25 @@ class Exterior {
         const y = base + change * this.storey;
         this.bar(face, 'precast', this.trim, 0, length, y - 0.1, y + 0.08, 0, 0.07);
       }
+    }
+  }
+
+  /** Rain pipes, at the ends of long walls and in between. */
+  private pipes(
+    face: Face,
+    eaves: number,
+    low: number,
+    doorway: readonly [number, number] | null,
+  ): void {
+    const { length } = face;
+    if (length < 9) return;
+    const count = Math.max(1, Math.round(length / 24));
+    const tint = this.home ? this.trim : this.frame;
+    for (let i = 0; i <= count; i += 1) {
+      const u = 0.35 + ((length - 0.7) * i) / count;
+      if (i > 0 && i < count && !this.look.piers) continue;
+      if (doorway && u > doorway[0] - 3 && u < doorway[1] + 3) continue;
+      downpipe(this.pen, face, u, Math.max(low + 0.4, this.building.base - 1.5), eaves, tint);
     }
   }
 
@@ -303,7 +369,11 @@ class Exterior {
           (building.context && longest > 30 && this.rng() < 0.3) ||
           (building.style === 'shed' && this.rng() < 0.6);
         if (plain) this.panel(face, surface, tint, u0, u1, y, y + this.storey);
-        else if (strip) {
+        else if (floor > 0 && this.home && floors > 2 && bays > 5 && i % 5 === 2) {
+          const middle = (u0 + u1) / 2;
+          this.opening(face, surface, tint, [u0, u1], [middle - 0.95, middle + 0.95], y, 0.04, 2.2);
+          if (this.detailed) balcony(this.pen, face, middle, y, Math.min(2.7, bay - 0.1));
+        } else if (strip) {
           const [a, b] = [i === 0 ? u0 + 0.5 : u0, i === bays - 1 ? u1 - 0.5 : u1];
           this.opening(face, surface, tint, [u0, u1], [a, b], y, strip.sill, strip.height);
         } else this.window(face, surface, tint, u0, u1, y, i, floor);
@@ -538,6 +608,16 @@ class Exterior {
         FOUNDATION,
       );
     if (home) {
+      if (this.home && this.detailed)
+        porch(
+          this.pen,
+          face,
+          (u0 + u1) / 2,
+          high + 0.12,
+          u1 - u0 + 1.4,
+          this.trim,
+          new THREE.Color(look.roofTint),
+        );
       const paint = new THREE.Color(
         ['#5b2f2a', '#2f4350', '#39463a', '#3b322b'][Math.floor(this.rng() * 4)],
       );
@@ -752,7 +832,7 @@ class Exterior {
     }
   }
 
-  /** A hipped roof grown inwards from the eaves; false when the outline is too intricate for it. */
+  /** Slopes from every side; false when the building is too narrow for them. */
   private pitched(): boolean {
     const { base, floors } = this.building;
     const eaves = base + floors * this.storey;
@@ -764,46 +844,47 @@ class Exterior {
       this.gable(box, eaves, rise, tint, surface);
       return true;
     }
-    const simple = tidy(this.ring);
-    const eave = growRing(simple, 0.5);
-    for (let run = Math.min(8, box.width / 2 - 0.1); run > 1.4; run *= 0.8) {
-      const inner = growRing(simple, -run);
-      if (!sameShape(simple, inner)) continue;
-      const height = Math.min(rise + 1, run * 0.55);
-      const slope = this.parts.on(surface);
-      const fascia = this.parts.on('main');
-      const count = simple.length;
-      const sign = signedArea(simple);
-      for (let i = 0; i < count; i += 1) {
-        const [p, q] = sign > 0 ? [(i + 1) % count, i] : [i, (i + 1) % count];
-        const y = eaves - 0.12;
-        const [a, b, c, d] = [eave[p], eave[q], inner[q], inner[p]];
-        slope.quad(
-          [a[0], y + 0.18, a[1]],
-          [b[0], y + 0.18, b[1]],
-          [c[0], eaves + height, c[1]],
-          [d[0], eaves + height, d[1]],
-          tint,
-        );
-        fascia.quad(
-          [a[0], y, a[1]],
-          [b[0], y, b[1]],
-          [b[0], y + 0.18, b[1]],
-          [a[0], y + 0.18, a[1]],
-          this.trim,
-        );
-        const [e, f] = [simple[q], simple[p]];
-        fascia.quad([f[0], y, f[1]], [e[0], y, e[1]], [b[0], y, b[1]], [a[0], y, a[1]], this.trim);
-      }
-      slope.polygon(
-        inner.map(([x, z]) => [x, eaves + height, z] as const),
-        fillRing(inner),
+    const eave = growRing(this.ring, 0.5);
+    const { slopes, top, run } = hipRoof(eave, Math.min(8, (rise + 1.2) / 0.4));
+    if (run < 1.4) return false;
+    const pitch = Math.min(0.5, Math.max(0.3, (rise + 1) / run));
+    const low = eaves - 0.12 + 0.18;
+    const slope = this.parts.on(surface);
+    for (const { low: foot, high: head, from, to } of slopes) {
+      const [y0, y1] = [low + from * pitch, low + to * pitch];
+      slope.slope(
+        [foot[0][0], y0, foot[0][1]],
+        [foot[1][0], y0, foot[1][1]],
+        [head[1][0], y1, head[1][1]],
+        [head[0][0], y1, head[0][1]],
+        tint,
+        from * Math.hypot(1, pitch),
+      );
+    }
+    if (top.length > 0)
+      this.parts.on(run > 6 ? 'concrete' : surface).polygon(
+        top.map(([x, z]) => [x, low + run * pitch, z] as const),
+        fillRing(top),
         [0, 1, 0],
         tint,
       );
-      return true;
+    // Gutter board and the underside of the overhang.
+    const fascia = this.parts.on('main');
+    const count = this.ring.length;
+    for (let i = 0; i < count; i += 1) {
+      const [p, q] = this.sign > 0 ? [(i + 1) % count, i] : [i, (i + 1) % count];
+      const y = eaves - 0.12;
+      const [a, b, e, f] = [eave[p], eave[q], this.ring[q], this.ring[p]];
+      fascia.quad(
+        [a[0], y, a[1]],
+        [b[0], y, b[1]],
+        [b[0], low, b[1]],
+        [a[0], low, a[1]],
+        this.trim,
+      );
+      fascia.quad([f[0], y, f[1]], [e[0], y, e[1]], [b[0], y, b[1]], [a[0], y, a[1]], this.trim);
     }
-    return false;
+    return true;
   }
 
   private gable(
@@ -938,7 +1019,6 @@ class Exterior {
     const { base, height, floors } = this.building;
     const pale = new THREE.Color('#d3cec4');
     const step = height / floors;
-    const inner = growRing(this.ring, -0.5);
     this.edges(this.ring, (a, b) => {
       const face = faceOf(a, b, -1);
       let low = base;
@@ -965,8 +1045,10 @@ class Exterior {
         );
       }
     });
-    // Dark interior behind the openings, and the top level to park on.
-    this.edges(inner, (a, b) =>
+    // Far enough in that the openings show parked cars and lit ceilings before the dark.
+    const core = this.core();
+    core.forEach((a, i) => {
+      const b = core[(i + 1) % 4];
       this.parts
         .on('main')
         .quad(
@@ -974,17 +1056,81 @@ class Exterior {
           [b[0], base, b[1]],
           [b[0], base + height - 0.1, b[1]],
           [a[0], base + height - 0.1, a[1]],
-          DARK,
-        ),
-    );
+          SHADE,
+        );
+    });
     const triangles = fillRing(this.ring);
-    for (let floor = 1; floor <= floors; floor += 1)
-      this.parts.on('concrete').polygon(
-        this.ring.map(([x, z]) => [x, base + floor * step - 0.1, z] as const),
-        triangles,
-        [0, 1, 0],
-        new THREE.Color('#aaa69d'),
-      );
+    const under = triangles.slice().reverse();
+    const layer = (y: number): V3[] => this.ring.map(([x, z]) => [x, y, z]);
+    const concrete = this.parts.on('concrete');
+    concrete.polygon(layer(base + 0.02), triangles, [0, 1, 0], new THREE.Color('#77746d'));
+    for (let floor = 1; floor <= floors; floor += 1) {
+      const y = base + floor * step;
+      const tint = new THREE.Color(floor === floors ? '#aaa69d' : '#77746d');
+      concrete.polygon(layer(y - 0.1), triangles, [0, 1, 0], tint);
+      concrete.polygon(layer(y - 0.72), under, [0, -1, 0], new THREE.Color('#8f8c85'));
+    }
+    if (this.detailed) this.parked(step);
+  }
+
+  /** A plain block in the middle of the footprint that stays well clear of its sides. */
+  private core(): Point[] {
+    const { center, axis, length, width } = orientedBox(this.ring);
+    for (let inset = 11; inset < width / 2 - 1; inset += 1.5) {
+      const [l, w] = [length / 2 - inset, width / 2 - inset];
+      const corners = [
+        [l, -w],
+        [-l, -w],
+        [-l, w],
+        [l, w],
+      ].map(([u, v]): Point => [
+        center[0] + axis[0] * u - axis[1] * v,
+        center[1] + axis[1] * u + axis[0] * v,
+      ]);
+      if (
+        corners.every(([x, z]) => insideRing(this.ring, x, z) && ringDistance(this.ring, x, z) > 6)
+      )
+        return corners;
+    }
+    return growRing(this.ring, -0.5).slice(0, 4);
+  }
+
+  /** Cars and strip lights along the open sides of a parking deck. */
+  private parked(step: number): void {
+    const { base, floors } = this.building;
+    const light = new THREE.Color('#fff3d9');
+    this.edges(this.ring, (a, b) => {
+      const face = faceOf(a, b, -1);
+      if (face.length < 9) return;
+      const [out, on] = [face.at(0, 0, 1), face.at(0, 0, 0)];
+      const normal: Point = [out[0] - on[0], out[2] - on[2]];
+      for (let floor = 0; floor <= floors; floor += 1) {
+        const y = base + floor * step - (floor > 0 ? 0.1 : 0);
+        // Busy at the bottom, half empty on the roof.
+        const share = 0.85 - (floor / floors) * 0.5;
+        for (let u = 2.6; u < face.length - 2.6; u += 2.75) {
+          const pick = this.rng();
+          if (this.rng() > share) continue;
+          const [x, , z] = face.at(u, 0, -0.9);
+          deckCar(this.pen, [x, z], y, normal, pick);
+        }
+        if (floor === floors) continue;
+        for (let u = 4; u < face.length - 4; u += 8) {
+          const [x, , z] = face.at(u + 1, 0, -5);
+          this.parts
+            .on('glow')
+            .box(
+              [x, y + step - 0.75, z],
+              [1.3, 0.05, 0.14],
+              Math.atan2(normal[0], normal[1]),
+              light,
+              {
+                bottom: true,
+              },
+            );
+        }
+      }
+    });
   }
 
   private grandstand(): void {
@@ -1008,32 +1154,6 @@ class Exterior {
         );
     }
   }
-}
-
-/** Drops points that barely change the outline, so a roof can follow it. */
-function tidy(ring: readonly Point[]): Point[] {
-  let points = [...ring];
-  for (;;) {
-    const at = points.findIndex((b, i) => {
-      const a = points[(i + points.length - 1) % points.length];
-      const c = points[(i + 1) % points.length];
-      const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-      return area / Math.max(0.1, Math.hypot(c[0] - a[0], c[1] - a[1])) < 0.9;
-    });
-    if (at < 0 || points.length <= 4) return points;
-    points = points.filter((_, i) => i !== at);
-  }
-}
-
-/** True while every edge still runs the way it did, which means the outline has not folded over. */
-function sameShape(before: readonly Point[], after: readonly Point[]): boolean {
-  if (signedArea(before) * signedArea(after) <= 0) return false;
-  return before.every((a, i) => {
-    const j = (i + 1) % before.length;
-    const b = before[j];
-    const [p, q] = [after[i], after[j]];
-    return (b[0] - a[0]) * (q[0] - p[0]) + (b[1] - a[1]) * (q[1] - p[1]) >= -0.01;
-  });
 }
 
 /** Builds one exterior in campus coordinates. `detailed` adds window reveals, frames, and trim. */
