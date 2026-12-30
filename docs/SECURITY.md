@@ -22,7 +22,7 @@ Accounts and email addresses, private and group messages, voice, progress, moder
 | Cheating                         | The server simulates movement and scores; messages carry intentions; reach, price, seat, and timing are checked                                                                | `world.test.ts`, `worldSim.test.ts`, `multiplayer.spec.ts` |
 | Hostile socket traffic           | 16 KB messages, schemas on every message, token buckets, 25 violations and you are out, 12 connections per address, slow readers dropped                                       | `world.test.ts`, `security.test.ts`                        |
 | Harassment                       | Block, mute, report with the reported person's recent public lines, privacy settings, moderator mute, suspend, ban, kick, chat rate limits and repeat detection, a word filter | `social.test.ts`, `admin.test.ts`                          |
-| Eavesdropping on voice           | Server approves each pair; WebRTC encrypts end to end; the relay cannot decrypt; nothing is recorded                                                                           | `social.test.ts`, `multiplayer.spec.ts`                    |
+| Eavesdropping on voice           | Server approves each pair; WebRTC encrypts end to end; the relay cannot decrypt; nothing is recorded                                                                           | `social.test.ts`, `voice.spec.ts`                          |
 | Relay abuse                      | Expiring signed credentials, private address ranges refused, quotas                                                                                                            | `social.test.ts`, `verify:infra`                           |
 | Secrets in logs                  | Cookies and authorisation headers redacted; query strings, which can hold one-time tokens, are not logged by the server or the proxy                                           | Reviewed in `app.ts` and `deploy/Caddyfile`                |
 | Unsafe configuration             | Production refuses to start without a database, HTTPS address, mail, and strong relay secret, or with relaxed limits                                                           | `admin.test.ts`                                            |
@@ -41,7 +41,7 @@ This was a review by the author of the code, not an independent penetration test
 
 ## Known and accepted
 
-- **Voice reveals IP addresses** to the people you talk to, as any direct connection does. Players are told before turning it on. Forcing everything through the relay is possible but costs bandwidth.
+- **Voice can reveal IP addresses** to the people you talk to, as any direct connection does. The deployment avoids that by sending all voice through the relay (`VOICE_RELAY_ONLY=true`). Without it, players are told before turning voice on.
 - **Eight wrong passwords lock sign-in for that email for 15 minutes**, so somebody can annoy a person whose email they know. Existing sessions keep working and a password reset is unaffected.
 - **With email confirmation off**, sign-up tells whether an email is registered. Production keeps it on by default.
 - **Rate limits are kept in memory** and reset on restart.

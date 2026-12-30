@@ -40,8 +40,8 @@ Two servers start by themselves. Port 4173 serves the test build with a throwawa
 | 12  | Seeing each other move                 | `multiplayer`: two players                                |
 | 13  | Text chat                              | `multiplayer`: two players                                |
 | 14  | Friend request sent and accepted       | `multiplayer`: friend request                             |
-| 15  | Voice signaling and mute, fake devices | `multiplayer`: voice                                      |
-| 16  | Proximity volume                       | `multiplayer`: voice; unit: `social`, `voice`             |
+| 15  | Voice signaling and mute, fake devices | `voice`: opt-in; the very sound                           |
+| 16  | Proximity volume                       | `voice`: the very sound; unit: `social`, `voice`          |
 | 17  | Blocking prevents communication        | `multiplayer`: friend request                             |
 | 18  | Invalid network messages rejected      | `multiplayer`: malformed and dishonest messages           |
 | 19  | Reconnecting                           | `multiplayer`: two players                                |
@@ -52,7 +52,7 @@ Two servers start by themselves. Port 4173 serves the test build with a throwawa
 | 24  | Production has no test controls        | `release`                                                 |
 | 25  | Full flow without console errors       | `account`, `release`                                      |
 
-`accessibility` checks every screen against WCAG 2.2 AA rules with axe, plays from the keyboard alone, and checks reduced motion and 200% zoom. `memory` tours six interiors four times and checks that nothing piles up: after 18 more visits the page heap went from 13.6 to 14.0 MB, and geometries, textures, and listeners did not grow by more than one.
+`accessibility` checks every screen against WCAG 2.2 AA rules with axe, plays from the keyboard alone, and checks reduced motion and 200% zoom. `memory` tours five interiors four times and checks that nothing piles up: after 15 more visits to buildings on both campuses the page heap went from 42.1 to 43.2 MB, with 945 geometries and 43 textures before and after.
 
 ## Load
 
@@ -73,7 +73,7 @@ Measured on 29 December 2026 on a shared 4-core cloud machine that also ran the 
 | Server start, with an empty database | 0.3 s               | 0.3 s                             |         |
 | Account lookup in PostgreSQL, 95th   | 0.4 ms              | 1.5 ms                            |         |
 
-Voice audio itself is not part of this test; it goes between browsers.
+Voice audio itself is not part of this test; it goes between browsers. `npm run verify:voice` sends real sound through a real relay; it needs `turnserver` installed (`apt install coturn`, `brew install coturn`).
 
 ## What software rendering can and cannot tell
 

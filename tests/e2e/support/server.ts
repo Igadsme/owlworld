@@ -21,6 +21,10 @@ const config = loadConfig({
   STATIC_DIR: process.env.E2E_STATIC_DIR ?? 'dist-e2e',
   RATE_LIMIT_SCALE: '100',
   MAX_CONNECTIONS_PER_IP: '200',
+  // `npm run verify:voice` brings a relay.
+  TURN_URLS: process.env.TURN_URLS,
+  TURN_SECRET: process.env.TURN_SECRET,
+  VOICE_RELAY_ONLY: process.env.VOICE_RELAY_ONLY,
   // Mid-morning whenever the tests start, so screenshots do not depend on the clock.
   CLOCK_OFFSET_MS: String(10 * 120_000 - (Date.now() % (48 * 60_000))),
 });

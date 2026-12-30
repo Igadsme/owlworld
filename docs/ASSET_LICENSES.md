@@ -12,13 +12,16 @@ The campus files in `data/geo/source` and `shared/world/data` are a derived data
 
 ## Models and pictures from other people
 
-| Asset                                                    | Made from                                                                               | Licence |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------- |
-| `public/assets/furniture.glb`, `public/assets/furniture` | Poly Haven models from the npm package `fitout-assets` 1.2.0                            | CC0 1.0 |
-| Interior and wall pictures in `public/assets/textures`   | Poly Haven materials from the same package, adapted by `scripts/assets/textures.py`     | CC0 1.0 |
-| `public/assets/trees.glb`, leaf and bark pictures        | Generated with `@dgreenheck/ez-tree` 1.1.0 by Daniel Greenheck and its bundled pictures | MIT     |
+| Asset                                                    | Made from                                                                                                               | Licence |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------- |
+| `public/assets/furniture.glb`, `public/assets/furniture` | Poly Haven models from the npm package `fitout-assets` 1.2.0                                                            | CC0 1.0 |
+| `public/assets/people.bin`, `public/assets/people.webp`  | MakeHuman body, skins, clothes, and hair from the npm package `ara3d-data` 1.4.0, adapted by `scripts/assets/people.py` | CC0 1.0 |
+| Interior and wall pictures in `public/assets/textures`   | Poly Haven materials from the same package, adapted by `scripts/assets/textures.py`                                     | CC0 1.0 |
+| `public/assets/trees.glb`, leaf and bark pictures        | Generated with `@dgreenheck/ez-tree` 1.1.0 by Daniel Greenheck and its bundled pictures                                 | MIT     |
 
 Poly Haven artists whose work is in the packages we draw from: James Ray Cock, Kirill Sannikov, Patrik Pangerl, Vibrant Nordic, Kuutti Siitonen, Ethan Place, John Malcolm, Serhii Khromov, Rico Cilliers, Rob Tuytel, Dimitrios Savva, Amal Kumar, Charlotte Baglioni, Jenelle van Heerden, Sergej Majboroda, Caspian Fortune, Ulan Cabanilla, Fran Calvente, Flo Tasser, Amin, and colormass.
+
+MakeHuman data was released by Data Collection AB, Joel Palmius, and Jonas Hauquier. Hair and clothes from its community packs are by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, and wdg. The motion capture in the same package is not used.
 
 `scripts/assets/sources.json` pins the package versions and `scripts/assets/integrity.json` their checksums. `npm run assets:fetch` downloads them; the finished files are checked in, so playing and building need no download.
 
@@ -27,7 +30,7 @@ Poly Haven artists whose work is in the packages we draw from: James Ray Cock, K
 | Asset                                                               | Where                                           |
 | ------------------------------------------------------------------- | ----------------------------------------------- |
 | Buildings, rooms, ground, sky                                       | Built in `src/game/world` and `src/game/render` |
-| Characters and animation                                            | `src/game/character`                            |
+| Movement, hats, glasses, bags, and other accessories                | `src/game/character`                            |
 | `public/assets/props.glb`                                           | `npm run assets`, from `assets/props.ts`        |
 | Brick, precast, siding, shingle, asphalt, grass, and water pictures | `scripts/assets/textures.py`                    |
 | All sounds and music                                                | Synthesised in `src/game/audio/AudioEngine.ts`  |

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Appearance } from '../../../shared/core/appearance';
 import { damp, lerp } from '../../../shared/core/math';
 import type { ClipName } from '../character/poses';
+import { openPeople, type PeopleKit } from '../character/material';
 import { GeoBuilder } from '../render/geo';
 import { CharacterView } from './CharacterView';
 
@@ -10,9 +12,16 @@ export class Preview {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
-  private readonly material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private readonly material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.8,
+  });
   private readonly plinth: THREE.BufferGeometry;
-  private readonly view: CharacterView;
+  private view: CharacterView | null = null;
+  private kit: PeopleKit | null = null;
+  private readonly room: THREE.WebGLRenderTarget;
+  private look: Appearance;
+  private gone = false;
   private readonly sun: THREE.DirectionalLight;
   private readonly observer: ResizeObserver;
   private yaw = 0.35;
@@ -34,19 +43,39 @@ export class Preview {
     shadows: boolean,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.view = new CharacterView(look, this.material, shadows);
-    this.view.setDetail(1);
+    this.look = look;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.room = pmrem.fromScene(room, 0.04);
+    room.dispose();
+    pmrem.dispose();
+    this.scene.environment = this.room.texture;
+    this.scene.environmentIntensity = 0.55;
+    openPeople({ rich: true })
+      .then((kit) => {
+        if (this.gone) {
+          kit.dispose();
+          return;
+        }
+        this.kit = kit;
+        this.view = new CharacterView(this.look, kit, shadows);
+        this.scene.add(this.view.group);
+        this.canvas.dataset.ready = 'true';
+      })
+      .catch((error: unknown) => {
+        if (!this.gone) console.error(error);
+      });
     this.plinth = new GeoBuilder()
-      .cylinder(0.72, 0.76, 0.1, '#e9dcc0', { y: -0.1 }, 48)
-      .cylinder(0.76, 0.78, 0.05, '#e9a72f', { y: -0.15 }, 48)
+      .cylinder(0.62, 0.64, 0.05, '#b9b4a9', { y: -0.05 }, 64)
+      .cylinder(0.64, 0.66, 0.05, '#8d887d', { y: -0.1 }, 64)
       .build();
     const plinth = new THREE.Mesh(this.plinth, this.material);
     plinth.receiveShadow = true;
-    this.sun = new THREE.DirectionalLight('#fff2da', 2.7);
+    this.sun = new THREE.DirectionalLight('#fff2e2', 2.6);
     this.sun.position.set(2.2, 4, 3.2);
     this.sun.castShadow = shadows;
     this.sun.shadow.mapSize.set(1024, 1024);
@@ -61,13 +90,7 @@ export class Preview {
     });
     const rim = new THREE.DirectionalLight('#a9c8ff', 0.9);
     rim.position.set(-3, 2.5, -3);
-    this.scene.add(
-      this.view.group,
-      plinth,
-      this.sun,
-      rim,
-      new THREE.HemisphereLight('#eef3ff', '#a08a68', 1.9),
-    );
+    this.scene.add(plinth, this.sun, rim, new THREE.HemisphereLight('#eef3ff', '#a08a68', 0.35));
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas.parentElement ?? canvas);
     this.resize();
@@ -94,7 +117,8 @@ export class Preview {
   }
 
   setLook(look: Appearance): void {
-    this.view.setLook(look);
+    this.look = look;
+    this.view?.setLook(look);
   }
 
   /** Moves the camera to the face for head and hair, back out for clothes. */
@@ -125,14 +149,19 @@ export class Preview {
     this.shownYaw = lerp(this.shownYaw, this.yaw, damp(14, dt));
     this.close = lerp(this.close, this.closeTarget, damp(5, dt));
     const moving = this.clip === 'walking' ? 1.6 : this.clip === 'running' ? 5 : 0;
-    this.view.update(
+    this.view?.update(
       { x: 0, y: 0, z: 0, facing: Math.PI + this.shownYaw, clip: this.clip, speed: moving },
       dt,
     );
     // Narrow columns need more distance to fit the arms.
     const fit = Math.max(1, 0.62 / Math.max(0.2, this.camera.aspect));
-    this.camera.position.set(0, lerp(1.05, 1.62, this.close), lerp(4.7, 1.75, this.close) * fit);
-    this.camera.lookAt(0, lerp(0.87, 1.5, this.close), 0);
+    const face = (this.view?.height ?? 1.75) - 0.11;
+    this.camera.position.set(
+      0,
+      lerp(1.15, face + 0.02, this.close),
+      lerp(4.6, 1.05, this.close) * fit,
+    );
+    this.camera.lookAt(0, lerp(0.92, face, this.close), 0);
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -143,7 +172,10 @@ export class Preview {
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.stopDrag);
     this.canvas.removeEventListener('pointercancel', this.stopDrag);
-    this.view.dispose();
+    this.gone = true;
+    this.view?.dispose();
+    this.kit?.dispose();
+    this.room.dispose();
     this.plinth.dispose();
     this.material.dispose();
     this.sun.dispose();

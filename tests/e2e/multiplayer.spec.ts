@@ -1,56 +1,6 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { QUALITY_PRESETS } from '../../shared/core/settings';
-import {
-  createPlayer,
-  enterWorld,
-  hold,
-  ORIGIN,
-  place,
-  read,
-  state,
-  uniqueName,
-} from './support/game';
-
-interface Player {
-  page: Page;
-  name: string;
-  id: string;
-}
-
-/** An arm's length from where the first player of a pair stands. */
-const BESIDE: [number, number, number] = [105.2, 0, 30.6];
-
-const LIGHT = {
-  graphicsQuality: 'low',
-  ...QUALITY_PRESETS.low,
-  resolutionScale: 0.5,
-  crowdDensity: 'off',
-};
-
-/** Two signed-in players in separate browser contexts, standing face to face. */
-async function pair(browser: Browser, world: string): Promise<[Player, Player]> {
-  const join = async (prefix: string): Promise<Player> => {
-    // One machine draws both pages without a graphics card, and these tests are not about the
-    // picture, so it is a small and simple one.
-    const context = await browser.newContext({
-      baseURL: ORIGIN,
-      viewport: { width: 960, height: 600 },
-    });
-    await context.addInitScript((settings) => {
-      localStorage.setItem('owlworld.settings.v1', settings);
-    }, JSON.stringify(LIGHT));
-    const page = await context.newPage();
-    const { name, id } = await createPlayer(page, uniqueName(prefix));
-    await enterWorld(page, world);
-    return { page, name, id };
-  };
-  const players = await Promise.all([join('Ada'), join('Ben')]);
-  await place(players[0].page, 'kennesaw', [104, 0, 32], 0);
-  await place(players[1].page, 'kennesaw', BESIDE, Math.PI);
-  return players as [Player, Player];
-}
-const close = (players: Player[]): Promise<unknown> =>
-  Promise.all(players.map(({ page }) => page.context().close()));
+import { expect, test, type Page } from '@playwright/test';
+import { createPlayer, hold, ORIGIN, place, read, state } from './support/game';
+import { BESIDE, close, pair } from './support/pair';
 
 const remote = (page: Page, id: string) =>
   page.evaluate((who) => window.__owlworld!.remotes().find((other) => other.id === who), id);
@@ -179,72 +129,6 @@ test('friend request, acceptance, private message, and blocking', async ({ brows
   });
   await close(players);
 });
-
-test(
-  'voice is opt-in, carries sound nearby, fades with distance, and mutes',
-  { tag: '@microphone' },
-  async ({ browser }) => {
-    const players = await pair(browser, 'Juniper');
-    const [ada, ben] = players;
-
-    await test.step('the microphone is untouched until asked', async () => {
-      for (const { page } of players) {
-        await expect(page.getByTestId('voice')).toHaveAttribute('data-voice', 'off');
-        await page.evaluate(() => {
-          const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-          Object.assign(window, { micRequests: 0 });
-          navigator.mediaDevices.getUserMedia = (constraints) => {
-            (window as unknown as { micRequests: number }).micRequests += 1;
-            return original(constraints);
-          };
-        });
-      }
-      expect(
-        await ada.page.evaluate(() => (window as unknown as { micRequests: number }).micRequests),
-      ).toBe(0);
-    });
-
-    await test.step('both turn voice on and Ben talks', async () => {
-      for (const { page } of players) {
-        await page.getByRole('button', { name: 'Turn on voice chat' }).click();
-        const intro = page.getByRole('dialog', { name: 'Turn on voice chat?' });
-        await expect(intro).toContainText('Nothing is recorded');
-        await intro.getByRole('button', { name: 'Turn on', exact: true }).click();
-        await expect(page.getByTestId('voice')).toHaveAttribute('data-voice', 'on');
-      }
-      await ben.page.keyboard.down('KeyV');
-      await expect(ada.page.getByTestId('voice')).toContainText(`${ben.name} talking nearby`, {
-        timeout: 25_000,
-      });
-    });
-
-    await test.step('distance lowers the volume to nothing', async () => {
-      const gain = (): Promise<number> =>
-        ada.page.evaluate((id) => window.__owlworld!.voice()?.gainOf(id) ?? 0, ben.id);
-      await expect.poll(gain).toBeGreaterThan(0.8);
-      await place(ben.page, 'kennesaw', [105.2, 0, 20], Math.PI);
-      await expect.poll(gain).toBeLessThan(0.7);
-      expect(await gain()).toBeGreaterThan(0);
-      await place(ben.page, 'kennesaw', [105.2, 0, -8], Math.PI);
-      await expect.poll(gain).toBeLessThan(0.02);
-      await expect(ada.page.getByTestId('voice')).not.toContainText('talking nearby');
-      await place(ben.page, 'kennesaw', BESIDE, Math.PI);
-      await expect(ada.page.getByTestId('voice')).toContainText('talking nearby', {
-        timeout: 25_000,
-      });
-    });
-
-    await test.step('muting silences at once', async () => {
-      await ben.page.getByRole('button', { name: 'Mute microphone' }).click();
-      await expect(ben.page.getByTestId('voice')).toContainText('You are muted');
-      await expect(ada.page.getByTestId('voice')).not.toContainText('talking nearby');
-      await ben.page.keyboard.up('KeyV');
-      await ben.page.getByRole('button', { name: 'Leave' }).click();
-      await expect(ben.page.getByTestId('voice')).toHaveAttribute('data-voice', 'off');
-    });
-    await close(players);
-  },
-);
 
 test('the server rejects malformed and dishonest messages', async ({ page }) => {
   const { id } = await createPlayer(page);

@@ -11,6 +11,7 @@ import {
   parseClientMessage,
   PROTOCOL_VERSION,
   type ClientMessage,
+  type ServerMessage,
 } from '../../../shared/protocol/messages';
 import { publicView } from '../../../shared/sim/WorldSim';
 import { LOCAL_CHAT_RANGE, selectVoicePeers } from '../../../shared/social/proximity';
@@ -107,6 +108,7 @@ export class Gateway {
       world: world.name,
       zone: player.zone,
       x: player.state.position[0],
+      y: player.state.position[1],
       z: player.state.position[2],
     };
   }
@@ -259,6 +261,9 @@ export class Gateway {
     world.connections.delete(connection.id);
     world.dirty.delete(connection.id);
     world.sim.leave(connection.id);
+    // Someone who comes straight back has a new page behind the same id. Without this their old
+    // neighbours would keep a dead call and never place a new one.
+    if (connection.voice) this.updateVoice();
     this.announce(connection.id);
     this.deps.log.info({ userId: connection.id, world: world.id }, 'player left');
   }
@@ -361,6 +366,8 @@ export class Gateway {
         return;
       case 'voice':
         connection.voice = message.enabled;
+        connection.mic = message.enabled && message.mic;
+        // Pairing itself runs on a timer; only leaving takes effect at once.
         if (!message.enabled) this.clearVoice(connection);
         return;
       case 'rtc': {
@@ -452,7 +459,10 @@ export class Gateway {
     return accepts(a, b) && accepts(b, a);
   }
 
-  /** Pairs up players who opted in, are close together, and allow each other. */
+  /**
+   * Pairs up players who opted in, are close together, and allow each other. Two people who both
+   * only listen have nothing to send, so they are left out.
+   */
   updateVoice(): void {
     for (const world of this.worlds) {
       const speakers = [...world.connections.values()].filter((connection) => connection.voice);
@@ -462,7 +472,12 @@ export class Gateway {
           new Set(
             selectVoicePeers(
               speakers
-                .filter((other) => other !== connection && this.voiceAllowed(connection, other))
+                .filter(
+                  (other) =>
+                    other !== connection &&
+                    (connection.mic || other.mic) &&
+                    this.voiceAllowed(connection, other),
+                )
                 .map((other) => ({
                   id: other.id,
                   distance: world.sim.distanceBetween(connection.id, other.id),
@@ -476,24 +491,31 @@ export class Gateway {
         const mutual = [...(wanted.get(connection.id) ?? [])].filter((id) =>
           wanted.get(id)?.has(connection.id),
         );
-        const same =
-          mutual.length === connection.voicePeers.size &&
-          mutual.every((id) => connection.voicePeers.has(id));
-        if (same) continue;
         connection.voicePeers.clear();
         for (const id of mutual) connection.voicePeers.add(id);
-        connection.send({
+        const message: Extract<ServerMessage, { t: 'voice-peers' }> = {
           t: 'voice-peers',
-          // Exactly one side of each pair makes the offer.
-          peers: mutual.map((id) => ({ id, initiator: connection.id < id })),
-        });
+          peers: mutual.sort().map((id) => ({
+            id,
+            // Exactly one side of each pair makes the offer.
+            initiator: connection.id < id,
+            mic: world.connections.get(id)?.mic ?? false,
+          })),
+          restricted: connection.muted,
+        };
+        const text = JSON.stringify(message);
+        const nothingYet = !connection.voiceSent && mutual.length === 0 && !connection.muted;
+        if (nothingYet || text === connection.voiceSent) continue;
+        connection.voiceSent = text;
+        connection.send(message);
       }
     }
   }
 
   private clearVoice(connection: Connection): void {
     connection.voicePeers.clear();
-    connection.send({ t: 'voice-peers', peers: [] });
+    connection.voiceSent = '';
+    connection.send({ t: 'voice-peers', peers: [], restricted: connection.muted });
     this.updateVoice();
   }
 

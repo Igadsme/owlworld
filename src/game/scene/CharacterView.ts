@@ -1,19 +1,26 @@
 import * as THREE from 'three';
 import type { Appearance } from '../../../shared/core/appearance';
-import { buildCharacter } from '../character/model';
-import { Animator, type ClipName } from '../character/poses';
-import { BONES, createSkeleton } from '../character/rig';
+import { clamp, damp, wrapAngle } from '../../../shared/core/math';
+import { buildPerson, LODS, type PersonModel } from '../character/build';
+import type { PeopleLibrary } from '../character/library';
+import type { PeopleKit } from '../character/material';
+import { Animator, HIP, measure, plantFeet, type Build, type ClipName } from '../character/poses';
+import { BONE, BONES, createSkeleton, placeBones, rebind } from '../character/rig';
 
-/** Same look, same geometry: crowds and repeat visits share buffers instead of rebuilding them. */
-class GeometryCache {
-  private readonly entries = new Map<string, { geometry: THREE.BufferGeometry; users: number }>();
+/** Same look, same body: crowds and repeat visits share buffers instead of rebuilding them. */
+class ModelCache {
+  private readonly entries = new Map<string, { model: PersonModel; users: number }>();
 
-  acquire(look: Appearance, detail: 0 | 1): { key: string; geometry: THREE.BufferGeometry } {
-    const key = `${detail}:${JSON.stringify(look)}`;
-    const entry = this.entries.get(key) ?? { geometry: buildCharacter(look, detail), users: 0 };
+  knows(look: Appearance): boolean {
+    return this.entries.has(JSON.stringify(look));
+  }
+
+  acquire(look: Appearance, library: PeopleLibrary): { key: string; model: PersonModel } {
+    const key = JSON.stringify(look);
+    const entry = this.entries.get(key) ?? { model: buildPerson(library, look), users: 0 };
     entry.users += 1;
     this.entries.set(key, entry);
-    return { key, geometry: entry.geometry };
+    return { key, model: entry.model };
   }
 
   release(key: string): void {
@@ -21,7 +28,7 @@ class GeometryCache {
     if (!entry) return;
     entry.users -= 1;
     if (entry.users > 0) return;
-    entry.geometry.dispose();
+    for (const geometry of entry.model.lods) geometry.dispose();
     this.entries.delete(key);
   }
 
@@ -30,7 +37,7 @@ class GeometryCache {
   }
 }
 
-export const characterGeometry = new GeometryCache();
+export const characterModels = new ModelCache();
 
 export interface CharacterFrame {
   x: number;
@@ -39,7 +46,14 @@ export interface CharacterFrame {
   facing: number;
   clip: ClipName;
   speed: number;
+  /** Ground height near the feet, for people close enough to see them on steps and slopes. */
+  ground?: (x: number, z: number) => number;
+  /** A point in the world to look at. */
+  watch?: readonly [number, number, number];
+  speaking?: boolean;
 }
+
+export type Detail = 0 | 1 | 2;
 
 /** One animated body. Distance decides its mesh detail and how often its bones update. */
 export class CharacterView {
@@ -47,59 +61,61 @@ export class CharacterView {
   readonly animator: Animator;
   private readonly bones: THREE.Bone[];
   private readonly skeleton: THREE.Skeleton;
-  private readonly hips: THREE.Vector3;
-  private readonly keys: (string | null)[] = [null, null];
   private readonly mesh: THREE.SkinnedMesh;
-  private detail: 0 | 1 = 0;
-  private lookKey = '';
+  private readonly steps: [number, number] = [0, 0];
+  private readonly attention = { yaw: 0, pitch: 0 };
+  private model: PersonModel;
+  private build: Build;
+  private key: string;
+  private detail: Detail = 0;
   private owed = 0;
-  private look: Appearance;
 
   constructor(
     look: Appearance,
-    material: THREE.Material,
+    private readonly kit: PeopleKit,
     private readonly shadows: boolean,
     seed = 0,
   ) {
-    this.look = look;
-    this.lookKey = JSON.stringify(look);
-    const rig = createSkeleton();
+    const { key, model } = characterModels.acquire(look, kit.library);
+    this.key = key;
+    this.model = model;
+    this.build = measure(model.joints);
+    const rig = createSkeleton(model.joints);
     this.bones = rig.bones;
     this.skeleton = rig.skeleton;
-    this.hips = rig.bones[0].position.clone();
-    this.animator = new Animator(seed);
-    this.mesh = new THREE.SkinnedMesh(this.geometry(0), material);
+    this.animator = new Animator(seed, this.build);
+    this.mesh = new THREE.SkinnedMesh(model.lods[0], kit.material);
     this.mesh.add(rig.root);
     this.mesh.bind(this.skeleton);
     this.mesh.castShadow = shadows;
-    this.mesh.receiveShadow = false;
+    this.mesh.receiveShadow = shadows;
     // Bones move vertices outside the rest bounds; a fixed generous sphere keeps culling correct.
     this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
     this.group.add(this.mesh);
   }
 
-  private geometry(detail: 0 | 1): THREE.BufferGeometry {
-    const { key, geometry } = characterGeometry.acquire(this.look, detail);
-    if (this.keys[detail]) characterGeometry.release(this.keys[detail]);
-    this.keys[detail] = key;
-    return geometry;
+  /** Eye height above the ground when standing, in metres. */
+  get height(): number {
+    return this.model.height;
   }
 
   setLook(look: Appearance): void {
-    const key = JSON.stringify(look);
-    if (key === this.lookKey) return;
-    this.look = look;
-    this.lookKey = key;
-    this.mesh.geometry = this.geometry(this.detail);
-    const other = this.detail === 1 ? 0 : 1;
-    if (this.keys[other]) characterGeometry.release(this.keys[other]);
-    this.keys[other] = null;
+    if (JSON.stringify(look) === this.key) return;
+    const { key, model } = characterModels.acquire(look, this.kit.library);
+    characterModels.release(this.key);
+    this.key = key;
+    this.model = model;
+    this.build = measure(model.joints);
+    this.animator.resize(this.build);
+    this.mesh.geometry = model.lods[this.detail];
+    placeBones(this.bones, model.joints);
+    rebind(this.skeleton, model.joints);
   }
 
-  setDetail(detail: 0 | 1): void {
+  setDetail(detail: Detail): void {
     if (detail === this.detail) return;
-    this.detail = detail;
-    this.mesh.geometry = this.geometry(detail);
+    this.detail = Math.min(detail, LODS - 1) as Detail;
+    this.mesh.geometry = this.model.lods[this.detail];
   }
 
   /** `skip` leaves the bones alone this frame; the skipped time is made up on the next one. */
@@ -108,17 +124,53 @@ export class CharacterView {
     this.group.rotation.y = frame.facing + Math.PI;
     this.owed += dt;
     if (skip) return;
-    this.animator.play(frame.clip);
-    const pose = this.animator.update(this.owed, frame.speed);
+    const { animator, model } = this;
+    animator.play(frame.clip);
+    animator.voice = frame.speaking ? 1 : 0;
+    animator.attention = this.watching(frame);
+    const pose = animator.update(this.owed, frame.speed);
+    this.feel(frame, this.owed);
     this.owed = 0;
+    const hips = plantFeet(pose, this.build, this.steps);
     for (let i = 0; i < BONES.length; i += 1)
       this.bones[i].rotation.set(pose[i * 3], pose[i * 3 + 1], pose[i * 3 + 2]);
-    const base = BONES.length * 3;
-    this.bones[0].position.set(
-      this.hips.x + pose[base],
-      this.hips.y + pose[base + 1],
-      this.hips.z + pose[base + 2],
-    );
+    const { joints } = model;
+    this.bones[0].position.set(joints[0] + pose[HIP], hips, joints[2] + pose[HIP + 2]);
+  }
+
+  /** Reads the ground under each foot, so that steps and slopes bend the right knee. */
+  private feel(frame: CharacterFrame, dt: number): void {
+    const { ground } = frame;
+    const ease = damp(14, dt);
+    const turn = frame.facing + Math.PI;
+    (['footL', 'footR'] as const).forEach((bone, i) => {
+      let height = 0;
+      if (ground) {
+        const side = this.model.joints[BONE[bone] * 3];
+        const x = frame.x + Math.cos(turn) * side + Math.sin(turn) * 0.05;
+        const z = frame.z - Math.sin(turn) * side + Math.cos(turn) * 0.05;
+        height = clamp(ground(x, z) - frame.y, -0.24, 0.24);
+      }
+      this.steps[i] += (height - this.steps[i]) * ease;
+    });
+  }
+
+  private watching({
+    watch,
+    x,
+    y,
+    z,
+    facing,
+  }: CharacterFrame): { yaw: number; pitch: number } | null {
+    if (!watch) return null;
+    const dx = watch[0] - x;
+    const dz = watch[2] - z;
+    const yaw = wrapAngle(Math.atan2(dx, dz) - facing - Math.PI);
+    // Someone behind your back goes unnoticed.
+    if (Math.abs(yaw) > 1.9) return null;
+    this.attention.yaw = yaw;
+    this.attention.pitch = Math.atan2(watch[1] - y - this.model.height, Math.hypot(dx, dz));
+    return this.attention;
   }
 
   setShadow(cast: boolean): void {
@@ -128,7 +180,7 @@ export class CharacterView {
   dispose(): void {
     this.group.removeFromParent();
     this.skeleton.dispose();
-    for (const key of this.keys) if (key) characterGeometry.release(key);
-    this.keys.fill(null);
+    characterModels.release(this.key);
+    this.key = '';
   }
 }

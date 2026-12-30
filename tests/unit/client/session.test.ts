@@ -184,9 +184,11 @@ describe('session', () => {
     turnOnVoice();
     expect(store().panel).toBe('voice');
     expect(start).not.toHaveBeenCalled();
-    turnOnVoice(true);
+    turnOnVoice('listen');
     turnOnVoice();
-    expect(start).toHaveBeenCalledTimes(2);
+    turnOnVoice('talk');
+    turnOnVoice();
+    expect(start.mock.calls).toEqual([[false], [false], [true], [true]]);
     expect(store().friends).not.toBeNull();
     expect(store().toasts).toHaveLength(0);
     useGameStore.setState({ notifications: [] });

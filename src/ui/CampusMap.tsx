@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { clamp } from '../../shared/core/math';
 import { activeEvents } from '../../shared/env/events';
+import { describeTrip, planTrip, type Step } from '../../shared/nav/directions';
 import type { Point } from '../../shared/nav/grid';
-import { findRoute, floorAt, walkOutside, type Waypoint as Spot } from '../../shared/nav/route';
+import { floorAt, walkOutside, type RouteLeg, type Waypoint as Spot } from '../../shared/nav/route';
 import {
   buildingOf,
   campusOf,
@@ -18,10 +19,10 @@ import { insideRing } from '../../shared/world/polygon';
 import type { Building, CampusId, ZoneId } from '../../shared/world/types';
 import { isZoneId } from '../../shared/world/zones';
 import { getClient } from '../game/client/GameClient';
-import { campusPoint, onThisCampus } from '../game/client/navigation';
+import { campusPoint } from '../game/client/navigation';
 import { useGameStore, type Waypoint } from '../state/store';
 import { useTicker } from './Hud';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 import { Button, Dialog } from './kit';
 import {
   CATEGORY_COLOR,
@@ -75,6 +76,7 @@ function Sheet({
   label,
   testId,
   onPick,
+  onLocate,
   children,
 }: {
   view: View;
@@ -84,6 +86,7 @@ function Sheet({
   label: string;
   testId: string;
   onPick: (at: Point) => void;
+  onLocate?: () => void;
   children: (project: (x: number, z: number) => Point, size: { w: number; h: number }) => ReactNode;
 }) {
   const [frame, size] = useSize();
@@ -217,6 +220,16 @@ function Sheet({
           <Icon name="turn" />
         </button>
       </div>
+      {onLocate && (
+        <button
+          type="button"
+          className="icon-button map-locate"
+          aria-label="Show where I am"
+          onClick={onLocate}
+        >
+          <Icon name="target" />
+        </button>
+      )}
       <button
         type="button"
         className="map-compass"
@@ -331,20 +344,20 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
   const chosen = places.find((place) => place.id === selected) ?? null;
 
   const target = client?.target() ?? null;
-  const goal = target ? onThisCampus(zone, target) : null;
+  const goal: Spot | null = target;
   const goalKey = goal
     ? `${goal.zone}:${goal.floor}:${Math.round(goal.x)}:${Math.round(goal.z)}`
     : '';
   const hereKey = `${zone}:${here.floor}:${Math.round(x / 4)}:${Math.round(z / 4)}`;
-  const route = useMemo(
-    () => (goal ? findRoute(here, goal) : null),
+  const trip = useMemo(
+    () => (goal ? planTrip(here, goal) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- replanned when either end moves noticeably
     [goalKey, hereKey],
   );
   const away = useMemo(() => {
     if (!chosen) return null;
     const to: Spot = { zone: chosen.campus, x: chosen.goal[0], z: chosen.goal[1], floor: 0 };
-    return findRoute(here, onThisCampus(zone, to))?.length ?? null;
+    return planTrip(here, to)?.length ?? null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [selected, hereKey]);
 
@@ -392,6 +405,20 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
       label: placeAt(id, spot[0], spot[1])?.name ?? 'Dropped pin',
     });
   };
+  const legs = useMemo(() => trip?.routes.flatMap((route) => route.legs) ?? [], [trip]);
+  const steps = useMemo(
+    () => (trip && waypoint ? describeTrip(trip, waypoint.label) : []),
+    [trip, waypoint],
+  );
+  const locate = (): void => {
+    if (!isOutdoors(zone)) {
+      setPlan({ zone, floor: here.floor });
+      setTab('inside');
+      return;
+    }
+    setTab(home);
+    setViews((current) => ({ ...current, [home]: { ...current[home], x: me[0], z: me[1] } }));
+  };
   const sharing = (friends?.friends ?? []).filter((friend) => friend.location && friend.online);
   const look = -degrees(client?.camera.yaw ?? 0);
   const face = -degrees(client?.facing ?? 0);
@@ -427,7 +454,7 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
               look={look}
               face={face}
               goal={goal}
-              route={route}
+              legs={legs}
               openDoors={client?.zone === plan.zone ? client.openDoors : NO_DOORS}
               onRoom={(spot, label) => walkTo({ ...spot, label })}
             />
@@ -443,7 +470,8 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
               me={campus === home ? me : null}
               look={look}
               face={face}
-              route={route}
+              legs={legs}
+              onLocate={locate}
               goal={goal && campusOf(goal.zone) === campus ? campusPoint(goal) : null}
               sharing={sharing.flatMap((friend) => {
                 const { location } = friend;
@@ -556,10 +584,10 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
             <div className="row place-heading">
               <span>
                 Heading to <strong>{waypoint.label}</strong>
-                {route && (
+                {trip && (
                   <small>
                     {' '}
-                    {Math.round(route.length)} m, {minutes(route.length)}
+                    {Math.round(trip.length)} m, {minutes(trip.length)}
                   </small>
                 )}
               </span>
@@ -568,6 +596,7 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
               </Button>
             </div>
           )}
+          {steps.length > 0 && <Directions steps={steps} />}
           {sharing.length > 0 && (
             <div className="map-friends">
               <h3>Friends sharing where they are</h3>
@@ -583,7 +612,7 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
                         zone: location.zone,
                         x: location.x,
                         z: location.z,
-                        floor: 0,
+                        floor: floorAt(location.zone, location.y),
                         label: roster[friend.id]?.name ?? friend.name,
                       },
                       'friend',
@@ -603,6 +632,35 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
 }
 
 const NO_DOORS: ReadonlySet<string> = new Set();
+
+const STEP_ICON: Record<Step['kind'], IconName> = {
+  ahead: 'ahead',
+  left: 'left',
+  right: 'right',
+  up: 'stairs',
+  down: 'stairs',
+  in: 'door',
+  out: 'door',
+  shuttle: 'bus',
+  arrive: 'pin',
+};
+
+function Directions({ steps }: { steps: Step[] }) {
+  return (
+    <div className="map-steps">
+      <h3 id="directions">Directions</h3>
+      <ol aria-labelledby="directions">
+        {steps.map((step, i) => (
+          <li key={`${i}:${step.text}`}>
+            <Icon name={STEP_ICON[step.kind]} size={16} />
+            <span>{step.text}</span>
+            {step.metres >= 1 && <small>{Math.round(step.metres)} m</small>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 function PlaceCard({
   place,
@@ -638,7 +696,7 @@ function PlaceCard({
       {metres !== null && (
         <p>
           {elsewhere
-            ? `The shuttle stop is ${Math.round(metres)} m away, ${minutes(metres)} on foot.`
+            ? `${Math.round(metres)} m on foot, ${minutes(metres)}, with a shuttle ride between the campuses.`
             : `${Math.round(metres)} m away, ${minutes(metres)} on foot.`}
         </p>
       )}
@@ -664,11 +722,12 @@ function Outdoors({
   me,
   look,
   face,
-  route,
+  legs,
   goal,
   sharing,
   now,
   onPick,
+  onLocate,
 }: {
   id: CampusId;
   view: View;
@@ -678,11 +737,12 @@ function Outdoors({
   me: Point | null;
   look: number;
   face: number;
-  route: ReturnType<typeof findRoute>;
+  legs: RouteLeg[];
   goal: Point | null;
   sharing: { id: string; name: string; at: Point }[];
   now: number | null;
   onPick: (at: Point) => void;
+  onLocate: () => void;
 }) {
   const campus = getCampus(id);
   const streets = useMemo(() => streetNames(id), [id]);
@@ -701,6 +761,7 @@ function Outdoors({
       label={`Map of the ${campus.name}. Use the list to choose a destination.`}
       testId="campus-map"
       onPick={onPick}
+      onLocate={onLocate}
     >
       {(project, size) => {
         const labels = fitLabels(
@@ -763,7 +824,7 @@ function Outdoors({
                   </g>
                 );
               })}
-            {(route?.legs ?? [])
+            {legs
               .filter((leg) => leg.zone === id)
               .map((leg) => (
                 <polyline
@@ -840,7 +901,7 @@ function FloorPlan({
   look,
   face,
   goal,
-  route,
+  legs,
   openDoors,
   onRoom,
 }: {
@@ -851,7 +912,7 @@ function FloorPlan({
   look: number;
   face: number;
   goal: Spot | null;
-  route: ReturnType<typeof findRoute>;
+  legs: RouteLeg[];
   openDoors: ReadonlySet<string>;
   onRoom: (spot: Spot, label: string) => void;
 }) {
@@ -906,7 +967,7 @@ function FloorPlan({
       >
         {(project, size) => (
           <>
-            {(route?.legs ?? [])
+            {legs
               .filter((leg) => leg.zone === zone && leg.floor === floor)
               .map((leg, i) => (
                 <polyline

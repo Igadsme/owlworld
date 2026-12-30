@@ -244,7 +244,8 @@ try {
         bot.send({ t: 'chat', channel: 'local', text: `anyone near the fountain? ${tick}` });
     }
   }, 66);
-  for (const bot of bots) if (bot.index % 3 === 0) bot.send({ t: 'voice', enabled: true });
+  for (const bot of bots)
+    if (bot.index % 3 === 0) bot.send({ t: 'voice', enabled: true, mic: true });
   await sleep(4000);
 
   for (const bot of bots) bot.measuring = true;

@@ -130,7 +130,7 @@ export interface Friend {
   online: boolean;
   world?: string;
   /** Only present when that friend shares their location and is in the same world. */
-  location?: { zone: string; x: number; z: number };
+  location?: { zone: string; x: number; y: number; z: number };
 }
 
 export interface FriendsView {

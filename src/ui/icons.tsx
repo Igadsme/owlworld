@@ -21,6 +21,17 @@ const PATHS = {
   close: <path d="m6 6 12 12M18 6 6 18" />,
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
   next: <path d="M5 12h14m-6-6 6 6-6 6" />,
+  ahead: <path d="M12 20V4m-6 6 6-6 6 6" />,
+  left: <path d="M18 20v-6a4 4 0 0 0-4-4H5m5-5-5 5 5 5" />,
+  right: <path d="M6 20v-6a4 4 0 0 1 4-4h9m-5-5 5 5-5 5" />,
+  stairs: <path d="M3 20h4.5v-4.5H12V11h4.5V6.5H21" />,
+  door: <path d="M6 21V3.5h12V21M3.5 21h17M14.5 12v1.5" />,
+  bus: (
+    <path d="M5 17V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5V17zM5 12h14M8 17v2.5M16 17v2.5M8 14.6v.1M16 14.6v.1" />
+  ),
+  target: (
+    <path d="M12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M12 12v.1" />
+  ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,

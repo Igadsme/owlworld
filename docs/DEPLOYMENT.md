@@ -6,7 +6,7 @@ Nothing here has been deployed publicly. Doing so needs the owner's decision on 
 
 ## First deployment
 
-1. Point your domain's `A` record at the machine. Open TCP 80 and 443, UDP 443, TCP and UDP 3478, and UDP 49160 to 49360.
+1. Point your domain's `A` record at the machine. Open TCP 80 and 443, UDP 443, TCP and UDP 3478, and UDP 49160 to 51999.
 2. Get the code and settings:
 
    ```sh
@@ -102,7 +102,7 @@ Browsers allow microphones only over HTTPS, so voice needs it.
 
 ## Voice relay
 
-Most players connect directly. `coturn` helps the rest and uses `TURN_SECRET` to check credentials that the game server signs for a limited time. `PUBLIC_IP` must be the machine's public address. Some company networks allow only TCP 443; reaching those needs a relay with TLS on a second address, which is not set up here.
+`coturn` passes voice on for players whose networks refuse direct connections. It uses `TURN_SECRET` to check credentials that the game server signs for a limited time. `PUBLIC_IP` must be the machine's public address. `VOICE_RELAY_ONLY=true`, the default here, sends all voice through it, so players never learn each other's internet address. See [VOICE_CHAT.md](VOICE_CHAT.md#the-relay).
 
 ## Solo-only preview
 

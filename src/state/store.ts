@@ -1,3 +1,5 @@
+import type { MicState } from '../net/microphone';
+import type { VoiceLink } from '../net/voice';
 import { create } from 'zustand';
 import {
   DEFAULT_SETTINGS,
@@ -78,7 +80,8 @@ export interface Waypoint {
   source: 'pin' | 'quest' | 'friend';
 }
 
-export type VoiceStatus = 'off' | 'starting' | 'on' | 'denied' | 'unsupported' | 'error';
+export type VoiceStatus = 'off' | 'starting' | 'on' | 'unsupported' | 'error';
+export type SettingsTab = 'graphics' | 'controls' | 'sound' | 'voice' | 'comfort';
 
 type Dialogue = Extract<ServerMessage, { t: 'dialogue' }>;
 type MinigameState = Extract<ServerMessage, { t: 'minigame' }>['view'];
@@ -178,12 +181,19 @@ export interface GameStore {
   chatOpen: boolean;
   chatChannel: { kind: 'local' } | { kind: 'group' } | { kind: 'dm'; id: string; name: string };
   unread: Record<string, number>;
+  settingsTab: SettingsTab;
   friends: FriendsView | null;
   groups: GroupsView | null;
   notifications: NotificationView[];
 
   voice: VoiceStatus;
   voiceDetail: string | null;
+  /** The microphone, apart from voice itself: without one the player still listens. */
+  voiceMic: MicState;
+  /** Everyone the server has paired this player with. */
+  voiceLinks: Record<string, VoiceLink>;
+  voiceBlocked: boolean;
+  voiceRestricted: boolean;
   voiceMuted: boolean;
   talking: boolean;
   speakers: Record<string, boolean>;
@@ -234,8 +244,13 @@ export const freshSession = () => ({
   chatOpen: false,
   chatChannel: { kind: 'local' as const },
   unread: {},
+  settingsTab: 'graphics' as SettingsTab,
   voice: 'off' as VoiceStatus,
   voiceDetail: null,
+  voiceMic: 'off' as MicState,
+  voiceLinks: {},
+  voiceBlocked: false,
+  voiceRestricted: false,
   voiceMuted: false,
   talking: false,
   speakers: {},

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Inventory } from '../../../shared/activities/items';
 import { getItem } from '../../../shared/activities/items';
 import { readProgress, type Progress } from '../../../shared/activities/quests';
-import { requiredItems, type Appearance } from '../../../shared/core/appearance';
+import { completeLook, requiredItems, type Appearance } from '../../../shared/core/appearance';
 import type { Settings } from '../../../shared/core/settings';
 import {
   DEFAULT_PRIVACY,
@@ -36,7 +36,7 @@ export const privacyOf = (user: Pick<User, 'privacy'>): Privacy => ({
 const summary = (row: typeof characters.$inferSelect): CharacterSummary => ({
   id: row.id,
   name: row.name,
-  appearance: row.appearance,
+  appearance: completeLook(row.appearance),
   campus: row.x !== null && isZoneId(row.zone) ? campusOf(row.zone) : null,
 });
 

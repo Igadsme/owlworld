@@ -477,6 +477,9 @@ function namedNpcs(): Npc[] {
       'student',
       'Orientation guide',
       look('rowan', {
+        frame: 'masculine',
+        age: 'young',
+        face: 0,
         hair: 'swept',
         hairColor: 6,
         top: 'varsity',
@@ -499,6 +502,9 @@ function namedNpcs(): Npc[] {
       'student',
       'Marietta campus guide',
       look('nadia', {
+        frame: 'feminine',
+        age: 'young',
+        face: 1,
         hair: 'long',
         hairColor: 1,
         top: 'jacket',
@@ -515,6 +521,9 @@ function namedNpcs(): Npc[] {
       'faculty',
       'Dean of Curious Questions',
       look('okafor', {
+        frame: 'masculine',
+        age: 'older',
+        face: 2,
         hair: 'short',
         hairColor: 7,
         skin: 8,
@@ -536,6 +545,9 @@ function namedNpcs(): Npc[] {
       'faculty',
       'Computing lab lead',
       look('lindqvist', {
+        frame: 'feminine',
+        age: 'older',
+        face: 3,
         hair: 'bob',
         hairColor: 5,
         skin: 0,
@@ -558,6 +570,9 @@ function namedNpcs(): Npc[] {
       'staff',
       'Head librarian',
       look('marisol', {
+        frame: 'feminine',
+        age: 'older',
+        face: 4,
         hair: 'bun',
         hairColor: 1,
         skin: 5,
@@ -580,6 +595,9 @@ function namedNpcs(): Npc[] {
       'staff',
       'Runs the kitchen at The Commons',
       look('dez', {
+        frame: 'masculine',
+        age: 'young',
+        face: 5,
         hair: 'locs',
         hairColor: 0,
         skin: 7,
@@ -604,6 +622,9 @@ function namedNpcs(): Npc[] {
       'staff',
       'Recreation and athletics',
       look('imani', {
+        frame: 'feminine',
+        age: 'older',
+        face: 6,
         hair: 'braids',
         hairColor: 0,
         skin: 7,
@@ -632,6 +653,9 @@ function namedNpcs(): Npc[] {
       'student',
       'Resident assistant, Norton Hall',
       look('theo', {
+        frame: 'masculine',
+        age: 'young',
+        face: 7,
         hair: 'curly',
         hairColor: 2,
         skin: 4,
@@ -654,6 +678,9 @@ function namedNpcs(): Npc[] {
       'student',
       'Student center info desk',
       look('june', {
+        frame: 'feminine',
+        age: 'young',
+        face: 8,
         hair: 'ponytail',
         hairColor: 0,
         skin: 1,
@@ -675,6 +702,9 @@ function namedNpcs(): Npc[] {
       'student',
       'Plays every Sunset Session',
       look('priya', {
+        frame: 'feminine',
+        age: 'young',
+        face: 9,
         hair: 'long',
         hairColor: 0,
         skin: 5,
@@ -709,6 +739,9 @@ function namedNpcs(): Npc[] {
       'staff',
       'Groundskeeper since forever',
       look('sal', {
+        frame: 'masculine',
+        age: 'older',
+        face: 10,
         hair: 'none',
         skin: 3,
         detail: 'moustache',
@@ -740,6 +773,9 @@ function namedNpcs(): Npc[] {
       'staff',
       'Bookstore clerk',
       look('kit', {
+        frame: 'neutral',
+        age: 'young',
+        face: 11,
         hair: 'buzz',
         hairColor: 9,
         skin: 6,

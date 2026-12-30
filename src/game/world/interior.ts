@@ -13,6 +13,7 @@ import {
   type Room,
   type RoomKind,
 } from '../../../shared/world/interiors';
+import { furnitureSpec } from '../../../shared/world/furniture';
 import type { Point, ZoneId } from '../../../shared/world/types';
 import { GeoBuilder } from '../render/geo';
 import type { WorldMaterials } from '../render/materials';
@@ -377,6 +378,7 @@ const scratch = new THREE.Matrix4();
 const VARIED: Partial<Record<Furniture['kind'], number>> = {
   bookshelf: 3,
   easel: 3,
+  painting: 8,
   plinth: 4,
   bed: 3,
   beanbag: 3,
@@ -384,6 +386,7 @@ const VARIED: Partial<Record<Furniture['kind'], number>> = {
   'book-table': 2,
   'notice-board': 3,
 };
+
 /** Pictures hang at eye level. */
 const LIFTED: Partial<Record<Furniture['kind'], number>> = { painting: 1.15 };
 
@@ -671,31 +674,31 @@ function drawOuterWalls(
       const deep = -0.16;
       const face = 0.05;
       wall.quad(
-        at(s0, low, deep),
         at(s0, low, face),
-        at(s0, high, face),
+        at(s0, low, deep),
         at(s0, high, deep),
+        at(s0, high, face),
         PAINT,
       );
       wall.quad(
-        at(s1, low, face),
         at(s1, low, deep),
-        at(s1, high, deep),
+        at(s1, low, face),
         at(s1, high, face),
+        at(s1, high, deep),
         PAINT,
       );
       wall.quad(
-        at(s0, high, face),
         at(s1, high, face),
-        at(s1, high, deep),
+        at(s0, high, face),
         at(s0, high, deep),
+        at(s1, high, deep),
         PAINT,
       );
       trim.quad(
-        at(s0, low, deep),
         at(s1, low, deep),
-        at(s1, low, face + 0.03),
+        at(s0, low, deep),
         at(s0, low, face + 0.03),
+        at(s1, low, face + 0.03),
         WHITE,
       );
       view.quad(
@@ -729,6 +732,18 @@ function drawOuterWalls(
       if (Math.abs(d) < 1.1 && s > 0 && s < length) cuts.push(s);
     }
     cuts.sort((p, q) => p - q);
+    // Boards, shelves, and other tall pieces stand against solid wall, never across a window.
+    const tallAgainst = interior.furniture.flatMap((piece) => {
+      const spec = furnitureSpec(piece.kind);
+      if (piece.floor !== floor || spec.height < 1.8 || piece.kind === 'plant') return [];
+      const s = (piece.x - ox) * ux + (piece.z - oz) * uz;
+      const d = (piece.x - ox) * nx + (piece.z - oz) * nz;
+      const [w, deep] = piece.turn % 2 === 0 ? [spec.width, spec.depth] : [spec.depth, spec.width];
+      const along = (Math.abs(ux) * w + Math.abs(uz) * deep) / 2;
+      const out = (Math.abs(nx) * w + Math.abs(nz) * deep) / 2;
+      if (d < 0 || d - out > 0.5) return [];
+      return [{ from: s - along, to: s + along, top: spec.height }];
+    });
     for (let k = 0; k < cuts.length - 1; k += 1) {
       const [s0, s1] = [cuts[k], cuts[k + 1]];
       const span = s1 - s0;
@@ -774,6 +789,13 @@ function drawOuterWalls(
       const w = Math.min(homely ? 1.3 : glassy ? 2.9 : 2.3, bay - 0.6);
       for (let n = 0; n < count; n += 1) {
         const c = s0 + (n + 0.5) * bay;
+        const behind = tallAgainst.some(
+          (piece) => piece.to > c - w / 2 && piece.from < c + w / 2 && piece.top > sill + 0.3,
+        );
+        if (behind) {
+          panel(c - bay / 2, c + bay / 2, 0, height);
+          continue;
+        }
         panel(c - bay / 2, c - w / 2, 0, height);
         panel(c + w / 2, c + bay / 2, 0, height);
         panel(c - w / 2, c + w / 2, 0, sill);

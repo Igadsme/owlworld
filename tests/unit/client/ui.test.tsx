@@ -16,7 +16,7 @@ import { Game, Panels, World } from '../../../src/ui/Game';
 import { CampusChoice, Menu } from '../../../src/ui/Menu';
 import { Account } from '../../../src/ui/Settings';
 import { freshSession, useGameStore, type Panel } from '../../../src/state/store';
-import { place, startSolo, stubCanvas } from './support';
+import { FakeAudioContext, place, startSolo, stubCanvas } from './support';
 
 const store = () => useGameStore.getState();
 const set = useGameStore.setState;
@@ -319,6 +319,7 @@ describe('panels', () => {
 
   it('gives every setting a control that changes it', () => {
     vi.stubGlobal('RTCPeerConnection', class {});
+    vi.stubGlobal('AudioContext', FakeAudioContext);
     const devices = [
       { kind: 'audioinput', deviceId: 'mic-1', label: 'Desk microphone' },
       { kind: 'audioinput', deviceId: 'mic-2', label: '' },
@@ -380,6 +381,7 @@ describe('panels', () => {
 
   it('lists microphones by name and keeps a saved one that is unplugged', async () => {
     vi.stubGlobal('RTCPeerConnection', class {});
+    vi.stubGlobal('AudioContext', FakeAudioContext);
     vi.stubGlobal('navigator', {
       ...navigator,
       mediaDevices: {
@@ -436,8 +438,11 @@ describe('panels', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Body' }));
     fireEvent.change(screen.getByLabelText('Height'), { target: { value: '1.05' } });
     expect(look.height).toBe(1.05);
+    fireEvent.click(screen.getByRole('tab', { name: 'Face' }));
+    fireEvent.change(screen.getByLabelText('Face shape'), { target: { value: '7' } });
+    expect(look.face).toBe(6);
     for (const key of Object.keys(DEFAULT_APPEARANCE))
-      if (!['height', 'version', 'v'].includes(key)) expect(changed, key).toContain(key);
+      if (!['height', 'face', 'version', 'v'].includes(key)) expect(changed, key).toContain(key);
     fireEvent.click(screen.getByRole('tab', { name: 'Extras' }));
     const locked = screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => radio.disabled);
     expect(locked.length).toBeGreaterThan(0);
@@ -531,7 +536,7 @@ describe('panels', () => {
     expect(screen.queryByTestId('map-player')).toBeNull();
     type('Find a place', 'norton');
     click(/Norton Residence Hall/);
-    expect(screen.getByText(/The shuttle stop is \d+ m away/)).toBeInTheDocument();
+    expect(screen.getByText(/\d+ m on foot, .* with a shuttle ride/)).toBeInTheDocument();
     click('Take me there');
     expect(store().waypoint).toMatchObject({ zone: 'marietta' });
     openPanel('map');
@@ -589,7 +594,7 @@ describe('panels', () => {
       name,
       online: true,
       world: 'Maple',
-      location: { zone, x: 62, z: -8 },
+      location: { zone, x: 62, y: 5, z: -8 },
     });
     set({
       friends: {
@@ -1062,7 +1067,7 @@ describe('in play', () => {
     render(<Game />);
     click('Turn on voice chat');
     expect(turnOn).toHaveBeenCalledOnce();
-    act(() => set({ voice: 'on', chatOpen: true }));
+    act(() => set({ voice: 'on', voiceMic: 'on', chatOpen: true }));
     fireEvent.keyDown(window, { code: 'KeyV' });
     expect(hold).toHaveBeenLastCalledWith(true);
     fireEvent.keyDown(window, { code: 'KeyV', repeat: true });
@@ -1232,13 +1237,18 @@ describe('in play', () => {
   });
 
   it('shows reconnecting, voice states, and who is talking', () => {
-    set({ connection: 'reconnecting', retry: { attempt: 3, retryInMs: 100 }, voice: 'denied' });
+    set({
+      connection: 'reconnecting',
+      retry: { attempt: 3, retryInMs: 100 },
+      voice: 'on',
+      voiceMic: 'denied',
+    });
     render(<Game />);
     expect(screen.getByTestId('reconnecting')).toHaveTextContent('try 3');
     expect(screen.getByTestId('voice')).toHaveTextContent('Microphone blocked');
     act(() =>
       set({
-        voice: 'on',
+        voiceMic: 'on',
         speakers: { ada: true },
         roster: {
           ada: {

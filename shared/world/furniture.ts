@@ -35,6 +35,7 @@ export const FURNITURE = {
   'coffee-table': solid(1.2, 0.7, 0.4),
   'round-table': solid(1.2, 1.2, 0.76),
   'long-table': solid(3.2, 0.9, 0.76),
+  'study-table': solid(3.2, 0.9, 0.76),
   bench: solid(3.2, 0.4, 0.46, [
     { x: -1.1, z: 0, height: 0.46 },
     { x: 0, z: 0, height: 0.46 },
@@ -43,6 +44,7 @@ export const FURNITURE = {
   bookshelf: solid(2.6, 0.5, 2.3),
   'low-shelf': solid(2, 0.45, 1.1),
   counter: solid(3.4, 0.8, 1.05),
+  'kitchen-counter': solid(3.4, 0.7, 0.95),
   'food-counter': solid(3.6, 1, 1.1),
   'computer-desk': solid(1.3, 0.7, 0.76),
   whiteboard: flat(4, 0.12, 2.4),

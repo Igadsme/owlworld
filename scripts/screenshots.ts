@@ -103,9 +103,13 @@ try {
   await page.keyboard.press('Escape');
   await shoot(page, 'pause');
   await page.keyboard.press('Escape');
+  // Two full-quality pages at once are more than a machine without a graphics card can draw.
+  await page.evaluate(() => window.__owlworld!.store().applyPreset('low'));
+  await onCampus(page);
   const guest = await open();
   await createPlayer(guest, 'Wren');
   await enterWorld(guest, 'Maple');
+  await place(guest, 'kennesaw', [38, 0, -1.5]);
   await panel(page, 'social');
   await page.getByRole('dialog').getByText('Wren').first().waitFor();
   await shoot(page, 'social');

@@ -6,10 +6,12 @@ import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import type { NpcPose } from '../../../shared/npc/routine';
 import type { AnimationName } from '../../../shared/protocol/binary';
 import { campusOf } from '../../../shared/world/campus';
+import type { Appearance } from '../../../shared/core/appearance';
 import { useGameStore, type GameStore } from '../../state/store';
 import type { ClipName } from '../character/poses';
+import type { PeopleKit } from '../character/material';
 import type { GameClient } from '../client/GameClient';
-import { CharacterView } from './CharacterView';
+import { CharacterView, characterModels } from './CharacterView';
 import type { LabelInput } from './Labels';
 import type { BlobShadows } from './Markers';
 
@@ -95,11 +97,14 @@ export class People {
   readonly labels: LabelInput[] = [];
 
   constructor(
-    private readonly material: THREE.Material,
     private readonly shadows: Settings['shadows'],
     private readonly blobs: BlobShadows | null,
     private readonly closeRange: number,
   ) {}
+
+  /** Bodies and clothes, once they have arrived. Nobody can be drawn before that. */
+  kit: PeopleKit | null = null;
+  private fresh = 0;
 
   /** Tells whether a height is on a storey that is being drawn. */
   shows: (y: number) => boolean = () => true;
@@ -116,8 +121,24 @@ export class People {
     this.crowdTimer = 0;
   }
 
+  /**
+   * Puts someone new on screen. Assembling a person takes a few milliseconds, so apart from the
+   * player only one new face is made per frame; the others follow in the next ones.
+   */
+  private meet(look: Appearance, seed: number): CharacterView | null {
+    if (!characterModels.knows(look)) {
+      if (this.fresh > 0) return null;
+      this.fresh += 1;
+    }
+    const view = new CharacterView(look, this.kit!, this.shadows !== 'off', seed);
+    this.group.add(view.group);
+    return view;
+  }
+
   private lod(view: CharacterView, distance: number): boolean {
-    view.setDetail(distance < this.closeRange ? 1 : 0);
+    view.setDetail(
+      distance < this.closeRange * 0.45 ? 0 : distance < this.closeRange * 1.6 ? 1 : 2,
+    );
     view.setShadow(distance < 34);
     // Far bodies animate at half or quarter rate; nobody can tell from there.
     if (distance > 45) return this.frame % 4 !== 0;
@@ -133,6 +154,8 @@ export class People {
   ): void {
     this.frame += 1;
     this.labels.length = 0;
+    if (!this.kit) return;
+    this.fresh = 0;
     this.blobs?.begin();
     const store = useGameStore.getState();
     this.updateSelf(client, dt, store, cameraDistance);
@@ -149,14 +172,21 @@ export class People {
   ): void {
     if (!store.self) return;
     if (!this.self) {
-      this.self = new CharacterView(store.self.appearance, this.material, this.shadows !== 'off');
-      this.self.setDetail(1);
+      this.self = new CharacterView(store.self.appearance, this.kit!, this.shadows !== 'off');
       this.group.add(this.self.group);
     }
     this.self.setLook(store.self.appearance);
     const [x, y, z] = client.position;
     this.self.update(
-      { x, y, z, facing: client.facing, clip: selfClip(client, store.seated), speed: client.speed },
+      {
+        x,
+        y,
+        z,
+        facing: client.facing,
+        clip: selfClip(client, store.seated),
+        speed: client.speed,
+        ground: (gx, gz) => client.collision.groundHeight(gx, gz, y),
+      },
       dt,
     );
     // A blocked camera ends up inside the head; better to see the room than the inside of a hat.
@@ -195,21 +225,29 @@ export class People {
       if (!at) continue;
       let view = this.players.get(id);
       if (!view) {
-        view = new CharacterView(
-          remote.info.appearance,
-          this.material,
-          this.shadows !== 'off',
-          remote.info.entity * 0.37,
-        );
+        const met = this.meet(remote.info.appearance, remote.info.entity * 0.37);
+        if (!met) continue;
+        view = met;
         this.players.set(id, view);
-        this.group.add(view.group);
       }
       view.setLook(remote.info.appearance);
       view.group.visible = this.shows(at.y);
       if (!view.group.visible) continue;
       const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
       const skip = this.lod(view, distance);
-      view.update({ ...at, clip: at.animation }, dt, skip);
+      const { y } = at;
+      view.update(
+        {
+          ...at,
+          clip: at.animation,
+          speaking: Boolean(store.speakers[id]),
+          ...(distance < 14
+            ? { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }
+            : {}),
+        },
+        dt,
+        skip,
+      );
       this.blobs?.add(at.x, client.collision.groundHeight(at.x, at.z, at.y), at.z);
       if (remote.bubble && remote.bubble.until < performance.now()) remote.bubble = null;
       if (distance > 46 || (!store.settings.showNameplates && !remote.bubble)) continue;
@@ -266,15 +304,10 @@ export class People {
       keep.add(npc.id);
       let entry = this.npcs.get(npc.id);
       if (!entry) {
-        const view = new CharacterView(
-          npc.appearance,
-          this.material,
-          this.shadows !== 'off',
-          (this.npcs.size * 0.73) % 5,
-        );
+        const view = this.meet(npc.appearance, (this.npcs.size * 0.73) % 5);
+        if (!view) continue;
         entry = { view, x: pose.x, z: pose.z, facing: pose.facing, speed: npc.walkSpeed, dodge: 0 };
         this.npcs.set(npc.id, entry);
-        this.group.add(view.group);
       }
       const moved = Math.hypot(pose.x - entry.x, pose.z - entry.z);
       if (dt > 0) entry.speed = lerp(entry.speed, Math.min(6, moved / dt), damp(8, dt));
@@ -306,6 +339,13 @@ export class People {
           facing: entry.facing,
           clip: clip === 'walking' && entry.speed > 3 ? 'running' : clip,
           speed: entry.speed,
+          ...(distance < 14
+            ? { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, pose.y) }
+            : {}),
+          // People notice whoever comes close, and hold their eye while talking.
+          ...(gap < (talking ? 6 : 2.6) && pose.activity !== 'sleeping'
+            ? { watch: [px, client.position[1] + 1.6, pz] as const }
+            : {}),
         },
         dt,
         skip,

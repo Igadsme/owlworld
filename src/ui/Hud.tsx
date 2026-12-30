@@ -3,17 +3,18 @@ import { levelFor, xpForLevel } from '../../shared/activities/quests';
 import { distance2d } from '../../shared/core/math';
 import { formatHour, weatherAt, worldTime } from '../../shared/env/clock';
 import { getZone } from '../../shared/world/zones';
+import { nextStep } from '../../shared/nav/directions';
 import { floorAt } from '../../shared/nav/route';
 import { getCampus, isOutdoors } from '../../shared/world/campus';
 import type { CampusId } from '../../shared/world/types';
 import { getClient } from '../game/client/GameClient';
 import { campusPoint, trackedStep } from '../game/client/navigation';
-import { getVoice, turnOnVoice } from '../game/session';
 import { weatherOverride } from '../game/scene/Stage';
 import { getViewport } from '../game/scene/Viewport';
 import { useGameStore, type Panel } from '../state/store';
 import { Icon, type IconName } from './icons';
 import { Key } from './kit';
+import { VoiceButton } from './Voice';
 import { MAP, paintCampusMap, paintInteriorMap } from './mapArt';
 
 /** Re-renders on a slow timer: world time and distances change constantly but not visibly. */
@@ -67,10 +68,13 @@ function QuestNote() {
   const tracked = trackedStep(progress);
   const target = client?.target();
   let metres: number | null = null;
+  let turn: string | null = null;
   if (client && target) {
     const { route, zone, position } = client;
-    if (route) metres = route.length + route.beyond;
-    else {
+    if (route) {
+      metres = route.length;
+      turn = nextStep(zone, route.points, route.rise, route.beyond > 0);
+    } else {
       const [x, z] = campusPoint({ zone, x: position[0], z: position[2] });
       metres = distance2d(x, z, ...campusPoint(target));
     }
@@ -94,6 +98,7 @@ function QuestNote() {
               </b>
             )}
           </span>
+          {turn && !waypoint && followQuest && <span className="quest-note-turn">{turn}</span>}
           {metres !== null && !waypoint && followQuest && (
             <span className="quest-note-distance">{Math.max(1, Math.round(metres))} m</span>
           )}
@@ -114,6 +119,11 @@ function QuestNote() {
             <Icon name="pin" size={14} /> Heading to
           </span>
           <span className="quest-note-step">{waypoint.label}</span>
+          {turn && (
+            <span className="quest-note-turn" data-testid="next-turn">
+              {turn}
+            </span>
+          )}
           {metres !== null && (
             <span className="quest-note-distance">{Math.max(1, Math.round(metres))} m</span>
           )}
@@ -333,89 +343,6 @@ function PromptCard() {
       <span className="prompt-verb">{prompt.verb}</span>
       <span className="prompt-label">{prompt.label}</span>
     </button>
-  );
-}
-
-function VoiceButton() {
-  const { voice, voiceDetail, voiceMuted, talking, settings, speakers, roster, set, openPanel } =
-    useGameStore();
-  const pushToTalk = settings.pushToTalk;
-  useEffect(() => {
-    if (voice !== 'on') return;
-    const isTyping = (target: EventTarget | null): boolean =>
-      target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-    const key = (down: boolean) => (event: KeyboardEvent) => {
-      if (event.code !== 'KeyV' || event.repeat || (down && isTyping(event.target))) return;
-      getVoice()?.hold(down);
-    };
-    const down = key(true);
-    const up = key(false);
-    const release = (): void => getVoice()?.hold(false);
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    window.addEventListener('blur', release);
-    return () => {
-      release();
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', release);
-    };
-  }, [voice]);
-  const names = Object.keys(speakers)
-    .map((id) => roster[id]?.name)
-    .filter(Boolean);
-  const on = voice === 'on';
-  const status = {
-    off: 'Voice is off',
-    starting: 'Asking for your microphone',
-    on: voiceMuted
-      ? 'You are muted'
-      : talking
-        ? 'You are talking'
-        : pushToTalk
-          ? 'Hold V to talk'
-          : 'Open microphone',
-    denied: 'Microphone blocked. Allow it in your browser, then try again.',
-    unsupported: 'This browser cannot do voice chat. Text chat still works.',
-    error: voiceDetail ?? 'Voice could not start. Try again.',
-  }[voice];
-  return (
-    <div
-      className={`voice ${on ? 'is-on' : ''} ${talking ? 'is-talking' : ''}`}
-      data-testid="voice"
-      data-voice={voice}
-    >
-      {names.length > 0 && <p className="voice-names">{names.join(', ')} talking nearby</p>}
-      <div className="voice-row">
-        <button
-          type="button"
-          className="voice-main"
-          aria-label={
-            on ? (voiceMuted ? 'Unmute microphone' : 'Mute microphone') : 'Turn on voice chat'
-          }
-          onClick={() => {
-            if (on) set({ voiceMuted: !voiceMuted });
-            else if (voice !== 'starting') turnOnVoice();
-          }}
-        >
-          <Icon name={on && !voiceMuted ? 'mic' : 'micOff'} />
-        </button>
-        <span role="status">{status}</span>
-        {on && (
-          <button type="button" className="text-button" onClick={() => getVoice()?.stop()}>
-            Leave
-          </button>
-        )}
-        <button
-          type="button"
-          className="icon-button small"
-          aria-label="Voice settings"
-          onClick={() => openPanel('settings')}
-        >
-          <Icon name="sliders" size={16} />
-        </button>
-      </div>
-    </div>
   );
 }
 

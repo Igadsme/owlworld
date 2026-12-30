@@ -42,6 +42,8 @@ services:
       STUN_URLS: stun:${DOMAIN}:3478
       TURN_URLS: turn:${DOMAIN}:3478?transport=udp,turn:${DOMAIN}:3478?transport=tcp
       TURN_SECRET: ${TURN_SECRET:?set it in deploy/.env}
+      # Players never see each other's internet address. Costs up to 64 kbit/s per listener.
+      VOICE_RELAY_ONLY: ${VOICE_RELAY_ONLY:-true}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
     networks: [data, web]
     read_only: true
@@ -75,15 +77,16 @@ services:
     command:
       - --listening-port=3478
       - --min-port=49160
-      - --max-port=49360
+      - --max-port=51999
       - --external-ip=${PUBLIC_IP:?set it in deploy/.env}
       - --realm=${DOMAIN}
       - --use-auth-secret
       - --static-auth-secret=${TURN_SECRET}
       - --fingerprint
       - --stale-nonce=600
-      - --user-quota=16
-      - --total-quota=800
+      # Up to 8 neighbours, each tried over UDP and TCP, and room to change route.
+      - --user-quota=48
+      - --total-quota=2400
       - --max-bps=64000
       - --no-tls
       - --no-multicast-peers

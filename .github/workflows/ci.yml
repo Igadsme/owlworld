@@ -66,6 +66,14 @@ jobs:
           sudo apt-get install --yes --no-install-recommends pulseaudio pulseaudio-utils
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
+      # One voice check needs a real relay.
+      - if: matrix.browser == 'chromium' && matrix.part == '4/4'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends coturn
+          sudo systemctl stop coturn || true
+          npm run build:e2e
+          npm run verify:voice
       # The configuration picks the specs for each browser; see docs/TESTING.md.
       - run: xvfb-run --auto-servernum npm run test:e2e -- --shard=${{ matrix.part }}
         env:

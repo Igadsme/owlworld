@@ -28,20 +28,20 @@ export const HAIR_COLORS = [
   '#d9688d',
 ] as const;
 export const CLOTH_COLORS = [
-  '#f4eee1',
-  '#2a2d38',
-  '#6b7180',
-  '#c8553d',
-  '#e08a3c',
-  '#e7b93f',
-  '#6f9a53',
-  '#2f6f73',
-  '#4f7db0',
-  '#34466f',
-  '#7a4a83',
-  '#d67a9b',
-  '#8a5f41',
-  '#d5b993',
+  '#e9e4d8',
+  '#2b2d33',
+  '#666c76',
+  '#9e4436',
+  '#b5672f',
+  '#c79a35',
+  '#5f7a4a',
+  '#2c5f63',
+  '#6f93b5',
+  '#2a3853',
+  '#5e3f66',
+  '#b56f84',
+  '#6b4a34',
+  '#c4ab86',
 ] as const;
 export const EYE_COLORS = [
   '#4a2f1d',
@@ -65,7 +65,16 @@ export const HAIR_STYLES = [
   'bun',
   'braids',
   'locs',
+  'crop',
+  'waves',
+  'fringe',
+  'straight',
+  'plait',
 ] as const;
+export const FRAMES = ['feminine', 'neutral', 'masculine'] as const;
+export const AGES = ['young', 'older'] as const;
+/** How many distinct faces there are to start from. */
+export const FACES = 16;
 export const EYE_SHAPES = ['round', 'almond', 'wide', 'sleepy'] as const;
 export const BROW_SHAPES = ['soft', 'straight', 'bold', 'arched'] as const;
 export const MOUTH_SHAPES = ['smile', 'grin', 'neutral', 'smirk'] as const;
@@ -123,6 +132,15 @@ const index = (list: readonly unknown[]) =>
     .max(list.length - 1);
 
 export const appearanceSchema = z.strictObject({
+  // The first three came with 2.0; looks saved before then get the middle of the road.
+  frame: z.enum(FRAMES).default('neutral'),
+  age: z.enum(AGES).default('young'),
+  face: z
+    .number()
+    .int()
+    .min(0)
+    .max(FACES - 1)
+    .default(0),
   body: z.enum(BODY_TYPES),
   height: z.number().min(0.92).max(1.08),
   skin: index(SKIN_TONES),
@@ -148,7 +166,16 @@ export const appearanceSchema = z.strictObject({
 
 export type Appearance = z.infer<typeof appearanceSchema>;
 
+/** A look saved by an earlier release, with everything added since filled in. */
+export const completeLook = (saved: Partial<Appearance>): Appearance => ({
+  ...DEFAULT_APPEARANCE,
+  ...saved,
+});
+
 export const DEFAULT_APPEARANCE: Appearance = {
+  frame: 'neutral',
+  age: 'young',
+  face: 0,
   body: 'average',
   height: 1,
   skin: 4,
@@ -175,28 +202,49 @@ export const DEFAULT_APPEARANCE: Appearance = {
 export function randomAppearance(seed: number): Appearance {
   const rng = createRng(seed);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)];
-  const color = (): number => Math.floor(rng() * CLOTH_COLORS.length);
+  // Most people dress in quiet colours, with something brighter now and then.
+  const color = (): number =>
+    rng() < 0.6 ? pick([0, 1, 2, 9, 12, 13]) : Math.floor(rng() * CLOTH_COLORS.length);
+  const trousers = { jeans: [9, 8, 1, 2, 9], chinos: [13, 12, 9, 1, 2], joggers: [1, 2, 9] };
   const free = <T extends string>(list: readonly T[]): T =>
     pick(list.filter((item) => !(item in LOCKED_WEARABLES)));
+  const frame = rng() < 0.12 ? 'neutral' : pick(['feminine', 'masculine'] as const);
+  const womanly = frame === 'feminine';
+  const skin = Math.floor(rng() * SKIN_TONES.length);
+  const styles: readonly Appearance['hair'][] = womanly
+    ? HAIR_STYLES.filter((style) => !['none', 'buzz', 'crop', 'short'].includes(style))
+    : frame === 'masculine'
+      ? ['buzz', 'short', 'swept', 'curly', 'waves', 'crop', 'afro', 'locs', 'short', 'crop']
+      : HAIR_STYLES.slice(1);
+  const natural = skin >= 5 ? [0, 0, 1, 1, 2] : [0, 1, 2, 3, 4, 5, 6];
+  const bottom = pick(
+    womanly ? BOTTOM_STYLES : BOTTOM_STYLES.filter((style) => !style.includes('skirt')),
+  );
+  const facial = womanly
+    ? (['none', 'freckles', 'blush'] as const)
+    : (['none', 'stubble', 'beard', 'moustache', 'freckles'] as const);
   return {
+    frame,
+    age: 'young',
+    face: Math.floor(rng() * FACES),
     body: pick(BODY_TYPES),
-    height: 0.94 + Math.round(rng() * 12) / 100,
-    skin: Math.floor(rng() * SKIN_TONES.length),
+    height: (womanly ? 0.94 : 0.97) + Math.round(rng() * 9) / 100,
+    skin,
     eyes: pick(EYE_SHAPES),
-    eyeColor: Math.floor(rng() * EYE_COLORS.length),
+    eyeColor: skin >= 5 ? pick([0, 0, 1, 5]) : Math.floor(rng() * EYE_COLORS.length),
     brows: pick(BROW_SHAPES),
     mouth: pick(MOUTH_SHAPES),
     nose: pick(NOSE_SHAPES),
-    detail: rng() < 0.55 ? 'none' : pick(FACE_DETAILS),
-    hair: pick(HAIR_STYLES.slice(1)),
-    hairColor: rng() < 0.8 ? Math.floor(rng() * 7) : 7 + Math.floor(rng() * 5),
+    detail: rng() < 0.5 ? 'none' : pick(facial),
+    hair: pick(styles),
+    hairColor: rng() < 0.93 ? pick(natural) : 7 + Math.floor(rng() * 5),
     top: pick(TOP_STYLES),
     topColor: color(),
     accentColor: color(),
-    bottom: pick(BOTTOM_STYLES),
-    bottomColor: color(),
+    bottom,
+    bottomColor: bottom in trousers ? pick(trousers[bottom as keyof typeof trousers]) : color(),
     shoes: pick(SHOE_STYLES),
-    shoeColor: color(),
+    shoeColor: pick([0, 0, 1, 1, 2, 9, 12, 3]),
     head: rng() < 0.65 ? 'none' : free(HEADWEAR),
     eyewear: rng() < 0.7 ? 'none' : free(EYEWEAR),
     back: rng() < 0.5 ? 'backpack' : free(BACKWEAR),

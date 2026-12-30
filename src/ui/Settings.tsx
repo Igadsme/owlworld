@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { PASSWORD_MIN, type ActivityEntry, type Privacy } from '../../shared/protocol/api';
 import { ACHIEVEMENTS, getQuest } from '../../shared/activities/quests';
 import { ITEMS } from '../../shared/activities/items';
 import { get, post, put } from '../net/api';
-import { getVoice, leaveCampus, refreshSession, turnOnVoice } from '../game/session';
+import { leaveCampus, refreshSession } from '../game/session';
 import { useGameStore } from '../state/store';
-import { voiceSupported } from '../net/voice';
+import { VoiceSettings } from './Voice';
 import {
   Button,
   ConfirmButton,
@@ -22,17 +22,23 @@ import {
 } from './kit';
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
-type SettingsTab = 'graphics' | 'controls' | 'sound' | 'voice' | 'comfort';
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
-  const { settings, updateSettings: set, applyPreset, resetSettings, phase } = useGameStore();
-  const [tab, setTab] = useState<SettingsTab>('graphics');
+  const {
+    settings,
+    updateSettings: set,
+    applyPreset,
+    resetSettings,
+    phase,
+    settingsTab: tab,
+    set: patch,
+  } = useGameStore();
   return (
     <Dialog title="Settings" onClose={onClose}>
       <Tabs
         label="Settings sections"
         value={tab}
-        onChange={setTab}
+        onChange={(settingsTab) => patch({ settingsTab })}
         tabs={[
           { id: 'graphics', label: 'Graphics' },
           { id: 'controls', label: 'Camera' },
@@ -220,106 +226,6 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           confirm="Reset everything here?"
           onConfirm={resetSettings}
         />
-      </div>
-    </Dialog>
-  );
-}
-
-function VoiceSettings() {
-  const { settings, updateSettings: set, voice } = useGameStore();
-  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
-  const refresh = useCallback(() => {
-    void navigator.mediaDevices
-      ?.enumerateDevices()
-      .then(setDevices)
-      .catch(() => setDevices([]));
-  }, []);
-  useEffect(() => {
-    refresh();
-    navigator.mediaDevices?.addEventListener('devicechange', refresh);
-    return () => navigator.mediaDevices?.removeEventListener('devicechange', refresh);
-  }, [refresh, voice]);
-  if (!voiceSupported())
-    return <Empty>This browser cannot do voice chat. Text chat works everywhere.</Empty>;
-  const list = (kind: MediaDeviceKind, saved: string): { value: string; label: string }[] => {
-    const found = devices
-      .filter((device) => device.kind === kind && device.deviceId && device.deviceId !== 'default')
-      .map((device, i) => ({ value: device.deviceId, label: device.label || `Device ${i + 1}` }));
-    const missing =
-      saved && !found.some((device) => device.value === saved)
-        ? [{ value: saved, label: 'Saved device (not connected)' }]
-        : [];
-    return [{ value: '', label: 'System default' }, ...found, ...missing];
-  };
-  const canPickSpeaker =
-    typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
-  return (
-    <>
-      <p className="lead">
-        Voice carries about 20 meters and gets quieter with distance. It goes straight between
-        players and is never recorded.
-      </p>
-      <Toggle
-        label="Push to talk"
-        hint="Hold V while speaking. Turn off for an open microphone."
-        checked={settings.pushToTalk}
-        onChange={(pushToTalk) => set({ pushToTalk })}
-      />
-      <Select
-        label="Microphone"
-        value={settings.microphoneId}
-        options={list('audioinput', settings.microphoneId)}
-        onChange={(microphoneId) => set({ microphoneId })}
-      />
-      {canPickSpeaker ? (
-        <Select
-          label="Speakers"
-          value={settings.speakerId}
-          options={list('audiooutput', settings.speakerId)}
-          onChange={(speakerId) => set({ speakerId })}
-        />
-      ) : (
-        <p className="field-hint">This browser always uses your system's speakers.</p>
-      )}
-      {getVoice() && voice !== 'on' && (
-        <Button icon="mic" busy={voice === 'starting'} onClick={() => turnOnVoice()}>
-          Turn on voice chat
-        </Button>
-      )}
-      {devices.some((device) => device.kind === 'audioinput' && !device.label) && (
-        <p className="field-hint">Device names appear once you allow the microphone.</p>
-      )}
-    </>
-  );
-}
-
-export function VoiceIntro({ onClose }: { onClose: () => void }) {
-  return (
-    <Dialog title="Turn on voice chat?" size="small" onClose={onClose}>
-      <p className="lead">People within about 20 meters will hear you, and you will hear them.</p>
-      <ul className="plain-list">
-        <li>Nothing is recorded. You can mute yourself or leave at any time.</li>
-        <li>Mute, block, or report anyone from their profile.</li>
-        <li>
-          Sound goes straight between computers, so the people you talk to could find out your
-          internet address.
-        </li>
-      </ul>
-      <div className="row">
-        <Button
-          kind="primary"
-          icon="mic"
-          data-autofocus
-          onClick={() => {
-            onClose();
-            turnOnVoice(true);
-          }}
-        >
-          Turn on
-        </Button>
-        <Button kind="quiet" onClick={onClose}>
-          Not now
-        </Button>
       </div>
     </Dialog>
   );

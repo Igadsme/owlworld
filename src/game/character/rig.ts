@@ -1,73 +1,72 @@
 import * as THREE from 'three';
 
-/** Bone order is fixed: geometry and poses both refer to bones by index. */
-export const BONES = [
+/**
+ * Bone order is fixed: geometry, poses and the people file all refer to bones by number.
+ * scripts/assets/people.py writes the same list, and a test compares the two.
+ */
+const SIDE = [
+  'clav',
+  'arm',
+  'fore',
+  'hand',
+  'thumb',
+  'knuckle',
+  'finger',
+  'thigh',
+  'shin',
+  'foot',
+  'toe',
+  'eye',
+  'lid',
+] as const;
+export type SidedBone = (typeof SIDE)[number];
+type CentreBone = 'hips' | 'spine' | 'chest' | 'neck' | 'head' | 'jaw';
+export type BoneName = CentreBone | `${SidedBone}${'L' | 'R'}`;
+export const BONES: readonly BoneName[] = [
   'hips',
   'spine',
   'chest',
   'neck',
   'head',
-  'armL',
-  'foreL',
-  'handL',
-  'armR',
-  'foreR',
-  'handR',
-  'thighL',
-  'shinL',
-  'footL',
-  'thighR',
-  'shinR',
-  'footR',
-] as const;
-export type BoneName = (typeof BONES)[number];
+  'jaw',
+  ...SIDE.map((bone): BoneName => `${bone}L`),
+  ...SIDE.map((bone): BoneName => `${bone}R`),
+];
 export const BONE = Object.fromEntries(BONES.map((name, i) => [name, i])) as Record<
   BoneName,
   number
 >;
 
-/** Rest positions in metres. The model faces +Z, so its left side is +X. */
-export const JOINT: Record<BoneName, [number, number, number]> = {
-  hips: [0, 0.86, 0],
-  spine: [0, 0.96, 0],
-  chest: [0, 1.12, 0],
-  neck: [0, 1.34, 0],
-  head: [0, 1.4, 0],
-  armL: [0.165, 1.262, 0],
-  foreL: [0.18, 1.02, 0],
-  handL: [0.19, 0.79, 0],
-  armR: [-0.165, 1.262, 0],
-  foreR: [-0.18, 1.02, 0],
-  handR: [-0.19, 0.79, 0],
-  thighL: [0.09, 0.84, 0],
-  shinL: [0.095, 0.46, 0],
-  footL: [0.095, 0.09, 0],
-  thighR: [-0.09, 0.84, 0],
-  shinR: [-0.095, 0.46, 0],
-  footR: [-0.095, 0.09, 0],
+const SIDED_PARENT: Record<SidedBone, CentreBone | SidedBone> = {
+  clav: 'chest',
+  arm: 'clav',
+  fore: 'arm',
+  hand: 'fore',
+  thumb: 'hand',
+  knuckle: 'hand',
+  finger: 'knuckle',
+  thigh: 'hips',
+  shin: 'thigh',
+  foot: 'shin',
+  toe: 'foot',
+  eye: 'head',
+  lid: 'head',
 };
 
-const PARENT: Record<BoneName, BoneName | null> = {
-  hips: null,
-  spine: 'hips',
-  chest: 'spine',
-  neck: 'chest',
-  head: 'neck',
-  armL: 'chest',
-  foreL: 'armL',
-  handL: 'foreL',
-  armR: 'chest',
-  foreR: 'armR',
-  handR: 'foreR',
-  thighL: 'hips',
-  shinL: 'thighL',
-  footL: 'shinL',
-  thighR: 'hips',
-  shinR: 'thighR',
-  footR: 'shinR',
-};
+export const PARENT: readonly number[] = BONES.map((name) => {
+  if (name === 'hips') return -1;
+  if (name === 'spine') return BONE.hips;
+  if (name === 'chest') return BONE.spine;
+  if (name === 'neck') return BONE.chest;
+  if (name === 'head') return BONE.neck;
+  if (name === 'jaw') return BONE.head;
+  const side = name.slice(-1);
+  const parent = SIDED_PARENT[name.slice(0, -1) as SidedBone];
+  return BONE[parent as BoneName] ?? BONE[`${parent}${side}` as BoneName];
+});
 
-export function createSkeleton(): {
+/** Bones at one person's joints, three numbers each in metres. The model faces +Z; left is +X. */
+export function createSkeleton(joints: Float32Array): {
   root: THREE.Bone;
   bones: THREE.Bone[];
   skeleton: THREE.Skeleton;
@@ -75,18 +74,34 @@ export function createSkeleton(): {
   const bones = BONES.map((name) => {
     const bone = new THREE.Bone();
     bone.name = name;
+    bone.rotation.order = 'YXZ';
     return bone;
   });
-  BONES.forEach((name, i) => {
-    const parent = PARENT[name];
-    const [x, y, z] = JOINT[name];
-    if (parent) {
-      const [px, py, pz] = JOINT[parent];
-      bones[i].position.set(x - px, y - py, z - pz);
-      bones[BONE[parent]].add(bones[i]);
-    } else bones[i].position.set(x, y, z);
-    bones[i].rotation.order = 'YXZ';
+  bones.forEach((bone, i) => {
+    if (PARENT[i] >= 0) bones[PARENT[i]].add(bone);
   });
+  placeBones(bones, joints);
   bones[0].updateMatrixWorld(true);
   return { root: bones[0], bones, skeleton: new THREE.Skeleton(bones) };
+}
+
+export function placeBones(bones: readonly THREE.Bone[], joints: Float32Array): void {
+  bones.forEach((bone, i) => {
+    const at = i * 3;
+    const up = PARENT[i] * 3;
+    if (up < 0) bone.position.set(joints[at], joints[at + 1], joints[at + 2]);
+    else
+      bone.position.set(
+        joints[at] - joints[up],
+        joints[at + 1] - joints[up + 1],
+        joints[at + 2] - joints[up + 2],
+      );
+  });
+}
+
+/** Resets the pose and recomputes the bind matrices after a change of body shape. */
+export function rebind(skeleton: THREE.Skeleton, joints: Float32Array): void {
+  skeleton.boneInverses.forEach((inverse, i) =>
+    inverse.makeTranslation(-joints[i * 3], -joints[i * 3 + 1], -joints[i * 3 + 2]),
+  );
 }
