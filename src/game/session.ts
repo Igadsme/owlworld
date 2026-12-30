@@ -91,7 +91,6 @@ export async function boot(): Promise<void> {
   const firstVisit = !hasStoredSettings();
   if (firstVisit) {
     if (software) store.getState().applyPreset('low');
-    else if ((navigator.hardwareConcurrency || 8) <= 4) store.getState().applyPreset('medium');
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       store.getState().updateSettings({ reducedMotion: true });
   }

@@ -94,9 +94,16 @@ function migrationsDirectory(): string {
 
 /** Applies pending migrations in order, each in its own transaction, under an advisory lock. */
 export async function migrate(handle: DatabaseHandle): Promise<string[]> {
-  await handle.exec(
-    'CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())',
-  );
+  // `IF NOT EXISTS` alone still fails when two servers get here in the same instant.
+  await handle.exec(`
+    BEGIN;
+    SELECT pg_advisory_xact_lock(72419);
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      name text PRIMARY KEY,
+      applied_at timestamptz NOT NULL DEFAULT now()
+    );
+    COMMIT;
+  `);
   const directory = migrationsDirectory();
   const files = fs
     .readdirSync(directory)

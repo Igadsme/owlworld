@@ -8,7 +8,7 @@ import {
   type GraphicsQuality,
   type Settings,
 } from '../../shared/core/settings';
-import { startingQuality, timeShading } from '../game/rendering';
+import { startingQuality, timeDrawing } from '../game/rendering';
 import { emptyProgress, type Progress } from '../../shared/activities/quests';
 import type { Inventory } from '../../shared/activities/items';
 import type { FriendsView, GroupsView, Me, NotificationView } from '../../shared/protocol/api';
@@ -93,7 +93,7 @@ let suited: GraphicsQuality | undefined;
 
 /** Defaults, with graphics that suit this computer. Measured once per visit. */
 function freshSettings(): Settings {
-  suited ??= startingQuality(timeShading());
+  suited ??= startingQuality(timeDrawing());
   return { ...DEFAULT_SETTINGS, graphicsQuality: suited, ...QUALITY_PRESETS[suited] };
 }
 

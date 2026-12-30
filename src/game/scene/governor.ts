@@ -8,6 +8,7 @@ export class ResolutionGovernor {
   private samples: number[] = [];
   private calm = 0;
   private raisedRecently = false;
+  private hitches = 0;
 
   constructor(
     private readonly min = 0.5,
@@ -16,10 +17,13 @@ export class ResolutionGovernor {
 
   /** Feeds one frame time in milliseconds. Returns true when the scale changed. */
   observe(frameMs: number, budgetMs: number): boolean {
-    // Tab switches and loading hitches are not evidence about rendering cost.
-    if (frameMs > 400) return false;
+    // A tab switch or a loading hitch says nothing about rendering cost. A run of them does: the
+    // computer is that slow, and needs the lower resolution more than any other.
+    this.hitches = frameMs > 400 ? this.hitches + 1 : 0;
+    if (this.hitches > 0 && this.hitches < 4) return false;
     this.samples.push(frameMs);
-    if (this.samples.length < this.window) return false;
+    if (this.samples.length < (frameMs > 100 ? Math.min(this.window, 6) : this.window))
+      return false;
     const sorted = this.samples.sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     this.samples = [];
