@@ -4,7 +4,9 @@ import { activeEvents } from '../../../shared/env/events';
 import { floorAt } from '../../../shared/nav/route';
 import { campusOf, getCampus, isOutdoors, onPath, onRoad } from '../../../shared/world/campus';
 import { getInterior } from '../../../shared/world/interiors';
-import type { ZoneId } from '../../../shared/world/types';
+import { segmentDistance } from '../../../shared/world/polygon';
+import type { RoomKind } from '../../../shared/world/interiors/types';
+import type { CampusId, ZoneId } from '../../../shared/world/types';
 import type { GameSound } from '../client/GameClient';
 import { roomAt } from '../world/interior';
 
@@ -41,6 +43,57 @@ export function surfaceAt({
   return onRoad(zone, x, z) ? 'asphalt' : 'grass';
 }
 
+/** Metres from the middle of the nearest street, looked up once for each ten-metre square. */
+const streets = new Map<string, number>();
+export function streetDistance(id: CampusId, x: number, z: number): number {
+  const [cx, cz] = [Math.round(x / 10) * 10, Math.round(z / 10) * 10];
+  const key = `${id}:${cx},${cz}`;
+  const known = streets.get(key);
+  if (known !== undefined) return known;
+  let nearest = Infinity;
+  for (const { name, points } of getCampus(id).roads) {
+    if (!name) continue; // Lanes inside car parks are quiet.
+    for (let i = 1; i < points.length; i += 1) {
+      const [a, b] = [points[i - 1], points[i]];
+      nearest = Math.min(nearest, segmentDistance(cx, cz, a[0], a[1], b[0], b[1]));
+    }
+  }
+  streets.set(key, nearest);
+  return nearest;
+}
+
+export type RoomSound = 'plates' | 'keys' | 'pages' | 'ball' | 'weights' | 'chalk' | 'machine';
+
+const ROOM_SOUNDS: Partial<Record<RoomKind, RoomSound>> = {
+  servery: 'plates',
+  dining: 'plates',
+  cafe: 'plates',
+  kitchen: 'plates',
+  'computer-lab': 'keys',
+  office: 'keys',
+  reception: 'keys',
+  reading: 'pages',
+  stacks: 'pages',
+  'study-room': 'pages',
+  bookstore: 'pages',
+  classroom: 'chalk',
+  lecture: 'chalk',
+  court: 'ball',
+  arena: 'ball',
+  games: 'ball',
+  fitness: 'weights',
+  'science-lab': 'machine',
+  workshop: 'machine',
+  laundry: 'machine',
+};
+
+/** What the people in the player's room are heard doing. An empty room is silent. */
+export function roomSound({ zone, x, y, z, crowd }: AudioScene): RoomSound | null {
+  if (isOutdoors(zone) || crowd === 0) return null;
+  const room = roomAt(getInterior(zone), floorAt(zone, y), x, z);
+  return (room && ROOM_SOUNDS[room.kind]) ?? null;
+}
+
 /** Loudness of each ambience layer for a place and time. Pure, so it can be checked without audio. */
 export function ambienceMix(scene: AudioScene): Record<Layer, number> {
   const { hour } = worldTime(scene.now);
@@ -53,6 +106,8 @@ export function ambienceMix(scene: AudioScene): Record<Layer, number> {
     outside * clamp(1 - Math.hypot(scene.x - x, scene.z - z) / reach, 0, 1) ** 2;
   const show = activeEvents(scene.now).some((event) => event.id === 'sunset-sessions');
   const stage = anchors.terrace?.stage;
+  const street = streetDistance(campusOf(scene.zone), scene.x, scene.z);
+  const awake = 0.15 + day * 0.85;
   return {
     wind: (0.12 + weather.cloud * 0.16) * muffled,
     rain: weather.rain * (outside ? 0.5 : 0.14),
@@ -67,11 +122,23 @@ export function ambienceMix(scene: AudioScene): Record<Layer, number> {
       ) * 0.5,
     murmur: (outside ? 0.05 : 0.22) * clamp(scene.crowd / 14, 0, 1),
     room: outside ? 0 : 0.1,
+    traffic: outside * awake * (0.03 + 0.2 * clamp(1 - street / 90, 0, 1) ** 2),
+    shuttle: falloff(anchors.shuttle.x, anchors.shuttle.z, 26) * 0.4,
     music: show && stage ? falloff(stage[0], stage[1], 62) * 0.5 : 0,
   };
 }
 
-type Layer = 'wind' | 'rain' | 'birds' | 'crickets' | 'water' | 'murmur' | 'room' | 'music';
+type Layer =
+  | 'wind'
+  | 'rain'
+  | 'birds'
+  | 'crickets'
+  | 'water'
+  | 'murmur'
+  | 'room'
+  | 'traffic'
+  | 'shuttle'
+  | 'music';
 
 const CHORDS = [
   [220, 261.6, 329.6],
@@ -96,7 +163,7 @@ export class AudioEngine {
   private readonly layers = new Map<Layer, GainNode>();
   private readonly mix: Partial<Record<Layer, number>> = {};
   private levels: AudioLevels = { master: 0.8, ambience: 0.6, effects: 0.8 };
-  private timers = { birds: 1, crickets: 0, music: 0 };
+  private timers = { birds: 1, crickets: 0, music: 0, room: 2, car: 5 };
   private beat = 0;
   private lastHour = -1;
   private zone: ZoneId = 'kennesaw';
@@ -150,6 +217,8 @@ export class AudioEngine {
     this.bed('rain', 'highpass', 1700, 0.3, 0);
     this.bed('water', 'bandpass', 950, 0.5, 0.4);
     this.bed('room', 'lowpass', 150, 0.4, 0);
+    this.bed('traffic', 'lowpass', 210, 0.5, 0.07);
+    this.bed('shuttle', 'lowpass', 85, 3, 6.5);
     this.murmur();
     for (const layer of ['birds', 'crickets', 'music'] as const) this.layer(layer);
     this.setLevels(this.levels);
@@ -248,7 +317,18 @@ export class AudioEngine {
     if (!context || context.state !== 'running') return;
     const mix = scene
       ? ambienceMix(scene)
-      : { wind: 0.08, rain: 0, birds: 0.6, crickets: 0, water: 0.05, murmur: 0, room: 0, music: 0 };
+      : {
+          wind: 0.08,
+          rain: 0,
+          birds: 0.6,
+          crickets: 0,
+          water: 0.05,
+          murmur: 0,
+          room: 0,
+          traffic: 0.04,
+          shuttle: 0,
+          music: 0,
+        };
     for (const [layer, node] of this.layers) {
       const value = mix[layer];
       if (Math.abs((this.mix[layer] ?? -1) - value) < 0.004) continue;
@@ -273,6 +353,17 @@ export class AudioEngine {
       if (mix.music > 0.01) this.music();
     }
     if (scene) {
+      this.timers.room -= dt;
+      if (this.timers.room <= 0) {
+        this.timers.room = lerp(0.6, 5, Math.random()) / clamp(scene.crowd / 5, 0.5, 2);
+        const kind = roomSound(scene);
+        if (kind) this.busy(kind);
+      }
+      this.timers.car -= dt;
+      if (this.timers.car <= 0) {
+        this.timers.car = lerp(9, 26, Math.random());
+        if (mix.traffic > 0.08) this.car(mix.traffic);
+      }
       const { hour } = worldTime(scene.now);
       const whole = Math.floor(hour);
       if (this.lastHour >= 0 && whole !== this.lastHour) this.bell(whole % 12 || 12, scene);
@@ -321,6 +412,8 @@ export class AudioEngine {
       length: number;
       gain: number;
       at?: number;
+      pan?: number;
+      attack?: number;
     },
   ): void {
     const context = this.context as AudioContext;
@@ -332,11 +425,113 @@ export class AudioEngine {
     filter.frequency.value = options.frequency;
     filter.Q.value = options.q ?? 1;
     const envelope = context.createGain();
-    envelope.gain.setValueAtTime(options.gain, start);
+    if (options.attack) {
+      envelope.gain.setValueAtTime(0.0001, start);
+      envelope.gain.exponentialRampToValueAtTime(options.gain, start + options.attack);
+    } else envelope.gain.setValueAtTime(options.gain, start);
     envelope.gain.exponentialRampToValueAtTime(0.0001, start + options.length);
-    source.connect(filter).connect(envelope).connect(to);
+    const panner = context.createStereoPanner();
+    panner.pan.value = options.pan ?? 0;
+    source.loop = options.length > 0.4;
+    source.connect(filter).connect(envelope).connect(panner).connect(to);
     source.start(start, Math.random() * 2.5, options.length + 0.05);
-    source.onended = () => envelope.disconnect();
+    source.onended = () => panner.disconnect();
+  }
+
+  /** One small sound from somebody else in the room, off to one side. */
+  private busy(kind: RoomSound): void {
+    const out = this.ambience as GainNode;
+    const pan = Math.random() * 1.4 - 0.7;
+    const far = 0.35 + Math.random() * 0.65;
+    const times = (count: number, gap: number, each: (at: number, i: number) => void): void => {
+      for (let i = 0; i < count; i += 1) each(i * gap * (0.7 + Math.random() * 0.6), i);
+    };
+    switch (kind) {
+      case 'plates':
+        times(1 + Math.floor(Math.random() * 3), 0.16, (at) => {
+          const from = 2300 + Math.random() * 1900;
+          this.tone(out, { type: 'triangle', from, at, length: 0.12, gain: 0.05 * far, pan });
+          this.tone(out, { from: from * 1.52, at, length: 0.2, gain: 0.025 * far, pan });
+        });
+        return;
+      case 'keys':
+        times(4 + Math.floor(Math.random() * 7), 0.13, (at) =>
+          this.hit(out, {
+            type: 'bandpass',
+            frequency: 2600 + Math.random() * 900,
+            q: 2,
+            length: 0.025,
+            gain: 0.16 * far,
+            at,
+            pan,
+          }),
+        );
+        return;
+      case 'pages':
+        this.hit(out, {
+          type: 'highpass',
+          frequency: 2900,
+          length: 0.32,
+          gain: 0.05 * far,
+          attack: 0.16,
+          pan,
+        });
+        return;
+      case 'chalk':
+        times(2 + Math.floor(Math.random() * 4), 0.24, (at) =>
+          this.hit(out, {
+            type: 'bandpass',
+            frequency: 3300,
+            q: 1.5,
+            length: 0.15,
+            gain: 0.04 * far,
+            attack: 0.05,
+            at,
+            pan,
+          }),
+        );
+        return;
+      case 'ball':
+        times(2 + Math.floor(Math.random() * 3), 0.42, (at) => {
+          this.tone(out, { from: 170, to: 82, at, length: 0.13, gain: 0.3 * far, pan });
+          this.hit(out, {
+            type: 'lowpass',
+            frequency: 850,
+            length: 0.05,
+            gain: 0.2 * far,
+            at,
+            pan,
+          });
+        });
+        return;
+      case 'weights':
+        this.tone(out, { type: 'triangle', from: 610, length: 0.35, gain: 0.05 * far, pan });
+        this.hit(out, { type: 'lowpass', frequency: 300, length: 0.14, gain: 0.3 * far, pan });
+        return;
+      case 'machine':
+        this.tone(out, {
+          type: 'sawtooth',
+          from: 96,
+          length: 1.5,
+          gain: 0.02 * far,
+          attack: 0.4,
+          pan,
+        });
+        return;
+    }
+  }
+
+  /** A car goes by on the nearest street. */
+  private car(gain: number): void {
+    const pan = Math.random() < 0.5 ? -0.6 : 0.6;
+    this.hit(this.ambience as GainNode, {
+      type: 'lowpass',
+      frequency: 480,
+      length: 4.5,
+      gain,
+      attack: 2.1,
+      pan,
+    });
   }
 
   private bird(): void {
@@ -456,6 +651,18 @@ export class AudioEngine {
         });
         this.tone(out, { from: 95, to: 52, at: 0.34, length: 0.2, gain: 0.32 });
         this.hit(out, { type: 'lowpass', frequency: 500, length: 0.13, gain: 0.32, at: 0.34 });
+        return;
+      case 'shuttle':
+        this.tone(out, {
+          type: 'sawtooth',
+          from: 48,
+          to: 92,
+          length: 2.4,
+          gain: 0.07,
+          attack: 0.5,
+        });
+        this.hit(out, { type: 'lowpass', frequency: 320, length: 2.8, gain: 0.3, attack: 0.9 });
+        this.hit(out, { type: 'highpass', frequency: 3200, length: 0.6, gain: 0.12, at: 2.7 });
         return;
       case 'pickup':
         [784, 1046.5, 1318.5].forEach((from, i) =>

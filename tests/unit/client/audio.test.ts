@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCampus } from '../../../shared/world/campus';
+import { getInterior } from '../../../shared/world/interiors';
 import { DAY_MS } from '../../../shared/env/clock';
-import { ambienceMix, AudioEngine, surfaceAt } from '../../../src/game/audio/AudioEngine';
+import {
+  ambienceMix,
+  AudioEngine,
+  roomSound,
+  streetDistance,
+  surfaceAt,
+} from '../../../src/game/audio/AudioEngine';
 import type { GameSound } from '../../../src/game/client/GameClient';
 import { LIBRARY } from '../../support/places';
 import { FakeAudioContext } from './support';
@@ -35,6 +42,30 @@ describe('ambience', () => {
     expect(near.water).toBeGreaterThan(0.2);
     expect(far.water).toBe(0);
     expect(ambienceMix(scene(12, { crowd: 10 })).murmur).toBeGreaterThan(near.murmur);
+  });
+  it('hears the street close by, less at night, and the shuttle at its stop', () => {
+    const { roads, anchors } = getCampus('kennesaw');
+    const [x, z] = roads.find((way) => way.name)!.points[0];
+    expect(streetDistance('kennesaw', x, z)).toBeLessThan(10);
+    const street = ambienceMix(scene(12, { x, z }));
+    expect(street.traffic).toBeGreaterThan(ambienceMix(scene(12)).traffic);
+    expect(street.traffic).toBeGreaterThan(ambienceMix(scene(1, { x, z })).traffic);
+    const { shuttle } = anchors;
+    expect(ambienceMix(scene(12, { x: shuttle.x, z: shuttle.z })).shuttle).toBeGreaterThan(0.2);
+    expect(ambienceMix(scene(12, { zone: LIBRARY })).traffic).toBe(0);
+  });
+  it('hears what people do in each kind of room, and nothing in an empty one', () => {
+    const { rooms, floorHeight } = getInterior(LIBRARY);
+    const room = rooms.find((each) => each.kind === 'reading')!;
+    const spot = {
+      zone: LIBRARY,
+      x: room.center[0],
+      y: room.floor * floorHeight,
+      z: room.center[1],
+    };
+    expect(roomSound(scene(12, { ...spot, crowd: 3 }))).toBe('pages');
+    expect(roomSound(scene(12, spot))).toBeNull();
+    expect(roomSound(scene(12, { crowd: 3 }))).toBeNull();
   });
   it('knows what is underfoot', () => {
     const { roads, areas } = getCampus('kennesaw');
@@ -87,6 +118,7 @@ describe('AudioEngine', () => {
       { type: 'jump' },
       { type: 'land' },
       { type: 'door' },
+      { type: 'shuttle' },
       { type: 'pickup' },
       { type: 'quest' },
       { type: 'achievement' },
