@@ -347,7 +347,16 @@ describe('playing online', () => {
 
     receive({ t: 'gesture-offer', from: 'ada', name: 'Ada', kind: 'hug' });
     vi.setSystemTime(Date.now() + 200);
+    // Out of reach there is nothing to accept, but coming back within the time there is.
     show(9);
+    expect(store().prompt?.kind).not.toBe('gesture');
+    vi.setSystemTime(Date.now() + 200);
+    show(0.5);
+    show(0.5);
+    expect(store().prompt?.kind).toBe('gesture');
+    vi.setSystemTime(Date.now() + 200);
+    vi.spyOn(performance, 'now').mockReturnValue(store().offer!.until + 1);
+    show(0.5);
     expect(store().offer).toBeNull();
     expect(store().prompt?.kind).not.toBe('gesture');
     useGameStore.setState({ mutedPlayers: { ada: true } });

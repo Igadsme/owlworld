@@ -98,8 +98,17 @@ export function PhotoMode() {
     }
     downloadPicture({ image: picture, at: Date.now() });
     const where = place ?? getZone(getClient()?.zone ?? 'kennesaw').name;
-    await keepPicture(picture, where).catch(() => undefined);
-    toast('info', 'Picture saved', 'It is in your downloads, and in the gallery on your phone.');
+    const kept = await keepPicture(picture, where).then(
+      () => true,
+      () => false,
+    );
+    toast(
+      'info',
+      'Picture saved',
+      kept
+        ? 'It is in your downloads, and in the gallery on your phone.'
+        : 'It is in your downloads. This browser did not let the phone keep a copy.',
+    );
   };
   latest.current = take;
   const callEveryone = (): void => {

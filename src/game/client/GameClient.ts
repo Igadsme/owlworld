@@ -992,8 +992,9 @@ export class GameClient {
       const from = this.remotes.get(offer.from);
       const at = from && this.isPresent(from) ? from.motion.sample(this.remoteTime) : null;
       const near = at && distance2d(at.x, at.z, x, z) < 4;
-      if (performance.now() > offer.until || !near) store.set({ offer: null });
-      else {
+      if (performance.now() > offer.until) store.set({ offer: null });
+      // An offer may arrive before the first sight of whoever makes it, so out of sight only waits.
+      else if (near) {
         if (store.prompt?.kind !== 'gesture')
           store.set({
             prompt: {

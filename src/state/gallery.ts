@@ -10,6 +10,12 @@ export interface Picture {
   image: Blob;
 }
 
+/** As kept in the database. Private windows in Safari refuse to store a Blob, but take its bytes. */
+interface Row extends Omit<Picture, 'image'> {
+  type: string;
+  bytes: ArrayBuffer;
+}
+
 export const GALLERY_LIMIT = 60;
 const DATABASE = 'owlworld.gallery';
 const STORE = 'pictures';
@@ -21,6 +27,15 @@ const settled = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((done, fail) => {
     request.onsuccess = () => done(request.result);
     request.onerror = () => fail(request.error ?? new Error('The gallery could not be opened'));
+  });
+
+/** Resolves once a change is really on disk, not just accepted. */
+const written = (store: IDBObjectStore): Promise<void> =>
+  new Promise((done, fail) => {
+    const { transaction } = store;
+    transaction.oncomplete = () => done();
+    transaction.onerror = transaction.onabort = () =>
+      fail(transaction.error ?? new Error('The gallery could not be changed'));
   });
 
 let opened: Promise<IDBDatabase | null> | null = null;
@@ -44,16 +59,29 @@ async function pictures(mode: IDBTransactionMode): Promise<IDBObjectStore | null
 /** Newest first. */
 export async function listPictures(): Promise<Picture[]> {
   const store = await pictures('readonly');
-  const all = store ? await settled(store.getAll() as IDBRequest<Picture[]>) : shelf;
+  const all = store
+    ? (await settled(store.getAll() as IDBRequest<Row[]>)).map(
+        ({ type, bytes, ...rest }): Picture => ({ ...rest, image: new Blob([bytes], { type }) }),
+      )
+    : shelf;
   return [...all].sort((a, b) => b.at - a.at);
 }
 
 /** Keeps a picture, and lets the oldest go once the gallery is full. */
 export async function keepPicture(image: Blob, place: string): Promise<Picture> {
   const picture = { id: crypto.randomUUID(), at: Date.now(), place, image };
+  const row: Row = {
+    id: picture.id,
+    at: picture.at,
+    place,
+    type: image.type,
+    bytes: await image.arrayBuffer(),
+  };
   const store = await pictures('readwrite');
-  if (store) await settled(store.put(picture));
-  else shelf = [picture, ...shelf];
+  if (store) {
+    store.put(row);
+    await written(store);
+  } else shelf = [picture, ...shelf];
   const spare = (await listPictures()).slice(GALLERY_LIMIT);
   for (const { id } of spare) await removePicture(id);
   return picture;
@@ -61,8 +89,10 @@ export async function keepPicture(image: Blob, place: string): Promise<Picture> 
 
 export async function removePicture(id: string): Promise<void> {
   const store = await pictures('readwrite');
-  if (store) await settled(store.delete(id));
-  else shelf = shelf.filter((picture) => picture.id !== id);
+  if (store) {
+    store.delete(id);
+    await written(store);
+  } else shelf = shelf.filter((picture) => picture.id !== id);
 }
 
 /** Hands a picture to the browser's downloads. */

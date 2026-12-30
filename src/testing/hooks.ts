@@ -15,6 +15,7 @@ import { useGameStore } from '../state/store';
  * tests/e2e/release.spec.ts checks that normal builds lack it.
  */
 let chasing = 0;
+const shown = new Map<string, Set<string>>();
 const hooks = {
   store: () => useGameStore.getState(),
   /**
@@ -114,6 +115,24 @@ const hooks = {
   },
   stats: () => ({ ...getViewport()?.stats, ...getViewport()?.stage.stats }),
   voice: () => getVoice(),
+  /**
+   * Every animation another player has arrived with since the first call. A page that freezes for a
+   * moment still receives them all, even those it was too late to draw.
+   */
+  shownBy(id: string): string[] {
+    const known = shown.get(id);
+    if (known) return [...known];
+    const motion = getClient()?.remotes.get(id)?.motion;
+    if (!motion) return [];
+    const seen = new Set<string>();
+    shown.set(id, seen);
+    const push = motion.push.bind(motion);
+    motion.push = (time, entity) => {
+      seen.add(entity.animation);
+      push(time, entity);
+    };
+    return [];
+  },
   remotes: () => {
     const client = getClient();
     if (!client) return [];

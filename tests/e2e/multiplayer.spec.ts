@@ -70,19 +70,27 @@ test('two players see each other move, chat, and reconnect', async ({ browser })
 test('two players shake hands and meet up', async ({ browser }) => {
   const players = await pair(browser, 'Juniper');
   const [ada, ben] = players;
-  const animation = (page: Page, id: string) =>
-    page.evaluate(
-      (who) => window.__owlworld!.remotes().find((other) => other.id === who)?.animation,
-      id,
-    );
+  const shown = (page: Page, id: string) =>
+    page.evaluate((who) => window.__owlworld!.shownBy(who), id);
+  /** Counted by the server, for each player who shook hands. */
+  const shaken = (page: Page) => read(page, (store) => store.progress.stats.gesture ?? 0);
 
   await test.step('nothing happens until both agree', async () => {
+    await expect.poll(async () => (await remote(ada.page, ben.id))?.name).toBe(ben.name);
+    await expect.poll(async () => (await remote(ben.page, ada.id))?.name).toBe(ada.name);
+    await shown(ada.page, ben.id);
+    await shown(ben.page, ada.id);
     await ada.page.keyboard.press('KeyG');
     await ada.page.getByRole('button', { name: /handshake|shake hands/i }).click();
-    await expect(ben.page.getByTestId('prompt')).toContainText(ada.name);
-    expect(await animation(ben.page, ada.id)).not.toBe('handshake');
+    // Standing close already offers Ada's profile under the same key, so wait for the offer itself.
+    await expect(ben.page.getByTestId('prompt')).toContainText(`with ${ada.name}`);
+    expect(await shown(ben.page, ada.id)).not.toContain('handshake');
+    expect([await shaken(ada.page), await shaken(ben.page)]).toEqual([0, 0]);
     await ben.page.keyboard.press('KeyE');
-    await expect.poll(() => animation(ada.page, ben.id), { intervals: [50] }).toBe('handshake');
+    await expect.poll(() => shown(ada.page, ben.id)).toContain('handshake');
+    await expect.poll(() => shown(ben.page, ada.id)).toContain('handshake');
+    await expect.poll(() => shaken(ada.page)).toBe(1);
+    await expect.poll(() => shaken(ben.page)).toBe(1);
   });
 
   await test.step('a gathering shows up on the other phone, with directions', async () => {
