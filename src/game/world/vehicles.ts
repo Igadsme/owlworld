@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VEHICLES, type VehicleKind } from '../../../shared/traffic/kinds';
 import { GeoBuilder } from '../render/geo';
 
@@ -60,11 +61,13 @@ interface Opening {
 function hull(
   sections: readonly Section[],
   openings: readonly Opening[] = [],
+  coarse = false,
 ): THREE.BufferGeometry {
-  const around = openings.length > 0 ? 64 : 32;
+  const wheels = openings.length > 0;
+  const around = coarse ? (wheels ? 40 : 20) : wheels ? 64 : 32;
   const position: number[] = [];
   const index: number[] = [];
-  const steps = openings.length > 0 ? 12 : 6;
+  const steps = coarse ? (wheels ? 6 : 3) : wheels ? 12 : 6;
   // Extra rings between the given ones, eased so that no crease shows.
   const rings: Section[] = [];
   const spline = (a: number, b: number, c: number, d: number, t: number): number => {
@@ -232,7 +235,7 @@ const corners = (half: number, y: number, front: number, rear = front): VehicleM
     })),
   );
 
-function car(kind: 'sedan' | 'suv', paint: string): VehicleModel {
+function car(kind: 'sedan' | 'suv', paint: string, coarse = false): VehicleModel {
   const suv = kind === 'suv';
   const lift = suv ? 0.12 : 0;
   const [body, trim, glass, white, red, amber] = Array.from({ length: 6 }, () => new GeoBuilder());
@@ -252,6 +255,7 @@ function car(kind: 'sedan' | 'suv', paint: string): VehicleModel {
         [2.33, 0.68, 0.34 + lift, 0.64 + lift * 1.2, 3.5],
       ],
       [1.375, -1.375].map((forward) => ({ forward, y: axle, radius: arch })),
+      coarse,
     ),
     paint,
   );
@@ -275,7 +279,7 @@ function car(kind: 'sedan' | 'suv', paint: string): VehicleModel {
         [0.6, 0.7, sill, 1.24, 4.5],
         [1.22, 0.67, sill, sill + 0.03, 4],
       ];
-  glass.add(hull(cabin), '#0c1114');
+  glass.add(hull(cabin, [], coarse), '#0c1114');
   // Roof skin, pillars, and door lines go over the glass.
   const roof = cabin
     .slice(1, -1)
@@ -286,7 +290,7 @@ function car(kind: 'sedan' | 'suv', paint: string): VehicleModel {
       high + 0.012,
       square,
     ]);
-  body.add(hull(roof), paint);
+  body.add(hull(roof, [], coarse), paint);
   const top = suv ? 1.6 : 1.36;
   for (const side of [-1, 1]) {
     const pillar = (from: number, to: number, wide: number, high = top): void =>
@@ -739,6 +743,29 @@ export function buildVehicle(kind: VehicleKind, paint: string): VehicleModel {
     default:
       return car(kind, paint);
   }
+}
+
+/** A car that stands still, in one piece, with white paint for others to colour. It points to +Z. */
+export function parkedCar(
+  kind: 'sedan' | 'suv',
+): Map<'tint' | 'main' | 'glass', THREE.BufferGeometry> {
+  const model = car(kind, '#ffffff', true);
+  const main = [...model.body].flatMap(([part, geometry]) =>
+    part === 'paint' || part === 'glass' ? [] : [geometry],
+  );
+  for (const { at, mirrored } of model.wheels) {
+    const wheel = model.wheel.clone();
+    if (mirrored) wheel.rotateY(Math.PI);
+    main.push(wheel.translate(...at));
+  }
+  const parts = new Map([
+    ['tint', model.body.get('paint')!],
+    ['main', mergeGeometries(main)],
+    ['glass', model.body.get('glass')!],
+  ] as const);
+  for (const geometry of parts.values()) geometry.rotateY(Math.PI);
+  for (const geometry of [...main, model.wheel]) geometry.dispose();
+  return parts;
 }
 
 export function disposeVehicle(model: VehicleModel): void {

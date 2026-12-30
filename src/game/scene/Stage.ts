@@ -35,6 +35,7 @@ import {
   disposeMeshes,
   loadFurniture,
   loadPropMeshes,
+  parkCars,
   photographTrees,
   type PropMeshes,
 } from '../world/instances';
@@ -191,6 +192,7 @@ export class Stage {
         atlas: this.options.textures === 'high' ? 4096 : 2048,
       }),
     ]);
+    if (this.materials.rich) parkCars(library);
     this.people.kit = kit;
     this.furniture = furniture;
     const { textures } = this.materials;

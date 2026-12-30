@@ -12,6 +12,7 @@ import type { CampusId, Prop, PropKind } from '../../../shared/world/types';
 import { loadPicture } from '../render/pictures';
 import type { WorldMaterials } from '../render/materials';
 import type { LeafName } from '../render/textures';
+import { parkedCar } from './vehicles';
 
 export type PropMeshes = Map<string, THREE.Mesh[]>;
 
@@ -40,6 +41,24 @@ export async function loadPropMeshes(onProgress?: (fraction: number) => void): P
   );
   if (result.size === 0) throw new Error('The prop library is empty.');
   return result;
+}
+
+/** Parked cars close by get the same bodies as the ones that drive. */
+export function parkCars(library: PropMeshes): void {
+  for (const kind of ['sedan', 'suv'] as const) {
+    const key = `car-${kind}_LOD0`;
+    const old = library.get(key);
+    if (!old) continue;
+    library.set(
+      key,
+      [...parkedCar(kind)].map(([part, geometry]) => {
+        const material = new THREE.MeshStandardMaterial();
+        material.name = part;
+        return new THREE.Mesh(geometry, material);
+      }),
+    );
+    disposeMeshes(new Map([[key, old]]));
+  }
 }
 
 /**
