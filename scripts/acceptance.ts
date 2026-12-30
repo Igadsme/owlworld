@@ -269,6 +269,16 @@ const SCENES: Scene[] = [
     },
   },
   inside('residence-lounge', 'marietta/norton-hall', 'lounge', 19),
+  {
+    name: 'street',
+    zone: 'kennesaw',
+    at: [16, 0, 186],
+    hour: 10,
+    eye: [
+      [12.6, 1.6, 171.4],
+      [-6, -0.3, 176.4],
+    ],
+  },
   { name: 'night', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 21.5 },
   front('night-hall', 'kennesaw', [150, 36], [185, 18], 6, 20.5),
   { name: 'rain', zone: 'kennesaw', at: [44, 0, -4], yaw: 1.35, hour: 15, weather: 'rain' },

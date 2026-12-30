@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { getCampus, isTree, SHUTTLE_STOP_RADIUS, type Campus } from '../../../shared/world/campus';
+import {
+  getCampus,
+  isTree,
+  onRoad,
+  SHUTTLE_STOP_RADIUS,
+  type Campus,
+} from '../../../shared/world/campus';
 import type { Area, CampusId, Point } from '../../../shared/world/types';
 import { patch, type WorldMaterials } from '../render/materials';
 import { fillRing, growRing, orientedBox } from './shape';
@@ -423,6 +429,9 @@ function groundMaterial(
           cover.a = max(0.0, 1.0 - cover.r - cover.g - cover.b);
           // Where asphalt fades out there is a poured kerb.
           float kerb = smoothstep(0.16, 0.24, raw.g) * (1.0 - smoothstep(0.42, 0.5, raw.g)) * (1.0 - smoothstep(0.15, 0.4, raw.b));
+          // Its face drops to the gutter, where grit and shade collect.
+          float drop = smoothstep(0.4, 0.46, raw.g) * (1.0 - smoothstep(0.5, 0.62, raw.g)) * (1.0 - smoothstep(0.15, 0.4, raw.b));
+          float gutter = smoothstep(0.5, 0.56, raw.g) * (1.0 - smoothstep(0.62, 0.96, raw.g));
 
           vec3 grass = texture2D(u_grass, ${metres('grass')}).rgb;
           vec3 grassFar = texture2D(u_grass, p * 0.071 + 0.37).rgb;
@@ -455,10 +464,16 @@ function groundMaterial(
             smoothstep(0.5 - jointWidth.x, 0.5, joint.x), smoothstep(0.5 - jointWidth.y, 0.5, joint.y));
           slab *= 1.0 - seam * 0.32 * clamp(0.05 / jointWidth.x, 0.0, 1.0);
           vec3 tar = texture2D(u_asphalt, ${metres('asphalt')}).rgb * (0.95 + broad.r * 0.75 + mid.g * 0.25);
+          // Hairline cracks, filled with fresh tar here and there.
+          float web = abs(texture2D(uNoise, p * 0.021 + fine.rg * 0.012).b - 0.5);
+          float age = smoothstep(0.45, 0.7, texture2D(uNoise, p * 0.0043 + 0.3).g);
+          float crack = (1.0 - smoothstep(0.0, 0.006 + fwidth(web), web)) * age;
+          tar *= 1.0 - crack * 0.5;
           vec3 bark = texture2D(u_mulch, ${metres('mulch')}).rgb * (0.7 + mid.g * 0.55);
 
           vec3 ground = grass * cover.a + slab * cover.r + tar * cover.g + bark * cover.b;
-          ground = mix(ground, slab * 0.94, kerb);
+          ground = mix(ground, slab * 1.04, kerb);
+          ground *= (1.0 - drop * 0.5) * (1.0 - gutter * 0.22);
           ground *= mix(0.4, 1.0, texture2D(uShade, maskUv).r);
           float hard = max(cover.r, cover.g);
           puddle = smoothstep(0.52, 0.68, broad.g + mid.r * 0.4 - 0.16) * hard;
@@ -558,6 +573,18 @@ class Decals {
         tint,
         0.03,
       );
+    }
+  }
+
+  disc(center: Point, radius: number, tint: string, lift: number): void {
+    this.tone.set(tint);
+    const middle = this.vertex(center[0], center[1], lift);
+    const steps = 20;
+    for (let i = 0; i <= steps; i += 1) {
+      const angle = (i / steps) * Math.PI * 2;
+      const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+      const at = this.vertex(center[0] + x, center[1] + z, lift);
+      if (i > 0) this.index.push(middle, at, at - 1);
     }
   }
 
@@ -664,6 +691,69 @@ function paintField(decals: Decals, area: Area): void {
 }
 
 /** Road paint, parking bays, crossings, and sports surfaces, in one draw call. */
+/** Manholes in the lanes and drains along the kerbs, at even distances along each road. */
+function coverRoads(decals: Decals, campus: Campus): void {
+  for (const road of campus.roads) {
+    if (road.kind === 'aisle' || road.width < 5) continue;
+    let along = 0;
+    for (let i = 1; i < road.points.length; i += 1) {
+      const [a, b] = [road.points[i - 1], road.points[i]];
+      const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (run < 0.5) continue;
+      const [ux, uz] = [(b[0] - a[0]) / run, (b[1] - a[1]) / run];
+      const at = (t: number, aside: number): Point => [
+        a[0] + ux * t - uz * aside,
+        a[1] + uz * t + ux * aside,
+      ];
+      for (let t = 27 - (along % 58); t < run; t += 58) {
+        if (t < 0.5) continue;
+        const cover = at(t, road.width * 0.24);
+        decals.disc(cover, 0.42, '#6f6d68', 0.02);
+        decals.disc(cover, 0.34, '#33312f', 0.024);
+      }
+      for (let t = 9 - (along % 43); t < run; t += 43) {
+        if (t < 1 || t > run - 1) continue;
+        for (const side of [-1, 1]) {
+          const edge = side * (road.width / 2 - 0.42);
+          decals.slab(at(t, edge), [ux, uz], 0.9, 0.42, '#55534e', 0.02);
+          for (let k = -3; k <= 3; k += 1)
+            decals.slab(at(t + k * 0.115, edge), [ux, uz], 0.055, 0.34, '#0e0e0e', 0.026);
+        }
+      }
+      along += run;
+    }
+  }
+}
+
+/** Stalls close to a front door that are kept for people who need them. */
+function keepStalls(decals: Decals, campus: Campus): void {
+  const kept = new Set<number>();
+  for (const { door, name } of campus.buildings) {
+    if (!name || (door.nx === 0 && door.nz === 0)) continue;
+    campus.stalls
+      .map(({ x, z }, i) => ({ i, away: Math.hypot(x - door.x, z - door.z) }))
+      .filter(({ away }) => away < 60)
+      .sort((a, b) => a.away - b.away)
+      .slice(0, 2)
+      .forEach(({ i }) => kept.add(i));
+  }
+  for (const i of kept) {
+    const { x, z, turn } = campus.stalls[i];
+    const [ux, uz] = [Math.sin(turn), Math.cos(turn)];
+    const at = (ahead: number, aside: number): Point => [
+      x + ux * ahead + uz * aside,
+      z + uz * ahead - ux * aside,
+    ];
+    decals.slab(at(-1.5, 0), [ux, uz], 1.3, 1.3, '#1f5a9c', 0.02);
+    // A seated figure over a wheel.
+    decals.ring(at(-1.62, 0.02), 0.27, 0.075, WHITE, 0, 6.2832);
+    decals.disc(at(-1.05, -0.1), 0.09, WHITE, 0.03);
+    decals.line(at(-1.2, -0.1), at(-1.58, -0.06), 0.09, WHITE, 0.034);
+    decals.line(at(-1.58, -0.06), at(-1.58, 0.24), 0.08, WHITE, 0.034);
+    decals.line(at(-1.58, 0.24), at(-1.88, 0.36), 0.08, WHITE, 0.034);
+  }
+}
+
 export function createMarkings(id: CampusId, rich: boolean): THREE.Mesh {
   const campus = getCampus(id);
   const decals = new Decals(campus.height);
@@ -690,14 +780,26 @@ export function createMarkings(id: CampusId, rich: boolean): THREE.Mesh {
         decals.dashes(shift(road.points, (side * road.width) / 4), 0.11, WHITE, 3, 9);
     } else decals.dashes(road.points, 0.11, YELLOW, 20, 0);
   }
+  coverRoads(decals, campus);
+  keepStalls(decals, campus);
   for (const path of campus.paths) {
     if (path.kind !== 'crossing') continue;
     for (let i = 1; i < path.points.length; i += 1) {
       const [a, b] = [path.points[i - 1], path.points[i]];
       const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const [ux, uz] = [(b[0] - a[0]) / run, (b[1] - a[1]) / run];
+      let before: boolean | null = null;
       for (let t = 0.4; t < run - 0.2; t += 1.1) {
         const [x, z] = [a[0] + ux * t, a[1] + uz * t];
+        const road = onRoad(id, x, z);
+        // Rough pads where the pavement ends, for feet and canes to notice.
+        if (before !== null && before !== road) {
+          const back = t - 0.55 + (road ? -0.4 : 0.4);
+          const pad: Point = [a[0] + ux * back, a[1] + uz * back];
+          decals.slab(pad, [ux, uz], 0.62, 2.2, '#8a4a38', 0.022);
+        }
+        before = road;
+        if (!road) continue;
         decals.line([x + uz * 1.4, z - ux * 1.4], [x - uz * 1.4, z + ux * 1.4], 0.55, WHITE);
       }
     }
