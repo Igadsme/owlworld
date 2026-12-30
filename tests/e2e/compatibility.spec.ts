@@ -4,7 +4,8 @@ import { createPlayer, enterSolo, enterWorld, ORIGIN, state, watchErrors } from 
 /** Runs on every engine. The first assertion proves the right one was launched. */
 test('initializes gameplay, movement, and the pause lifecycle', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/');
+  // Opens the page once: leaving a page mid-load makes WebKit log the downloads it cancelled.
+  await enterSolo(page);
   const userAgent = await page.evaluate(() => navigator.userAgent);
   const browser = test.info().project.name;
   if (browser === 'chromium') expect(userAgent).toContain('Chrome');
@@ -13,7 +14,6 @@ test('initializes gameplay, movement, and the pause lifecycle', async ({ page })
     expect(userAgent).toContain('Safari');
     expect(userAgent).not.toContain('Chrome');
   }
-  await enterSolo(page);
   const start = await state(page);
   // Software rendering can spend a second on one frame, so walk until the walk shows.
   await page.keyboard.down('KeyW');
