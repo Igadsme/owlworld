@@ -112,6 +112,8 @@ export interface Snapshot {
 
 const MOVEMENTS: MovementState[] = ['idle', 'walking', 'running', 'jumping', 'falling'];
 const HEADER = 48;
+/** Map positions are sent in 1/32 m, which reaches 1,023 m either side of a campus origin. */
+const MAP_SCALE = 32;
 const ENTITY = 10;
 
 export function encodeSnapshot(snapshot: Snapshot): ArrayBuffer {
@@ -134,9 +136,9 @@ export function encodeSnapshot(snapshot: Snapshot): ArrayBuffer {
   entities.forEach((entity, i) => {
     const at = HEADER + i * ENTITY;
     view.setUint16(at, entity.id);
-    view.setInt16(at + 2, Math.round(entity.x * 100));
+    view.setInt16(at + 2, Math.round(entity.x * MAP_SCALE));
     view.setInt16(at + 4, Math.round(entity.y * 100));
-    view.setInt16(at + 6, Math.round(entity.z * 100));
+    view.setInt16(at + 6, Math.round(entity.z * MAP_SCALE));
     view.setUint8(at + 8, packYaw(entity.facing) >> 8);
     view.setUint8(at + 9, encodeAnimation(entity.animation));
   });
@@ -154,9 +156,9 @@ export function decodeSnapshot(data: ArrayBufferView | ArrayBuffer): Snapshot | 
     const at = HEADER + i * ENTITY;
     entities.push({
       id: view.getUint16(at),
-      x: view.getInt16(at + 2) / 100,
+      x: view.getInt16(at + 2) / MAP_SCALE,
       y: view.getInt16(at + 4) / 100,
-      z: view.getInt16(at + 6) / 100,
+      z: view.getInt16(at + 6) / MAP_SCALE,
       facing: (view.getUint8(at + 8) * TAU) / 256,
       animation: decodeAnimation(view.getUint8(at + 9)),
     });

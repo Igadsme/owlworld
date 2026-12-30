@@ -76,6 +76,28 @@ export const FURNITURE = {
   'rug-round': flat(3.6, 3.6),
   'rug-long': flat(5, 3),
   mat: flat(3, 2),
+  'info-desk': solid(3.6, 0.9, 1.1),
+  'lab-bench': solid(3, 1.1, 0.92),
+  'fume-hood': solid(1.8, 0.8, 2.4),
+  'conference-table': solid(3.6, 1.3, 0.75),
+  'toilet-stall': solid(1, 1.5, 2.1),
+  'sink-counter': solid(2.4, 0.6, 0.9),
+  hoop: solid(0.4, 0.5, 3.4),
+  stage: solid(12, 5, 0.9),
+  'theatre-row': solid(3.3, 0.6, 0.46, [
+    { x: -1.2, z: 0, height: 0.46 },
+    { x: -0.4, z: 0, height: 0.46 },
+    { x: 0.4, z: 0, height: 0.46 },
+    { x: 1.2, z: 0, height: 0.46 },
+  ]),
+  bleachers: solid(6, 2.4, 1.2, [
+    { x: -2, z: 0.7, height: 0.46 },
+    { x: 0, z: 0.7, height: 0.46 },
+    { x: 2, z: 0.7, height: 0.46 },
+  ]),
+  easel: solid(0.7, 0.6, 1.7),
+  plinth: solid(0.7, 0.7, 1.1),
+  'net-posts': solid(9, 0.1, 2.4),
 } satisfies Record<string, FurnitureSpec>;
 
 export type FurnitureKind = keyof typeof FURNITURE;

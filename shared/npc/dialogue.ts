@@ -33,16 +33,42 @@ export const DIALOGUE: Record<string, Tree> = {
       ],
     },
     tour: {
-      text: 'Start with the green: follow the big path north to the fountain. Then check in at the Student Union, grab something at The Nest, and come tell me what you ate.',
-      choices: [{ label: 'Which way is the Union?', next: 'union' }, bye('On it.')],
+      text: 'Start with the Campus Green, right behind you to the east. Then read the event board, check in at Carmichael Student Center, and come tell me how it went.',
+      choices: [{ label: 'Which way is Carmichael?', next: 'union' }, bye('On it.')],
     },
     union: {
-      text: 'East side of the green, teal trim, always loud. Press M for the map and click it to get a walking route.',
+      text: 'North and west from here, about two minutes on foot. Press M for the map, click it, and follow the route.',
       choices: [bye('Got it.')],
     },
     todo: {
-      text: 'Classes at Founders, bugs to fix at the Innovation Lab, a ball at Northside Pitch, and a show at the amphitheater most evenings. Your journal keeps track, press J.',
+      text: 'Classes in Kennesaw Hall, books in Sturgis, a show at the Legacy Gazebo every evening. And there is a whole second campus in Marietta. Your journal keeps track, press J.',
+      choices: [
+        { label: 'How do I get to Marietta?', next: 'shuttle', startQuest: 'two-campuses' },
+        back(),
+        bye(),
+      ],
+    },
+    shuttle: {
+      text: 'The shuttle stops at The Commons, north of here. Hop on and you are there. Engineering, architecture, and a very large globe.',
+      choices: [back(), bye('Next stop, Marietta.')],
+    },
+  },
+  nadia: {
+    start: {
+      text: 'Welcome to Marietta! Smaller campus, more robots. Did you come over on the shuttle?',
+      choices: [
+        { label: 'What should I see here?', next: 'see' },
+        { label: 'How do I get back?', next: 'home' },
+        bye('Just arrived.'),
+      ],
+    },
+    see: {
+      text: 'The Atrium Building for the labs, Johnson Library if you like quiet, and the pitch past Norton Hall if you do not. Theo runs the show room at Norton.',
       choices: [back(), bye()],
+    },
+    home: {
+      text: 'Same way you came. The stop is up the road at the student center.',
+      choices: [back(), bye('Thanks, Nadia.')],
     },
   },
   okafor: {
@@ -55,7 +81,7 @@ export const DIALOGUE: Record<string, Tree> = {
       ],
     },
     quiz: {
-      text: 'There is always a quiz. Room 101, the podium at the front. Four questions about campus. Three right answers and you have earned a sticker.',
+      text: 'There is always a quiz. Any classroom in this building, the lectern at the front. Four questions about campus. Three right answers and you have earned a sticker.',
       choices: [back(), bye('Wish me luck.')],
     },
     teach: {
@@ -78,7 +104,7 @@ export const DIALOGUE: Record<string, Tree> = {
   },
   marisol: {
     start: {
-      text: 'Welcome to the Lantern. We have forty thousand books and exactly one rule: be kind to the spines.',
+      text: 'Welcome to Sturgis. We have more books than you have years and exactly one rule: be kind to the spines.',
       choices: [
         { label: 'I need to get some studying done.', next: 'study', startQuest: 'quiet-hours' },
         { label: 'Seen anything strange lately?', next: 'strange', startQuest: 'golden-feathers' },
@@ -121,18 +147,18 @@ export const DIALOGUE: Record<string, Tree> = {
       choices: [back(), bye('Yes, Coach.')],
     },
     soccer: {
-      text: 'Northside Pitch, ball is already out there. Run through it to dribble, sprint through it to shoot. Put one in either net.',
+      text: 'The pitch is south of Norton Hall, ball is already out there. Run through it to dribble, sprint through it to shoot. Put one in either net.',
       choices: [back(), bye('Top corner. Got it.')],
     },
   },
   theo: {
     start: {
-      text: 'Welcome to Perch! I am Theo, your RA. The thermostat is a suggestion and the elevator is a rumor.',
+      text: 'Welcome to Norton! I am Theo, your RA. The thermostat is a suggestion and the lift has opinions.',
       choices: [{ label: 'I just got here.', next: 'move', startQuest: 'move-in' }, bye('Noted.')],
     },
     move: {
-      text: 'You are in 1B, second door. Unpack a box, sit on your own bed for a second, then say hi to a neighbor. That is genuinely the whole trick to college.',
-      choices: [bye('Room 1B. Thanks, Theo.')],
+      text: 'The show room is just down the hall. Unpack a box, sit on the bed for a second, then come and say hi. That is genuinely the whole trick to college.',
+      choices: [bye('Show room. Thanks, Theo.')],
     },
   },
   june: {
@@ -145,11 +171,11 @@ export const DIALOGUE: Record<string, Tree> = {
       ],
     },
     lost: {
-      text: 'You are a saint. Keys near the West Lot, headphones by the amphitheater, a sketchbook somewhere in Picnic Grove. Bring them back here to me.',
+      text: 'You are a saint. Keys by University Hall, headphones by the gazebo, a sketchbook somewhere on the Campus Green. Bring them back here to me.',
       choices: [back(), bye('Consider them found.')],
     },
     events: {
-      text: 'Check the event boards, by the gate or right outside. Show up to one, wave at people, and you will know half the campus by Friday.',
+      text: 'Check the event board on the plaza. Show up to one, wave at people, and you will know half the campus by Friday.',
       choices: [
         { label: 'I could use some friends.', next: 'social', startQuest: 'social-butterfly' },
         bye(),
@@ -169,7 +195,7 @@ export const DIALOGUE: Record<string, Tree> = {
       ],
     },
     show: {
-      text: 'Six o clock at the amphitheater. Grab a stone seat, stay for a song, and dance if you are brave. I notice who dances.',
+      text: 'Six o clock at the gazebo. Grab a stone seat, stay for a song, and dance if you are brave. I notice who dances.',
       choices: [bye('Save me a tier.')],
     },
   },
@@ -183,11 +209,11 @@ export const DIALOGUE: Record<string, Tree> = {
       ],
     },
     spots: {
-      text: 'Every spot is a good spot if you slow down. Go and stand in each of them once: the pitch, the courts, the grove, all of it. Then tell me I am wrong.',
+      text: 'Every spot is a good spot if you slow down. Go and stand in forty of them, on both campuses. Then tell me I am wrong.',
       choices: [back(), bye('I will.')],
     },
     letter: {
-      text: 'As it happens, this came to the shed by mistake. It is for Professor Okafor over at Founders. Would you walk it across? Do not bend it.',
+      text: 'As it happens, this came to the shed by mistake. It is for Professor Okafor over in Kennesaw Hall. Would you walk it across? Do not bend it.',
       choices: [back(), bye('Straight there.')],
     },
   },
@@ -218,7 +244,7 @@ const SMALL_TALK: Record<string, string[]> = {
   ],
   chatting: [
     'We were just talking about you! No, we were not. Hi, though.',
-    'Have you been to the amphitheater yet? You should go.',
+    'Have you been to the gazebo at sunset yet? You should go.',
   ],
   teaching: [
     'Office hours are whenever you can catch me.',

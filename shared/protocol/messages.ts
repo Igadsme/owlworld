@@ -7,7 +7,7 @@ import type { WeatherKind } from '../env/clock';
 import type { MinigameId, ZoneId } from '../world/types';
 import { EMOTES } from './binary';
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** Larger frames are dropped before parsing. SDP offers are the biggest legitimate message. */
 export const MAX_MESSAGE_BYTES = 16 * 1024;
 
@@ -33,6 +33,8 @@ export const clientMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('end-talk') }),
   z.strictObject({ t: z.literal('stand') }),
   z.strictObject({ t: z.literal('respawn') }),
+  /** Ride the lift the player is standing at. Floors count from 0. */
+  z.strictObject({ t: z.literal('lift'), floor: z.number().int().min(0).max(9) }),
   z.strictObject({ t: z.literal('emote'), emote: z.enum(EMOTES) }),
   z.strictObject({
     t: z.literal('minigame'),
@@ -129,6 +131,7 @@ export type ServerMessage =
   | { t: 'dialogue-end' }
   | { t: 'notice'; title: string; text: string }
   | { t: 'open'; panel: 'shop' | 'events' }
+  | { t: 'open'; panel: 'lift'; floor: number; floors: number }
   | { t: 'minigame'; view: MinigameView }
   | { t: 'minigame-end'; game: MinigameId; score: number; feathers: number }
   | { t: 'goal'; by: string }

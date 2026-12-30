@@ -1,0 +1,551 @@
+import { hashString } from '../../core/math';
+import { furnitureSpec, type FurnitureKind } from '../furniture';
+import { FLOOR_HEIGHT, type Layout } from './layout';
+import type { Furniture, Room } from './types';
+
+type Extra = Pick<Furniture, 'interact' | 'seatTag'>;
+
+/** Rotates a local offset by quarter turns, matching Three.js rotation.y. */
+export function turnOffset(x: number, z: number, turn: number): [number, number] {
+  switch (((turn % 4) + 4) % 4) {
+    case 1:
+      return [z, -x];
+    case 2:
+      return [-x, -z];
+    case 3:
+      return [-z, x];
+    default:
+      return [x, z];
+  }
+}
+
+/**
+ * Places furniture in a room seen from its door: `u` runs left to right from the middle, `v` runs
+ * from the back wall towards the door. Pieces that would not fit, block a door, or overlap another
+ * piece are left out, so every room stays walkable whatever its shape.
+ */
+class Placer {
+  readonly width: number;
+  readonly depth: number;
+  readonly taken: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+
+  constructor(
+    private readonly layout: Layout,
+    readonly room: Room,
+    private readonly list: Furniture[],
+  ) {
+    const { rect, front } = room;
+    const across = front % 2 === 0;
+    this.width = (across ? rect.maxX - rect.minX : rect.maxZ - rect.minZ) - 0.2;
+    this.depth = (across ? rect.maxZ - rect.minZ : rect.maxX - rect.minX) - 0.2;
+  }
+
+  get left(): number {
+    return -this.width / 2;
+  }
+
+  put(kind: FurnitureKind, u: number, v: number, turn = 0, extra: Extra = {}): boolean {
+    const spec = furnitureSpec(kind);
+    const { room } = this;
+    const [ox, oz] = turnOffset(u, v - this.depth / 2, room.front);
+    const x = Math.round((room.center[0] + ox) * 100) / 100;
+    const z = Math.round((room.center[1] + oz) * 100) / 100;
+    const facing = (turn + room.front) % 4;
+    const [w, d] = facing % 2 === 0 ? [spec.width, spec.depth] : [spec.depth, spec.width];
+    const area = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 };
+    const { rect } = room;
+    if (
+      area.minX < rect.minX - 0.01 ||
+      area.maxX > rect.maxX + 0.01 ||
+      area.minZ < rect.minZ - 0.01 ||
+      area.maxZ > rect.maxZ + 0.01
+    )
+      return false;
+    if (spec.solid) {
+      const overlap = this.taken.some(
+        (other) =>
+          area.minX < other.maxX - 0.08 &&
+          area.maxX > other.minX + 0.08 &&
+          area.minZ < other.maxZ - 0.08 &&
+          area.maxZ > other.minZ + 0.08,
+      );
+      const blocked = this.layout.doors.some(
+        (door) =>
+          door.floor === room.floor &&
+          door.x > area.minX - 1.1 &&
+          door.x < area.maxX + 1.1 &&
+          door.z > area.minZ - 1.1 &&
+          door.z < area.maxZ + 1.1,
+      );
+      const front = this.layout.core?.liftFront;
+      const atLift =
+        front !== undefined &&
+        front[0] > area.minX - 0.8 &&
+        front[0] < area.maxX + 0.8 &&
+        front[1] > area.minZ - 0.8 &&
+        front[1] < area.maxZ + 0.8;
+      if (overlap || blocked || atLift) return false;
+      this.taken.push(area);
+    }
+    this.list.push({
+      kind,
+      x,
+      z,
+      turn: facing,
+      y: room.floor * FLOOR_HEIGHT,
+      floor: room.floor,
+      ...extra,
+    });
+    return true;
+  }
+
+  /** Positions from one side to the other, `step` apart and centred. */
+  spread(from: number, to: number, step: number): number[] {
+    const count = Math.floor((to - from) / step + 1e-6) + 1;
+    if (to < from || count < 1) return to >= from - 0.4 ? [(from + to) / 2] : [];
+    const start = (from + to) / 2 - ((count - 1) * step) / 2;
+    return Array.from({ length: count }, (_, i) => start + i * step);
+  }
+
+  /** Across the room, keeping `margin` clear on both sides. */
+  across(margin: number, step: number): number[] {
+    return this.spread(this.left + margin, -this.left - margin, step);
+  }
+
+  tableSet(u: number, v: number, seatTag: string): void {
+    if (!this.put('round-table', u, v)) return;
+    for (const [x, z, turn] of [
+      [-0.95, 0, 1],
+      [0.95, 0, 3],
+      [0, -0.95, 0],
+      [0, 0.95, 2],
+    ])
+      this.put('chair', u + x, v + z, turn, { seatTag });
+  }
+
+  longTable(u: number, v: number, seatTag: string): void {
+    if (!this.put('long-table', u, v)) return;
+    for (const x of [-1.1, 0, 1.1]) {
+      this.put('chair', u + x, v - 0.72, 0, { seatTag });
+      this.put('chair', u + x, v + 0.72, 2, { seatTag });
+    }
+  }
+
+  workstation(u: number, v: number, minigame: 'debug' | 'focus', label: string): void {
+    const placed = this.put('computer-desk', u, v, 0, {
+      interact: { kind: 'computer', label, prompt: 'Log in', minigame, tag: 'computer' },
+    });
+    if (placed) this.put('chair', u, v + 0.7, 2, { seatTag: 'computer' });
+  }
+}
+
+const snack = {
+  kind: 'food',
+  label: 'Vending machine',
+  prompt: 'Get a snack',
+  item: 'chips',
+} as const;
+
+type Furnisher = (p: Placer, layout: Layout) => void;
+
+/** The desk in the lobby decides what the building offers. */
+function lobbyDesk(layout: Layout): Extra['interact'] {
+  switch (layout.program) {
+    case 'library':
+      return {
+        kind: 'station',
+        label: 'Circulation desk',
+        prompt: 'Check out a book',
+        tag: 'checkout',
+        item: 'library-book',
+        text: 'Stamped and yours for two weeks. "The Secret Life of Owls," third edition.',
+      };
+    case 'recreation':
+    case 'gym':
+      return {
+        kind: 'station',
+        label: 'Front desk',
+        prompt: 'Check in',
+        tag: 'gym-checkin',
+        text: 'Beep. "Have a good workout!" The towel is slightly damp already.',
+      };
+    case 'student-center':
+      return {
+        kind: 'station',
+        label: 'Info desk',
+        prompt: 'Ask for a campus map',
+        tag: 'info-desk',
+        text: 'The student worker slides a folded map across the counter. Press M any time to open it.',
+      };
+    default:
+      return {
+        kind: 'inspect',
+        label: `${layout.name} front desk`,
+        prompt: 'Ask',
+        tag: 'front-desk',
+        text: `${layout.floors > 1 ? `${layout.floors} floors. The stairs and the lift are just past the lobby.` : 'Everything is on this floor.'} Rooms are laid out by us to suit the building. They are not the real floor plan.`,
+      };
+  }
+}
+
+const teachingRoom =
+  (long: boolean): Furnisher =>
+  (p) => {
+    p.put('whiteboard', 0, 0.08);
+    p.put('lectern', Math.min(2.6, p.width / 2 - 0.8), 1.2, 0, {
+      interact: {
+        kind: 'station',
+        label: 'Quiz lectern',
+        prompt: 'Take the quiz',
+        minigame: 'quiz',
+        tag: 'quiz',
+      },
+    });
+    p.put('desk', -1.2, 1.2);
+    for (let v = 2.9; v < p.depth - 1.2; v += long ? 1.7 : 1.55)
+      for (const u of long ? p.across(2.7, 4.1) : p.across(1.45, 1.35))
+        if (long) {
+          if (!p.put('long-table', u, v)) continue;
+          for (const x of [-1.1, 0, 1.1])
+            p.put('chair', u + x, v + 0.72, 2, { seatTag: 'classroom' });
+        } else if (p.put('student-desk', u, v))
+          p.put('chair', u, v + 0.55, 2, { seatTag: 'classroom' });
+  };
+
+const lounge: Furnisher = (p) => {
+  for (let v = 1.9; v < p.depth - 1.4; v += 4.4)
+    for (const u of p.across(2.4, 5.2)) {
+      p.put('rug-long', u, v);
+      p.put('sofa', u, v - 1.25, 0, { seatTag: 'lounge' });
+      p.put('coffee-table', u, v);
+      p.put('armchair', u - 1.7, v + 0.35, 1, { seatTag: 'lounge' });
+      p.put('armchair', u + 1.7, v + 0.35, 3, { seatTag: 'lounge' });
+    }
+  p.put('plant', p.left + 0.4, 0.4);
+  p.put('plant', -p.left - 0.4, 0.4);
+  p.put('tv', 0, 0.08);
+};
+
+const tables: Furnisher = (p) => {
+  const middle = p.depth / 2;
+  for (let v = 1.6; v < p.depth - 1.2; v += 2.9)
+    for (const u of p.across(1.9, 4.2))
+      if (Math.abs(v - middle) < 1.5) p.tableSet(u, v, 'dining');
+      else p.longTable(u, v, 'dining');
+  p.put('trash', p.left + 0.3, p.depth - 0.3);
+};
+
+const MEALS = [
+  ['Pasta bar', 'pasta', 'Fill a plate'],
+  ['Grill', 'burger', 'Order'],
+  ['Salad bar', 'salad', 'Build a salad'],
+  ['Dessert case', 'pie', 'Take a slice'],
+  ['Smoothie bar', 'smoothie', 'Order'],
+];
+
+const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
+  lobby: (p, layout) => {
+    const interact = lobbyDesk(layout);
+    const side = p.width / 2 - 2;
+    // Beside the way in, never on it.
+    if (!p.put('info-desk', side, p.depth / 2, 3, { ...(interact ? { interact } : {}) }))
+      if (!p.put('info-desk', -side, p.depth / 2, 1, { ...(interact ? { interact } : {}) }))
+        p.put('info-desk', 0, 0.6, 0, { ...(interact ? { interact } : {}) });
+    p.put('sofa', -side, 0.6, 0, { seatTag: 'lounge' });
+    p.put('plant', p.left + 0.4, p.depth - 0.5);
+    p.put('plant', -p.left - 0.4, p.depth - 0.5);
+    p.put('notice-board', p.left + 0.08, p.depth / 2, 1, {
+      interact: { kind: 'board', label: 'Noticeboard', prompt: 'Read' },
+    });
+    p.put('trash', p.left + 0.3, 0.4);
+  },
+  classroom: teachingRoom(false),
+  lecture: teachingRoom(true),
+  'computer-lab': (p, layout) => {
+    const library = layout.program === 'library';
+    p.put('whiteboard', 0, 0.08);
+    for (let v = 1.8; v < p.depth - 1.1; v += 2)
+      for (const u of p.across(1.75, 1.6))
+        p.workstation(
+          u,
+          v,
+          library ? 'focus' : 'debug',
+          library ? 'Study station' : 'Lab computer',
+        );
+    p.put('printer', -p.left - 0.45, 0.5);
+  },
+  'science-lab': (p) => {
+    p.put('whiteboard', -1.5, 0.08);
+    for (const u of p.spread(1.8, p.width / 2 - 1, 2)) p.put('fume-hood', u, 0.5);
+    for (let v = 2.4; v < p.depth - 1.2; v += 2.3)
+      for (const u of p.across(2.6, 4))
+        if (p.put('lab-bench', u, v))
+          for (const x of [-0.9, 0, 0.9])
+            p.put('stool', u + x, v + 0.8, 2, { seatTag: 'classroom' });
+    p.put('sink-counter', p.left + 0.35, p.depth / 2, 1);
+  },
+  workshop: (p) => {
+    p.put('whiteboard', 0, 0.08);
+    for (let v = 2; v < p.depth - 1.2; v += 2.6)
+      for (const u of p.across(2.2, 3.4))
+        if (p.put('workbench', u, v)) {
+          p.put('stool', u - 0.5, v + 0.85, 2);
+          p.put('stool', u + 0.5, v + 0.85, 2);
+        }
+    p.put('printer', p.left + 0.5, 0.6, 0, {
+      interact: {
+        kind: 'inspect',
+        label: '3D printer',
+        prompt: 'Watch it print',
+        tag: 'printer',
+        text: 'It is printing a tiny owl. Estimated time remaining: eleven hours.',
+      },
+    });
+    p.put('server-rack', -p.left - 0.5, 0.6);
+  },
+  studio: (p) => {
+    for (let v = 1.8; v < p.depth - 1.2; v += 2.8)
+      for (const u of p.across(2.2, 3.8))
+        if (p.put('workbench', u, v)) p.put('stool', u, v + 0.85, 2);
+    for (const u of p.across(0.8, 1.9)) p.put('easel', u, 0.5);
+    for (const u of p.across(1.2, 3.2)) p.put('painting', u, 0.06);
+  },
+  office: (p) => {
+    p.put('desk', 0, p.depth / 2 - 0.2, 0);
+    p.put('chair', 0, p.depth / 2 - 0.95, 0, { seatTag: 'office' });
+    p.put('bookshelf', 0, 0.3);
+    p.put('armchair', p.left + 0.6, p.depth - 1.1, 1);
+    p.put('plant', -p.left - 0.35, 0.4);
+  },
+  meeting: (p) => {
+    const v = p.depth / 2;
+    if (p.put('conference-table', 0, v))
+      for (const x of [-1.2, 0, 1.2]) {
+        p.put('chair', x, v - 0.95, 0, { seatTag: 'study' });
+        p.put('chair', x, v + 0.95, 2, { seatTag: 'study' });
+      }
+    p.put('tv', 0, 0.08);
+    p.put('whiteboard', p.left + 0.08, v, 1);
+    p.put('plant', -p.left - 0.4, 0.4);
+  },
+  reception: (p) => {
+    p.put('info-desk', 0, 1.2);
+    p.put('chair', 0, 0.5, 0, { seatTag: 'office' });
+    p.put('sofa', p.left + 0.6, p.depth - 2.2, 1, { seatTag: 'lounge' });
+    p.put('plant', -p.left - 0.4, 0.4);
+  },
+  lounge: (p, layout) => {
+    lounge(p, layout);
+    if (layout.program !== 'residence')
+      p.put('piano', p.left + 0.5, p.depth / 2, 1, {
+        interact: {
+          kind: 'station',
+          label: 'Upright piano',
+          prompt: 'Play a tune',
+          tag: 'piano',
+          text: 'You play the four chords everyone knows. Two people hum along.',
+        },
+      });
+    p.put('vending', -p.left - 0.5, p.depth - 0.9, 3, { interact: { ...snack } });
+  },
+  reading: (p) => {
+    for (let v = 1.7; v < p.depth - 2.6; v += 2.7)
+      for (const u of p.across(2, 4.4)) p.longTable(u, v, 'study');
+    for (const u of p.across(1, 2.4)) {
+      p.put('armchair', u, p.depth - 0.7, 2, { seatTag: 'study' });
+      p.put('floor-lamp', u + 1.1, p.depth - 0.5);
+    }
+  },
+  stacks: (p) => {
+    for (const u of p.across(0.5, 1.75))
+      for (const v of p.spread(1.5, p.depth - 2.1, 2.7)) p.put('bookshelf', u, v, 1);
+    p.put('workbench', 0, p.depth - 0.7);
+  },
+  'study-room': (p) => {
+    p.tableSet(0, p.depth / 2, 'study');
+    p.put('whiteboard', 0, 0.08);
+    p.workstation(p.left + 0.9, 0.7, 'focus', 'Study station');
+  },
+  servery: (p) => {
+    p.across(1.9, 3.7).forEach((u, i) => {
+      const [label, item, prompt] = MEALS[i % MEALS.length];
+      p.put('food-counter', u, 1.6, 0, {
+        interact: { kind: 'food', label, prompt, item, tag: 'meal' },
+      });
+      p.put('fridge', u, 0.4);
+    });
+    for (let v = 5; v < p.depth - 1.2; v += 2.9)
+      for (const u of p.across(1.9, 3.6)) p.tableSet(u, v, 'dining');
+    p.put('trash', p.left + 0.3, p.depth - 0.4);
+  },
+  dining: tables,
+  cafe: (p) => {
+    p.put('food-counter', 0, 1.5, 0, {
+      interact: { kind: 'food', label: 'Coffee bar', prompt: 'Order', item: 'coffee', tag: 'cart' },
+    });
+    for (let v = 4; v < p.depth - 1.1; v += 2.7)
+      for (const u of p.across(1.6, 3.1)) p.tableSet(u, v, 'dining');
+  },
+  bookstore: (p) => {
+    p.put('counter', p.width / 2 - 2.2, p.depth - 1.8, 0, {
+      interact: { kind: 'shop', label: 'Register', prompt: 'Browse the shop', tag: 'shop' },
+    });
+    for (const u of p.across(1.4, 2.8)) p.put('bookshelf', u, 0.35);
+    for (let v = 2.3; v < p.depth - 2.8; v += 1.9)
+      p.across(1.2, 2.7).forEach((u, i) => p.put(i % 2 ? 'book-table' : 'clothes-rack', u, v));
+  },
+  games: (p) => {
+    p.put('pool-table', -2.4, p.depth / 2);
+    p.put('pool-table', 2, p.depth / 2);
+    for (const u of p.across(0.6, 1.2))
+      p.put('arcade', u, 0.5, 0, {
+        interact: {
+          kind: 'station',
+          label: 'Arcade cabinet',
+          prompt: 'Play',
+          tag: 'arcade',
+          text: 'GALACTIC HOOT. High score: 999,990 by somebody called MOM.',
+        },
+      });
+    p.put('sofa', p.left + 0.6, p.depth / 2, 1, { seatTag: 'lounge' });
+  },
+  restroom: (p) => {
+    for (const u of p.across(0.55, 1.05)) p.put('toilet-stall', u, 0.8);
+    p.put('sink-counter', p.left + 0.35, p.depth - 2.4, 1);
+    p.put('trash', -p.left - 0.3, p.depth - 0.6);
+  },
+  court: (p) => {
+    const v = p.depth / 2;
+    const reach = Math.min(p.width / 2 - 1, 14);
+    p.put('hoop', -reach, v, 1);
+    p.put('hoop', reach, v, 3);
+    for (const u of p.across(3.4, 7)) p.put('bleachers', u, 1.3, 0, { seatTag: 'gym' });
+  },
+  fitness: (p) => {
+    const cardio = {
+      kind: 'station',
+      label: 'Treadmill',
+      prompt: 'Start a run',
+      minigame: 'workout',
+      tag: 'workout',
+    } as const;
+    for (const u of p.across(1, 1.6)) p.put('treadmill', u, 1.3, 0, { interact: { ...cardio } });
+    for (const u of p.across(1, 1.5)) p.put('bike', u, 4);
+    for (let v = 7; v < p.depth - 3; v += 2.8)
+      for (const u of p.across(1.4, 2.4)) p.put('weight-bench', u, v, 0, { seatTag: 'gym' });
+    for (const u of p.across(2, 3.2)) p.put('dumbbell-rack', u, p.depth - 1.4, 2);
+  },
+  climbing: (p) => {
+    for (const u of p.across(3.6, 7.2)) {
+      p.put('climbing-wall', u, 0.4, 0, {
+        interact: {
+          kind: 'station',
+          label: 'Climbing wall',
+          prompt: 'Try a route',
+          minigame: 'workout',
+          tag: 'climb',
+        },
+      });
+      for (const x of [-1.6, 1.6]) p.put('mat', u + x, 1.9);
+    }
+    p.put('bench', 0, p.depth - 1.6, 2, { seatTag: 'gym' });
+  },
+  exercise: (p) => {
+    for (let v = 1.8; v < p.depth - 1.2; v += 2.6)
+      for (const u of p.across(1.8, 3.6)) p.put('mat', u, v);
+    p.put('dumbbell-rack', 0, 0.4);
+  },
+  lockers: (p) => {
+    for (const u of p.across(1.3, 2.5)) p.put('locker', u, 0.3);
+    for (const u of p.across(1.8, 3.8)) p.put('bench', u, 2.2, 0, { seatTag: 'gym' });
+    for (const u of p.across(0.55, 1.05)) p.put('toilet-stall', u, p.depth - 3, 2);
+  },
+  arena: (p) => {
+    const v = p.depth / 2;
+    const reach = Math.min(p.width / 2 - 4, 14);
+    p.put('hoop', -reach, v, 1);
+    p.put('hoop', reach, v, 3);
+    for (const u of p.across(3.4, 6.6)) {
+      for (const row of [1.4, 4]) p.put('bleachers', u, row, 0, { seatTag: 'gym' });
+      p.put('bleachers', u, p.depth - 4, 2, { seatTag: 'gym' });
+    }
+    p.put('net-posts', 0, v, 1);
+  },
+  theatre: (p) => {
+    p.put('stage', 0, 2.7);
+    p.put('piano', p.width / 2 - 1.4, 1, 0);
+    for (let v = 7.4; v < p.depth - 2; v += 1.25)
+      for (const u of p.across(3, 4.6)) p.put('theatre-row', u, v, 2, { seatTag: 'theatre' });
+  },
+  rehearsal: (p) => {
+    p.put('piano', p.left + 1.2, 0.6);
+    for (const u of p.across(1.2, 1.3)) p.put('chair', u, 2.8, 0, { seatTag: 'classroom' });
+    for (const u of p.across(1.2, 1.3)) p.put('chair', u, 4.2, 0, { seatTag: 'classroom' });
+    p.put('whiteboard', 1.4, 0.08);
+  },
+  gallery: (p) => {
+    for (const u of p.across(1.2, 2.8)) p.put('painting', u, 0.06);
+    for (let v = 2.4; v < p.depth - 1.6; v += 3)
+      p.across(1.6, 3.4).forEach((u, i) =>
+        p.put('plinth', u, v, 0, {
+          interact: {
+            kind: 'inspect',
+            label: `Untitled ${i + 1}`,
+            prompt: 'Look closer',
+            tag: 'artwork',
+            text: 'Student work, steel and patience. The label asks you not to touch it.',
+          },
+        }),
+      );
+    p.put('bench', 0, p.depth - 1.8, 0);
+  },
+  'sample-room': (p) => {
+    const bunk: Extra = {
+      seatTag: 'bed',
+      interact: {
+        kind: 'station',
+        label: 'Your bunk',
+        prompt: 'Unpack a box',
+        tag: 'unpack',
+        text: 'Socks, a lamp, and a poster you have owned since you were nine. It is starting to feel like home.',
+      },
+    };
+    const wall = p.left + 0.65;
+    const first = p.put('bed', wall, 1.2, 0, bunk);
+    p.put('bed', -wall, 1.2, 0, first ? { seatTag: 'bed' } : bunk);
+    if (p.put('desk', 0, 0.45, 0)) p.put('chair', 0, 1.1, 2, { seatTag: 'dorm' });
+    p.put('wardrobe', p.left + 0.35, 3.2, 1);
+    p.put('dresser', -p.left - 0.3, 3.1, 3);
+    p.put('rug-round', 0, 2.8);
+  },
+  kitchen: (p) => {
+    p.put('counter', 0.6, 0.45);
+    p.put('fridge', p.left + 0.35, 0.4);
+    p.tableSet(0, p.depth / 2 + 0.5, 'dorm');
+  },
+  laundry: (p) => {
+    for (const u of p.across(0.5, 0.85)) p.put('washer', u, 0.4);
+    p.put('bench', 0, p.depth - 1.8, 0);
+  },
+};
+
+export function furnish(layout: Layout): Furniture[] {
+  const list: Furniture[] = [];
+  for (const room of layout.rooms) {
+    if (room.locked) continue;
+    const placer = new Placer(layout, room, list);
+    if (placer.width < 2 || placer.depth < 2) continue;
+    if (room.through) {
+      placer.put('plant', placer.left + 0.4, 0.4);
+      for (const u of placer.across(1.4, 3.6)) placer.put('painting', u, 0.06);
+    } else FURNISHERS[room.kind]?.(placer, layout);
+  }
+  // A seeded shuffle of wall art keeps neighbouring corridors from looking stamped.
+  for (const piece of list)
+    if (
+      piece.kind === 'painting' &&
+      hashString(`${layout.building}:${piece.x}:${piece.z}`) % 4 === 0
+    )
+      piece.kind = 'notice-board';
+  return list;
+}

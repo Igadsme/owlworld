@@ -1,9 +1,19 @@
 import { randomAppearance, type Appearance } from '../core/appearance';
-import { createRng, hashString } from '../core/math';
+import { createRng, distance2d, hashString } from '../core/math';
 import { HOUR_MS } from '../env/clock';
 import { EVENTS } from '../env/events';
-import { BUILDINGS } from '../world/campus';
-import type { ZoneId } from '../world/types';
+import { floorAt } from '../nav/route';
+import { PITCH } from '../world/anchors';
+import {
+  buildingOf,
+  CAMPUS_IDS,
+  campusOf,
+  getCampus,
+  isOutdoors,
+  terraceSeats,
+} from '../world/campus';
+import { FLOOR_HEIGHT, getInterior, type RoomKind } from '../world/interiors';
+import type { CampusId, ZoneId } from '../world/types';
 import { getZone } from '../world/zones';
 
 export type NpcRole = 'student' | 'faculty' | 'staff';
@@ -45,6 +55,8 @@ export interface ScheduleSlot {
 export interface Npc {
   id: string;
   name: string;
+  /** Nobody commutes: everyone keeps to one campus. */
+  campus: CampusId;
   role: NpcRole;
   title: string;
   appearance: Appearance;
@@ -55,20 +67,36 @@ export interface Npc {
   named: boolean;
 }
 
-const stand = (zone: ZoneId, x: number, z: number, facing: number, place: string): Spot => ({
+const stand = (
+  zone: ZoneId,
+  x: number,
+  z: number,
+  facing: number,
+  place: string,
+  floor = 0,
+): Spot => ({
   zone,
   x,
-  y: 0,
+  y: isOutdoors(zone) ? getCampus(zone).height(x, z) : floor * FLOOR_HEIGHT,
   z,
   facing,
   pose: 'stand',
   place,
 });
 
-function seatSpots(zone: ZoneId, tags: string[], place: string): Spot[] {
+function seatSpots(
+  zone: ZoneId,
+  tags: string[],
+  place: string,
+  near?: { x: number; z: number; radius: number },
+): Spot[] {
   return getZone(zone)
     .interactables.filter(
-      (item) => item.kind === 'seat' && item.y === 0 && tags.includes(item.tag ?? ''),
+      (item) =>
+        item.kind === 'seat' &&
+        tags.includes(item.tag ?? '') &&
+        (isOutdoors(zone) || floorAt(zone, item.y) < 2) &&
+        (!near || distance2d(item.x, item.z, near.x, near.z) < near.radius),
     )
     .map((item) => ({
       zone,
@@ -82,6 +110,26 @@ function seatSpots(zone: ZoneId, tags: string[], place: string): Spot[] {
     }));
 }
 
+/** Spot behind a desk or in front of a machine, found by its tag. */
+function beside(zone: ZoneId, tag: string, place: string, offset: number): Spot {
+  const piece = getInterior(zone).furniture.find((item) => item.interact?.tag === tag);
+  if (!piece) throw new Error(`${zone} has nothing tagged ${tag}`);
+  const yaw = (piece.turn * Math.PI) / 2;
+  const x = piece.x + Math.sin(yaw) * offset;
+  const z = piece.z + Math.cos(yaw) * offset;
+  return stand(zone, x, z, offset < 0 ? yaw + Math.PI : yaw, place, piece.floor);
+}
+
+function inRoom(zone: ZoneId, kind: RoomKind, place: string): Spot {
+  const room = getInterior(zone).rooms.find((entry) => entry.kind === kind && !entry.locked);
+  if (!room) throw new Error(`${zone} has no ${kind}`);
+  const { rect, front, center } = room;
+  // Just inside the door side, where every kind of room keeps its floor clear.
+  const x = front === 1 ? rect.maxX - 0.8 : front === 3 ? rect.minX + 0.8 : center[0] + 1.6;
+  const z = front === 0 ? rect.maxZ - 0.8 : front === 2 ? rect.minZ + 0.8 : center[1] + 1.6;
+  return stand(zone, x, z, (front * Math.PI) / 2 + Math.PI, place, room.floor);
+}
+
 type Venue =
   | 'dining'
   | 'class'
@@ -91,7 +139,6 @@ type Venue =
   | 'dorm'
   | 'gym'
   | 'green'
-  | 'picnic'
   | 'amphitheater'
   | 'pitch'
   | 'shop'
@@ -120,40 +167,106 @@ function spread(
   });
 }
 
-function buildVenues(): Record<Venue, Spot[]> {
-  const treadmills = getZone('recreation')
+const treadmills = (zone: ZoneId, place: string): Spot[] =>
+  getZone(zone)
     .interactables.filter((item) => item.tag === 'workout')
-    .map((item) => stand('recreation', item.x, item.z + 1.7, 0, 'Talon Recreation Center'));
+    .slice(0, 12)
+    .map((item) => {
+      const piece = getInterior(zone).furniture.find((f) => f.x === item.x && f.z === item.z);
+      const yaw = ((piece?.turn ?? 0) * Math.PI) / 2;
+      return stand(zone, item.x + Math.sin(yaw) * 1.7, item.z + Math.cos(yaw) * 1.7, yaw, place);
+    });
+
+function shoppers(zone: ZoneId): Spot[] {
+  return getInterior(zone)
+    .furniture.filter((piece) => piece.kind === 'clothes-rack' || piece.kind === 'book-table')
+    .slice(0, 6)
+    .map((piece) => {
+      const yaw = (piece.turn * Math.PI) / 2;
+      const x = piece.x + Math.sin(yaw) * 0.95;
+      const z = piece.z + Math.cos(yaw) * 0.95;
+      return stand(zone, x, z, yaw, 'the bookstore', piece.floor);
+    });
+}
+
+/** People vanish into a private room and come back out in the morning. */
+const residence = (zone: CampusId, id: string): Spot[] => {
+  const building = getCampus(zone).buildings.find((entry) => entry.id === id);
+  if (!building) throw new Error(`No residence ${id}`);
+  const { door } = building;
+  const spot = stand(zone, door.x + door.nx, door.z + door.nz, 0, building.name ?? 'home');
+  return Array.from({ length: 80 }, () => ({ ...spot, pose: 'hidden' as const }));
+};
+
+function buildVenues(campus: CampusId): Record<Venue, Spot[]> {
+  if (campus === 'kennesaw') {
+    const { spawn } = getCampus(campus).anchors;
+    const terrace = new Set(terraceSeats(getCampus(campus)).map(({ x, z }) => `${x},${z}`));
+    const tables = seatSpots('kennesaw/the-commons', ['dining'], 'The Commons');
+    return {
+      dining: tables,
+      class: [
+        ...seatSpots('kennesaw/kennesaw-hall', ['classroom'], 'Kennesaw Hall'),
+        ...seatSpots('kennesaw/english-building', ['classroom'], 'the English Building'),
+      ],
+      study: seatSpots('kennesaw/sturgis-library', ['study', 'computer'], 'Sturgis Library'),
+      lab: seatSpots(
+        'kennesaw/academic-learning-center',
+        ['computer', 'study'],
+        'the Academic Learning Center',
+      ),
+      lounge: seatSpots(
+        'kennesaw/carmichael-student-center',
+        ['lounge'],
+        'Carmichael Student Center',
+      ),
+      dorm: residence(campus, 'summit-ii'),
+      gym: [
+        ...treadmills('kennesaw/siegel-recreation-center', 'the recreation center'),
+        ...seatSpots('kennesaw/siegel-recreation-center', ['gym'], 'the recreation center'),
+      ],
+      green: seatSpots(campus, ['bench'], 'the Campus Green', {
+        x: spawn[0] + 20,
+        z: spawn[1],
+        radius: 130,
+      }),
+      amphitheater: seatSpots(campus, ['amphitheater'], 'the Legacy Gazebo').filter((spot) =>
+        terrace.has(`${spot.x},${spot.z}`),
+      ),
+      pitch: spread(campus, 'the plaza', spawn, 6.5, 9, 'in'),
+      shop: shoppers('kennesaw/carmichael-student-center'),
+      stretch: spread(campus, 'the Campus Green', [88, -6], 5, 12, 'in'),
+      market: spread(campus, 'the plaza', spawn, 8, 14, 'in'),
+      stars: tables,
+    };
+  }
+  const tables = seatSpots('marietta/stingers', ['dining'], 'Stingers');
   return {
-    dining: seatSpots('dining', ['dining'], 'The Nest'),
-    class: seatSpots('founders', ['classroom'], 'Founders Hall'),
-    study: seatSpots('library', ['study', 'computer'], 'Lantern Library'),
-    lab: seatSpots('innovation', ['computer', 'lounge'], 'Innovation Lab'),
-    lounge: seatSpots('union', ['lounge'], 'the Student Union'),
-    dorm: seatSpots('perch', ['bed', 'dorm', 'lounge'], 'Perch Hall'),
+    dining: [
+      ...tables,
+      ...seatSpots('marietta/wilson-student-center', ['dining'], 'the student center'),
+    ],
+    class: [
+      ...seatSpots('marietta/academic-building', ['classroom'], 'the Academic Building'),
+      ...seatSpots('marietta/atrium-building', ['classroom'], 'the Atrium Building'),
+    ],
+    study: seatSpots('marietta/johnson-library', ['study', 'computer'], 'Johnson Library'),
+    lab: seatSpots('marietta/atrium-building', ['computer', 'study'], 'the Atrium Building'),
+    lounge: seatSpots('marietta/wilson-student-center', ['lounge'], 'the student center'),
+    dorm: residence(campus, 'howell-hall'),
     gym: [
-      ...seatSpots('recreation', ['gym'], 'the rec center'),
-      ...treadmills,
-      ...spread('recreation', 'the rec center', [2, 0], 3, 6, 'in'),
+      ...treadmills('marietta/recreation-wellness-center', 'the recreation center'),
+      ...seatSpots('marietta/recreation-wellness-center', ['gym'], 'the recreation center'),
     ],
-    green: seatSpots('campus', ['seat'], 'the green'),
-    picnic: seatSpots('campus', ['picnic', 'hammock'], 'Picnic Grove'),
-    amphitheater: seatSpots('campus', ['amphitheater'], 'Echo Amphitheater'),
-    pitch: [
-      ...seatSpots('campus', ['seat'], 'the pitch').filter((spot) => spot.z < -70),
-      ...Array.from({ length: 8 }, (_, i) =>
-        stand('campus', 56 + i * 3.4, -73.4, 0, 'Northside Pitch'),
-      ).filter((spot) => Math.abs(spot.x - 54) > 6.4 && Math.abs(spot.x - 86) > 6.4),
-    ],
-    shop: [
-      stand('bookstore', -6.3, 0.5, Math.PI / 2, 'the bookstore'),
-      stand('bookstore', 1, -1.4, Math.PI, 'the bookstore'),
-      stand('bookstore', -7.4, -7, 0, 'the bookstore'),
-      stand('bookstore', 4, -7.2, 0, 'the bookstore'),
-    ],
-    stretch: spread('campus', 'the gazebo', [16, 33], 3.6, 9, 'in'),
-    market: spread('campus', 'the fountain', [0, 10], 7.4, 12, 'in'),
-    stars: spread('campus', 'the green', [-16, 28], 4, 9, 'in'),
+    green: seatSpots(campus, ['bench'], 'the quad', { x: 20, z: -120, radius: 150 }),
+    amphitheater: spread(campus, 'the Amphitheater', [50, -98], 7, 14, 'in'),
+    pitch: Array.from({ length: 10 }, (_, i) =>
+      stand(campus, PITCH.x - 18 + i * 4, PITCH.z - PITCH.width / 2 - 1.6, Math.PI, 'the pitch'),
+    ),
+    shop: shoppers('marietta/wilson-student-center'),
+    stretch: spread(campus, 'the Globe', [47, -253], 6, 9, 'in'),
+    market: spread(campus, 'the Globe', [47, -253], 8, 12, 'in'),
+    stars: spread(campus, 'New Alumni Field', [-60, 65], 5, 12, 'in'),
   };
 }
 
@@ -184,13 +297,6 @@ const MAJORS = [
   'Chemistry',
 ];
 
-const homes: Spot[] = [
-  { ...stand('campus', 6, -78.8, 0, 'Roost Hall'), pose: 'hidden' },
-  { ...stand('campus', 34, -78, 0, 'the north bus stop'), pose: 'hidden' },
-  { ...stand('campus', -92, -38, Math.PI / 2, 'Kestrel Science Hall'), pose: 'hidden' },
-  { ...stand('campus', -92, 10, Math.PI / 2, 'the Learning Commons'), pose: 'hidden' },
-];
-
 class SeatBook {
   private readonly bookings = new Map<string, [number, number][]>();
 
@@ -198,7 +304,8 @@ class SeatBook {
     const offset = Math.floor(rng() * spots.length);
     for (let i = 0; i < spots.length; i += 1) {
       const spot = spots[(offset + i * 7) % spots.length];
-      const key = `${spot.zone}:${spot.x.toFixed(2)}:${spot.z.toFixed(2)}`;
+      if (spot.pose === 'hidden') return spot;
+      const key = `${spot.zone}:${spot.x.toFixed(2)}:${spot.z.toFixed(2)}:${Math.round(spot.y)}`;
       const booked = this.bookings.get(key) ?? [];
       if (booked.some(([start, end]) => from < end + 0.6 && to + 0.6 > start)) continue;
       this.bookings.set(key, [...booked, [from, to]]);
@@ -237,8 +344,8 @@ function crowdSchedule(
           ['lounge', 'relaxing'],
           ['green', 'relaxing'],
           ['gym', 'working out'],
+          ['green', 'chatting'],
           ['shop', 'browsing'],
-          ['picnic', 'chatting'],
         ];
   const block = (at: number): void => {
     const [venue, activity] = day[Math.floor(rng() * day.length)];
@@ -273,7 +380,7 @@ function crowdSchedule(
       ? Math.max(entry.at, previous.at + (earlier ? walkHours(earlier.spot, previous.spot) : 0.8))
       : entry.at;
     const end = i + 1 < plan.length ? Math.max(plan[i + 1].at, at + 1) : plan[0].at + 24;
-    const spot = book.take(venues[entry.venue], at, end + 0.8, rng) ?? homes[index % homes.length];
+    const spot = book.take(venues[entry.venue], at, end + 0.8, rng) ?? venues.dorm[0];
     slots.push({ at, spot, activity: entry.activity });
   });
   return slots;
@@ -281,14 +388,12 @@ function crowdSchedule(
 
 /** Generous estimate of walking time in campus hours, detours included. */
 function walkHours(from: Spot, to: Spot): number {
-  const outside = (spot: Spot): [number, number] => {
-    const building = BUILDINGS.find((candidate) => candidate.interior === spot.zone);
-    return building ? [building.x, building.z] : [spot.x, spot.z];
-  };
+  const outside = (spot: Spot): [number, number] =>
+    buildingOf(spot.zone)?.center ?? [spot.x, spot.z];
   const [ax, az] = outside(from);
   const [bx, bz] = outside(to);
-  const indoors = (from.zone === 'campus' ? 0 : 35) + (to.zone === 'campus' ? 0 : 35);
-  const metres = (Math.abs(ax - bx) + Math.abs(az - bz)) * 1.2 + indoors + 20;
+  const indoors = (isOutdoors(from.zone) ? 0 : 80) + (isOutdoors(to.zone) ? 0 : 80);
+  const metres = (Math.abs(ax - bx) + Math.abs(az - bz)) * 1.35 + indoors + 20;
   return (metres / 1.35) * (1000 / HOUR_MS);
 }
 
@@ -301,17 +406,8 @@ function namedNpcs(): Npc[] {
     back: 'none',
     ...patch,
   });
-  const deskSeat = getZone('founders').interactables.find((item) => item.tag === 'office');
-  const office: Spot = {
-    zone: 'founders',
-    x: deskSeat?.x ?? 13,
-    y: 0,
-    z: deskSeat?.z ?? -6.4,
-    facing: deskSeat?.facing ?? 0,
-    pose: 'sit',
-    ...(deskSeat ? { seatId: deskSeat.id } : {}),
-    place: 'the faculty office',
-  };
+  const [office] = seatSpots('kennesaw/kennesaw-hall', ['office'], 'the faculty office');
+  const quizRoom = beside('kennesaw/kennesaw-hall', 'quiz', 'the classroom', -0.8);
   const make = (
     id: string,
     name: string,
@@ -322,6 +418,7 @@ function namedNpcs(): Npc[] {
   ): Npc => ({
     id,
     name,
+    campus: campusOf(schedule[0].spot.zone),
     role,
     title,
     appearance,
@@ -330,7 +427,6 @@ function namedNpcs(): Npc[] {
     dialogue: id,
     named: true,
   });
-  const lobby = stand('perch', -1.6, 4, Math.PI, 'Perch Hall');
   return [
     make(
       'rowan',
@@ -349,10 +445,26 @@ function namedNpcs(): Npc[] {
       [
         {
           at: 5,
-          spot: stand('campus', 3.6, 77, Math.PI * 0.85, 'the Welcome Gate'),
+          spot: stand('kennesaw', 36, -2, Math.PI / 4, 'the plaza'),
           activity: 'working',
         },
       ],
+    ),
+    make(
+      'nadia',
+      'Nadia',
+      'student',
+      'Marietta campus guide',
+      look('nadia', {
+        hair: 'long',
+        hairColor: 1,
+        top: 'jacket',
+        topColor: 3,
+        accentColor: 5,
+        skin: 4,
+        bottom: 'jeans',
+      }),
+      [{ at: 5, spot: stand('marietta', 41, -240, 0.6, 'the Globe'), activity: 'working' }],
     ),
     make(
       'okafor',
@@ -371,7 +483,7 @@ function namedNpcs(): Npc[] {
       }),
       [
         { at: 7.5, spot: office, activity: 'working' },
-        { at: 10, spot: stand('founders', -9, -9.5, Math.PI, 'Room 101'), activity: 'teaching' },
+        { at: 10, spot: quizRoom, activity: 'teaching' },
         { at: 12, spot: office, activity: 'working' },
       ],
     ),
@@ -392,7 +504,7 @@ function namedNpcs(): Npc[] {
       [
         {
           at: 7,
-          spot: stand('innovation', -7, -9.8, Math.PI, 'the computer lab'),
+          spot: inRoom('marietta/atrium-building', 'computer-lab', 'the computer lab'),
           activity: 'teaching',
         },
       ],
@@ -414,7 +526,7 @@ function namedNpcs(): Npc[] {
       [
         {
           at: 6,
-          spot: stand('library', 6.8, 8.6, Math.PI / 2, 'the circulation desk'),
+          spot: beside('kennesaw/sturgis-library', 'checkout', 'the circulation desk', -0.9),
           activity: 'working',
         },
       ],
@@ -423,7 +535,7 @@ function namedNpcs(): Npc[] {
       'dez',
       'Chef Dez',
       'staff',
-      'Runs The Nest',
+      'Runs the kitchen at The Commons',
       look('dez', {
         hair: 'locs',
         hairColor: 0,
@@ -435,7 +547,13 @@ function namedNpcs(): Npc[] {
         head: 'headband',
         body: 'broad',
       }),
-      [{ at: 5, spot: stand('dining', 4, -7.4, Math.PI, 'The Nest'), activity: 'working' }],
+      [
+        {
+          at: 5,
+          spot: beside('kennesaw/the-commons', 'meal', 'The Commons', 1.3),
+          activity: 'working',
+        },
+      ],
     ),
     make(
       'imani',
@@ -455,13 +573,33 @@ function namedNpcs(): Npc[] {
       [
         {
           at: 6,
-          spot: stand('recreation', 6.8, 8.2, Math.PI / 2, 'the rec center'),
+          spot: beside(
+            'marietta/recreation-wellness-center',
+            'gym-checkin',
+            'the front desk',
+            -0.9,
+          ),
           activity: 'working',
         },
-        { at: 14.4, spot: stand('campus', 70, -72.6, 0, 'Northside Pitch'), activity: 'teaching' },
+        {
+          at: 14.4,
+          spot: stand(
+            'marietta',
+            PITCH.x - 24,
+            PITCH.z - PITCH.width / 2 - 1.6,
+            Math.PI,
+            'the pitch',
+          ),
+          activity: 'teaching',
+        },
         {
           at: 17.2,
-          spot: stand('recreation', 6.8, 8.2, Math.PI / 2, 'the rec center'),
+          spot: beside(
+            'marietta/recreation-wellness-center',
+            'gym-checkin',
+            'the front desk',
+            -0.9,
+          ),
           activity: 'working',
         },
       ],
@@ -470,7 +608,7 @@ function namedNpcs(): Npc[] {
       'theo',
       'Theo',
       'student',
-      'Resident assistant, Perch Hall',
+      'Resident assistant, Norton Hall',
       look('theo', {
         hair: 'curly',
         hairColor: 2,
@@ -480,13 +618,19 @@ function namedNpcs(): Npc[] {
         bottom: 'joggers',
         bottomColor: 2,
       }),
-      [{ at: 6, spot: lobby, activity: 'working' }],
+      [
+        {
+          at: 6,
+          spot: inRoom('marietta/norton-hall', 'lounge', 'the common room'),
+          activity: 'working',
+        },
+      ],
     ),
     make(
       'june',
       'June',
       'student',
-      'Union info desk',
+      'Student center info desk',
       look('june', {
         hair: 'ponytail',
         hairColor: 0,
@@ -495,7 +639,13 @@ function namedNpcs(): Npc[] {
         topColor: 11,
         bottom: 'jeans',
       }),
-      [{ at: 6, spot: stand('union', 0, 3.4, Math.PI, 'the info desk'), activity: 'working' }],
+      [
+        {
+          at: 6,
+          spot: beside('kennesaw/carmichael-student-center', 'info-desk', 'the info desk', -0.9),
+          activity: 'working',
+        },
+      ],
     ),
     make(
       'priya',
@@ -516,17 +666,17 @@ function namedNpcs(): Npc[] {
       [
         {
           at: 8,
-          spot: stand('campus', 22, 34.6, Math.PI * 0.9, 'the gazebo'),
+          spot: stand('kennesaw', -186.5, -108, -Math.PI / 2, 'the gazebo'),
           activity: 'performing',
         },
         {
           at: 16.8,
-          spot: { ...stand('campus', 98.6, -42, -Math.PI / 2, 'Echo Amphitheater'), y: 0.9 },
+          spot: stand('kennesaw', -188, -112, -Math.PI / 2, 'the Legacy Gazebo'),
           activity: 'performing',
         },
         {
           at: 20.6,
-          spot: stand('campus', 22, 34.6, Math.PI * 0.9, 'the gazebo'),
+          spot: stand('kennesaw', -186.5, -108, -Math.PI / 2, 'the gazebo'),
           activity: 'performing',
         },
       ],
@@ -548,10 +698,18 @@ function namedNpcs(): Npc[] {
         head: 'cap',
       }),
       [
-        { at: 6, spot: stand('campus', -8, 21, -0.6, 'the fountain'), activity: 'working' },
-        { at: 10, spot: stand('campus', -24, 52, Math.PI, 'Picnic Grove'), activity: 'working' },
-        { at: 14, spot: stand('campus', 26, 58, 0, 'the Hammock Garden'), activity: 'working' },
-        { at: 18, spot: stand('campus', -30, 36, -0.8, 'the green'), activity: 'working' },
+        {
+          at: 6,
+          spot: stand('kennesaw', 62, -8, -Math.PI / 2, 'the Campus Green'),
+          activity: 'working',
+        },
+        {
+          at: 10,
+          spot: stand('kennesaw', 24, -38, Math.PI, 'the path by the green'),
+          activity: 'working',
+        },
+        { at: 14, spot: stand('kennesaw', 96, 12, 0, 'the Campus Green'), activity: 'working' },
+        { at: 18, spot: stand('kennesaw', 41, 10, -0.8, 'the plaza'), activity: 'working' },
       ],
     ),
     make(
@@ -572,7 +730,7 @@ function namedNpcs(): Npc[] {
       [
         {
           at: 6,
-          spot: stand('bookstore', 8.3, 3.5, Math.PI / 2, 'the register'),
+          spot: beside('kennesaw/carmichael-student-center', 'shop', 'the register', -0.9),
           activity: 'working',
         },
       ],
@@ -580,33 +738,38 @@ function namedNpcs(): Npc[] {
   ];
 }
 
-export const CROWD_SIZE = 64;
+export const CROWD: Record<CampusId, number> = { kennesaw: 60, marietta: 44 };
 
 let cached: Npc[] | null = null;
 
 export function getNpcs(): Npc[] {
   if (cached) return cached;
-  const venues = buildVenues();
-  const book = new SeatBook();
-  const crowd: Npc[] = Array.from({ length: CROWD_SIZE }, (_, i) => {
-    const rng = createRng(900 + i * 77);
-    const role: NpcRole = i % 13 === 7 ? 'faculty' : i % 17 === 9 ? 'staff' : 'student';
-    return {
-      id: `crowd-${i}`,
-      name: FIRST_NAMES[i % FIRST_NAMES.length],
-      role,
-      title:
-        role === 'student'
-          ? `${MAJORS[Math.floor(rng() * MAJORS.length)]} major`
-          : role === 'faculty'
-            ? `${MAJORS[Math.floor(rng() * MAJORS.length)]} faculty`
-            : 'Campus staff',
-      appearance: randomAppearance(3100 + i * 211),
-      schedule: crowdSchedule(i, role, venues, book),
-      walkSpeed: 1.35 + rng() * 0.5,
-      named: false,
-    };
-  });
+  const crowd: Npc[] = [];
+  let i = 0;
+  for (const campus of CAMPUS_IDS) {
+    const venues = buildVenues(campus);
+    const book = new SeatBook();
+    for (let n = 0; n < CROWD[campus]; n += 1, i += 1) {
+      const rng = createRng(900 + i * 77);
+      const role: NpcRole = i % 13 === 7 ? 'faculty' : i % 17 === 9 ? 'staff' : 'student';
+      crowd.push({
+        id: `crowd-${i}`,
+        name: FIRST_NAMES[i % FIRST_NAMES.length],
+        campus,
+        role,
+        title:
+          role === 'student'
+            ? `${MAJORS[Math.floor(rng() * MAJORS.length)]} major`
+            : role === 'faculty'
+              ? `${MAJORS[Math.floor(rng() * MAJORS.length)]} faculty`
+              : 'Campus staff',
+        appearance: randomAppearance(3100 + i * 211),
+        schedule: crowdSchedule(i, role, venues, book),
+        walkSpeed: 1.35 + rng() * 0.5,
+        named: false,
+      });
+    }
+  }
   cached = [...namedNpcs(), ...crowd];
   return cached;
 }

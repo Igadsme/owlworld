@@ -55,7 +55,7 @@
     "caaa35c4": {"id": "ksu-place-1", "name": "KSU Place 1", "program": "residence", "style": "siding"},
     "df4a7aa1": {"id": "ksu-place-2", "name": "KSU Place 2", "program": "residence", "style": "siding"},
     "d062e901": {"id": "ksu-place-3", "name": "KSU Place 3", "program": "residence", "style": "siding"},
-    "d009f107": {"id": "ksu-place-4", "name": "KSU Place 4", "program": "residence", "style": "siding"},
+    "d009f107": {"id": "ksu-place-4", "door": [-89, -775], "name": "KSU Place 4", "program": "residence", "style": "siding"},
     "bae6b41a": {"id": "ksu-place-5", "name": "KSU Place 5", "program": "residence", "style": "siding"},
     "a923740f": {"id": "ksu-place-6", "name": "KSU Place 6", "program": "residence", "style": "siding"},
     "a37351e8": {"id": "ksu-place-7", "name": "KSU Place 7", "program": "residence", "style": "siding"},

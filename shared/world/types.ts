@@ -1,90 +1,104 @@
-import type { BoxCollider, CircleCollider, Surface } from '../core/collision';
+import type {
+  BoxCollider,
+  CircleCollider,
+  SegmentCollider,
+  SolidRing,
+  Surface,
+} from '../core/collision';
 import type { Bounds, Vec3 } from '../core/movement';
+import type { BuildingProgram, BuildingStyle } from './manifest';
+import type { HeightGrid } from './terrain';
 
-export type Side = 'north' | 'south' | 'east' | 'west';
+export type CampusId = 'kennesaw' | 'marietta';
 
-export type ZoneId =
-  | 'campus'
-  | 'union'
-  | 'library'
-  | 'founders'
-  | 'innovation'
-  | 'dining'
-  | 'recreation'
-  | 'perch'
-  | 'bookstore';
+/** The outdoors of a campus, or `<campus>/<building>` for the inside of one of its buildings. */
+export type ZoneId = CampusId | `${CampusId}/${string}`;
+
+export type Point = [number, number];
 
 export type BuildingCategory =
-  'student-life' | 'academic' | 'dining' | 'recreation' | 'housing' | 'retail';
-
-export type BuildingStyle = 'brick' | 'modern' | 'collegiate' | 'pavilion' | 'arena' | 'residence';
+  'student-life' | 'academic' | 'dining' | 'recreation' | 'housing' | 'services' | 'parking';
 
 export interface Building {
   id: string;
-  name: string;
-  blurb: string;
+  campus: CampusId;
+  /** Undefined for sheds and for neighbours outside the university. */
+  name?: string;
+  number?: number;
+  code?: string;
+  closed?: string;
+  context: boolean;
+  adjusted: boolean;
   category: BuildingCategory;
   style: BuildingStyle;
-  x: number;
-  z: number;
-  width: number;
-  depth: number;
+  program: BuildingProgram;
+  ring: Point[];
+  bounds: Bounds;
+  center: Point;
   floors: number;
-  door: Side;
-  wall: string;
-  trim: string;
-  roof: string;
-  /** Zone entered through the front door; undefined for exterior-only buildings. */
-  interior?: Exclude<ZoneId, 'campus'>;
-  /** How the footprint relates to a real place. Nothing in OwlWorld is survey-verified. */
-  provenance: 'approximated' | 'fictional';
+  height: number;
+  /** Ground floor height. */
+  base: number;
+  door: { x: number; z: number; nx: number; nz: number };
+  sign?: Point;
+  /** Zone entered through the front door; undefined when nobody can go in. */
+  interior?: ZoneId;
 }
 
-export interface Path {
-  from: [number, number];
-  to: [number, number];
+export interface Way {
+  kind: string;
+  name?: string;
   width: number;
+  points: Point[];
+  road: boolean;
 }
 
-export interface Area extends Bounds {
-  id: string;
-  name: string;
-  blurb: string;
-  kind:
-    'lawn' | 'plaza' | 'parking' | 'soccer' | 'basketball' | 'amphitheater' | 'gathering' | 'gate';
-  provenance: 'approximated' | 'fictional';
+export interface Area {
+  id?: string;
+  name?: string;
+  kind: 'lawn' | 'plaza' | 'wood' | 'pitch' | 'water' | 'parking';
+  sport?: 'soccer' | 'tennis' | 'basketball' | 'baseball' | 'volleyball';
+  ring: Point[];
+  bounds: Bounds;
+  center: Point;
 }
 
 export type PropKind =
   | 'tree-oak'
   | 'tree-pine'
   | 'tree-maple'
+  | 'tree-myrtle'
   | 'bush'
   | 'bench'
   | 'lamp'
   | 'trash'
   | 'bike-rack'
   | 'planter'
-  | 'picnic-table'
   | 'sign'
   | 'bus-shelter'
   | 'car'
   | 'goal'
-  | 'hoop'
-  | 'banner'
   | 'food-cart'
-  | 'hammock'
-  | 'board'
-  | 'bleacher';
+  | 'board';
 
 export interface Prop {
   kind: PropKind;
   x: number;
+  y: number;
   z: number;
   rotation: number;
   scale: number;
   /** Seeded 0..1 value for colour variation. */
   tint: number;
+}
+
+export interface Landmark {
+  id: string;
+  kind: 'fountain' | 'artwork';
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
 }
 
 export type InteractableKind =
@@ -100,7 +114,9 @@ export type InteractableKind =
   | 'station'
   | 'food'
   | 'board'
-  | 'bed';
+  | 'bed'
+  | 'lift'
+  | 'shuttle';
 
 export interface Interactable {
   id: string;
@@ -130,6 +146,7 @@ export type MinigameId = 'quiz' | 'debug' | 'focus' | 'workout';
 
 export interface Zone {
   id: ZoneId;
+  campus: CampusId;
   name: string;
   indoor: boolean;
   spawn: Vec3;
@@ -138,5 +155,8 @@ export interface Zone {
   boxes: BoxCollider[];
   circles: CircleCollider[];
   surfaces: Surface[];
+  segments: SegmentCollider[];
+  rings: SolidRing[];
+  terrain?: HeightGrid;
   interactables: Interactable[];
 }

@@ -3,7 +3,10 @@ export type P = [number, number];
 
 export const sub = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1]];
 export const dist = (a: P, b: P): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
-export const mix = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const mix = (a: P, b: P, t: number): P => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+];
 
 export function area(ring: P[]): number {
   let total = 0;
@@ -43,7 +46,8 @@ export function inside(ring: P[], [x, z]: P): boolean {
 export function closest(p: P, a: P, b: P): { point: P; t: number; distance: number } {
   const [dx, dz] = sub(b, a);
   const length = dx * dx + dz * dz;
-  const t = length > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / length)) : 0;
+  const t =
+    length > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / length)) : 0;
   const point = mix(a, b, t);
   return { point, t, distance: dist(p, point) };
 }
@@ -63,7 +67,7 @@ export function cross(a: P, b: P, c: P, d: P): [number, number] | null {
 /** Drops repeated points and points that sit on a straight wall. */
 export function clean(ring: P[], tolerance: number): P[] {
   let points = ring.filter((p, i) => dist(p, ring[(i + ring.length - 1) % ring.length]) > 0.15);
-  for (let changed = true; changed && points.length > 4; ) {
+  for (let changed = true; changed && points.length > 4;) {
     changed = false;
     for (let i = 0; i < points.length; i += 1) {
       const before = points[(i + points.length - 1) % points.length];
@@ -87,7 +91,10 @@ export function thin(line: P[], tolerance: number): P[] {
     if (distance > worst) [worst, at] = [distance, i];
   }
   if (worst <= tolerance) return [line[0], line[line.length - 1]];
-  return [...thin(line.slice(0, at + 1), tolerance).slice(0, -1), ...thin(line.slice(at), tolerance)];
+  return [
+    ...thin(line.slice(0, at + 1), tolerance).slice(0, -1),
+    ...thin(line.slice(at), tolerance),
+  ];
 }
 
 export function* walk(line: P[], step: number, start = 0): Generator<{ p: P; dir: P }> {
@@ -98,7 +105,10 @@ export function* walk(line: P[], step: number, start = 0): Generator<{ p: P; dir
     if (length < 1e-6) continue;
     const [dx, dz] = sub(line[i], line[i - 1]);
     while (next <= done + length) {
-      yield { p: mix(line[i - 1], line[i], (next - done) / length), dir: [dx / length, dz / length] };
+      yield {
+        p: mix(line[i - 1], line[i], (next - done) / length),
+        dir: [dx / length, dz / length],
+      };
       next += step;
     }
     done += length;
@@ -122,7 +132,13 @@ export class Mask {
     this.cells = new Uint8Array(this.columns * this.rows);
   }
 
-  private each(minX: number, minZ: number, maxX: number, maxZ: number, visit: (i: number, p: P) => void) {
+  private each(
+    minX: number,
+    minZ: number,
+    maxX: number,
+    maxZ: number,
+    visit: (i: number, p: P) => void,
+  ) {
     const c0 = Math.max(0, Math.floor(minX - this.minX));
     const c1 = Math.min(this.columns - 1, Math.floor(maxX - this.minX));
     const r0 = Math.max(0, Math.floor(minZ - this.minZ));

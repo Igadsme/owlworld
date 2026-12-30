@@ -90,7 +90,8 @@ const slug = (text: string): string =>
 /** Facts the curation file can overrule: what kind of place an unlisted building is. */
 function classify(feature: Feature, size: number): { program: string; style: string } {
   const { class: kind, name } = feature.properties;
-  if (kind === 'dormitory' || kind === 'apartments') return { program: 'residence', style: 'residence' };
+  if (kind === 'dormitory' || kind === 'apartments')
+    return { program: 'residence', style: 'residence' };
   if (kind === 'parking') return { program: 'none', style: 'deck' };
   if (kind === 'detached') return { program: name ? 'office' : 'none', style: 'house' };
   if (kind === 'roof' || kind === 'shelter') return { program: 'none', style: 'canopy' };
@@ -107,10 +108,15 @@ function realHeight(given: number | undefined, floors: number, style: string): [
   return given < floors * 3 ? [r1(expected), true] : [r1(given), false];
 }
 
+/** Typing errors in the source names. */
+const spelled = (name: string): string =>
+  name.replace('Universtiy', 'University').replace('Aboretum', 'Arboretum');
+
 export function buildCampus(config: CampusConfig): CampusData {
   const { bounds, origin } = config;
-  const features = (JSON.parse(read(`data/geo/source/${config.id}.geojson`)) as { features: Feature[] })
-    .features;
+  const features = (
+    JSON.parse(read(`data/geo/source/${config.id}.geojson`)) as { features: Feature[] }
+  ).features;
   const curation = (
     JSON.parse(read('data/geo/curation.json')) as Record<string, Record<string, Curated>>
   )[config.id];
@@ -124,7 +130,10 @@ export function buildCampus(config: CampusConfig): CampusData {
   };
   const { centimetres, ...frame } = source;
   if (centimetres.length !== source.columns * source.rows) throw new Error('Terrain is incomplete');
-  const sea = Math.min(...centimetres.slice(0, 1), centimetres.reduce((a, b) => Math.min(a, b)));
+  const sea = Math.min(
+    ...centimetres.slice(0, 1),
+    centimetres.reduce((a, b) => Math.min(a, b)),
+  );
   const heights = Float32Array.from(centimetres, (value) => (value - sea) / 100);
   const ground = ([x, z]: P): number => sampleHeights({ ...frame, heights }, x, z);
 
@@ -150,7 +159,8 @@ export function buildCampus(config: CampusConfig): CampusData {
   const lines = (feature: Feature): P[][] => {
     const { type, coordinates } = feature.geometry;
     if (type === 'LineString') return [(coordinates as unknown[]).map(local)];
-    if (type === 'MultiLineString') return (coordinates as unknown[][]).map((line) => line.map(local));
+    if (type === 'MultiLineString')
+      return (coordinates as unknown[][]).map((line) => line.map(local));
     return [];
   };
   const layer = (name: string): Feature[] =>
@@ -164,7 +174,8 @@ export function buildCampus(config: CampusConfig): CampusData {
   const boundary = layer('land_use')
     .filter(
       ({ properties }) =>
-        properties.class === 'university' && /^Kennesaw State University/.test(properties.name ?? ''),
+        properties.class === 'university' &&
+        /^Kennesaw State University/.test(properties.name ?? ''),
     )
     .flatMap(rings)
     .sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0];
@@ -186,7 +197,8 @@ export function buildCampus(config: CampusConfig): CampusData {
     const member = Boolean(curated) || inside(boundary, middle);
     const { properties } = feature;
     const guess = classify(feature, area(ring));
-    const style = curated?.style ?? (member ? guess.style : area(ring) < 700 ? 'house' : 'commercial');
+    const style =
+      curated?.style ?? (member ? guess.style : area(ring) < 700 ? 'house' : 'commercial');
     const program = curated?.program ?? (member ? guess.program : 'none');
     const floors =
       curated?.floors ??
@@ -319,7 +331,10 @@ export function buildCampus(config: CampusConfig): CampusData {
 
   // Doors: a stretch of wall that faces a nearby path, close to the general ground level.
   const walks = ways.filter((way) => !way.road);
-  const nearestWay = (p: P, among: Way[]): { way: Way; index: number; point: P; distance: number } | null => {
+  const nearestWay = (
+    p: P,
+    among: Way[],
+  ): { way: Way; index: number; point: P; distance: number } | null => {
     let best: { way: Way; index: number; point: P; distance: number } | null = null;
     for (const way of among)
       for (let i = 1; i < way.points.length; i += 1) {
@@ -351,7 +366,10 @@ export function buildCampus(config: CampusConfig): CampusData {
         const reach = building.context ? 0 : (way?.distance ?? 80);
         const blocked = way && !clear(front, way.point, 0.5) ? 60 : 0;
         const score =
-          reach + blocked + Math.abs(ground(front) - middle) * 5 - Math.min(length, 24) * 0.25 +
+          reach +
+          blocked +
+          Math.abs(ground(front) - middle) * 5 -
+          Math.min(length, 24) * 0.25 +
           Math.abs(at - length / 2) * 0.12 +
           (hint ? dist(front, hint) * 4 : 0);
         if (!best || score < best.score) best = { score, p, n, front };
@@ -368,9 +386,7 @@ export function buildCampus(config: CampusConfig): CampusData {
       Math.round(best.n[1] * 1000) / 1000,
     ];
     if (building.context || !building.name) return;
-    const target =
-      nearestWay(best.front, walks) ??
-      nearestWay(best.front, ways);
+    const target = nearestWay(best.front, walks) ?? nearestWay(best.front, ways);
     const road = nearestWay(best.front, ways);
     const goal =
       target && target.distance < 60 && clear(best.front, target.point, 0.45)
@@ -392,8 +408,16 @@ export function buildCampus(config: CampusConfig): CampusData {
   ways.forEach((way, w) => {
     for (let i = 1; i < way.points.length; i += 1) {
       const [a, b] = [way.points[i - 1], way.points[i]];
-      for (let x = Math.floor(Math.min(a[0], b[0]) / cell); x <= Math.floor(Math.max(a[0], b[0]) / cell); x += 1)
-        for (let z = Math.floor(Math.min(a[1], b[1]) / cell); z <= Math.floor(Math.max(a[1], b[1]) / cell); z += 1) {
+      for (
+        let x = Math.floor(Math.min(a[0], b[0]) / cell);
+        x <= Math.floor(Math.max(a[0], b[0]) / cell);
+        x += 1
+      )
+        for (
+          let z = Math.floor(Math.min(a[1], b[1]) / cell);
+          z <= Math.floor(Math.max(a[1], b[1]) / cell);
+          z += 1
+        ) {
           const key = `${x},${z}`;
           grid.set(key, [...(grid.get(key) ?? []), [w, i]]);
         }
@@ -405,7 +429,12 @@ export function buildCampus(config: CampusConfig): CampusData {
       for (const [v, j] of list) {
         if (w >= v || compared.has(`${w}:${i}:${v}:${j}`)) continue;
         compared.add(`${w}:${i}:${v}:${j}`);
-        const [a, b, c, d] = [ways[w].points[i - 1], ways[w].points[i], ways[v].points[j - 1], ways[v].points[j]];
+        const [a, b, c, d] = [
+          ways[w].points[i - 1],
+          ways[w].points[i],
+          ways[v].points[j - 1],
+          ways[v].points[j],
+        ];
         const hit = cross(a, b, c, d);
         if (!hit) continue;
         const p = mix(a, b, hit[0]);
@@ -460,14 +489,14 @@ export function buildCampus(config: CampusConfig): CampusData {
             ? 'baseball'
             : /Volleyball/i.test(name ?? '')
               ? 'volleyball'
-              : size < 450
+              : size < 450 || /Basketball/i.test(name ?? '')
                 ? 'basketball'
                 : size < 900
                   ? 'tennis'
                   : 'soccer';
       areas.push({
         kind: type,
-        ...(name ? { name: name.replace('Universtiy', 'University'), id: slug(name.replace('Universtiy', 'University')) } : {}),
+        ...(name ? { name: spelled(name), id: slug(spelled(name)) } : {}),
         ...(sport ? { sport } : {}),
         ring: flat(ring),
       });
@@ -484,7 +513,10 @@ export function buildCampus(config: CampusConfig): CampusData {
       if (ring.length < 3 || !ring.some((p) => within(p, 30))) continue;
       if (inBuilding(centroid(ring)) >= 0 && Math.abs(area(ring)) > 1500) continue;
       const { name } = feature.properties;
-      lots.push({ ...(name && inside(boundary, centroid(ring)) ? { name } : {}), ring: flat(ring) });
+      lots.push({
+        ...(name && inside(boundary, centroid(ring)) ? { name } : {}),
+        ring: flat(ring),
+      });
       lotRings.push(ring);
       mask.ring(ring, BIT.lot);
     }
@@ -494,7 +526,12 @@ export function buildCampus(config: CampusConfig): CampusData {
   const props: Record<string, PropRow[]> = {};
   const rng = createRng(hashString(`owlworld-2:${config.id}`));
   const add = (kind: string, p: P, turn = 0, scale = 1): void => {
-    (props[kind] ??= []).push([r1(p[0]), r1(p[1]), Math.round(turn * 100) / 100, Math.round(scale * 100) / 100]);
+    (props[kind] ??= []).push([
+      r1(p[0]),
+      r1(p[1]),
+      Math.round(turn * 100) / 100,
+      Math.round(scale * 100) / 100,
+    ]);
   };
   const stalls: number[] = [];
   const parked = new Spacing(4);
@@ -523,7 +560,10 @@ export function buildCampus(config: CampusConfig): CampusData {
   const points = (kind: string): { p: P; name?: string }[] =>
     features
       .filter(({ properties, geometry }) => properties.class === kind && geometry.type === 'Point')
-      .map(({ properties, geometry }) => ({ p: local(geometry.coordinates), ...(properties.name ? { name: properties.name } : {}) }))
+      .map(({ properties, geometry }) => ({
+        p: local(geometry.coordinates),
+        ...(properties.name ? { name: properties.name } : {}),
+      }))
       .filter(({ p }) => within(p, -2));
   const faceWay = (p: P): number => {
     const hit = nearestWay(p, walks);
@@ -542,24 +582,38 @@ export function buildCampus(config: CampusConfig): CampusData {
   }
   const stops: CampusData['stops'] = [];
   for (const { p, name } of points('bus_stop')) {
-    const road = nearestWay(p, ways.filter((way) => way.road && way.kind !== 'aisle'));
+    const road = nearestWay(
+      p,
+      ways.filter((way) => way.road && way.kind !== 'aisle'),
+    );
     if (!road) continue;
     const away: P = [p[0] - road.point[0], p[1] - road.point[1]];
     const length = Math.hypot(...away) || 1;
     const reach = road.way.width / 2 + 2.4;
-    const at: P = [road.point[0] + (away[0] / length) * reach, road.point[1] + (away[1] / length) * reach];
+    const at: P = [
+      road.point[0] + (away[0] / length) * reach,
+      road.point[1] + (away[1] / length) * reach,
+    ];
     const spot = inBuilding(at, 2) >= 0 ? p : at;
     const turn = Math.atan2(-away[0], -away[1]);
     add('bus-shelter', spot, turn);
     placed.add(spot);
-    stops.push({ name: name ?? 'Bus stop', x: r1(spot[0]), z: r1(spot[1]), turn: Math.round(turn * 100) / 100 });
+    stops.push({
+      name: name ?? 'Bus stop',
+      x: r1(spot[0]),
+      z: r1(spot[1]),
+      turn: Math.round(turn * 100) / 100,
+    });
   }
   const campusOnly = (p: P): boolean => inside(boundary, p);
   buildings.forEach((building) => {
     if (building.context || !building.name) return;
     const [x, z, nx, nz] = building.door;
     if (nx === 0 && nz === 0) return;
-    const at = (along: number, out: number): P => [x - nz * along + nx * out, z + nx * along + nz * out];
+    const at = (along: number, out: number): P => [
+      x - nz * along + nx * out,
+      z + nx * along + nz * out,
+    ];
     const turn = Math.atan2(nx, nz);
     for (const [along, out] of [
       [4.2, 4.6],
@@ -637,14 +691,21 @@ export function buildCampus(config: CampusConfig): CampusData {
   const yard = ['tree-oak', 'tree-oak', 'tree-maple', 'tree-myrtle', 'tree-oak', 'tree-pine'];
   const wild = ['tree-pine', 'tree-pine', 'tree-pine', 'tree-oak', 'tree-maple'];
   for (const { p } of points('tree'))
-    if (inBuilding(p, 1.2) < 0 && !mask.near(p, 0.2, BIT.road)) plant(p, ['tree-oak', 'tree-maple', 'tree-myrtle'], 0.7 + rng() * 0.3);
+    if (inBuilding(p, 1.2) < 0 && !mask.near(p, 0.2, BIT.road))
+      plant(p, ['tree-oak', 'tree-maple', 'tree-myrtle'], 0.7 + rng() * 0.3);
   for (const wood of areas.filter(({ kind }) => kind === 'wood')) {
     const ring: P[] = [];
     for (let i = 0; i < wood.ring.length; i += 2) ring.push([wood.ring[i], wood.ring[i + 1]]);
     const xs = ring.map((p) => p[0]);
     const zs = ring.map((p) => p[1]);
-    const [x0, x1] = [Math.max(Math.min(...xs), bounds.minX - 50), Math.min(Math.max(...xs), bounds.maxX + 50)];
-    const [z0, z1] = [Math.max(Math.min(...zs), bounds.minZ - 50), Math.min(Math.max(...zs), bounds.maxZ + 50)];
+    const [x0, x1] = [
+      Math.max(Math.min(...xs), bounds.minX - 50),
+      Math.min(Math.max(...xs), bounds.maxX + 50),
+    ];
+    const [z0, z1] = [
+      Math.max(Math.min(...zs), bounds.minZ - 50),
+      Math.min(Math.max(...zs), bounds.maxZ + 50),
+    ];
     for (let x = x0; x < x1; x += 6.4)
       for (let z = z0; z < z1; z += 6.4) {
         const p: P = [x + rng() * 5, z + rng() * 5];
@@ -657,14 +718,20 @@ export function buildCampus(config: CampusConfig): CampusData {
   for (let i = 0; i < (spread * deep) / 70; i += 1) {
     const p: P = [bounds.minX + rng() * spread, bounds.minZ + rng() * deep];
     const member = campusOnly(p);
-    if (mask.near(p, 2.2, SOLID | BIT.open) || mask.near(p, 4.6, BIT.building) || !free(p, 2.4)) continue;
+    if (mask.near(p, 2.2, SOLID | BIT.open) || mask.near(p, 4.6, BIT.building) || !free(p, 2.4))
+      continue;
     // Walks are lined with trees; open ground further out carries fewer.
     const gap = member ? (mask.near(p, 6, BIT.path) ? 9 : 13) : 11;
     if (trunks.near(p, gap)) continue;
     plant(p, member ? yard : wild, 0.75 + rng() * 0.45);
   }
   for (let i = 0; i < buildings.length; i += 1) {
-    if (buildings[i].context || !buildings[i].name || ['deck', 'canopy', 'gazebo', 'grandstand'].includes(buildings[i].style)) continue;
+    if (
+      buildings[i].context ||
+      !buildings[i].name ||
+      ['deck', 'canopy', 'gazebo', 'grandstand'].includes(buildings[i].style)
+    )
+      continue;
     const ring = outlines[i];
     for (let k = 0; k < ring.length; k += 1) {
       const a = ring[k];
@@ -676,7 +743,12 @@ export function buildCampus(config: CampusConfig): CampusData {
         const q = mix(a, b, at / length);
         const p: P = [q[0] + n[0] * 1.3, q[1] + n[1] * 1.3];
         const [dx, dz] = buildings[i].door;
-        if (dist(p, [dx, dz]) < 5 || inBuilding(p, 0.9) >= 0 || !free(p, 1.2, SOLID & ~BIT.building)) continue;
+        if (
+          dist(p, [dx, dz]) < 5 ||
+          inBuilding(p, 0.9) >= 0 ||
+          !free(p, 1.2, SOLID & ~BIT.building)
+        )
+          continue;
         if (rng() < 0.62) {
           add('bush', p, rng() * 6.28, 0.7 + rng() * 0.5);
           placed.add(p);
@@ -708,21 +780,57 @@ export function buildCampus(config: CampusConfig): CampusData {
     .map(flat);
 
   buildings.sort((a, b) => (a.id < b.id ? -1 : 1));
+  // Walks laid after the furniture win: nothing solid may stand on one.
+  const reach: Record<string, number> = {
+    car: 2.1,
+    planter: 1,
+    bench: 1.1,
+    lamp: 0.6,
+    trash: 0.75,
+    'bus-shelter': 1,
+  };
+  for (const [kind, rows] of Object.entries(props))
+    props[kind] = rows.filter(
+      ([x, z]) =>
+        !ways.some(
+          (way) =>
+            !way.road &&
+            way.points.some(
+              (b, i) =>
+                i > 0 && closest([x, z], way.points[i - 1], b).distance < (reach[kind] ?? 0.75),
+            ),
+        ),
+    );
   return {
     id: config.id,
     name: config.name,
     origin,
     bounds,
     elevation: sea / 100,
-    terrain: { ...frame, data: encodeHeights(centimetres.map((value) => value - sea), frame.columns) },
+    terrain: {
+      ...frame,
+      data: encodeHeights(
+        centimetres.map((value) => value - sea),
+        frame.columns,
+      ),
+    },
     boundary: flat(clean(boundary, 0.5)),
     buildings,
     roads: ways
       .filter((way) => way.road)
-      .map(({ kind, name, width, points: line }) => ({ kind, ...(name ? { name } : {}), width, points: flat(line) })),
+      .map(({ kind, name, width, points: line }) => ({
+        kind,
+        ...(name ? { name } : {}),
+        width,
+        points: flat(line),
+      })),
     paths: ways
       .filter((way) => !way.road)
-      .map(({ kind, width, points: line }) => ({ kind: kind as 'walk', width, points: flat(line) })),
+      .map(({ kind, width, points: line }) => ({
+        kind: kind as 'walk',
+        width,
+        points: flat(line),
+      })),
     areas,
     lots,
     stalls,
@@ -746,7 +854,9 @@ export function serialize(data: CampusData): string {
 
 if (process.argv[1]?.endsWith('build.ts')) {
   const check = process.argv.includes('--check');
-  const { campuses } = JSON.parse(read('scripts/geo/campuses.json')) as { campuses: CampusConfig[] };
+  const { campuses } = JSON.parse(read('scripts/geo/campuses.json')) as {
+    campuses: CampusConfig[];
+  };
   let stale = false;
   for (const config of campuses) {
     const data = buildCampus(config);
@@ -754,7 +864,9 @@ if (process.argv[1]?.endsWith('build.ts')) {
     const file = path.join(ROOT, `shared/world/data/${config.id}.json`);
     if (check) {
       const same = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text;
-      console.log(`${config.id}: ${same ? 'matches its source' : 'is out of date, run npm run geo'}`);
+      console.log(
+        `${config.id}: ${same ? 'matches its source' : 'is out of date, run npm run geo'}`,
+      );
       stale ||= !same;
       continue;
     }

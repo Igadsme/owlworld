@@ -44,11 +44,13 @@ import {
   type EntitySnapshot,
 } from '../protocol/binary';
 import type { ClientMessage, PublicPlayer, ServerMessage } from '../protocol/messages';
-import { placeAt } from '../world/campus';
-import { campusExit, type InteriorId } from '../world/interiors';
-import type { Interactable, MinigameId, ZoneId } from '../world/types';
+import { campusExit, campusOf, getCampus, isOutdoors, placeAt } from '../world/campus';
+import { getInterior } from '../world/interiors';
+import { floorAt } from '../nav/route';
+import { insideRing } from '../world/polygon';
+import type { CampusId, Interactable, MinigameId, ZoneId } from '../world/types';
 import { createCollision, getInteractable, getZone, isZoneId, ZONE_IDS } from '../world/zones';
-import { Ball } from './Ball';
+import { Ball, BALL_CAMPUS } from './Ball';
 
 export const SNAPSHOT_EVERY = 2;
 export const VIEW_DISTANCE = 95;
@@ -84,6 +86,8 @@ export interface JoinRequest {
   progress: Progress;
   inventory: Inventory;
   save?: PlayerSave | null;
+  /** Campus picked on the start screen. A saved spot on the other campus is left behind. */
+  campus?: CampusId;
 }
 
 export interface SimPlayer extends PublicPlayer {
@@ -168,7 +172,7 @@ export class WorldSim {
 
   join(request: JoinRequest): SimPlayer {
     this.leave(request.id);
-    const placed = this.placement(request.save);
+    const placed = this.placement(request.save, request.campus);
     const player: PlayerRecord = {
       entity: this.allocateEntity(),
       id: request.id,
@@ -211,8 +215,11 @@ export class WorldSim {
   }
 
   /** Restores a saved position only if it is still a legal place to stand. */
-  private placement(save?: PlayerSave | null): { zone: ZoneId; state: CharacterState } {
-    if (save && isZoneId(save.zone)) {
+  private placement(
+    save?: PlayerSave | null,
+    choice?: CampusId,
+  ): { zone: ZoneId; state: CharacterState } {
+    if (save && isZoneId(save.zone) && (!choice || campusOf(save.zone) === choice)) {
       const zone = getZone(save.zone);
       const [x, y, z] = save.position;
       const { bounds } = zone;
@@ -222,22 +229,28 @@ export class WorldSim {
         x < bounds.maxX &&
         z > bounds.minZ &&
         z < bounds.maxZ &&
-        y >= 0 &&
-        y < 12;
+        y >= -1 &&
+        y < 80;
       if (inside) {
         const collision = this.collision(save.zone);
         const ground = collision.groundHeight(x, z, y + 0.1, MOVEMENT.radius * 0.5);
-        if (!collision.overlaps(x, ground, z, MOVEMENT.radius, MOVEMENT.height))
+        // Inside, the outline has no far side to be pushed back from.
+        const housed = isOutdoors(save.zone) || insideRing(getInterior(save.zone).ring, x, z);
+        if (housed && !collision.overlaps(x, ground, z, MOVEMENT.radius, MOVEMENT.height))
           return { zone: save.zone, state: createCharacterState([x, ground, z], save.facing) };
       }
     }
-    const campus = getZone('campus');
+    const campus = getZone(choice ?? 'kennesaw');
     // Spread arrivals over the plaza so newcomers do not stack on one point.
     const slot = this.players.size % 9;
-    const [x, y, z] = campus.spawn;
+    const x = campus.spawn[0] + ((slot % 3) - 1) * 1.2;
+    const z = campus.spawn[2] + (Math.floor(slot / 3) - 1) * 1.2;
     return {
-      zone: 'campus',
-      state: createCharacterState([x + ((slot % 3) - 1) * 1.2, y, z - Math.floor(slot / 3) * 1.2]),
+      zone: campus.id,
+      state: createCharacterState(
+        [x, getCampus(campus.campus).height(x, z), z],
+        campus.spawnFacing,
+      ),
     };
   }
 
@@ -349,7 +362,7 @@ export class WorldSim {
   }
 
   private stepBall(): void {
-    const kickers = [...this.players.values()].filter((player) => player.zone === 'campus');
+    const kickers = [...this.players.values()].filter((player) => player.zone === BALL_CAMPUS);
     const touched = this.ball.step(
       kickers.map((player) => ({
         id: player.id,
@@ -378,7 +391,7 @@ export class WorldSim {
     for (const [id, door] of this.doors) {
       if (now < door.closeAt) continue;
       const target = getInteractable(door.zone, id);
-      if (target && this.someoneNear(door.zone, target.x, target.z, 1.6, now)) {
+      if (target && this.someoneNear(door.zone, target, 1.6, now)) {
         door.closeAt = now + 2000;
         continue;
       }
@@ -386,12 +399,12 @@ export class WorldSim {
     }
     // NPCs open doors as they walk up to them.
     for (const zoneId of occupied) {
-      if (zoneId === 'campus') continue;
+      if (isOutdoors(zoneId)) continue;
       for (const item of getZone(zoneId).interactables)
         if (
           item.kind === 'door' &&
           !this.doors.has(item.id) &&
-          this.npcNear(zoneId, item.x, item.z, 1.8, now, true)
+          this.npcNear(zoneId, item.x, item.z, 1.8, now, true, item.y)
         )
           this.setDoor(zoneId, item.id, true, now);
     }
@@ -404,6 +417,7 @@ export class WorldSim {
     radius: number,
     now: number,
     walking: boolean,
+    y?: number,
   ): boolean {
     return getNpcs().some((npc) => {
       const pose = npcPose(npc, now);
@@ -411,19 +425,26 @@ export class WorldSim {
         pose !== null &&
         pose.zone === zone &&
         (!walking || pose.motion === 'walk') &&
+        (y === undefined || Math.abs(pose.y - y) < 2) &&
         distance2d(pose.x, pose.z, x, z) < radius
       );
     });
   }
 
-  private someoneNear(zone: ZoneId, x: number, z: number, radius: number, now: number): boolean {
+  private someoneNear(
+    zone: ZoneId,
+    { x, y, z }: { x: number; y: number; z: number },
+    radius: number,
+    now: number,
+  ): boolean {
     for (const player of this.players.values())
       if (
         player.zone === zone &&
+        Math.abs(player.state.position[1] - y) < 2 &&
         distance2d(player.state.position[0], player.state.position[2], x, z) < radius
       )
         return true;
-    return this.npcNear(zone, x, z, radius, now, true);
+    return this.npcNear(zone, x, z, radius, now, true, y);
   }
 
   private setDoor(zone: ZoneId, id: string, open: boolean, now: number): void {
@@ -440,8 +461,8 @@ export class WorldSim {
   private stepPresence(player: PlayerRecord, now: number): void {
     const [x, y, z] = player.state.position;
     if (player.emote && this.tick >= player.emoteUntil) player.emote = null;
-    if (player.zone === 'campus') {
-      const place = placeAt(x, z);
+    if (isOutdoors(player.zone)) {
+      const place = placeAt(player.zone, x, z);
       if (place && place.id !== player.lastPlace && !player.progress.places.includes(place.id)) {
         this.emit(player, { type: 'discover', place: place.id });
         this.hooks.send(player.id, {
@@ -453,6 +474,7 @@ export class WorldSim {
       }
       player.lastPlace = place?.id ?? null;
       for (const event of activeEvents(now)) {
+        if (event.campus !== player.zone) continue;
         const { area } = event;
         const inside = x > area.minX && x < area.maxX && z > area.minZ && z < area.maxZ;
         const day = Math.floor(now / DAY_MS);
@@ -541,7 +563,7 @@ export class WorldSim {
     }
     nearby.sort((a, b) => a.distance - b.distance);
     const entities = nearby.slice(0, MAX_VISIBLE).map((item) => item.entity);
-    if (player.zone === 'campus' && this.ball.distanceTo(player.state.position) < VIEW_DISTANCE)
+    if (player.zone === BALL_CAMPUS && this.ball.distanceTo(player.state.position) < VIEW_DISTANCE)
       entities.push({
         id: BALL_ENTITY,
         x: this.ball.x,
@@ -588,6 +610,8 @@ export class WorldSim {
         return this.stand(player);
       case 'respawn':
         return this.respawn(player);
+      case 'lift':
+        return this.rideLift(player, message.floor);
       case 'emote':
         return this.emote(player, message.emote, now);
       case 'minigame':
@@ -624,7 +648,16 @@ export class WorldSim {
     switch (item.kind) {
       case 'enter':
       case 'exit':
+      case 'shuttle':
         return this.changeZone(player, item);
+      case 'lift':
+        this.hooks.send(player.id, {
+          t: 'open',
+          panel: 'lift',
+          floor: floorAt(player.zone, item.y),
+          floors: getInterior(player.zone).floors,
+        });
+        return;
       case 'door':
         return this.setDoor(player.zone, item.id, !this.doors.has(item.id), now);
       case 'seat':
@@ -636,6 +669,7 @@ export class WorldSim {
         return;
       case 'board':
         this.hooks.send(player.id, { t: 'open', panel: 'events' });
+        this.emit(player, { type: 'interact', tag: item.tag ?? 'board' });
         return;
       default:
         if (item.text)
@@ -651,9 +685,11 @@ export class WorldSim {
     const from = player.zone;
     const target = getZone(item.zone);
     const arrival =
-      item.zone === 'campus' && from !== 'campus'
-        ? campusExit(from as InteriorId)
-        : { position: target.spawn, facing: target.spawnFacing };
+      item.kind === 'shuttle'
+        ? shuttleStop(target.campus)
+        : isOutdoors(from)
+          ? { position: target.spawn, facing: target.spawnFacing }
+          : campusExit(from);
     player.zone = item.zone;
     player.talk = null;
     player.minigame = null;
@@ -663,7 +699,20 @@ export class WorldSim {
       zone: player.zone,
       openDoors: this.openDoors(player.zone),
     });
-    if (player.zone !== 'campus') this.emit(player, { type: 'enter', zone: player.zone });
+    if (item.kind === 'shuttle') this.emit(player, { type: 'travel', campus: target.campus });
+    else if (!isOutdoors(player.zone)) this.emit(player, { type: 'enter', zone: player.zone });
+  }
+
+  /** Moves someone who is standing at a lift to another floor of the same building. */
+  private rideLift(player: PlayerRecord, floor: number): void {
+    if (isOutdoors(player.zone) || player.seat) return;
+    const here = getInteractable(
+      player.zone,
+      `lift:${floorAt(player.zone, player.state.position[1])}`,
+    );
+    const there = getInteractable(player.zone, `lift:${floor}`);
+    if (!here || !there || here === there || !this.withinReach(player, here)) return;
+    this.teleport(player, [there.x, there.y, there.z], there.facing ?? 0);
   }
 
   private teleport(player: PlayerRecord, position: readonly number[], facing: number): void {
@@ -769,8 +818,9 @@ export class WorldSim {
     const pickup = PICKUPS.find((candidate) => candidate.id === id);
     if (!pickup || pickup.zone !== player.zone || player.progress.pickups.includes(id)) return;
     if (pickup.quest && player.progress.quests[pickup.quest]?.status !== 'active') return;
-    const [x, , z] = player.state.position;
+    const [x, y, z] = player.state.position;
     if (distance2d(x, z, pickup.x, pickup.z) > 2 + REACH_SLACK) return;
+    if (floorAt(player.zone, y) !== pickup.floor) return;
     if (pickup.item) this.give(player, pickup.item);
     if (pickup.kind === 'feather') {
       player.progress = { ...player.progress, feathers: player.progress.feathers + 5 };
@@ -841,8 +891,8 @@ export class WorldSim {
 
   private buy(player: PlayerRecord, itemId: string): void {
     const item = getItem(itemId);
-    const register = getZone('bookstore').interactables.find((entry) => entry.kind === 'shop');
-    if (!item || item.price === undefined || player.zone !== 'bookstore' || !register) return;
+    const register = getZone(player.zone).interactables.find((entry) => entry.kind === 'shop');
+    if (!item || item.price === undefined || !register) return;
     if (!this.withinReach(player, { ...register, radius: register.radius + 2 })) return;
     const fail = (body: string): void =>
       this.hooks.send(player.id, { t: 'toast', kind: 'warning', title: item.name, body });
@@ -905,10 +955,10 @@ export class WorldSim {
     const npc = getNpc(npcId);
     const pose = npc && npcPose(npc, now);
     if (!npc || !pose || pose.zone !== player.zone) return;
-    const [x, , z] = player.state.position;
+    const [x, y, z] = player.state.position;
     // Clients hold a chatting NPC in place, so the leash is generous while a talk is open.
     const leash = player.talk?.npc === npcId ? 40 : 5.5;
-    if (distance2d(x, z, pose.x, pose.z) > leash) return;
+    if (distance2d(x, z, pose.x, pose.z) > leash || Math.abs(y - pose.y) > 2.6) return;
     const node = dialogueNode(npc, pose, now, nodeId);
     if (!node) return;
     const opening = player.talk?.npc !== npcId;
@@ -1045,6 +1095,13 @@ export class WorldSim {
     this.teleport(player, position, facing);
     if (changed) this.hooks.send(id, { t: 'zone', zone, openDoors: this.openDoors(zone) });
   }
+}
+
+/** Where the shuttle sets people down. */
+function shuttleStop(id: CampusId): { position: Vec3; facing: number } {
+  const { anchors, height } = getCampus(id);
+  const { x, z, facing } = anchors.shuttle;
+  return { position: [x, height(x, z), z], facing };
 }
 
 const isMoving = (state: CharacterState): boolean =>
