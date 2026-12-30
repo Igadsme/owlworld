@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { getCampus } from '../../shared/world/campus';
+import { COMMONS, LAB, UNION } from '../support/places';
 import { correctAnswer } from './support/quiz';
 import {
   enterSolo,
@@ -8,9 +10,18 @@ import {
   onCampus,
   place,
   read,
+  standBy,
   state,
   watchErrors,
 } from './support/game';
+
+/** A long clear stretch of lawn with nothing to bump into. */
+const OPEN: [number, number, number] = [104, 0, 30];
+const fromSpawn = async (page: Page): Promise<number> => {
+  const [x, z] = getCampus('kennesaw').anchors.spawn;
+  const at = await state(page);
+  return Math.hypot(at.x - x, at.z - z);
+};
 
 test.describe('movement and camera', () => {
   test('loads a real WebGL scene without uncaught page errors', async ({ page }) => {
@@ -25,6 +36,7 @@ test.describe('movement and camera', () => {
 
   test('moves, sprints, jumps, lands, and prevents double jumping', async ({ page }) => {
     await enterSolo(page);
+    await place(page, 'kennesaw', OPEN);
     const start = await state(page);
     await page.keyboard.down('KeyW');
     await expect.poll(async () => (await state(page)).movement).toBe('walking');
@@ -71,6 +83,7 @@ test.describe('movement and camera', () => {
 
   test('supports lateral and normalized diagonal movement', async ({ page }) => {
     await enterSolo(page);
+    await place(page, 'kennesaw', OPEN);
     const start = await state(page);
     await hold(page, ['KeyA'], 700);
     await expect.poll(async () => (await state(page)).movement).toBe('idle');
@@ -78,7 +91,7 @@ test.describe('movement and camera', () => {
 
     // The body's own top speed, so that a slow machine or an uneven clock changes nothing.
     const topSpeed = async (keys: string[]): Promise<number> => {
-      await place(page, 'campus', [0, 0, 70]);
+      await place(page, 'kennesaw', OPEN);
       for (const key of keys) await page.keyboard.down(key);
       const top = await page.evaluate(async () => {
         const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
@@ -104,25 +117,34 @@ test.describe('movement and camera', () => {
   test('collides with buildings and respects the campus edge', async ({ page }) => {
     await enterSolo(page);
     // The library's front wall, well to the side of its door.
-    await place(page, 'campus', [12, 0, -27.5]);
-    await page.keyboard.down('KeyW');
-    await page.waitForTimeout(2500);
-    const wall = await state(page);
-    await page.keyboard.up('KeyW');
-    expect(wall.z).toBeLessThan(-28.5);
-    expect(wall.z).toBeGreaterThan(-31);
-    const bounds = 130;
-    await place(page, 'campus', [0, 0, 112], Math.PI);
+    const { door } = getCampus('kennesaw').buildings.find(({ id }) => id === 'sturgis-library')!;
+    const facing = Math.atan2(door.nx, door.nz);
+    const at = (out: number): [number, number, number] => [
+      door.x + door.nx * out + door.nz * 6,
+      0,
+      door.z + door.nz * out - door.nx * 6,
+    ];
+    const outside = async (): Promise<number> => {
+      const { x, z } = await state(page);
+      return (x - door.x) * door.nx + (z - door.z) * door.nz;
+    };
+    await place(page, 'kennesaw', at(3), facing);
+    await hold(page, ['KeyW'], 2500);
+    expect(await outside()).toBeLessThan(2);
+    expect(await outside()).toBeGreaterThan(0);
+
+    const { bounds } = getCampus('kennesaw');
+    await place(page, 'kennesaw', [bounds.maxX - 12, 0, 0], -Math.PI / 2);
     await hold(page, ['ShiftLeft', 'KeyW'], 4000);
     const edge = await state(page);
-    expect(Math.abs(edge.x)).toBeLessThan(bounds);
-    expect(Math.abs(edge.z)).toBeLessThan(bounds);
+    expect(edge.x).toBeLessThan(bounds.maxX);
     await hold(page, ['ShiftLeft', 'KeyW'], 1000);
-    expect((await state(page)).z).toBeCloseTo(edge.z, 0);
+    expect((await state(page)).x).toBeCloseTo(edge.x, 0);
   });
 
   test('camera follows, orbits, zooms, pauses, resumes, and resets', async ({ page }) => {
     await enterSolo(page);
+    await place(page, 'kennesaw', OPEN);
     const start = await state(page);
     await hold(page, ['KeyW'], 700);
     const moved = await state(page);
@@ -145,7 +167,7 @@ test.describe('movement and camera', () => {
     expect((await state(page)).z).toBe(paused.z);
     await page.getByRole('button', { name: 'Resume' }).click();
     await page.keyboard.press('KeyR');
-    await expect.poll(async () => (await state(page)).z).toBeCloseTo(82, 0);
+    await expect.poll(() => fromSpawn(page)).toBeLessThan(3);
   });
 
   test('settings apply, persist, and resizing keeps the page usable', async ({ page }) => {
@@ -176,14 +198,14 @@ test.describe('movement and camera', () => {
     }
   });
 
-  test('returning to the entrance and to the menu cleans up each visit', async ({ page }) => {
+  test('returning to the plaza and to the menu cleans up each visit', async ({ page }) => {
     const errors = watchErrors(page);
     await enterSolo(page);
     for (let visit = 0; visit < 2; visit += 1) {
-      await place(page, 'campus', [0, 0, 40]);
+      await place(page, 'kennesaw', OPEN);
       await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: 'Go back to the entrance' }).click();
-      await expect.poll(async () => (await state(page)).z).toBeCloseTo(82, 0);
+      await page.getByRole('button', { name: 'Go back to the plaza' }).click();
+      await expect.poll(() => fromSpawn(page)).toBeLessThan(3);
       await expect(page.getByTestId('player-state')).toHaveCount(1);
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Return to menu' }).click();
@@ -199,27 +221,47 @@ test.describe('movement and camera', () => {
 test.describe('world', () => {
   test('enters a building, uses it, and walks back out', async ({ page }) => {
     await enterSolo(page);
-    await place(page, 'campus', [46.4, 0, 8], -Math.PI / 2);
-    await interact(page, 'Student Union');
-    await expect.poll(async () => (await state(page)).zone).toBe('union');
-    await expect(page.getByTestId('place')).toHaveText('Student Union');
-    await place(page, 'union', [0, 0, 6]);
-    await interact(page, 'Info desk');
-    await expect(page.getByRole('dialog', { name: 'Info desk' })).toBeVisible();
+    await standBy(page, 'kennesaw', (item) => item.id === 'enter:carmichael-student-center');
+    await interact(page, 'Carmichael Student Center');
+    await expect.poll(async () => (await state(page)).zone).toBe(UNION);
+    await expect(page.getByTestId('place')).toHaveText('Carmichael Student Center');
+    const desk = await standBy(page, UNION, (item) => item.tag === 'info-desk');
+    await interact(page, desk.label);
+    await expect(page.getByRole('dialog', { name: desk.label })).toBeVisible();
     await page.getByRole('button', { name: 'Done' }).click();
-    await place(page, 'union', [0, 0, 11.6]);
-    await interact(page, 'Campus');
-    await expect.poll(async () => (await state(page)).zone).toBe('campus');
+    const exit = await standBy(page, UNION, (item) => item.kind === 'exit');
+    await interact(page, exit.label);
+    await expect.poll(async () => (await state(page)).zone).toBe('kennesaw');
+  });
+
+  test('takes the lift upstairs and the shuttle to the other campus', async ({ page }) => {
+    const errors = watchErrors(page);
+    await enterSolo(page);
+    await standBy(page, UNION, (item) => item.kind === 'lift' && item.y === 0);
+    await interact(page, /lift/i);
+    await page.getByRole('button', { name: 'Floor 2' }).click();
+    await expect.poll(async () => (await state(page)).y).toBeGreaterThan(3.5);
+
+    await standBy(page, 'kennesaw', (item) => item.kind === 'shuttle');
+    await interact(page, /Marietta/);
+    await expect(page.getByTestId('shuttle-ride')).toBeVisible();
+    await expect.poll(async () => (await state(page)).zone, { timeout: 30_000 }).toBe('marietta');
+    await expect(page.getByTestId('shuttle-ride')).toBeHidden({ timeout: 30_000 });
+    await onCampus(page);
+    await page.keyboard.press('KeyM');
+    await expect(page.getByTestId('campus-map')).toHaveAccessibleName(/Marietta/);
+    await expect(page.getByTestId('map-player')).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test('sits down, stands up, and opens an interior door', async ({ page }) => {
     await enterSolo(page);
     // Late evening, so that nobody sits near enough to be offered instead of the chair.
     await page.evaluate(() => window.__owlworld!.hour(23.5));
-    await place(page, 'dining', [13.5, 0, -7.2]);
-    await interact(page, /Open.*Kitchen/);
+    await standBy(page, COMMONS, (item) => item.kind === 'door' && item.y === 0);
+    await interact(page, /Open/);
     await expect(page.getByTestId('prompt')).toContainText('Close');
-    await place(page, 'founders', [-13.6, 0, -4.1]);
+    await standBy(page, LAB, (item) => item.kind === 'seat' && item.tag === 'lounge');
     await interact(page, /Sit/);
     await expect.poll(() => read(page, (store) => store.seated)).toBe(true);
     await page.keyboard.down('KeyS');
@@ -229,9 +271,9 @@ test.describe('world', () => {
 
   test('plays a minigame from the keyboard and earns feathers', async ({ page }) => {
     await enterSolo(page);
-    await place(page, 'founders', [-5.6, 0, -7.6]);
+    const podium = await standBy(page, LAB, (item) => item.minigame === 'quiz');
     const before = await read(page, (store) => store.progress.feathers);
-    await interact(page, 'Pop quiz podium');
+    await interact(page, podium.label);
     const quiz = page.getByRole('dialog', { name: /quiz/i });
     await expect(quiz).toBeVisible();
 

@@ -238,6 +238,9 @@ interface WayIndex {
   cells: Map<number, { way: Way; index: number }[]>;
 }
 const indexes = new Map<string, WayIndex>();
+/** Paved circle where the shuttle stops, in metres. */
+export const SHUTTLE_STOP_RADIUS = 2.6;
+
 const cellKey = (x: number, z: number): number =>
   (Math.floor(x / CELL) + 256) * 512 + Math.floor(z / CELL) + 256;
 
@@ -283,8 +286,20 @@ export function wayAt(
   return best;
 }
 
-export const onPath = (id: CampusId, x: number, z: number, margin = 0): boolean =>
-  wayAt(id, 'paths', x, z, margin) !== null;
+/** True on anything paved for walking: paths, squares, the arrival plaza, and the shuttle stop. */
+export function onPath(id: CampusId, x: number, z: number, margin = 0): boolean {
+  if (wayAt(id, 'paths', x, z, margin)) return true;
+  const { anchors, areas } = getCampus(id);
+  const { plaza, shuttle } = anchors;
+  return (
+    Math.hypot(x - plaza.x, z - plaza.z) < plaza.radius ||
+    Math.hypot(x - shuttle.x, z - shuttle.z) < SHUTTLE_STOP_RADIUS ||
+    areas.some(
+      (area) =>
+        area.kind === 'plaza' && within(area.bounds, x, z, 0) && insideRing(area.ring, x, z),
+    )
+  );
+}
 export const onRoad = (id: CampusId, x: number, z: number, margin = 0): boolean =>
   wayAt(id, 'roads', x, z, margin) !== null ||
   getCampus(id).lots.some((lot) => within(lot.bounds, x, z, 0) && insideRing(lot.ring, x, z));

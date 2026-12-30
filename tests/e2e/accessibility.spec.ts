@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { createPlayer, enterSolo, enterWorld, place, read } from './support/game';
+import { createPlayer, enterSolo, enterWorld, read, visitRowan } from './support/game';
 
 /** WCAG 2.2 A and AA rules, contrast included. The 3D canvas has no text for axe to read. */
 async function check(page: Page, screen: string): Promise<void> {
@@ -102,7 +102,7 @@ test('the game and every panel pass WCAG AA checks', async ({ page }) => {
 
 test('a whole visit works from the keyboard alone', async ({ page }) => {
   await enterSolo(page);
-  await place(page, 'campus', [2.4, 0, 78.4], 0.7);
+  await visitRowan(page);
   await expect(page.getByTestId('prompt')).toContainText('Rowan');
   await page.keyboard.press('KeyE');
   const talk = page.getByRole('dialog');

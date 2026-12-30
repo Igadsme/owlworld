@@ -1,12 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
 import { encodeSnapshot, decodeSnapshot } from '../../../shared/protocol/binary';
-import type { ClientMessage, PublicPlayer, ServerMessage } from '../../../shared/protocol/messages';
+import {
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type PublicPlayer,
+  type ServerMessage,
+} from '../../../shared/protocol/messages';
 import { GameClient, setClient } from '../../../src/game/client/GameClient';
 import { readSolo, type Transport, type TransportEvents } from '../../../src/net/transport';
 import { freshSession, useGameStore } from '../../../src/state/store';
+import { getNpc } from '../../../shared/npc/npcs';
+import { npcPose } from '../../../shared/npc/routine';
+import { getCampus } from '../../../shared/world/campus';
+import { beside, COMMONS, find, LAB, onGround, UNION } from '../../support/places';
 import { place, startSolo, type SoloGame } from './support';
 
+const SPAWN = getCampus('kennesaw').anchors.spawn;
+const GREEN = { x: 62, z: -8 };
 const store = () => useGameStore.getState();
 
 beforeEach(() => {
@@ -25,10 +36,13 @@ describe('playing solo', () => {
   });
 
   it('starts at the gate, connected, with the campus around', () => {
-    expect(store()).toMatchObject({ connection: 'open', online: false, zone: 'campus' });
+    expect(store()).toMatchObject({ connection: 'open', online: false, zone: 'kennesaw' });
     expect(store().self?.name).toBe('Robin');
-    expect(game.client.position[2]).toBeCloseTo(82, 0);
-    expect(store().place).toBe('Welcome Gate');
+    const { position } = game.client;
+    expect(Math.hypot(position[0] - SPAWN[0], position[2] - SPAWN[1])).toBeLessThan(3);
+    expect(store().place).toBeNull();
+    place(game, 'kennesaw', onGround('kennesaw', GREEN.x, GREEN.z));
+    expect(store().place).toBe('Campus Green');
   });
 
   it('hears a key pressed before the first frame after a panel closes, but not the closing key', () => {
@@ -52,7 +66,8 @@ describe('playing solo', () => {
     expect(game.client.predictor.state.movement).toBe('walking');
     game.key('keyup', 'KeyW');
     game.run(1);
-    expect(game.client.position[2]).toBeLessThan(77);
+    const { position } = game.client;
+    expect(Math.hypot(position[0] - SPAWN[0], position[2] - SPAWN[1])).toBeGreaterThan(5);
     expect(steps.mock.calls.length).toBeGreaterThan(4);
     const truth = game.transport.sim.get('solo')!.state.position;
     expect(truth[2]).toBeCloseTo(game.client.predictor.state.position[2], 5);
@@ -92,7 +107,9 @@ describe('playing solo', () => {
   });
 
   it('talks to Rowan, takes the tour, and gets a route to the first stop', () => {
-    place(game, 'campus', [2.6, 0, 78.4], 0.7);
+    const rowan = npcPose(getNpc('rowan')!, game.client.now())!;
+    expect(rowan.zone).toBe('kennesaw');
+    place(game, 'kennesaw', [rowan.x + 1.2, rowan.y, rowan.z], -Math.PI / 2);
     expect(store().prompt).toMatchObject({ kind: 'npc', id: 'rowan', verb: 'Talk' });
     game.press('KeyE');
     expect(store().dialogue?.name).toBe('Rowan');
@@ -101,20 +118,22 @@ describe('playing solo', () => {
     game.run(1);
     expect(store().dialogue).toBeNull();
     expect(store().progress.quests.orientation.status).toBe('active');
-    expect(game.client.route?.length).toBeGreaterThan(40);
-    expect(game.client.target()).toMatchObject({ zone: 'campus', source: 'quest' });
+    expect(game.client.route?.length).toBeGreaterThan(20);
+    expect(game.client.target()).toMatchObject({ zone: 'kennesaw', source: 'quest' });
   });
 
   it('enters a building, sits, uses the computer from the chair, and stands up', () => {
-    place(game, 'campus', [46.4, 0, 8], -Math.PI / 2);
-    expect(store().prompt?.label).toBe('Student Union');
+    const front = find('kennesaw', (item) => item.id === 'enter:carmichael-student-center');
+    place(game, 'kennesaw', beside('kennesaw', front));
+    expect(store().prompt?.label).toBe('Carmichael Student Center');
     game.press('KeyE');
     game.run(0.5);
-    expect(game.client.zone).toBe('union');
-    expect(store().place).toBe('Student Union');
+    expect(game.client.zone).toBe(UNION);
+    expect(store().place).toBe('Carmichael Student Center');
 
-    place(game, 'innovation', [-13.4, 0, -6.6]);
-    game.client.send({ t: 'interact', id: 'seat:innovation:1:0' });
+    const chair = find(LAB, (item) => item.kind === 'seat' && item.tag === 'computer');
+    place(game, LAB, beside(LAB, chair));
+    game.client.send({ t: 'interact', id: chair.id });
     game.run(0.6);
     expect(store().seated).toBe(true);
     expect(store().prompt).toMatchObject({ verb: 'Log in' });
@@ -132,27 +151,34 @@ describe('playing solo', () => {
   });
 
   it('opens doors, eats, and shops through the same prompts', () => {
-    place(game, 'dining', [13.5, 0, -7.2]);
+    const door = find(COMMONS, (item) => item.kind === 'door' && item.y === 0);
+    place(game, COMMONS, beside(COMMONS, door));
     game.press('KeyE');
     game.run(0.3);
     expect(game.client.openDoors.size).toBe(1);
     expect(store().prompt?.verb).toBe('Close');
-    place(game, 'dining', [-11, 0, -5.8]);
+    // Chef Dez stands at the pasta bar and would rather talk.
+    const food = find(COMMONS, (item) => item.kind === 'food' && item.item !== 'pasta');
+    place(game, COMMONS, beside(COMMONS, food));
     game.press('KeyE');
     game.run(0.2);
     expect(Object.keys(store().inventory).length).toBeGreaterThan(0);
     expect(store().toasts.at(-1)?.body).toContain('backpack');
-    place(game, 'bookstore', [7, 0, 5]);
+    // The customer side of the register; Kit is on the other.
+    const register = find(UNION, (item) => item.kind === 'shop');
+    place(game, UNION, [register.x, register.y, register.z - 1.3]);
     game.press('KeyE');
     game.run(0.2);
     expect(store().panel).toBe('shop');
   });
 
   it('follows a pin and clears it on arrival', () => {
-    store().set({ waypoint: { zone: 'campus', x: 0, z: 74, label: 'Main path', source: 'pin' } });
+    store().set({
+      waypoint: { zone: 'kennesaw', ...GREEN, floor: 0, label: 'Lawn', source: 'pin' },
+    });
     game.run(0.6);
     expect(game.client.route).not.toBeNull();
-    place(game, 'campus', [0, 0, 74.5]);
+    place(game, 'kennesaw', onGround('kennesaw', GREEN.x, GREEN.z + 0.5));
     game.run(1);
     expect(store().waypoint).toBeNull();
     expect(store().toasts.at(-1)?.title).toBe('You made it');
@@ -170,13 +196,13 @@ describe('playing solo', () => {
     game.press('Digit1');
     game.run(0.3);
     expect(game.client.serverAnimation).toBe('wave');
-    place(game, 'campus', [0, 0, 40]);
+    place(game, 'kennesaw', onGround('kennesaw', GREEN.x, GREEN.z));
     game.press('KeyR');
     game.run(0.4);
-    expect(game.client.position[2]).toBeCloseTo(82, 0);
+    expect(Math.abs(game.client.position[2] - SPAWN[1])).toBeLessThan(3);
     game.client.dispose();
-    expect(readSolo()?.progress.places).toContain('green');
-    expect(readSolo()?.save?.position[2]).toBeCloseTo(82, 0);
+    expect(readSolo()?.progress.places).toContain('kennesaw:campus-green');
+    expect(Math.abs(readSolo()!.save!.position[2] - SPAWN[1])).toBeLessThan(3);
   });
 });
 
@@ -210,12 +236,12 @@ describe('playing online', () => {
   const welcome = (players: PublicPlayer[] = []): void =>
     receive({
       t: 'welcome',
-      protocol: 1,
+      protocol: PROTOCOL_VERSION,
       self: person('me', 1),
       world: { id: 'maple', name: 'Maple', capacity: 50 },
       serverTime: Date.now() + 5000,
       players,
-      zone: 'campus',
+      zone: 'kennesaw',
       openDoors: [],
       progress: store().progress,
       inventory: {},

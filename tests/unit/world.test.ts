@@ -139,11 +139,7 @@ describe('interiors', () => {
       const exit = getZone(id).interactables.find((item) => item.kind === 'exit');
       expect(exit?.zone, id).toBe(campus);
       const { position } = campusExit(id);
-      const free = !createCollision(campus).overlaps(
-        ...position,
-        MOVEMENT.radius,
-        MOVEMENT.height,
-      );
+      const free = !createCollision(campus).overlaps(...position, MOVEMENT.radius, MOVEMENT.height);
       expect(free, id).toBe(true);
     }
   });

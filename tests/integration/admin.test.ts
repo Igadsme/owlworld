@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { getTableColumns } from 'drizzle-orm';
 import { getTableName } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -158,7 +159,7 @@ describe('monitoring', () => {
     const socket = await (await h.player('Counted')).join();
     const { body } = await admin.get('/api/admin/overview');
     expect(body.database).toBe('ok');
-    expect(body.sessions).toEqual([expect.objectContaining({ name: 'Counted', zone: 'campus' })]);
+    expect(body.sessions).toEqual([expect.objectContaining({ name: 'Counted', zone: 'kennesaw' })]);
     expect(body.worlds[0].players).toBe(1);
     await socket.close();
   });
@@ -196,6 +197,30 @@ describe('database', () => {
     expect(count).toBe(
       [...actual.keys()].filter((key) => !key.startsWith('schema_migrations')).length,
     );
+  });
+  it('moves characters saved in the old campus to the plaza of the real one', async () => {
+    const api = await h.player('Settler');
+    const old = await h.player('Oldtimer');
+    await h.database.query(
+      "UPDATE characters SET zone = 'library', x = 4, y = 0, z = 8 WHERE user_id = $1",
+      [old.id],
+    );
+    await h.database.query(
+      "UPDATE characters SET zone = 'marietta', x = 38, y = 0, z = -242 WHERE user_id = $1",
+      [api.id],
+    );
+    await h.database.query(readFileSync('server/migrations/0002_real_campuses.sql', 'utf8'));
+    const rows = await h.database.query<{ zone: string; x: number | null }>(
+      'SELECT zone, x FROM characters WHERE user_id = ANY($1) ORDER BY zone',
+      [[api.id, old.id]],
+    );
+    expect(rows).toEqual([
+      { zone: 'kennesaw', x: null },
+      { zone: 'marietta', x: 38 },
+    ]);
+    const socket = await old.join();
+    expect(socket.of('welcome')[0].zone).toBe('kennesaw');
+    await socket.close();
   });
   it('lets two servers migrate at the same time', async () => {
     const other = await startHarness();

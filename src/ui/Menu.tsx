@@ -113,7 +113,7 @@ const CAMPUS_BLURB = {
 };
 
 /** Where to arrive. Anyone who has played before can also pick up where they stopped. */
-function CampusChoice({ last }: { last?: CampusId | null }) {
+export function CampusChoice({ last }: { last?: CampusId | null }) {
   const campus = useGameStore((state) => state.campus);
   const resume = last ? getCampus(last).name : null;
   return (

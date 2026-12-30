@@ -14,14 +14,7 @@ import { Ball } from '../../shared/sim/Ball';
 import { WorldSim, type JoinRequest } from '../../shared/sim/WorldSim';
 import { PITCH } from '../../shared/world/anchors';
 import { getCampus } from '../../shared/world/campus';
-import {
-  beside,
-  CLASSROOMS,
-  find,
-  LIBRARY,
-  onGround,
-  UNION,
-} from '../support/places';
+import { beside, CLASSROOMS, find, LIBRARY, onGround, UNION } from '../support/places';
 
 type Sent = { to: string; message: ServerMessage };
 
@@ -142,7 +135,9 @@ describe('WorldSim movement authority', () => {
     );
     expect(ok.zone).toBe(LIBRARY);
     const inWall = sim.join(
-      request('bob', { save: { zone: 'kennesaw', position: onGround('kennesaw', ...library.center), facing: 0 } }),
+      request('bob', {
+        save: { zone: 'kennesaw', position: onGround('kennesaw', ...library.center), facing: 0 },
+      }),
     );
     const [x, , z] = inWall.state.position;
     expect(Math.hypot(x - SPAWN_X, z - SPAWN_Z)).toBeLessThan(2);
@@ -422,7 +417,14 @@ describe('soccer', () => {
     const kick = (vx: number, vz: number, aside = 0): void => {
       ball.z = PITCH.z + aside;
       ball.step([
-        { id: 'x', x: ball.x - Math.sign(vx) * 0.3, y: ball.y, z: ball.z - Math.sign(vz) * 0.3, vx, vz },
+        {
+          id: 'x',
+          x: ball.x - Math.sign(vx) * 0.3,
+          y: ball.y,
+          z: ball.z - Math.sign(vz) * 0.3,
+          vx,
+          vz,
+        },
       ]);
     };
     run(60);

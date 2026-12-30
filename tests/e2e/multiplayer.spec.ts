@@ -16,6 +16,9 @@ interface Player {
   id: string;
 }
 
+/** An arm's length from where the first player of a pair stands. */
+const BESIDE: [number, number, number] = [105.2, 0, 30.6];
+
 /** Two signed-in players in separate browser contexts, standing face to face. */
 async function pair(browser: Browser, world: string): Promise<[Player, Player]> {
   const join = async (prefix: string): Promise<Player> => {
@@ -26,8 +29,8 @@ async function pair(browser: Browser, world: string): Promise<[Player, Player]> 
     return { page, name, id };
   };
   const players = await Promise.all([join('Ada'), join('Ben')]);
-  await place(players[0].page, 'campus', [0, 0, 62], 0);
-  await place(players[1].page, 'campus', [1.2, 0, 60.6], Math.PI);
+  await place(players[0].page, 'kennesaw', [104, 0, 32], 0);
+  await place(players[1].page, 'kennesaw', BESIDE, Math.PI);
   return players as [Player, Player];
 }
 const close = (players: Player[]): Promise<unknown> =>
@@ -68,7 +71,7 @@ test('two players see each other move, chat, and reconnect', async ({ browser })
         return Math.abs((seen?.z ?? 1e9) - actual.z);
       })
       .toBeLessThan(0.05);
-    await place(ben.page, 'campus', [1.2, 0, 60.6], Math.PI);
+    await place(ben.page, 'kennesaw', BESIDE, Math.PI);
   });
 
   await test.step('chat', async () => {
@@ -89,7 +92,7 @@ test('two players see each other move, chat, and reconnect', async ({ browser })
     const z = await ada.page
       .getByTestId('player-state')
       .evaluate((node) => Number((node as HTMLElement).dataset.playerZ));
-    expect(z).toBeCloseTo(62, 0);
+    expect(z).toBeCloseTo(32, 0);
     await say(ada.page, 'back again');
     await expect(ben.page.getByRole('list', { name: 'Recent messages' })).toContainText(
       'back again',
@@ -203,13 +206,13 @@ test(
       const gain = (): Promise<number> =>
         ada.page.evaluate((id) => window.__owlworld!.voice()?.gainOf(id) ?? 0, ben.id);
       await expect.poll(gain).toBeGreaterThan(0.8);
-      await place(ben.page, 'campus', [1.2, 0, 50], Math.PI);
+      await place(ben.page, 'kennesaw', [105.2, 0, 20], Math.PI);
       await expect.poll(gain).toBeLessThan(0.7);
       expect(await gain()).toBeGreaterThan(0);
-      await place(ben.page, 'campus', [1.2, 0, 22], Math.PI);
+      await place(ben.page, 'kennesaw', [105.2, 0, -8], Math.PI);
       await expect.poll(gain).toBeLessThan(0.02);
       await expect(ada.page.getByTestId('voice')).not.toContainText('talking nearby');
-      await place(ben.page, 'campus', [1.2, 0, 60.6], Math.PI);
+      await place(ben.page, 'kennesaw', BESIDE, Math.PI);
       await expect(ada.page.getByTestId('voice')).toContainText('talking nearby', {
         timeout: 25_000,
       });

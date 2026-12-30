@@ -6,6 +6,7 @@ import { decodeSnapshot, encodeInputs, type Snapshot } from '../../shared/protoc
 import type { ClientMessage, ServerMessage } from '../../shared/protocol/messages';
 import { createApp, type App } from '../../server/src/app';
 import { loadConfig } from '../../server/src/config';
+import type { CampusId } from '../../shared/world/types';
 import { migrate, openDatabase, type DatabaseHandle } from '../../server/src/db/client';
 import type { Mail } from '../../server/src/services/mail';
 import { createDatabase } from '../support/postgres';
@@ -130,8 +131,8 @@ export class ApiClient {
     this.id = (await this.me()).id;
   }
 
-  async join(world = 'maple'): Promise<GameSocket> {
-    const socket = new GameSocket(this, world);
+  async join(world = 'maple', campus?: CampusId): Promise<GameSocket> {
+    const socket = new GameSocket(this, world, campus ? { campus } : {});
     await socket.waitFor('welcome');
     return socket;
   }
@@ -144,9 +145,13 @@ export class GameSocket {
   closeCode: number | null = null;
   private seq = 0;
 
-  constructor(client: ApiClient, world: string, options: { origin?: string } = {}) {
+  constructor(
+    client: ApiClient,
+    world: string,
+    options: { origin?: string; campus?: string } = {},
+  ) {
     this.socket = new WebSocket(
-      `${client.baseUrl.replace('http', 'ws')}/ws?world=${world}&character=${client.characterId}`,
+      `${client.baseUrl.replace('http', 'ws')}/ws?world=${world}&character=${client.characterId}${options.campus ? `&campus=${options.campus}` : ''}`,
       { origin: options.origin ?? ORIGIN, headers: { Cookie: client.cookie } },
     );
     this.socket.on('message', (data: Buffer, binary) => {

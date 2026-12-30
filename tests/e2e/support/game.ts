@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
-import type { ZoneId } from '../../../shared/world/types';
+import { isOutdoors } from '../../../shared/world/campus';
+import type { Interactable, ZoneId } from '../../../shared/world/types';
+import { beside, find } from '../../support/places';
 import type { TestHooks } from '../../../src/testing/hooks';
 
 declare global {
@@ -123,6 +125,21 @@ export async function place(
     .poll(() => read(page, (store) => store.transitioning), { timeout: 20_000 })
     .toBe(false);
 }
+
+/** Stands the player within reach of something in a zone and turns them to face it. */
+export async function standBy(
+  page: Page,
+  zone: ZoneId,
+  wanted: (item: Interactable) => boolean,
+): Promise<Interactable> {
+  const item = find(zone, wanted);
+  const [x, y, z] = beside(zone, item);
+  await place(page, zone, [x, isOutdoors(zone) ? 0 : y, z], Math.atan2(x - item.x, z - item.z));
+  return item;
+}
+
+/** Next to Rowan, who welcomes people on the Kennesaw plaza all day. */
+export const visitRowan = (page: Page): Promise<void> => place(page, 'kennesaw', [36, 0, -0.6], 0);
 
 type Store = ReturnType<TestHooks['store']>;
 /** Reads from the live store. The callback runs in the page, so it cannot close over test values. */

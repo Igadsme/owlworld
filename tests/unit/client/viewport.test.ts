@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
+import { CAMPUS_IDS } from '../../../shared/world/campus';
 import { EVENTS } from '../../../shared/env/events';
-import { createMaterials, floorTexture } from '../../../src/game/render/materials';
+import { createMaterials } from '../../../src/game/render/materials';
 import { DISTANCE, PITCH } from '../../../src/game/scene/CameraRig';
 import { Preview } from '../../../src/game/scene/Preview';
 import { weatherOverride } from '../../../src/game/scene/Stage';
@@ -16,7 +16,7 @@ import {
 import { EventDecor } from '../../../src/game/world/events';
 import { useGameStore } from '../../../src/state/store';
 import { install } from '../../../src/testing/hooks';
-import { startSolo, stubCanvas, type SoloGame } from './support';
+import { serveAssets, startSolo, stubCanvas, type SoloGame } from './support';
 
 const gpu = vi.hoisted(() => ({
   drawn: [] as { scene: unknown; camera: unknown }[],
@@ -45,7 +45,7 @@ vi.mock('three', async (original) => {
     }
     render(scene: unknown, camera: unknown): void {
       if (gpu.broken) throw new Error('shader failed');
-      gpu.drawn.push({ scene, camera });
+      if (!this.target) gpu.drawn.push({ scene, camera });
     }
     getContext(): unknown {
       return {
@@ -55,11 +55,30 @@ vi.mock('three', async (original) => {
         }),
       };
     }
+    capabilities = { getMaxAnisotropy: () => 16 };
+    autoClear = true;
+    clear(): void {}
+    getClearAlpha(): number {
+      return 1;
+    }
+    getClearColor(into: object): object {
+      return into;
+    }
+    setRenderTarget(target: unknown): void {
+      this.target = target;
+    }
+    private target: unknown = null;
     dispose(): void {
       gpu.disposed += 1;
     }
   }
-  return { ...(await original<typeof THREE>()), WebGLRenderer: FakeRenderer };
+  const three = await original<typeof THREE>();
+  /** Light from the sky and rooms needs real shaders; an empty target stands in. */
+  class FakePmrem {
+    fromScene = (): THREE.WebGLRenderTarget => new three.WebGLRenderTarget(1, 1);
+    dispose(): void {}
+  }
+  return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
 const store = () => useGameStore.getState();
@@ -85,13 +104,7 @@ beforeAll(() => {
     },
   );
   HTMLElement.prototype.setPointerCapture = () => undefined;
-  const file = readFileSync('public/assets/props.glb');
-  const model = new ArrayBuffer(file.length);
-  new Uint8Array(model).set(file);
-  vi.spyOn(THREE.FileLoader.prototype, 'load').mockImplementation(((
-    _url: string,
-    onLoad: (data: ArrayBuffer) => void,
-  ) => onLoad(model)) as never);
+  serveAssets();
 });
 afterAll(() => {
   vi.unstubAllGlobals();
@@ -239,12 +252,12 @@ describe('Viewport', () => {
     const hooks = window.__owlworld!;
     wait(100);
     const probe = document.querySelector<HTMLElement>('[data-testid=player-state]');
-    expect(probe?.dataset).toMatchObject({ zone: 'campus', grounded: 'true' });
+    expect(probe?.dataset).toMatchObject({ zone: 'kennesaw', grounded: 'true' });
     expect(document.querySelector('[data-testid=render-ready]')).toBeInTheDocument();
-    await hooks.place('campus', [4, 0, 70], 1);
+    await hooks.place('kennesaw', [62, 0, -8], 1);
     game.run(0.4);
     wait(50);
-    expect(Number(probe?.dataset.playerX)).toBeCloseTo(4, 0);
+    expect(Number(probe?.dataset.playerX)).toBeCloseTo(62, 0);
     hooks.look(1.25, 0.4);
     expect(game.client.camera).toMatchObject({ yaw: 1.25, pitch: 0.4 });
     hooks.hour(23.5);
@@ -375,13 +388,19 @@ describe('graphics capability', () => {
 
 describe('materials', () => {
   it('edits shader code that the installed Three.js still contains', () => {
-    const materials = createMaterials('high');
-    expect(materials.brick.map).toBeInstanceOf(THREE.CanvasTexture);
+    const high = createMaterials({ rich: true, detail: true });
+    const low = createMaterials({ rich: false, detail: false });
+    expect(high.surface('brick').map).toBeInstanceOf(THREE.Texture);
+    expect(high.surface('brick')).toBe(high.surface('brick'));
     const patched = [
-      [materials.lit, 'phong', 'uNight'],
-      [materials.glow, 'lambert', 'uNight'],
-      [materials.foliage, 'lambert', 'uWind'],
-      [materials.water, 'phong', 'uTime'],
+      [high.lit, 'physical', 'uNight'],
+      [low.lit, 'phong', 'uNight'],
+      [high.glow, 'physical', 'uNight'],
+      [low.glow, 'lambert', 'uNight'],
+      [high.leaf('leaf-oak'), 'physical', 'uWind'],
+      [low.leaf('leaf-oak'), 'lambert', 'uWind'],
+      [high.water, 'physical', 'uTime'],
+      [low.water, 'phong', 'uTime'],
     ] as const;
     for (const [material, base, uniform] of patched) {
       const { vertexShader, fragmentShader } = THREE.ShaderLib[base];
@@ -392,34 +411,32 @@ describe('materials', () => {
       const uses = (shader.vertexShader + shader.fragmentShader).split(uniform).length - 1;
       expect(uses, material.customProgramCacheKey()).toBeGreaterThan(1);
     }
-    materials.dispose();
-  });
-
-  it('paints every kind of floor', () => {
-    for (const kind of ['wood', 'tile', 'carpet', 'rubber'] as const) {
-      const texture = floorTexture(kind, 64);
-      expect(texture.wrapS).toBe(THREE.RepeatWrapping);
-      expect(texture.repeat.x).toBeGreaterThan(0.4);
-      texture.dispose();
-    }
+    high.dispose();
+    low.dispose();
   });
 });
 
 describe('EventDecor', () => {
   it('dresses every event above head height or flat on the ground, once', () => {
-    const decor = new EventDecor(createMaterials('low'));
+    const materials = createMaterials({ rich: false, detail: false });
     const ids = EVENTS.map((event) => event.id);
-    decor.update([...ids, 'no-such-event']);
-    const { children } = decor.group;
-    expect(children.length).toBeGreaterThanOrEqual(5);
-    decor.update(ids);
-    expect(decor.group.children).toHaveLength(children.length);
-    const box = new THREE.Box3().setFromObject(decor.group);
-    expect(box.isEmpty()).toBe(false);
-    expect(box.min.y).toBeGreaterThan(-0.2);
-    decor.update([ids[0]]);
-    expect(children.filter((set) => set.visible)).toHaveLength(1);
-    decor.dispose();
-    expect(decor.group.parent).toBeNull();
+    let dressed = 0;
+    for (const campus of CAMPUS_IDS) {
+      const decor = new EventDecor(materials, campus);
+      decor.update([...ids, 'no-such-event']);
+      const { children } = decor.group;
+      dressed += children.length;
+      decor.update(ids);
+      expect(decor.group.children).toHaveLength(children.length);
+      const box = new THREE.Box3().setFromObject(decor.group);
+      expect(box.isEmpty()).toBe(false);
+      expect(box.min.y).toBeGreaterThan(-0.2);
+      const [first] = EVENTS.filter((event) => event.campus === campus);
+      decor.update([first.id]);
+      expect(children.filter((set) => set.visible)).toHaveLength(1);
+      decor.dispose();
+      expect(decor.group.parent).toBeNull();
+    }
+    expect(dressed).toBeGreaterThanOrEqual(5);
   });
 });

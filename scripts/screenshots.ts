@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import config from '../playwright.config';
 import type { ZoneId } from '../shared/world/types';
+import { LIBRARY, UNION } from '../tests/support/places';
 import { createPlayer, enterWorld, onCampus, ORIGIN, place } from '../tests/e2e/support/game';
 
 /** Takes the pictures in docs/images from the test build. `npm run screenshots [name...]` */
@@ -82,15 +83,15 @@ try {
   await enterWorld(page, 'Maple');
   await best(page);
   await page.evaluate(() => window.__owlworld!.weather('clear'));
-  await scene(page, 'campus', [0, 0, 40], [0.12, 0.16], 10);
+  await scene(page, 'kennesaw', [44, 0, -4], [1.35, 0.12], 10);
   await shoot(page, 'campus');
-  await scene(page, 'campus', [0, 0, 30], [0.45, 0.14], 18.7);
+  await scene(page, 'marietta', [47.5, 0, -236], [0.2, 0.1], 18.7);
   await shoot(page, 'sunset');
-  await scene(page, 'library', [0, 0, 6], [0.25, 0.28], 14);
+  await scene(page, LIBRARY, [0, 0, -3], [0.25, 0.2], 14);
   await shoot(page, 'library');
-  await scene(page, 'union', [4, 0, 9], [0.35, 0.28]);
+  await scene(page, UNION, [0, 0, -3], [0.35, 0.2]);
   await shoot(page, 'union');
-  await scene(page, 'campus', [2.4, 0, 78.4], [0.7, 0.2], 10);
+  await scene(page, 'kennesaw', [36, 0, -0.6], [0, 0.2], 10);
   await panel(page, 'map');
   await shoot(page, 'map');
   await panel(page, null);

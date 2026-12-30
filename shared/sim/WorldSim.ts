@@ -891,9 +891,12 @@ export class WorldSim {
 
   private buy(player: PlayerRecord, itemId: string): void {
     const item = getItem(itemId);
-    const register = getZone(player.zone).interactables.find((entry) => entry.kind === 'shop');
-    if (!item || item.price === undefined || !register) return;
-    if (!this.withinReach(player, { ...register, radius: register.radius + 2 })) return;
+    if (!item || item.price === undefined) return;
+    const atRegister = getZone(player.zone).interactables.some(
+      (entry) =>
+        entry.kind === 'shop' && this.withinReach(player, { ...entry, radius: entry.radius + 2 }),
+    );
+    if (!atRegister) return;
     const fail = (body: string): void =>
       this.hooks.send(player.id, { t: 'toast', kind: 'warning', title: item.name, body });
     if ((player.inventory[itemId] ?? 0) >= item.maxStack) return fail('You already own this.');

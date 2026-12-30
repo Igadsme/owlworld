@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getCampus, isTree, type Campus } from '../../../shared/world/campus';
+import { getCampus, isTree, SHUTTLE_STOP_RADIUS, type Campus } from '../../../shared/world/campus';
 import type { Area, CampusId, Point } from '../../../shared/world/types';
 import { patch, type WorldMaterials } from '../render/materials';
 import { fillRing, growRing, orientedBox } from './shape';
@@ -159,7 +159,7 @@ export function paintGroundMask(id: CampusId, detail: GroundDetail): GroundMask 
     // The arrival plaza and the shuttle stop are paved right across.
     const { shuttle, plaza } = campus.anchors;
     for (const [x, z, radius] of [
-      [shuttle.x, shuttle.z, 2.6],
+      [shuttle.x, shuttle.z, SHUTTLE_STOP_RADIUS],
       [plaza.x, plaza.z, plaza.radius],
     ]) {
       ctx.fillStyle = concrete;

@@ -341,7 +341,7 @@ const CONTROLS: [string[], string][] = [
   [['J'], 'Journal'],
   [['B'], 'Backpack'],
   [['P'], 'People'],
-  [['R'], 'Go back to the entrance'],
+  [['R'], 'Go back to the plaza'],
   [['Esc'], 'Close or pause'],
 ];
 
