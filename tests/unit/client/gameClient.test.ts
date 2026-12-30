@@ -275,6 +275,64 @@ describe('playing online', () => {
     expect(transport.sent.some((message) => message.t === 'ping')).toBe(true);
   });
 
+  it('answers an offered gesture with one key, and lets it lapse', () => {
+    welcome([person('ada', 2)]);
+    const ground = getCampus('kennesaw').height(0, 82);
+    const show = (x: number, animation = 'idle'): void => {
+      const frame = encodeSnapshot({
+        serverTime: Date.now() + 5000,
+        ack: 0,
+        self: {
+          epoch: 1,
+          position: [0, ground, 82],
+          velocity: [0, 0, 0],
+          grounded: true,
+          jumpWasDown: false,
+          movement: 'idle',
+          facing: 0,
+          animation,
+        },
+        vehicles: [],
+        entities: [{ id: 2, x, y: ground, z: 81, facing: 0, animation: 'idle' }],
+      } as never);
+      transport.events.snapshot(decodeSnapshot(frame)!);
+      client.sceneReady = true;
+      for (let i = 0; i < 20; i += 1) client.update(1 / 60);
+    };
+    show(0.5);
+    expect(client.companion()).toEqual({ id: 'ada', name: 'ada', player: true });
+    receive({ t: 'gesture-offer', from: 'ada', name: 'Ada', kind: 'hug' });
+    show(0.5);
+    expect(store().prompt).toEqual({
+      id: 'ada',
+      kind: 'gesture',
+      label: 'with Ada',
+      verb: 'Hug',
+    });
+    client.interact();
+    expect(transport.sent.at(-1)).toEqual({ t: 'gesture', kind: 'hug', to: 'ada' });
+    receive({ t: 'gesture', with: 'ada', kind: 'hug' });
+    expect(store().offer).toBeNull();
+    expect(client.duet).toBeNull();
+    receive({ t: 'gesture', with: getNpcs()[0].id, kind: 'handshake' });
+    expect(client.duet).toEqual({ npc: getNpcs()[0].id, kind: 'handshake', begun: false });
+    // It lasts exactly as long as the player keeps it up.
+    show(0.5);
+    show(0.5, 'handshake');
+    expect(client.duet?.begun).toBe(true);
+    show(0.5);
+    expect(client.duet).toBeNull();
+
+    receive({ t: 'gesture-offer', from: 'ada', name: 'Ada', kind: 'hug' });
+    vi.setSystemTime(Date.now() + 200);
+    show(9);
+    expect(store().offer).toBeNull();
+    expect(store().prompt?.kind).not.toBe('gesture');
+    useGameStore.setState({ mutedPlayers: { ada: true } });
+    receive({ t: 'gesture-offer', from: 'ada', name: 'Ada', kind: 'hug' });
+    expect(store().offer).toBeNull();
+  });
+
   it('draws other players between their snapshots', () => {
     welcome([person('ada', 2)]);
     const base = Date.now() + 5000;

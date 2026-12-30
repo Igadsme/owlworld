@@ -13,6 +13,18 @@
 - **Shuttle times.** The map shows stops, shuttles, and when the next one comes.
 - **Weather and seasons.** Storms with thunder that follows the lightning, fog, and snow. Four seasons change leaves, lawns, and the length of the day. People open umbrellas in the rain.
 - A new quest, Getting Around, and a new achievement.
+- **Movement.** Feet stay where they stand while the body turns, and people lean into bends and into speeding up.
+- **Faces.** Smiles, frowns, raised brows, and squints. Mouths follow the sound of a voice in voice chat; nothing is recorded.
+- **Gestures for two.** Offer a handshake, a high five, a fist bump, or a hug to somebody close by. It only happens when they accept.
+- People on campus make calls, drink coffee, read, and write. See [ANIMATION_SYSTEM.md](docs/ANIMATION_SYSTEM.md).
+- **A phone.** Press `Y` for maps, messages, a camera with a gallery, friends, a calendar with reminders, shuttle times, the forecast, and settings. Pictures stay in the browser and are never uploaded.
+- **Selfies and group pictures.** Hold the camera at arm's length, or call everyone close by together with a countdown.
+- **Classes and clubs.** Sign up for one of six invented courses and take a seat while it is on, or join a club for double feathers at its meetings.
+- **A week with its own days.** Career fair, film night, hackathon, open gym, and other events on their days. Weekends have no classes.
+- **Gatherings.** Call a study group, picnic, game, or walk where you stand, for everyone or only your group.
+- **People who know you.** 262 people wait in line, stand with friends, and go indoors when it rains. They remember your name, and tell you the way. See [NPC_SIMULATION.md](docs/NPC_SIMULATION.md).
+- Two quests, First Class and Join In, and three achievements.
+- The server spent up to 60 ms every half second on doors while somebody was indoors. It now takes about 1 ms.
 - **Asset registry.** `assets/registry.json` lists every shipped picture and model with its source, licence, size, and detail levels. `npm run assets:check` fails when a file is missing, changed, unlicensed, or too big.
 
 ## 2.0.0

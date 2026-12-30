@@ -111,7 +111,17 @@ describe('quests', () => {
       ...emptyProgress(),
       places: PLACES,
       pickups: Array.from({ length: 12 }, (_, i) => `feather:${i + 1}`),
-      stats: { eat: 5, goal: 3, talk: 10, attend: 3, 'minigame-pass': 5, ride: 10 },
+      stats: {
+        eat: 5,
+        goal: 3,
+        talk: 10,
+        attend: 3,
+        'minigame-pass': 5,
+        ride: 10,
+        gesture: 10,
+        hosted: 3,
+        'course:cities': 3,
+      },
       quests: Object.fromEntries(
         QUESTS.map((quest) => [
           quest.id,

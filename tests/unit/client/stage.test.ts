@@ -204,6 +204,16 @@ describe('Stage', () => {
     const still = spot();
     frames(60);
     expect(spot().distanceTo(still)).toBeGreaterThan(0.1);
+    // A selfie looks back at the player from the end of their arm, whichever way it is dragged.
+    store().set({ photo: { drift: false, fov: 50, selfie: true } });
+    frames(60);
+    const face = new THREE.Vector3(x, y + 1.58, z);
+    const ahead = new THREE.Vector3(-Math.sin(client.facing), 0, -Math.cos(client.facing));
+    expect(spot().distanceTo(face)).toBeLessThan(1.1);
+    expect(spot().sub(face).normalize().dot(ahead)).toBeGreaterThan(0.9);
+    client.camera.yaw += 3;
+    frames(60);
+    expect(spot().sub(face).normalize().dot(ahead)).toBeGreaterThan(0.5);
     store().set({ photo: null });
     frames(5);
     expect(client.canMove).toBe(true);
@@ -367,7 +377,7 @@ describe('people', () => {
       [0, 1, 2, 3, 4].map((seed) =>
         npcClip({ motion, activity: 'relaxing' } as Parameters<typeof npcClip>[0], seed),
       );
-    expect(resting('stand').filter((clip) => clip === 'phone')).toHaveLength(2);
+    expect(resting('stand').filter((clip) => clip === 'phone' || clip === 'call')).toHaveLength(2);
     expect(resting('sit').filter((clip) => clip === 'sit-phone')).toHaveLength(2);
   });
 

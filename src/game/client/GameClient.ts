@@ -3,7 +3,7 @@ import type { CollisionWorld } from '../../../shared/core/collision';
 import { type CharacterInput } from '../../../shared/core/controller';
 import { distance2d, wrapAngle } from '../../../shared/core/math';
 import { DAY_MS } from '../../../shared/env/clock';
-import { getNpcs, type Npc } from '../../../shared/npc/npcs';
+import { getNpc, getNpcs, type Npc } from '../../../shared/npc/npcs';
 import { npcPose, type NpcPose } from '../../../shared/npc/routine';
 import {
   BALL_ENTITY,
@@ -11,6 +11,8 @@ import {
   quantizeYaw,
   type Emote,
   type Snapshot,
+  isDuet,
+  type Duet,
 } from '../../../shared/protocol/binary';
 import type {
   ChatMessage,
@@ -23,7 +25,14 @@ import { campusOf, isOutdoors, placeAt } from '../../../shared/world/campus';
 import type { ZoneId } from '../../../shared/world/types';
 import { createCollision, getZone } from '../../../shared/world/zones';
 import type { ConnectionState, Transport } from '../../net/transport';
-import { freshSession, useGameStore, type Prompt } from '../../state/store';
+import {
+  type PhoneApp,
+  DUET_NAMES,
+  freshSession,
+  useGameStore,
+  type Prompt,
+} from '../../state/store';
+import type { Mouth } from '../character/face';
 import { InputManager } from '../input/InputManager';
 import {
   advanceRoute,
@@ -55,7 +64,8 @@ export type GameSound =
     }
   | { type: 'horn'; kind: VehicleKind; distance: number }
   | { type: 'step'; run: boolean }
-  | { type: 'emote'; emote: string };
+  | { type: 'emote'; emote: string }
+  | { type: 'gesture'; kind: Duet };
 
 export interface RemotePlayer {
   info: PublicPlayer;
@@ -66,7 +76,7 @@ export interface RemotePlayer {
 const INTERPOLATION_MS = 125;
 const PROMPT_EVERY = 0.12;
 const NPC_REACH = 2.7;
-
+const OFFER_MS = 12_000;
 /**
  * The running game, independent of React and Three.js: input, prediction, other players, prompts,
  * and routes. Rendering reads from it every frame; the interface reads the store it updates.
@@ -102,9 +112,13 @@ export class GameClient {
   onVoice: (message: Extract<ServerMessage, { t: 'voice-peers' | 'rtc' }>) => void = () =>
     undefined;
   onSocial: (what: string) => void = () => undefined;
+  /** How a player's mouth moves while they talk; without an id, the mouth of the player here. */
+  mouthOf: (id?: string) => Mouth | null = () => null;
   /** The talk button of a controller, reported every frame. */
   onPadTalk: (down: boolean) => void = () => undefined;
   frames = 0;
+  /** Somebody of the campus shaking hands with the player, or about to. */
+  duet: { npc: string; kind: Duet; begun: boolean } | null = null;
 
   private accumulator = 0;
   private outbox: CharacterInput[] = [];
@@ -279,7 +293,11 @@ export class GameClient {
         });
         return;
       case 'dialogue':
-        set({ dialogue: message, prompt: null });
+        set({
+          dialogue: message,
+          prompt: null,
+          ...(message.way ? { waypoint: { ...message.way, floor: 0, source: 'pin' } } : {}),
+        });
         this.onSound({ type: 'ui' });
         return;
       case 'horn': {
@@ -293,6 +311,35 @@ export class GameClient {
           });
         return;
       }
+      case 'gesture-offer':
+        if (store.mutedPlayers[message.from]) return;
+        set({
+          offer: {
+            from: message.from,
+            name: message.name,
+            kind: message.kind,
+            until: performance.now() + OFFER_MS,
+          },
+        });
+        this.onSound({ type: 'chat' });
+        return;
+      case 'gesture':
+        set({ offer: null });
+        if (getNpc(message.with))
+          this.duet = { npc: message.with, kind: message.kind, begun: false };
+        this.onSound({ type: 'gesture', kind: message.kind });
+        return;
+      case 'gatherings':
+        set({ gatherings: message.list });
+        return;
+      case 'photo-call':
+        if (store.mutedPlayers[message.from]) return;
+        store.toast(
+          'social',
+          `${message.name} is taking a picture`,
+          `In ${Math.round(message.inMs / 1000)} seconds. Look their way.`,
+        );
+        return;
       case 'shuttles':
         set({
           arrivals: {
@@ -433,6 +480,9 @@ export class GameClient {
     this.onVehicles(snapshot);
     const seated = !this.ride && snapshot.self.animation.startsWith('sit');
     this.serverAnimation = snapshot.self.animation;
+    // The other person keeps it up for exactly as long as the player does.
+    if (this.duet && this.serverAnimation === this.duet.kind) this.duet.begun = true;
+    else if (this.duet?.begun) this.duet = null;
     if (seated !== useGameStore.getState().seated) {
       useGameStore.setState({ seated });
       this.standSent = false;
@@ -447,8 +497,8 @@ export class GameClient {
       this.facing = snapshot.self.facing;
       this.wasGrounded = true;
       this.standSent = false;
-      // Look the way the player was turned, except when they simply sat down.
-      if (!seated) this.camera.yaw = snapshot.self.facing;
+      // Look the way the player was turned, except when they sat down or met somebody.
+      if (!seated && !isDuet(snapshot.self.animation)) this.camera.yaw = snapshot.self.facing;
     }
     this.pushEntities(snapshot);
   }
@@ -733,6 +783,7 @@ export class GameClient {
     if (input.take('interact')) this.interact();
     if (input.take('horn') && this.predictor.wheel) this.send({ t: 'horn' });
     if (input.take('plaza')) this.respawn();
+    if (input.take('phone')) this.openPhone();
     if (input.take('map')) store.openPanel('map');
     if (input.take('journal')) store.openPanel('journal');
     if (input.take('backpack')) store.openPanel('backpack');
@@ -755,9 +806,47 @@ export class GameClient {
     });
   }
 
+  /** Takes out the phone, which others can see. */
+  openPhone(app: PhoneApp | null = null): void {
+    useGameStore.getState().set({ panel: 'phone', phoneApp: app });
+    if (!this.ride) this.send({ t: 'emote', emote: 'phone' });
+  }
+
   emote(emote: Emote): void {
     this.send({ t: 'emote', emote });
     this.onSound({ type: 'emote', emote });
+  }
+
+  gesture(kind: Duet, to: string): void {
+    this.send({ t: 'gesture', kind, to });
+  }
+
+  /** Whoever stands close enough for a handshake: another player first, then people of the campus. */
+  companion(): { id: string; name: string; player: boolean } | null {
+    const [x, y, z] = this.position;
+    if (this.ride || useGameStore.getState().seated) return null;
+    let best: { id: string; name: string; player: boolean } | null = null;
+    let nearest = 3;
+    for (const remote of this.remotes.values()) {
+      const at = this.isPresent(remote) ? remote.motion.sample(this.remoteTime) : null;
+      if (!at || Math.abs(at.y - y) > 1.5) continue;
+      const distance = distance2d(at.x, at.z, x, z);
+      if (distance >= nearest) continue;
+      nearest = distance;
+      best = { id: remote.info.id, name: remote.info.name, player: true };
+    }
+    if (best) return best;
+    for (const npc of getNpcs()) {
+      if (npc.campus !== campusOf(this.zone)) continue;
+      const pose = this.npcPoseNow(npc);
+      if (pose?.zone !== this.zone || pose.motion !== 'stand' || Math.abs(pose.y - y) > 1.5)
+        continue;
+      const distance = distance2d(pose.x, pose.z, x, z);
+      if (distance >= nearest) continue;
+      nearest = distance;
+      best = { id: npc.id, name: npc.name, player: false };
+    }
+    return best;
   }
 
   respawn(): void {
@@ -765,9 +854,10 @@ export class GameClient {
   }
 
   interact(): void {
-    const { prompt, openPanel } = useGameStore.getState();
+    const { prompt, offer, openPanel } = useGameStore.getState();
     if (!prompt) return;
-    if (prompt.kind === 'leave') this.send({ t: 'stand' });
+    if (prompt.kind === 'gesture' && offer) this.gesture(offer.kind, offer.from);
+    else if (prompt.kind === 'leave') this.send({ t: 'stand' });
     else if (prompt.kind === 'vehicle') this.send({ t: 'board', vehicle: Number(prompt.id) });
     else if (prompt.kind === 'npc') this.send({ t: 'talk', npc: prompt.id });
     else if (prompt.kind === 'player') openPanel('profile', { id: prompt.id, name: prompt.label });
@@ -805,6 +895,25 @@ export class GameClient {
       if (prompt?.kind !== 'leave')
         store.set({ prompt: { id: 'leave', kind: 'leave', label, verb } });
       return;
+    }
+    const { offer } = store;
+    if (offer) {
+      const from = this.remotes.get(offer.from);
+      const at = from && this.isPresent(from) ? from.motion.sample(this.remoteTime) : null;
+      const near = at && distance2d(at.x, at.z, x, z) < 4;
+      if (performance.now() > offer.until || !near) store.set({ offer: null });
+      else {
+        if (store.prompt?.kind !== 'gesture')
+          store.set({
+            prompt: {
+              id: offer.from,
+              kind: 'gesture',
+              label: `with ${offer.name}`,
+              verb: DUET_NAMES[offer.kind],
+            },
+          });
+        return;
+      }
     }
     let best: Prompt | null = null;
     let bestScore = Infinity;
@@ -903,7 +1012,8 @@ export class GameClient {
     }
     const next = best as Prompt | null;
     const current = store.prompt;
-    if (next?.id !== current?.id || next?.verb !== current?.verb) store.set({ prompt: next });
+    if (next?.id !== current?.id || next?.verb !== current?.verb || next?.kind !== current?.kind)
+      store.set({ prompt: next });
   }
 
   /** Destination the guide line should lead to: a pin wins over the tracked quest. */

@@ -19,6 +19,7 @@ export const ACTIONS = {
   tiltUp: { label: 'Raise the camera', key: 'KeyX', also: [] },
   tiltDown: { label: 'Lower the camera', key: 'KeyZ', also: [] },
   photo: { label: 'Photo mode', key: 'KeyK', also: [] },
+  phone: { label: 'Phone', key: 'KeyY', also: [] },
   map: { label: 'Map', key: 'KeyM', also: [] },
   journal: { label: 'Journal', key: 'KeyJ', also: [] },
   backpack: { label: 'Backpack', key: 'KeyB', also: ['KeyI'] },

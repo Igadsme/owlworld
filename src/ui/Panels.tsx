@@ -14,10 +14,10 @@ import {
 import type { Appearance } from '../../shared/core/appearance';
 import { EVENTS } from '../../shared/env/events';
 import { formatHour, worldTime } from '../../shared/env/clock';
-import type { Emote } from '../../shared/protocol/binary';
+import { DUETS, type Emote } from '../../shared/protocol/binary';
 import { getClient } from '../game/client/GameClient';
 import { put } from '../net/api';
-import { useGameStore } from '../state/store';
+import { DUET_NAMES, useGameStore } from '../state/store';
 import { AppearanceEditor } from './AppearanceEditor';
 import { useTicker } from './Hud';
 import { Icon } from './icons';
@@ -370,6 +370,8 @@ const EMOTE_LIST: { emote: Emote; label: string }[] = [
 ];
 
 export function Emotes({ onClose }: PanelProps) {
+  const toast = useGameStore((state) => state.toast);
+  const [partner] = useState(() => getClient()?.companion() ?? null);
   return (
     <Dialog title="Emotes" size="small" onClose={onClose}>
       <div className="emote-grid">
@@ -385,6 +387,32 @@ export function Emotes({ onClose }: PanelProps) {
           >
             <span>{label}</span>
             <Key>{String(i + 1)}</Key>
+          </button>
+        ))}
+      </div>
+      <h3>With somebody</h3>
+      <p className="field-hint">
+        {partner
+          ? partner.player
+            ? `${partner.name} is asked first.`
+            : `${partner.name} is right here.`
+          : 'Stand within three metres of somebody who is standing too.'}
+      </p>
+      <div className="emote-grid">
+        {DUETS.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            disabled={!partner}
+            onClick={() => {
+              if (!partner) return;
+              getClient()?.gesture(kind, partner.id);
+              if (partner.player)
+                toast('social', `${DUET_NAMES[kind]}?`, `Waiting for ${partner.name}.`);
+              onClose();
+            }}
+          >
+            <span>{DUET_NAMES[kind]}</span>
           </button>
         ))}
       </div>

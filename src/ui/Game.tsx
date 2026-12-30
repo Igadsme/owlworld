@@ -1,3 +1,4 @@
+import { Phone, useReminders } from './Phone';
 import { useEffect, useRef } from 'react';
 import { keysFor, type Action } from '../../shared/core/bindings';
 import { getClient } from '../game/client/GameClient';
@@ -73,6 +74,7 @@ const PANELS: Record<Panel, (props: { onClose: () => void }) => React.ReactNode>
   account: Account,
   voice: VoiceIntro,
   lift: LiftPanel,
+  phone: Phone,
 };
 
 /** Floor buttons, shown while the player stands at a lift. */
@@ -206,6 +208,7 @@ function useEscape(): void {
 
 /** The same key that opens a panel closes it. */
 const PANEL_ACTIONS: [Action, Panel][] = [
+  ['phone', 'phone'],
   ['map', 'map'],
   ['journal', 'journal'],
   ['backpack', 'backpack'],
@@ -246,6 +249,7 @@ function usePanelKeys(): void {
 export function Game() {
   useEscape();
   usePanelKeys();
+  useReminders();
   const { phase, dialogue, notice, minigame, minigameResult, panel, photo } = useGameStore();
   if (phase === 'LOADING') return <Loading />;
   return (

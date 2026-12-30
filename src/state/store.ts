@@ -1,3 +1,4 @@
+import { readNotes, type Note } from './planner';
 import type { MicState } from '../net/microphone';
 import type { VoiceLink } from '../net/voice';
 import { create } from 'zustand';
@@ -13,6 +14,7 @@ import { emptyProgress, type Progress } from '../../shared/activities/quests';
 import type { Inventory } from '../../shared/activities/items';
 import type { FriendsView, GroupsView, Me, NotificationView } from '../../shared/protocol/api';
 import type {
+  Gathering,
   BusSpot,
   ChatMessage,
   PublicPlayer,
@@ -20,6 +22,7 @@ import type {
   ToastKind,
 } from '../../shared/protocol/messages';
 import type { Arrival } from '../../shared/traffic/Traffic';
+import type { Duet } from '../../shared/protocol/binary';
 import type { VehicleKind } from '../../shared/traffic/kinds';
 import type { CampusId, ZoneId } from '../../shared/world/types';
 
@@ -57,7 +60,11 @@ export type Panel =
   | 'report'
   | 'voice'
   | 'account'
-  | 'lift';
+  | 'lift'
+  | 'phone';
+
+export type PhoneApp =
+  'maps' | 'messages' | 'camera' | 'friends' | 'calendar' | 'shuttle' | 'weather' | 'settings';
 
 export interface Toast {
   id: number;
@@ -68,10 +75,24 @@ export interface Toast {
 
 export interface Prompt {
   id: string;
-  kind: 'interactable' | 'pickup' | 'npc' | 'player' | 'vehicle' | 'leave';
+  kind: 'interactable' | 'pickup' | 'npc' | 'player' | 'vehicle' | 'leave' | 'gesture';
   label: string;
   verb: string;
 }
+
+/** Somebody nearby wants to shake hands, or more. */
+export interface Offer {
+  from: string;
+  name: string;
+  kind: Duet;
+  until: number;
+}
+export const DUET_NAMES: Record<Duet, string> = {
+  handshake: 'Shake hands',
+  'high-five': 'High five',
+  'fist-bump': 'Fist bump',
+  hug: 'Hug',
+};
 
 /** What the player sits in or on. */
 export interface RideInfo {
@@ -97,6 +118,8 @@ export type PhotoLook = 'natural' | 'warm' | 'cool' | 'faded' | 'mono';
 export interface PhotoSettings {
   drift: boolean;
   fov: number;
+  /** Held at arm's length and pointed back at the player. */
+  selfie?: boolean;
   look?: PhotoLook;
   /** Stops brighter or darker. */
   exposure?: number;
@@ -201,6 +224,12 @@ export interface GameStore {
   followQuest: boolean;
   seated: boolean;
   ride: RideInfo | null;
+  offer: Offer | null;
+  /** What other players are getting people together for. */
+  gatherings: Gathering[];
+  notes: Note[];
+  /** The app on the phone's screen, or null for its home screen. */
+  phoneApp: PhoneApp | null;
   /** When shuttles come, as last asked. */
   arrivals: { campus: CampusId; at: number; list: Arrival[]; buses: BusSpot[] } | null;
   /** Set while taking a photo: the lens, the film, and whether the camera drifts by itself. */
@@ -261,6 +290,8 @@ export const freshSession = () => ({
   progress: emptyProgress(),
   inventory: {},
   prompt: null,
+  gatherings: [] as Gathering[],
+  phoneApp: null,
   place: null,
   dialogue: null,
   notice: null,
@@ -270,6 +301,7 @@ export const freshSession = () => ({
   followQuest: true,
   seated: false,
   ride: null,
+  offer: null,
   arrivals: null,
   photo: null,
   chat: [],
@@ -293,6 +325,7 @@ export const useGameStore = create<GameStore>((set) => ({
   error: null,
   menu: 'home',
   settings: readSettings(),
+  notes: readNotes(),
   loading: { fraction: 0, label: 'Unlocking the gates' },
   sessionId: 0,
   graphicsReady: true,

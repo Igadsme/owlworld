@@ -249,6 +249,32 @@ test.describe('movement and camera', () => {
     await page.keyboard.up('KeyI');
   });
 
+  test('takes a selfie that is kept on the phone after a reload', async ({ page }) => {
+    await enterSolo(page);
+    await page.keyboard.press('KeyY');
+    const phone = page.getByTestId('phone');
+    await expect(phone).toBeVisible();
+    await phone.getByRole('button', { name: 'Camera' }).click();
+    await phone.getByRole('button', { name: 'Selfie' }).click();
+    await expect(page.getByRole('switch', { name: /camera on yourself/ })).toBeChecked();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Take picture' }).click();
+    expect((await download).suggestedFilename()).toMatch(/^owlworld-.*\.png$/);
+    await expect(page.getByText('Picture saved')).toBeVisible();
+    await page.reload();
+    await enterSolo(page);
+    await page.keyboard.press('KeyY');
+    await phone.getByRole('button', { name: 'Camera' }).click();
+    await phone.getByRole('button', { name: /^Picture from/ }).click();
+    await expect(phone.getByRole('img', { name: /^Taken at/ })).toBeVisible();
+    expect(
+      await phone.getByRole('img').evaluate((node) => (node as HTMLImageElement).naturalWidth),
+    ).toBeGreaterThan(300);
+    await phone.getByRole('button', { name: 'Delete' }).click();
+    await phone.getByRole('button', { name: 'Yes' }).click();
+    await expect(phone).toContainText('Pictures you take show up here.');
+  });
+
   test('settings apply, persist, and resizing keeps the page usable', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Settings' }).click();

@@ -47,6 +47,27 @@ export function micFailure(error: unknown): MicState {
   return name === 'NotFoundError' || name === 'OverconstrainedError' ? 'missing' : 'busy';
 }
 
+/**
+ * The shape of a mouth that would make this sound: how far open, and from rounded (-1) to
+ * stretched (1). Hissing and "ee" cross zero far more often than "oo". The samples are looked at
+ * and dropped; nothing is kept.
+ */
+export function mouthShape(
+  analyser: AnalyserNode,
+  into: Uint8Array<ArrayBuffer>,
+): { open: number; wide: number } {
+  const level = loudness(analyser, into);
+  if (level < 0.012) return { open: 0, wide: 0 };
+  let crossings = 0;
+  for (let i = 1; i < into.length; i += 1)
+    if (into[i] >= 128 !== into[i - 1] >= 128) crossings += 1;
+  const pitch = (crossings / 2 / into.length) * analyser.context.sampleRate;
+  return {
+    open: Math.min(1, (level * 5.5) ** 0.7),
+    wide: Math.max(-1, Math.min(1, (pitch - 1000) / 1100)),
+  };
+}
+
 /** Loudness of whatever an analyser listens to, 0 to 1. Speech is about 0.02 to 0.3. */
 export function loudness(analyser: AnalyserNode, into: Uint8Array<ArrayBuffer>): number {
   analyser.getByteTimeDomainData(into);

@@ -6,9 +6,13 @@ import { appearanceSchema, type Appearance } from '../core/appearance';
 import type { WeatherKind } from '../env/clock';
 import type { Arrival } from '../traffic/Traffic';
 import type { CampusId, MinigameId, ZoneId } from '../world/types';
-import { EMOTES } from './binary';
+import { DUETS, EMOTES, type Duet } from './binary';
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 6;
+
+/** Small get-togethers a player can call. The words are ours, so there is nothing to moderate. */
+export const GATHERINGS = ['study', 'picnic', 'music', 'sport', 'photo', 'tour'] as const;
+export type GatheringKind = (typeof GATHERINGS)[number];
 /** Larger frames are dropped before parsing. SDP offers are the biggest legitimate message. */
 export const MAX_MESSAGE_BYTES = 16 * 1024;
 
@@ -42,6 +46,23 @@ export const clientMessageSchema = z.discriminatedUnion('t', [
   /** Ride the lift the player is standing at. Floors count from 0. */
   z.strictObject({ t: z.literal('lift'), floor: z.number().int().min(0).max(9) }),
   z.strictObject({ t: z.literal('emote'), emote: z.enum(EMOTES) }),
+  /** Offers a gesture to somebody close by, or accepts the one they offered. */
+  z.strictObject({ t: z.literal('gesture'), kind: z.enum(DUETS), to: id }),
+  /** Join or leave a class or a club. */
+  z.strictObject({
+    t: z.literal('join'),
+    what: z.enum(['class', 'club']),
+    id,
+    on: z.boolean(),
+  }),
+  /** Calls people together where the player stands, or ends that again. */
+  z.strictObject({
+    t: z.literal('gather'),
+    kind: z.enum(GATHERINGS).nullable(),
+    audience: z.enum(['everyone', 'group']),
+  }),
+  /** Asks everyone close by to look at the camera. */
+  z.strictObject({ t: z.literal('photo-call') }),
   z.strictObject({
     t: z.literal('minigame'),
     input: z.discriminatedUnion('kind', [
@@ -112,6 +133,25 @@ export interface BusSpot {
   z: number;
 }
 
+/** From calling a group picture until it is taken, so that people can get into it. */
+export const PHOTO_WAIT_MS = 3000;
+
+export interface Gathering {
+  /** The host, who can only hold one at a time. */
+  host: string;
+  name: string;
+  kind: GatheringKind;
+  audience: 'everyone' | 'group';
+  zone: ZoneId;
+  x: number;
+  y: number;
+  z: number;
+  /** World time when it is over. */
+  until: number;
+  /** People there now, the host included. */
+  here: number;
+}
+
 export type ServerMessage =
   | {
       t: 'welcome';
@@ -141,9 +181,19 @@ export type ServerMessage =
       title: string;
       text: string;
       choices: string[];
+      /** Somewhere they point out. */
+      way?: { zone: ZoneId; x: number; z: number; label: string };
     }
   | { t: 'dialogue-end' }
   | { t: 'horn'; vehicle: number }
+  /** Somebody would like to do this with the player. */
+  | { t: 'gesture-offer'; from: string; name: string; kind: Duet }
+  /** It is happening now. `with` is a player or somebody of the campus. */
+  | { t: 'gesture'; with: string; kind: Duet }
+  /** Every gathering the player may know about. */
+  | { t: 'gatherings'; list: Gathering[] }
+  /** Somebody is about to take a picture of everyone here. */
+  | { t: 'photo-call'; from: string; name: string; inMs: number }
   | { t: 'shuttles'; campus: CampusId; arrivals: Arrival[]; buses: BusSpot[] }
   | { t: 'notice'; title: string; text: string }
   | { t: 'open'; panel: 'shop' | 'events' }

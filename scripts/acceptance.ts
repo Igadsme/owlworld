@@ -55,6 +55,12 @@ const open =
         window.__owlworld!.store().set({ panel: name, ...(patch as object) } as never),
       [panel, more] as const,
     );
+const selfie = (page: Page): Promise<void> =>
+  page.evaluate(() =>
+    window.__owlworld!.store().set({
+      photo: { drift: false, fov: 50, selfie: true, aperture: 0.25 },
+    }),
+  );
 const aerial = (name: string, zone: CampusId, at: Vec3, from: Vec3, to: Vec3): Scene => ({
   name,
   zone,
@@ -257,6 +263,32 @@ const SCENES: Scene[] = [
   { name: 'spring', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 10, season: 'spring' },
   { name: 'autumn', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 16.5, season: 'autumn' },
   { name: 'winter', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 12, season: 'winter' },
+  { name: 'phone', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, ui: true, before: open('phone') },
+  ...(['maps', 'calendar', 'shuttle', 'weather'] as const).map((phoneApp) => ({
+    name: `phone-${phoneApp}`,
+    zone: 'kennesaw' as const,
+    at: [57, 0, 16] as Vec3,
+    yaw: 0.6,
+    ui: true,
+    before: open('phone', { phoneApp }),
+  })),
+  { name: 'selfie', zone: 'kennesaw', at: [66, 0, 4], yaw: 2.4, hour: 17, before: selfie },
+  {
+    name: 'greeting',
+    zone: 'kennesaw',
+    at: [36.7, 0, -2.7],
+    yaw: 0.8,
+    hour: 10,
+    eye: [
+      [38.4, 1.65, -0.9],
+      [36.3, 1.25, -2.3],
+    ],
+    // Halfway through the shake when the picture is taken.
+    before: (page) =>
+      page.evaluate(() => {
+        setTimeout(() => window.__owlworld!.gesture('handshake', 'rowan'), 1300);
+      }),
+  },
   { name: 'map-kennesaw', zone: 'kennesaw', at: [57, 0, 16], ui: true, before: open('map') },
   { name: 'map-marietta', zone: 'marietta', at: [47.5, 0, -236], ui: true, before: open('map') },
   {

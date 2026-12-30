@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { keyName, mainKey } from '../../shared/core/bindings';
 import type { Emote } from '../../shared/protocol/binary';
+import { PHOTO_WAIT_MS } from '../../shared/protocol/messages';
+import { getZone } from '../../shared/world/zones';
 import { getClient } from '../game/client/GameClient';
 import { getViewport } from '../game/scene/Viewport';
+import { downloadPicture, keepPicture } from '../state/gallery';
 import { useGameStore, type PhotoLook } from '../state/store';
 import { Icon } from './icons';
 import { Button, Key, Select, Slider, Toggle } from './kit';
@@ -31,7 +34,10 @@ export function PhotoMode() {
   const set = useGameStore((state) => state.set);
   const toast = useGameStore((state) => state.toast);
   const [tools, setTools] = useState(true);
+  const place = useGameStore((state) => state.place);
   const [busy, setBusy] = useState(false);
+  /** Seconds until the group picture, while one is being set up. */
+  const [count, setCount] = useState(0);
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.code !== 'KeyU' || event.repeat || event.ctrlKey || event.metaKey) return;
@@ -40,6 +46,15 @@ export function PhotoMode() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  const latest = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    if (count === 0) return;
+    const timer = window.setTimeout(() => {
+      setCount(count - 1);
+      if (count === 1) void latest.current();
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [count]);
   if (!photo) return null;
 
   const take = async (): Promise<void> => {
@@ -52,18 +67,25 @@ export function PhotoMode() {
       toast('warning', 'The picture was not saved', 'The browser could not read the screen.');
       return;
     }
-    const url = URL.createObjectURL(picture);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `owlworld-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast('info', 'Picture saved', 'It is in your downloads.');
+    downloadPicture({ image: picture, at: Date.now() });
+    const where = place ?? getZone(getClient()?.zone ?? 'kennesaw').name;
+    await keepPicture(picture, where).catch(() => undefined);
+    toast('info', 'Picture saved', 'It is in your downloads, and in the gallery on your phone.');
+  };
+  latest.current = take;
+  const callEveryone = (): void => {
+    getClient()?.send({ t: 'photo-call' });
+    setCount(PHOTO_WAIT_MS / 1000);
   };
   const cap = (action: Parameters<typeof mainKey>[1]): string => keyName(mainKey(keys, action));
 
   return (
     <div className={`photo ${photo.drift ? 'is-film' : ''}`} data-testid="photo-mode">
+      {count > 0 && (
+        <p className="photo-count" role="status">
+          {count}
+        </p>
+      )}
       {tools ? (
         <section className="photo-tools" aria-label="Photo mode">
           <Slider
@@ -108,10 +130,16 @@ export function PhotoMode() {
             </>
           )}
           <Toggle
+            label="Turn the camera on yourself"
+            hint="Held at arm's length. Drag to move your arm."
+            checked={photo.selfie ?? false}
+            onChange={(selfie) => set({ photo: { ...photo, selfie, drift: false } })}
+          />
+          <Toggle
             label="Moving camera"
             hint="Circles you slowly, with film bars."
             checked={photo.drift}
-            onChange={(drift) => set({ photo: { ...photo, drift } })}
+            onChange={(drift) => set({ photo: { ...photo, drift, selfie: false } })}
           />
           <div className="row" role="group" aria-label="Pose">
             {POSES.map(({ emote, label }) => (
@@ -128,6 +156,9 @@ export function PhotoMode() {
           <div className="row">
             <Button kind="primary" disabled={busy} onClick={() => void take()}>
               Take picture
+            </Button>
+            <Button disabled={busy || count > 0} onClick={callEveryone}>
+              Group picture
             </Button>
             <Button onClick={() => set({ photo: null })}>Done</Button>
           </div>

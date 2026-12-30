@@ -67,6 +67,48 @@ test('two players see each other move, chat, and reconnect', async ({ browser })
   await close(players);
 });
 
+test('two players shake hands and meet up', async ({ browser }) => {
+  const players = await pair(browser, 'Juniper');
+  const [ada, ben] = players;
+  const animation = (page: Page, id: string) =>
+    page.evaluate(
+      (who) => window.__owlworld!.remotes().find((other) => other.id === who)?.animation,
+      id,
+    );
+
+  await test.step('nothing happens until both agree', async () => {
+    await ada.page.keyboard.press('KeyG');
+    await ada.page.getByRole('button', { name: /handshake|shake hands/i }).click();
+    await expect(ben.page.getByTestId('prompt')).toContainText(ada.name);
+    expect(await animation(ben.page, ada.id)).not.toBe('handshake');
+    await ben.page.keyboard.press('KeyE');
+    await expect.poll(() => animation(ada.page, ben.id), { intervals: [50] }).toBe('handshake');
+  });
+
+  await test.step('a gathering shows up on the other phone, with directions', async () => {
+    await ada.page.keyboard.press('KeyY');
+    await ada.page.getByRole('button', { name: 'Calendar' }).click();
+    await ada.page.getByRole('tab', { name: /^Meet/ }).click();
+    await ada.page.getByRole('combobox', { name: 'What for' }).selectOption('picnic');
+    await ada.page.getByRole('button', { name: 'Start here' }).click();
+    await expect(ada.page.getByTestId('phone')).toContainText('Picnic with');
+
+    // Far enough off that there is a way to go.
+    await place(ben.page, 'kennesaw', [57, 0, 16]);
+    await ben.page.keyboard.press('KeyY');
+    await ben.page.getByRole('button', { name: /^\d*\s*Calendar/ }).click();
+    await ben.page.getByRole('tab', { name: /^Meet/ }).click();
+    await ben.page.getByRole('button', { name: `Go to ${ada.name}'s picnic` }).click();
+    await expect
+      .poll(() => read(ben.page, (store) => store.waypoint?.label))
+      .toBe(`Picnic with ${ada.name}`);
+
+    await ada.page.getByRole('button', { name: 'End it' }).click();
+    await expect.poll(() => read(ben.page, (store) => store.gatherings.length)).toBe(0);
+  });
+  await close(players);
+});
+
 test('friend request, acceptance, private message, and blocking', async ({ browser }) => {
   const players = await pair(browser, 'Cedar');
   const [ada, ben] = players;

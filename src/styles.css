@@ -2456,3 +2456,428 @@ html[data-motion='reduced'] *::after {
   margin: 0 0 1.25rem;
   padding-left: 1.1rem;
 }
+
+/* The phone. It is held up beside the campus instead of covering it. */
+.phone-scrim {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 1rem 6.4rem 0.8rem 1rem;
+  background: linear-gradient(90deg, transparent 45%, rgb(6 9 16 / 0.5));
+  pointer-events: auto;
+  animation: fade-in 0.16s;
+}
+.phone {
+  display: flex;
+  flex-direction: column;
+  width: min(23.5rem, 100%);
+  height: min(46rem, calc(100vh - 2rem));
+  border: 5px solid #05070b;
+  border-radius: 2.6rem;
+  background: linear-gradient(168deg, #22314a, var(--paper) 42%);
+  box-shadow:
+    0 0 0 1.5px #59657a,
+    var(--shadow);
+  overflow: hidden;
+  outline: none;
+}
+.phone-scrim:not(.is-out) .phone {
+  animation: phone-up 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes phone-up {
+  from {
+    transform: translateY(9rem) rotate(4deg);
+    opacity: 0;
+  }
+}
+html[data-motion='reduced'] .phone-scrim .phone {
+  animation: none;
+}
+.phone-bar {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.7rem 1.6rem 0.2rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.phone-bar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.phone-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 1rem 0.5rem;
+}
+.phone-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.phone-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-height: 0;
+  padding: 0.3rem 1.2rem 1rem;
+  overflow-y: auto;
+}
+.phone-screen > * {
+  flex: none;
+}
+.phone-screen h3 {
+  font-size: 1rem;
+}
+.phone-screen .lead {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+.phone-home {
+  flex: none;
+  align-self: center;
+  width: 9rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(var(--ink), var(--ink)) center / 7rem 4px no-repeat;
+  opacity: 0.75;
+}
+.phone-home:hover {
+  opacity: 1;
+}
+.phone-now {
+  display: grid;
+  padding: 1.6rem 0 0.6rem;
+  text-align: center;
+}
+.phone-now strong {
+  font: 300 3.4rem/1 var(--display);
+  letter-spacing: -0.03em;
+}
+.phone-now span {
+  color: var(--ink-soft);
+}
+.phone-next {
+  display: grid;
+  gap: 0.05rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.07);
+  text-align: left;
+}
+.phone-next span {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+.phone-next span:first-child {
+  color: var(--marigold);
+  font-weight: 650;
+}
+.phone-apps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.1rem 0.4rem;
+  margin-top: 0.6rem;
+}
+.phone-apps button {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.phone-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 1.15rem;
+  background: var(--tile, #3b4a63);
+  color: #fff;
+}
+.phone-apps button:hover .phone-tile {
+  filter: brightness(1.15);
+}
+.phone-tile .badge {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+}
+[data-app='maps'] {
+  --tile: #2f6b45;
+}
+[data-app='messages'] {
+  --tile: #2a5ea8;
+}
+[data-app='camera'] {
+  --tile: #4a4f5c;
+}
+[data-app='friends'] {
+  --tile: #7a4a83;
+}
+[data-app='calendar'] {
+  --tile: #a8432e;
+}
+[data-app='shuttle'] {
+  --tile: #8a6410;
+}
+[data-app='weather'] {
+  --tile: #2f6f83;
+}
+.phone-list,
+.phone-people,
+.phone-agenda,
+.phone-cards,
+.phone-forecast {
+  display: grid;
+}
+.phone-list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.65rem 0.2rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+}
+.phone-list button:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+.phone-list strong {
+  font-weight: 650;
+}
+.phone-list span:not([class]),
+.phone-list .is-line,
+.phone-people span:not([class]),
+.phone-agenda div span,
+.phone-cards > li > span {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+.phone-list button > span {
+  flex: none;
+  max-width: 55%;
+  text-align: right;
+}
+.phone-list .is-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-people > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.phone-people > li > div {
+  display: grid;
+}
+.phone-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.07);
+}
+.bubbles {
+  display: flex;
+  flex: 1 1 0 !important;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 6rem;
+  overflow-y: auto;
+}
+.bubbles li:not(.empty) {
+  display: grid;
+  align-self: flex-start;
+  max-width: 82%;
+  padding: 0.45rem 0.8rem;
+  border-radius: 16px 16px 16px 5px;
+  background: var(--paper-3);
+  overflow-wrap: anywhere;
+}
+.bubbles li.is-mine {
+  align-self: flex-end;
+  border-radius: 16px 16px 5px;
+  background: #2a5ea8;
+  color: #fff;
+}
+.bubbles b {
+  color: var(--dusk);
+  font-size: 0.8rem;
+}
+.phone-write,
+.phone-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.phone-write {
+  flex-wrap: nowrap;
+}
+.phone-write input,
+.phone-add input,
+.phone-add select {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid var(--rule);
+  border-radius: 10px;
+  background: var(--field);
+}
+.phone-add input {
+  flex-basis: 100%;
+}
+.phone-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.phone-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.phone-gallery button {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper-3);
+  overflow: hidden;
+}
+.phone-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.phone-picture {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+}
+.phone-picture img {
+  width: 100%;
+  border-radius: 12px;
+}
+.phone-picture figcaption {
+  display: grid;
+}
+.phone-picture figcaption span {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+.phone-screen .tabs [role='tab'] {
+  padding-inline: 0.65rem;
+  font-size: 0.92rem;
+}
+.phone-screen .tab-panel {
+  display: grid;
+  gap: 0.8rem;
+}
+.phone-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.2rem;
+}
+.phone-days button {
+  padding: 0.4rem 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.phone-days button:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.phone-days button[aria-pressed='true'] {
+  background: var(--marigold);
+  color: var(--on-gold);
+}
+.phone-agenda li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.phone-agenda li > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.phone-agenda time {
+  flex: none;
+  width: 4.4rem;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.phone-agenda .is-live time {
+  color: var(--marigold);
+}
+.phone-agenda .is-over time,
+.phone-agenda .is-over strong {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.phone-cards {
+  gap: 0.7rem;
+}
+.phone-cards > li {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.06);
+}
+.phone-sky {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 1rem 0;
+}
+.phone-sky strong {
+  font-size: 1.5rem;
+}
+.phone-sky span {
+  color: var(--ink-soft);
+}
+.phone-forecast li {
+  display: grid;
+  grid-template-columns: 1fr 2rem 7rem;
+  align-items: center;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.photo-count {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 800 7rem/1 var(--display);
+  text-shadow: 0 4px 30px rgb(0 0 0 / 0.6);
+}

@@ -1,6 +1,16 @@
 import { hashString } from '../core/math';
 import { formatHour, weatherAt, worldTime } from '../env/clock';
 import { nextEvent } from '../env/events';
+import type { Place } from '../world/campus';
+import {
+  askedPlaces,
+  greeting,
+  type Listener,
+  type Moment,
+  momentFor,
+  sharedClub,
+  wayTo,
+} from './character';
 import type { Npc } from './npcs';
 import type { NpcPose } from './routine';
 
@@ -15,6 +25,8 @@ export interface DialogueChoice {
 export interface DialogueNode {
   text: string;
   choices: DialogueChoice[];
+  /** A place they point out, for the player's map. */
+  way?: Place;
 }
 
 type Tree = Record<string, DialogueNode>;
@@ -82,12 +94,17 @@ export const DIALOGUE: Record<string, Tree> = {
       choices: [
         { label: 'Is there a quiz today?', next: 'quiz', startQuest: 'pop-quiz' },
         { label: 'What do you teach?', next: 'teach' },
+        { label: 'Can I sit in on a class?', next: 'class', startQuest: 'first-class' },
         bye('Just saying hello.'),
       ],
     },
     quiz: {
       text: 'There is always a quiz. Any classroom in this building, the lectern at the front. Four questions about campus. Three right answers and you have earned a sticker.',
       choices: [back(), bye('Wish me luck.')],
+    },
+    class: {
+      text: 'You can do better than sit in. Sign up: your phone has the timetable, under Calendar. Pick one you know nothing about. Three visits and it goes on your record.',
+      choices: [back(), bye('See you in class.')],
     },
     teach: {
       text: 'Intro to Everything. The syllabus is one line long: "Pay attention." You would be amazed how far that gets people.',
@@ -183,8 +200,13 @@ export const DIALOGUE: Record<string, Tree> = {
       text: 'Check the event board on the plaza. Show up to one, wave at people, and you will know half the campus by Friday.',
       choices: [
         { label: 'I could use some friends.', next: 'social', startQuest: 'social-butterfly' },
+        { label: 'Are there clubs?', next: 'clubs', startQuest: 'join-in' },
         bye(),
       ],
+    },
+    clubs: {
+      text: 'Four good ones. They are on your phone, under Calendar. Join one, then get a picture with some people in it. For the wall. We have a lot of wall.',
+      choices: [back(), bye('I will find one.')],
     },
     social: {
       text: 'Easy: wave at three people, sit down next to somebody, and go to one event. Works every time.',
@@ -278,14 +300,25 @@ const SMALL_TALK: Record<string, string[]> = {
     'I cannot touch my toes but we are on speaking terms.',
   ],
   performing: ['Any requests? I know four songs.', 'You have a good ear.'],
+  queueing: [
+    'The line looks long but it moves. Mostly.',
+    'I already know what I want. I always change my mind at the counter.',
+  ],
+  waiting: [
+    'The shuttle is coming. The shuttle is always coming.',
+    'I could walk. I am not going to.',
+  ],
   browsing: ['Do I need another notebook? Yes. Always yes.', 'These hats are dangerously good.'],
 };
 
-/** Generated conversation for crowd members, grounded in what they are doing right now. */
-export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number): Tree {
+function smallTalk(npc: Npc, pose: NpcPose, hour: number): string {
   const lines = SMALL_TALK[pose.activity] ?? SMALL_TALK.chatting;
-  const { hour } = worldTime(epochMs);
-  const line = lines[(hashString(npc.id) + Math.floor(hour)) % lines.length];
+  return lines[(hashString(npc.id) + Math.floor(hour)) % lines.length];
+}
+
+/** Generated conversation for crowd members, grounded in what they are doing right now. */
+export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number, listener: Listener): Tree {
+  const line = smallTalk(npc, pose, worldTime(epochMs).hour);
   const upcoming = nextEvent(epochMs);
   const weather = weatherAt(epochMs);
   const sky =
@@ -300,12 +333,16 @@ export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number): Tree {
             : weather.cloud > 0.5
               ? 'Looks like it might rain later.'
               : 'Too nice out to be indoors, honestly.';
+  const club = sharedClub(npc, listener);
+  const asked = askedPlaces(listener.zone);
+  const doing = pose.motion === 'walk' ? `I am on my way to ${pose.place}.` : line;
   return {
     start: {
-      text: pose.motion === 'walk' ? `Oh, hey! I am on my way to ${pose.place}.` : line,
+      text: `${greeting(npc, listener)} ${doing}`,
       choices: [
         { label: 'What are you up to?', next: 'plan' },
         { label: 'Anything going on today?', next: 'event' },
+        { label: 'Can you tell me the way?', next: 'ways' },
         bye('Catch you later.'),
       ],
     },
@@ -314,13 +351,26 @@ export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number): Tree {
         pose.motion === 'walk'
           ? `Heading over to ${pose.place}. You could come along.`
           : `Hanging out at ${pose.place} for a while. ${sky}`
-      }`,
+      }${club ? ` See you at the next ${club} meeting?` : ''}`,
       choices: [{ label: 'Anything going on today?', next: 'event' }, bye('Nice to meet you.')],
     },
     event: {
       text: `${upcoming.event.name} starts at ${formatHour(upcoming.event.start)}, over at ${upcoming.event.place}. ${upcoming.event.blurb}`,
       choices: [bye('Maybe I will see you there.')],
     },
+    ways: {
+      text: 'Sure. Where to?',
+      choices: [
+        ...asked.map(({ name }, i) => ({ label: name, next: `way-${i}` })),
+        bye('Never mind.'),
+      ],
+    },
+    ...Object.fromEntries(
+      asked.map((place, i) => [
+        `way-${i}`,
+        { text: wayTo(place, listener), way: place, choices: [bye('Thank you!')] },
+      ]),
+    ),
   };
 }
 
@@ -329,7 +379,15 @@ export function dialogueNode(
   pose: NpcPose,
   epochMs: number,
   nodeId: string,
+  listener: Listener,
 ): DialogueNode | undefined {
-  const tree = npc.dialogue ? DIALOGUE[npc.dialogue] : crowdDialogue(npc, pose, epochMs);
+  const tree = npc.dialogue ? DIALOGUE[npc.dialogue] : crowdDialogue(npc, pose, epochMs, listener);
   return Object.hasOwn(tree, nodeId) ? tree[nodeId] : undefined;
+}
+
+/** What the crowd says first, for a server that can have it written afresh. */
+export function openingMoment(npc: Npc, pose: NpcPose, epochMs: number): Moment | null {
+  if (npc.dialogue) return null;
+  const { hour } = worldTime(epochMs);
+  return momentFor(npc, pose, hour, weatherAt(epochMs).kind, smallTalk(npc, pose, hour));
 }

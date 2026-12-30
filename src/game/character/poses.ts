@@ -1,5 +1,6 @@
 import { clamp, TAU } from '../../../shared/core/math';
 import type { AnimationName } from '../../../shared/protocol/binary';
+import { calm, writeFace, type Expression, type Mouth } from './face';
 import { BONE, BONES, type BoneName, type SidedBone } from './rig';
 
 /** Networked animations plus local-only ones for landings, NPC routines, and the preview. */
@@ -15,6 +16,11 @@ export type ClipName =
   | 'perform'
   | 'phone'
   | 'sit-phone'
+  | 'call'
+  | 'sip'
+  | 'sit-sip'
+  | 'sit-read'
+  | 'sit-write'
   | 'sleep';
 
 /**
@@ -181,6 +187,23 @@ function scroll(p: PoseWriter, t: number): void {
     .turn('thumbR', 0, 0, flick * 0.35);
 }
 
+/** 0 with the cup at chest height, 1 with it at the lips. */
+export function drinking(t: number): number {
+  const up = clamp(sin(t * 0.8) * 4 - 2.6, 0, 1);
+  return up * up * (3 - 2 * up);
+}
+
+/** A warm cup at chest height, and now and then a drink from it. */
+function sip(p: PoseWriter, t: number): void {
+  const k = drinking(t);
+  p.turn('armR', -0.42 - 0.42 * k, 0, 0.06)
+    .turn('foreR', -1.32 - 0.72 * k, 0, 0.22)
+    .turn('handR', 0.12 - 0.3 * k)
+    .turn('knuckleR', 0, 0, -0.35)
+    .turn('fingerR', 0, 0, -0.35)
+    .turn('head', -0.1 * k);
+}
+
 function seated(p: PoseWriter): void {
   p.out[SEATED] = 1;
   p.air(0, 0)
@@ -190,6 +213,15 @@ function seated(p: PoseWriter): void {
     .turn('spine', -0.04)
     .turn('chest', 0.06)
     .both('foot', 0.02);
+}
+
+/** When palms and fists meet, in seconds after the gesture starts. */
+export const HIT = { palm: 0.55, fist: 0.6 } as const;
+
+/** Rises from 0 to 1 by `up`, stays until `down`, and is gone after `fade` more seconds. */
+export function ramp(t: number, up: number, down: number, fade: number): number {
+  const k = Math.min(clamp(t / up, 0, 1), clamp(1 - (t - down) / fade, 0, 1));
+  return k * k * (3 - 2 * k);
 }
 
 type Author = (p: PoseWriter, t: number, cycle: number, reach: number) => void;
@@ -350,6 +382,52 @@ const CLIPS: Record<ClipName, Author> = {
     breathe(p, t, 0.6);
     scroll(p, t);
   },
+  call: (p, t) => {
+    CLIPS.idle(p, t, 0, 1);
+    p.turn('armR', -0.55, 0, 0.1)
+      .turn('foreR', -2.15, 0.25, 0.1)
+      .turn('handR', 0.1, 0.3)
+      .turn('head', 0.05 + sin(t * 1.3) * 0.03, sin(t * 0.5) * 0.2, -0.1)
+      .turn('foreL', -0.9 + sin(t * 1.9) * 0.22, 0, -0.2)
+      .turn('armL', -0.12 + sin(t * 0.9) * 0.08);
+  },
+  sip: (p, t) => {
+    CLIPS.idle(p, t, 0, 1);
+    sip(p, t);
+  },
+  'sit-sip': (p, t) => {
+    seated(p);
+    breathe(p, t, 0.7);
+    p.turn('armL', -0.42).turn('foreL', -0.62, 0, -0.12);
+    sip(p, t);
+  },
+  'sit-read': (p, t) => {
+    seated(p);
+    breathe(p, t, 0.6);
+    // Eyes travel along the lines, and every so often a page is turned.
+    const page = max(0, sin(t * 0.42)) ** 24;
+    p.turn('head', 0.34, sin(t * 1.9) * 0.05)
+      .both('arm', -0.5, 0, -0.02)
+      .both('fore', -1.2, 0, -0.3)
+      .both('hand', -0.2, 0.3)
+      .turn('foreR', -0.12 * page, 0, 0.42 * page)
+      .turn('handR', 0, 0.5 * page);
+  },
+  'sit-write': (p, t) => {
+    seated(p);
+    breathe(p, t, 0.5);
+    // Writes a line, then looks up to think.
+    const busy = clamp(sin(t * 0.55) * 3 + 1.6, 0, 1);
+    p.turn('chest', 0.18 * busy)
+      .turn('head', 0.32 * busy - 0.05, 0.08 - (1 - busy) * 0.3)
+      .turn('armL', -0.72, 0, 0.08)
+      .turn('foreL', -0.92, 0, -0.35)
+      .turn('armR', -0.74, 0, 0.02)
+      .turn('foreR', -0.9 + sin(t * 11) * 0.014 * busy, 0, 0.24 - ((t * 0.12) % 0.2) * busy)
+      .turn('handR', 0.1 + sin(t * 13) * 0.07 * busy, sin(t * 10) * 0.05 * busy)
+      .turn('knuckleR', 0, 0, -0.6)
+      .turn('fingerR', 0, 0, -0.5);
+  },
   wave: (p, t) => {
     breathe(p, t);
     const up = clamp(t * 5, 0, 1);
@@ -468,6 +546,48 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('foreR', -1.15 + sin(beat * 2) * 0.24, 0, 0.55)
       .both('thigh', -0.08, 0, 0.08)
       .both('shin', 0.16);
+  },
+  handshake: (p, t) => {
+    breathe(p, t);
+    const k = ramp(t, 0.35, 2.05, 0.35);
+    p.turn('armR', -0.5 * k, 0, 0.12 * k)
+      .turn('foreR', -0.7 * k)
+      .turn('handR', 0, 0.2 * k)
+      .turn('chest', 0.05 * k, 0.12 * k)
+      .turn('spine', 0.05 * k)
+      .turn('head', 0.05 * k + sin(clamp(t - 0.8, 0, 0.9) * 7) * 0.04, -0.06 * k);
+  },
+  'high-five': (p, t) => {
+    breathe(p, t);
+    const k = ramp(t, 0.35, 0.95, 0.4);
+    const back = sin(clamp(t / HIT.palm, 0, 1) * Math.PI);
+    p.turn('armR', -1.9 * k, 0, -0.1 * k)
+      .turn('foreR', -0.7 * k - back * 0.4)
+      .turn('chest', 0, -0.2 * back + 0.22 * k)
+      .turn('spine', 0.04 * k)
+      .turn('head', -0.08 * k)
+      .both('knuckle', 0, 0, 0.32 * k)
+      .both('finger', 0, 0, 0.45 * k);
+  },
+  'fist-bump': (p, t) => {
+    breathe(p, t);
+    const k = ramp(t, 0.4, 1.0, 0.4);
+    p.turn('armR', -0.9 * k, 0, 0.05 * k)
+      .turn('foreR', -0.75 * k)
+      .turn('chest', 0.03 * k, 0.16 * k)
+      .turn('knuckleR', 0, 0, 1.3 * k)
+      .turn('fingerR', 0, 0, 1.7 * k)
+      .turn('thumbR', 0, 0, 0.4 * k);
+  },
+  hug: (p, t) => {
+    breathe(p, t);
+    const k = ramp(t, 0.5, 2.1, 0.5);
+    p.turn('hips', 0.07 * k)
+      .turn('chest', 0.09 * k)
+      .turn('head', 0.02, 0.22 * k, 0.22 * k)
+      .both('thigh', -0.07 * k)
+      .both('arm', -1.05 * k, 0, 0.12 * k)
+      .both('fore', -0.75 * k, 0, -0.5 * k);
   },
   sleep: (p, t) => {
     seated(p);
@@ -670,6 +790,45 @@ export function plantFeet(
   return free + (hips - free) * planted;
 }
 
+/** What a face does by itself during a clip. */
+const MOODS: Partial<Record<ClipName, Partial<Expression>>> = {
+  wave: { smile: 0.75, brows: 0.35 },
+  'sit-wave': { smile: 0.75, brows: 0.35 },
+  dance: { smile: 0.7, squint: 0.15 },
+  cheer: { smile: 1, open: 0.55, brows: 0.5 },
+  clap: { smile: 0.6 },
+  handshake: { smile: 0.6, brows: 0.25 },
+  'high-five': { smile: 0.95, open: 0.3, brows: 0.5 },
+  'fist-bump': { smile: 0.7, brows: 0.2 },
+  hug: { smile: 0.75, squint: 0.55 },
+  laugh: { smile: 1, open: 0.5, squint: 0.6, brows: 0.2 },
+  point: { brows: 0.4 },
+  shrug: { smile: -0.35, brows: 0.8, wide: 0.3 },
+  talk: { smile: 0.18 },
+  'sit-talk': { smile: 0.18 },
+  phone: { smile: 0.08 },
+  'sit-read': { squint: 0.08 },
+  'sit-write': { brows: -0.2 },
+  call: { smile: 0.15 },
+  'sit-work': { brows: -0.25, squint: 0.12 },
+  running: { open: 0.14, brows: -0.15 },
+  jacks: { open: 0.3, brows: -0.2 },
+  stretch: { squint: 0.25 },
+  perform: { smile: 0.4 },
+  falling: { open: 0.45, brows: 0.9 },
+  browse: { brows: 0.1 },
+};
+
+/** Weight and direction of travel, worked out from how a body really moved. */
+export interface Motion {
+  /** Leaning into speeding up (positive) or slowing down, in radians. */
+  lean: number;
+  /** Leaning into a bend; positive to the left. */
+  bank: number;
+  /** Where the body travels relative to where it faces; positive to the left. */
+  drift: number;
+}
+
 /** Relaxed eyelids cover the top of the iris; a blink brings them down the rest of the way. */
 const LID_REST = 0.06;
 const LID_SHUT = 0.5;
@@ -689,8 +848,12 @@ export class Animator {
   private glance = 0;
   private glanceTo = 0;
   private glanceIn = 0;
-  /** 0 to 1: how loudly this person is talking, for the jaw. */
-  voice = 0;
+  /** What this person's voice does to their mouth, or null when they are quiet. */
+  mouth: Mouth | null = null;
+  /** Added to whatever the clip puts on a face, such as a smile at somebody. */
+  feeling: Partial<Expression> = {};
+  readonly motion: Motion = { lean: 0, bank: 0, drift: 0 };
+  private readonly shown = calm();
   /** Where the head should turn, relative to the body: left and up, in radians. */
   attention: { yaw: number; pitch: number } | null = null;
   private readonly look = { yaw: 0, pitch: 0 };
@@ -709,6 +872,11 @@ export class Animator {
     this.build = build;
   }
 
+  /** Seconds since the current clip started, for clips that do not loop. */
+  get elapsed(): number {
+    return this.time;
+  }
+
   get playing(): ClipName {
     return this.clip;
   }
@@ -718,7 +886,7 @@ export class Animator {
     this.from.set(this.current);
     this.blend = 0;
     const looping =
-      clip === 'idle' || clip === 'phone' || clip.startsWith('sit') || clip === 'talk';
+      ['idle', 'phone', 'talk', 'call', 'sip'].includes(clip) || clip.startsWith('sit');
     if (!looping) this.time = 0;
     this.clip = clip;
   }
@@ -739,8 +907,32 @@ export class Animator {
       this.current[i] = this.from[i] + (this.target[i] - this.from[i]) * k;
     this.current[CRANK] = this.target[CRANK];
     this.out.set(this.current);
+    this.carry();
     this.face(dt);
     return this.out;
+  }
+
+  /** Lets the body follow its own momentum, and the hips the way it is really going. */
+  private carry(): void {
+    const { out, motion } = this;
+    const { lean, bank, drift } = motion;
+    if (lean === 0 && bank === 0 && drift === 0) return;
+    const hips = BONE.hips * 3;
+    const spine = BONE.spine * 3;
+    const chest = BONE.chest * 3;
+    const head = BONE.head * 3;
+    out[hips] += lean * 0.7;
+    out[hips + 1] += drift;
+    out[hips + 2] -= bank * 0.7;
+    out[spine] += lean * 0.3;
+    out[spine + 1] -= drift * 0.45;
+    out[spine + 2] -= bank * 0.3;
+    out[chest + 1] -= drift * 0.4;
+    out[head] -= lean * 0.7;
+    out[head + 1] -= drift * 0.15;
+    // Eyes stay level through a bend.
+    out[head + 2] += bank * 0.75;
+    for (const side of ['L', 'R'] as const) out[BONE[`thigh${side}`] * 3] -= lean * 0.35;
   }
 
   /** Blinking, glancing about, turning to look at someone, and talking. */
@@ -768,10 +960,35 @@ export class Animator {
       out[BONE[`eye${side}`] * 3 + 1] += eyes;
       out[BONE[`lid${side}`] * 3] += LID_REST + shut * LID_SHUT;
     }
-    const talking = this.clip === 'talk' || this.clip === 'sit-talk' ? 0.55 : this.voice;
-    if (talking > 0.01)
-      out[BONE.jaw * 3] +=
-        talking * 0.13 * max(0, 0.45 + 0.55 * sin(this.time * 17) * sin(this.time * 7.3));
+    this.express(dt);
+  }
+
+  /** Eases from one expression to the next, with speech on top. */
+  private express(dt: number): void {
+    const { shown, feeling, time } = this;
+    const mood = MOODS[this.clip];
+    const chatting = ['talk', 'sit-talk', 'call'].includes(this.clip);
+    const slow = Math.min(1, dt * 7);
+    const quick = Math.min(1, dt * 26);
+    // People who chat take turns: a few seconds of talk, then a pause to listen.
+    const turn = chatting ? max(0, sin(time * 0.9 + 0.6)) ** 0.4 : 0;
+    const speech: Mouth | null =
+      this.mouth ??
+      (turn > 0.05
+        ? {
+            open:
+              turn * max(0, 0.42 + 0.4 * sin(time * 17) * sin(time * 7.3) + 0.2 * sin(time * 11)),
+            wide: sin(time * 5.3) * sin(time * 8.9),
+          }
+        : null);
+    for (const key of ['smile', 'brows', 'doubt', 'squint'] as const)
+      shown[key] += ((mood?.[key] ?? 0) + (feeling[key] ?? 0) - shown[key]) * slow;
+    const open = Math.max(mood?.open ?? 0, speech?.open ?? 0, feeling.open ?? 0);
+    shown.open += (open - shown.open) * quick;
+    shown.wide += ((speech?.wide ?? 0) * 0.8 + (mood?.wide ?? 0) - shown.wide) * quick;
+    // Brows go up with stressed words.
+    if (speech) shown.brows += (speech.open > 0.55 ? 0.35 : 0) * slow;
+    writeFace(this.out, shown);
   }
 
   get landed(): boolean {

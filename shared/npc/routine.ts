@@ -1,4 +1,5 @@
-import { HOUR_MS, worldTime } from '../env/clock';
+import { DAY_MS, HOUR_MS, isFoul, weekday, worldTime } from '../env/clock';
+import { meetsOn } from '../env/events';
 import { findRoute, floorAt, sampleRoute, type Route } from '../nav/route';
 import type { ZoneId } from '../world/types';
 import { getWalk, type Npc, type NpcActivity, type ScheduleSlot, type Spot } from './npcs';
@@ -50,22 +51,42 @@ export function findLeg(from: Spot, to: Spot): Route {
   return route;
 }
 
-const slotStart = (slot: ScheduleSlot, hour: number): number =>
-  hour >= slot.at ? hour - slot.at : hour + 24 - slot.at;
+/** A slot as it turns out on one day, given the weekday and the weather. */
+export interface Outcome {
+  spot: Spot;
+  activity: NpcActivity;
+  /** When they set off. */
+  from: number;
+}
+
+function outcomeOf(slot: ScheduleSlot, from: number): Outcome {
+  const { spot, activity, other, days, dry } = slot;
+  const changed = other && (!meetsOn(days, weekday(worldTime(from).day)) || (dry && isFoul(from)));
+  return changed ? { ...other, from } : { spot, activity, from };
+}
 
 export function npcPose(npc: Npc, epochMs: number): NpcPose | null {
-  const { hour } = worldTime(epochMs);
+  const { hour, day } = worldTime(epochMs);
   const slots = npc.schedule;
   let index = slots.length - 1;
   for (let i = 0; i < slots.length; i += 1) if (hour >= slots[i].at) index = i;
   const slot = slots[index];
-  const { spot, activity } = slot;
-  const previous = slots.length > 1 ? slots[(index + slots.length - 1) % slots.length].spot : null;
-  if (previous && previous !== spot) {
-    const walked = ((slotStart(slot, hour) * HOUR_MS) / 1000) * npc.walkSpeed;
-    const leg = getLeg(previous, spot);
-    if (walked < leg.length)
-      return { ...sampleRoute(leg, walked), motion: 'walk', activity, place: spot.place };
+  // Before the first slot of the day, yesterday's last one is still going on.
+  const today = hour >= slots[0].at ? day : day - 1;
+  const { spot, activity, from } = outcomeOf(slot, today * DAY_MS + slot.at * HOUR_MS);
+  if (slots.length > 1) {
+    const before = slots[(index + slots.length - 1) % slots.length];
+    const previous = outcomeOf(
+      before,
+      (index > 0 ? today : today - 1) * DAY_MS + before.at * HOUR_MS,
+    );
+    if (previous.spot !== spot) {
+      const speed = npc.walkSpeed * paceOf(slot, from);
+      const walked = ((epochMs - from) / 1000) * speed;
+      const leg = getLeg(previous.spot, spot);
+      if (walked < leg.length)
+        return { ...sampleRoute(leg, walked), motion: 'walk', activity, place: spot.place };
+    }
   }
   if (spot.pose === 'hidden') return null;
   return {
@@ -80,3 +101,7 @@ export function npcPose(npc: Npc, epochMs: number): NpcPose | null {
     ...(spot.seatId ? { seatId: spot.seatId } : {}),
   };
 }
+
+/** People who are late hurry, and so does everyone who sets off in the rain. */
+export const paceOf = (slot: ScheduleSlot, from: number): number =>
+  (slot.hurry ?? 1) * (isFoul(from) ? 1.2 : 1);

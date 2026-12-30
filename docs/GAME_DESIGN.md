@@ -12,7 +12,7 @@ Pick a campus, meet Rowan on the Kennesaw plaza, and take the orientation tour. 
 
 One unit is one metre. The two campuses are Kennesaw State University's real Kennesaw and Marietta campuses in Georgia, one shuttle ride apart here. You arrive on a small plaza by the student center at Kennesaw, or by the globe at Marietta. Buildings you can enter have a prompt at the door. [BUILDING_COVERAGE.md](BUILDING_COVERAGE.md) lists them.
 
-A day lasts 48 minutes and a season eight days. Everyone sees the same time, weather, and events, computed from the clock.
+A day lasts 48 minutes, a week seven of those days, and a season eight. Everyone sees the same time, weather, and events, computed from the clock.
 
 | Event           | Where                      | What                            |
 | --------------- | -------------------------- | ------------------------------- |
@@ -22,16 +22,21 @@ A day lasts 48 minutes and a season eight days. Everyone sees the same time, wea
 | Sunset Sessions | Legacy Gazebo, Kennesaw    | A band, lights, and an audience |
 | Stargazing Club | New Alumni Field, Marietta | A telescope and blankets        |
 
+These happen every day. Others have days of their own: a career fair, a study circle, open gym, film night, a morning ramble, robot night, a hackathon, and commencement. The calendar on the phone lists them.
+
 ## Things to do
 
 - **Getting around.** Shuttles, bicycles, scooters, carts, and cars ([VEHICLE_SYSTEM.md](VEHICLE_SYSTEM.md)).
-- **Quests.** 16, from the tour to finding all 12 golden feathers. Steps react to what you do anywhere, so order is mostly yours.
+- **The phone.** `Y` opens maps, messages, a camera, friends, a calendar, shuttle times, the forecast, and settings. Every app does something, and nothing needs the phone that the panels do not offer too.
+- **Classes and clubs.** Six invented courses and four clubs. A class counts when you sit in its building while it is on; three finish a course. Clubs double what their meetings give.
+- **Gatherings.** Call people together where you stand for ten minutes: study, a picnic, music, a game, a picture, a walk.
+- **Quests.** 18, from the tour to finding all 12 golden feathers. Steps react to what you do anywhere, so order is mostly yours.
 - **Minigames.** A pop quiz, a pattern to repeat at a lab computer, and a rhythm workout. All are playable with the keyboard, and the server scores them.
 - **Sitting, eating, emotes, the wardrobe, and lost property** are small on purpose.
 
 ## People
 
-212 students and staff follow timetables: classes, meals, work, rest, sleep. They walk real routes, use real chairs, and stay within a few minutes' walk, because distances are real and an hour lasts two minutes. 12 are named and have dialogue that depends on time and on your quests. They are computed from the clock, so every player sees the same person in the same place without network traffic.
+262 students and staff follow timetables: classes, meals, work, rest, sleep. Weekends differ from weekdays and rain from sun. They remember you, and each has a temper of their own ([NPC_SIMULATION.md](NPC_SIMULATION.md)). They walk real routes, use real chairs, and stay within a few minutes' walk, because distances are real and an hour lasts two minutes. 12 are named and have dialogue that depends on time and on your quests. They are computed from the clock, so every player sees the same person in the same place without network traffic.
 
 ## Being together
 

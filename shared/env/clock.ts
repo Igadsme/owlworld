@@ -15,6 +15,19 @@ export function worldTime(epochMs: number): WorldTime {
   return { day, hour: ((epochMs - day * DAY_MS) / DAY_MS) * 24 };
 }
 
+export const WEEKDAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+/** Day of the campus week, 0 for Monday. */
+export const weekday = (day: number): number => ((day % 7) + 7) % 7;
+export const WORKDAYS: readonly number[] = [0, 1, 2, 3, 4];
+
 export function formatHour(hour: number): string {
   const total = Math.floor(hour * 60) % 1440;
   const h = Math.floor(total / 60);
@@ -93,7 +106,9 @@ export interface Weather {
   wind: number;
 }
 
-const WEATHER_MS = 8 * 60_000;
+/** The weather is decided anew this often. */
+export const WEATHER_SLOT_MS = 8 * 60_000;
+const WEATHER_MS = WEATHER_SLOT_MS;
 const TRANSITION_MS = 75_000;
 type Target = Pick<Weather, 'cloud' | 'rain' | 'fog' | 'snow' | 'wind'>;
 const target = (cloud: number, wind: number, rest: Partial<Target> = {}): Target => ({
@@ -129,6 +144,19 @@ export function weatherKindAt(segment: number): WeatherKind {
     if (roll < 0) return kind;
   }
   return 'clear';
+}
+
+const dampSegments = new Map<number, boolean>();
+/** Whether the weather of these hours sends people indoors. */
+export function isFoul(epochMs: number): boolean {
+  const segment = Math.floor(epochMs / WEATHER_MS);
+  let foul = dampSegments.get(segment);
+  if (foul === undefined) {
+    foul = ['rain', 'storm', 'snow'].includes(weatherKindAt(segment));
+    if (dampSegments.size > 64) dampSegments.clear();
+    dampSegments.set(segment, foul);
+  }
+  return foul;
 }
 
 const soaked = ({ rain }: Target): number => (rain > 0 ? 1 : 0);

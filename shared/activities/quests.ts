@@ -1,3 +1,4 @@
+import { CLASSES_NEEDED, COURSES, courseKey } from './classes';
 import { PITCH } from '../world/anchors';
 import { CAMPUS_IDS, getPlaces } from '../world/campus';
 import type { CampusId, ZoneId } from '../world/types';
@@ -18,6 +19,11 @@ export type GameEvent =
   | { type: 'collect'; pickup: string; kind: string }
   | { type: 'travel'; campus: CampusId }
   | { type: 'ride'; kind: string }
+  | { type: 'gesture' }
+  | { type: 'join'; what: string; id: string }
+  | { type: 'lesson'; course: string; times: number }
+  | { type: 'gather'; kind: string; hosting: boolean }
+  | { type: 'photo'; people: number }
   | { type: 'goal' }
   | { type: 'company' }
   | { type: 'wave' };
@@ -422,6 +428,42 @@ export const QUESTS: Quest[] = [
     reward: { feathers: 40, xp: 90 },
   },
   {
+    id: 'first-class',
+    name: 'First Day of Class',
+    giver: 'Professor Okafor',
+    blurb: 'Pick something you know nothing about, and turn up.',
+    category: 'academics',
+    steps: [
+      {
+        text: 'Sign up for a class on your phone, under Calendar',
+        on: 'join',
+        match: { what: 'class' },
+      },
+      { text: 'Take a seat in the building while your class is on', on: 'lesson' },
+    ],
+    reward: { feathers: 50, xp: 110 },
+  },
+  {
+    id: 'join-in',
+    name: 'Join In',
+    giver: 'June',
+    blurb: 'Clubs are how strangers turn into the people you eat lunch with.',
+    category: 'campus life',
+    steps: [
+      {
+        text: 'Join a club on your phone, under Calendar',
+        on: 'join',
+        match: { what: 'club' },
+      },
+      {
+        text: 'Take a group picture with at least two others in it',
+        on: 'photo',
+        min: { people: 2 },
+      },
+    ],
+    reward: { feathers: 45, xp: 90 },
+  },
+  {
     id: 'golden-feathers',
     name: 'Golden Feathers',
     giver: 'Marisol',
@@ -554,6 +596,24 @@ export const ACHIEVEMENTS: Achievement[] = [
     earned: (p) => featherCount(p) >= 6,
   },
   {
+    id: 'enrolled',
+    name: 'Course Complete',
+    blurb: 'Go to every class of a course you signed up for.',
+    earned: (p) => COURSES.some(({ id }) => stat(p, courseKey(id)) >= CLASSES_NEEDED),
+  },
+  {
+    id: 'good-host',
+    name: 'Good Host',
+    blurb: 'Bring people together three times.',
+    earned: (p) => stat(p, 'hosted') >= 3,
+  },
+  {
+    id: 'well-met',
+    name: 'Well Met',
+    blurb: 'Shake hands, high five, or hug ten times.',
+    earned: (p) => stat(p, 'gesture') >= 10,
+  },
+  {
     id: 'commuter',
     name: 'Commuter',
     blurb: 'Ride or drive ten times.',
@@ -650,6 +710,7 @@ export function applyEvent(
   if (event.type !== 'sit') stats[event.type] = (stats[event.type] ?? 0) + 1;
   if (event.type === 'minigame' && event.score >= 75)
     stats['minigame-pass'] = (stats['minigame-pass'] ?? 0) + 1;
+  if (event.type === 'gather' && event.hosting) stats.hosted = (stats.hosted ?? 0) + 1;
   let next: Progress = { ...progress, stats };
   if (event.type === 'discover' && !next.places.includes(event.place))
     next = { ...next, places: [...next.places, event.place], xp: next.xp + 10 };

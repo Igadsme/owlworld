@@ -12,8 +12,22 @@ export const MAX_INPUTS_PER_FRAME = 12;
 /** Reserved entity id for the soccer ball. */
 export const BALL_ENTITY = 0xffff;
 
-export const EMOTES = ['wave', 'dance', 'cheer', 'clap', 'laugh', 'point', 'shrug', 'eat'] as const;
+export const EMOTES = [
+  'wave',
+  'dance',
+  'cheer',
+  'clap',
+  'laugh',
+  'point',
+  'shrug',
+  'eat',
+  'phone',
+] as const;
 export type Emote = (typeof EMOTES)[number];
+/** Gestures that take two. One offers, the other accepts. */
+export const DUETS = ['handshake', 'high-five', 'fist-bump', 'hug'] as const;
+export type Duet = (typeof DUETS)[number];
+export const isDuet = (name: string): name is Duet => (DUETS as readonly string[]).includes(name);
 
 export const ANIMATIONS = [
   'idle',
@@ -25,9 +39,11 @@ export const ANIMATIONS = [
   ...EMOTES,
   'sit-eat',
   'sit-wave',
+  'sit-phone',
   'driving',
   'cycling',
   'scooting',
+  ...DUETS,
 ] as const;
 export type AnimationName = (typeof ANIMATIONS)[number];
 

@@ -131,6 +131,9 @@ describe('AudioEngine', () => {
       { type: 'horn', kind: 'bike', distance: 0 },
       { type: 'emote', emote: 'clap' },
       { type: 'emote', emote: 'wave' },
+      { type: 'gesture', kind: 'high-five' },
+      { type: 'gesture', kind: 'fist-bump' },
+      { type: 'gesture', kind: 'hug' },
     ];
     for (const sound of sounds) {
       const before = audio.nodes.length;

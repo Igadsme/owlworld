@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../shared/core/movement';
 import type { Season, WeatherKind } from '../../shared/env/clock';
 import { getCampus, isOutdoors } from '../../shared/world/campus';
+import type { Duet } from '../../shared/protocol/binary';
 import type { ZoneId } from '../../shared/world/types';
 import { clockShift, getClient } from '../game/client/GameClient';
 import { eyeOverride, seasonOverride, weatherOverride } from '../game/scene/Stage';
@@ -103,6 +104,9 @@ const hooks = {
   board(index: number): void {
     getClient()?.send({ t: 'board', vehicle: index });
   },
+  gesture(kind: Duet, to: string): void {
+    getClient()?.send({ t: 'gesture', kind, to });
+  },
   loseContext: (restoreAfterMs: number): void => getViewport()?.loseContext(restoreAfterMs),
   dropConnection(): void {
     const transport = getClient()?.transport;
@@ -117,7 +121,14 @@ const hooks = {
       .filter((remote) => client.isPresent(remote))
       .map((remote) => {
         const at = remote.motion.sample(client.remoteTime);
-        return { id: remote.info.id, name: remote.info.name, x: at?.x, y: at?.y, z: at?.z };
+        return {
+          id: remote.info.id,
+          name: remote.info.name,
+          x: at?.x,
+          y: at?.y,
+          z: at?.z,
+          animation: at?.animation,
+        };
       });
   },
 };

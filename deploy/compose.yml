@@ -45,6 +45,8 @@ services:
       # Players never see each other's internet address. Costs up to 64 kbit/s per listener.
       VOICE_RELAY_ONLY: ${VOICE_RELAY_ONLY:-true}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      NPC_LINES_URL: ${NPC_LINES_URL:-}
+      NPC_LINES_TOKEN: ${NPC_LINES_TOKEN:-}
     networks: [data, web]
     read_only: true
     cap_drop: [ALL]

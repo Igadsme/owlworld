@@ -15,7 +15,7 @@ npm run assets:people                             # writes public/assets/people.
 `scripts/assets/people.py` does the picking and packing:
 
 - reduces each piece to three levels of detail, keeping the edge where head and body meet
-- fits 32 bones to the body and gives every vertex up to four of them
+- fits 32 bones to the body and gives every vertex up to four of them; the game adds four more for brows and mouth corners
 - packs skins, cloth, hair, eyes, and brows into one 4096 px picture
 - repaints shoe pictures and shirt prints, so no brand mark ships, and paints over skin that clothes always cover
 
@@ -29,12 +29,12 @@ npm run assets:people                             # writes public/assets/people.
 | `src/game/character/build.ts`       | Fits clothes and hair, tints, and joins everything into one skinned mesh per level            |
 | `src/game/character/accessories.ts` | Hats, glasses, bags, hoods, locs, and sandals, modelled to the measured body                  |
 | `src/game/character/material.ts`    | One material for skin, hair, eyes, and cloth                                                  |
-| `src/game/character/poses.ts`       | All movement                                                                                  |
+| `src/game/character/poses.ts`       | All movement ([how](ANIMATION_SYSTEM.md))                                                     |
 | `src/game/scene/CharacterView.ts`   | One person in the scene; lookalikes share their mesh                                          |
 
 ## Movement
 
-Walking and running follow joint curves typical of healthy adults. Stride length is measured on each body, and a foot that carries weight is held to the ground, so feet do not slide. On steps and slopes the legs bend to reach the ground under each foot. People blink, glance about, breathe, look at whoever is near, and move their jaw while they speak in voice chat.
+See [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
 ## Cost
 
@@ -50,4 +50,4 @@ About 25,000 triangles close up, 10,000 at middle distance, and 4,000 far away, 
 
 ## Honest limits
 
-These people are believable at play distance. They are not scanned or hand-sculpted, and up close the hair is simple, cloth does not fold as people move, and lips do not form words. Studio quality would need commissioned or licensed models.
+These people are believable at play distance. They are not scanned or hand-sculpted, and up close the hair is simple, cloth does not fold as people move, and lips follow the sound of a voice without forming words. Studio quality would need commissioned or licensed models.

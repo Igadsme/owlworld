@@ -129,6 +129,7 @@ function launch(transport: Transport): void {
   client.onSocial = (what) => void refreshSocial(what);
   voice?.stop();
   voice = transport.online ? createVoice(client) : null;
+  client.mouthOf = (id) => voice?.mouthOf(id) ?? null;
   client.onVoice = (message) => voice?.receive(message);
   client.onPadTalk = (down) => voice?.holdPad(down);
   client.onRejoin = () => voice?.rejoin();

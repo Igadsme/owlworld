@@ -271,7 +271,7 @@ function Minimap() {
   );
 }
 
-const SKY: Record<WeatherKind, [name: string, icon: IconName | null]> = {
+export const SKY: Record<WeatherKind, [name: string, icon: IconName | null]> = {
   clear: ['Clear', null],
   cloudy: ['Cloudy', 'cloud'],
   rain: ['Rain', 'rain'],
@@ -305,6 +305,7 @@ function ClockChip() {
 }
 
 const DOCK: { panel: Panel; icon: IconName; label: string; action: Action }[] = [
+  { panel: 'phone', icon: 'phone', label: 'Phone', action: 'phone' },
   { panel: 'map', icon: 'map', label: 'Map', action: 'map' },
   { panel: 'journal', icon: 'journal', label: 'Journal', action: 'journal' },
   { panel: 'backpack', icon: 'backpack', label: 'Backpack', action: 'backpack' },
@@ -324,7 +325,11 @@ function Dock() {
           type="button"
           aria-label={item.label}
           aria-pressed={panel === item.panel}
-          onClick={() => open(item.panel)}
+          onClick={() =>
+            item.panel === 'phone' && panel !== 'phone'
+              ? getClient()?.openPhone()
+              : open(item.panel)
+          }
         >
           <Icon name={item.icon} />
           <span>{item.label}</span>

@@ -26,6 +26,8 @@ A client whose socket backs up skips snapshots. If it stays behind it is disconn
 
 Doors, seats, chat, quests, shopping, and minigames are small JSON messages checked against a schema. The server checks that the player is near enough, that a seat is free, that a price is affordable, and that a minigame answer came at a possible time. Results come back as `progress`, `toast`, or `dialogue` messages.
 
+Student life adds three of these messages. `join` signs up for a class or club from a fixed list, at most three courses at a time. `gather` starts or ends a gathering where the player stands: one each, ten seconds between them, gone after ten minutes or when the host walks off. `photo-call` tells people within 12 metres that a picture is coming, once in six seconds. Being somewhere counts only by the server's own clock and position, once a campus day. A gathering for a group, or by somebody blocked, is never sent to anyone else.
+
 NPCs, weather, time, and events use no bandwidth. They are functions of the shared clock, and the client synchronises that clock with ping messages.
 
 ## Chat

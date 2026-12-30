@@ -1,7 +1,7 @@
 import { voiceGain, voicePan } from '../../shared/social/proximity';
 import type { ClientMessage, ServerMessage, VoiceSignal } from '../../shared/protocol/messages';
 import type { VoiceStatus } from '../state/store';
-import { loudness, micFailure, openMicrophone, type MicState } from './microphone';
+import { loudness, micFailure, mouthShape, openMicrophone, type MicState } from './microphone';
 
 type VoiceMessage = Extract<ServerMessage, { t: 'voice-peers' | 'rtc' }>;
 
@@ -521,6 +521,14 @@ export class VoiceChat {
   /** Volume a player is currently heard at, 0 when they are not connected. */
   gainOf(id: string): number {
     return this.peers.get(id)?.gain?.gain.value ?? 0;
+  }
+
+  /** How to draw the mouth of somebody who is talking, or of the player with no id. */
+  mouthOf(id?: string): { open: number; wide: number } | null {
+    if (id === undefined)
+      return this.talking && this.micAnalyser ? mouthShape(this.micAnalyser, this.samples) : null;
+    const peer = this.peers.get(id);
+    return peer?.analyser && this.speaking[id] ? mouthShape(peer.analyser, this.samples) : null;
   }
 
   private linkOf(peer: Peer): VoiceLink {

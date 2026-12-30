@@ -1,3 +1,4 @@
+import { HIT } from '../character/poses';
 import { clamp, lerp } from '../../../shared/core/math';
 import {
   daylight,
@@ -759,6 +760,19 @@ export class AudioEngine {
       case 'warning':
         this.tone(out, { type: 'triangle', from: 330, to: 262, length: 0.24, gain: 0.12 });
         return;
+      case 'gesture': {
+        // Palms and fists meet when the picture shows it; hugs and handshakes are cloth.
+        const { kind } = sound;
+        const soft = kind === 'hug' || kind === 'handshake';
+        this.hit(out, {
+          type: 'bandpass',
+          at: kind === 'high-five' ? HIT.palm : kind === 'fist-bump' ? HIT.fist : 0.4,
+          length: soft ? 0.25 : 0.05,
+          gain: soft ? 0.08 : 0.5,
+          frequency: kind === 'high-five' ? 1900 : soft ? 700 : 480,
+        });
+        return;
+      }
       case 'emote':
         if (sound.emote === 'clap')
           for (let i = 0; i < 5; i += 1)

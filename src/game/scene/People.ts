@@ -8,6 +8,7 @@ import type { AnimationName } from '../../../shared/protocol/binary';
 import { campusOf } from '../../../shared/world/campus';
 import type { Appearance } from '../../../shared/core/appearance';
 import { useGameStore, type GameStore } from '../../state/store';
+import type { Expression } from '../character/face';
 import type { ClipName } from '../character/poses';
 import type { PeopleKit } from '../character/material';
 import type { GameClient } from '../client/GameClient';
@@ -28,6 +29,7 @@ export function npcClip(pose: NpcPose, seed = 0): ClipName {
   if (pose.motion === 'sit')
     switch (pose.activity) {
       case 'studying':
+        return (['sit-work', 'sit-read', 'sit-write', 'sit-work'] as const)[seed % 4];
       case 'coding':
       case 'working':
         return 'sit-work';
@@ -38,7 +40,7 @@ export function npcClip(pose: NpcPose, seed = 0): ClipName {
       case 'sleeping':
         return 'sleep';
       case 'relaxing':
-        return bored(seed) ? 'sit-phone' : 'sitting';
+        return bored(seed) ? 'sit-phone' : seed % 5 === 1 ? 'sit-sip' : 'sitting';
       default:
         return 'sitting';
     }
@@ -54,8 +56,12 @@ export function npcClip(pose: NpcPose, seed = 0): ClipName {
       return 'browse';
     case 'working out':
       return 'jacks';
-    case 'relaxing':
+    case 'queueing':
       return bored(seed) ? 'phone' : 'idle';
+    case 'relaxing':
+    case 'waiting':
+      if (bored(seed)) return seed % 2 ? 'phone' : 'call';
+      return seed % 5 === 1 ? 'sip' : 'idle';
     default:
       return 'idle';
   }
@@ -96,6 +102,10 @@ export function questBadge(npc: Npc, progress: GameStore['progress']): string | 
     : undefined;
 }
 
+/** A smile and raised brows at whoever comes close, and narrowed eyes in rain or low sun. */
+const FRIENDLY: Partial<Expression> = { smile: 0.55, brows: 0.2 };
+const SQUINT: Partial<Expression> = { squint: 0.3, brows: -0.2 };
+
 const RIDING = new Set<AnimationName>(['driving', 'cycling', 'scooting']);
 
 interface NpcEntry {
@@ -134,6 +144,9 @@ export class People {
 
   /** Raining hard enough outside for umbrellas. */
   wet = false;
+
+  /** Low sun outside. */
+  bright = false;
 
   /** Everyone sees the same people under umbrellas, because it follows from who they are. */
   private umbrella(clip: ClipName, id: string): { umbrella?: number } {
@@ -194,7 +207,7 @@ export class People {
     this.fresh = 0;
     this.blobs?.begin();
     const store = useGameStore.getState();
-    this.updateSelf(client, dt, store, cameraDistance);
+    this.updateSelf(client, dt, store, eye, cameraDistance);
     this.updatePlayers(client, dt, store, eye);
     this.updateNpcs(client, dt, store, eye, frustum);
     this.blobs?.end();
@@ -204,6 +217,7 @@ export class People {
     client: GameClient,
     dt: number,
     store: GameStore,
+    eye: THREE.Vector3,
     cameraDistance: number,
   ): void {
     if (!store.self) return;
@@ -225,6 +239,10 @@ export class People {
           ? { umbrella: hashString(`umbrella:${store.self.id}`) }
           : {}),
         speed: client.speed,
+        mouth: store.talking ? client.mouthOf() : null,
+        ...(store.photo?.selfie
+          ? { selfie: true, watch: [eye.x, eye.y, eye.z] as const, feeling: FRIENDLY }
+          : {}),
         ...(client.ride
           ? { crank: this.crankAt(client, x, z) }
           : { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }),
@@ -283,7 +301,7 @@ export class People {
         {
           ...at,
           clip: at.animation,
-          speaking: Boolean(store.speakers[id]),
+          mouth: store.speakers[id] ? client.mouthOf(id) : null,
           ...(this.wet && (at.animation === 'walking' || at.animation === 'idle')
             ? { umbrella: hashString(`umbrella:${id}`) }
             : {}),
@@ -370,7 +388,9 @@ export class People {
       entry.z = pose.z;
       const talking = store.dialogue?.npc === npc.id;
       const wanted =
-        talking && pose.motion !== 'sit' ? Math.atan2(-(px - pose.x), -(pz - pose.z)) : pose.facing;
+        (talking || client.duet?.npc === npc.id) && pose.motion !== 'sit'
+          ? Math.atan2(-(px - pose.x), -(pz - pose.z))
+          : pose.facing;
       entry.facing = lerpAngle(entry.facing, wanted, damp(9, dt));
       // People on a path lean around the player rather than walking through them.
       const dx = pose.x - px;
@@ -385,11 +405,14 @@ export class People {
       sphere.center.set(x, pose.y + 0.95, z);
       const offscreen = !frustum.intersectsSphere(sphere);
       const skip = this.lod(entry.view, distance) || offscreen;
-      const clip = talking
-        ? pose.motion === 'sit'
-          ? 'sit-talk'
-          : 'talk'
-        : npcClip(pose, entry.seed);
+      const clip =
+        client.duet?.npc === npc.id
+          ? client.duet.kind
+          : talking
+            ? pose.motion === 'sit'
+              ? 'sit-talk'
+              : 'talk'
+            : npcClip(pose, entry.seed);
       entry.view.update(
         {
           x,
@@ -404,8 +427,10 @@ export class People {
             : {}),
           // People notice whoever comes close, and hold their eye while talking.
           ...(gap < (talking ? 6 : 2.6) && pose.activity !== 'sleeping'
-            ? { watch: [px, client.position[1] + 1.6, pz] as const }
-            : {}),
+            ? { watch: [px, client.position[1] + 1.6, pz] as const, feeling: FRIENDLY }
+            : this.wet || this.bright
+              ? { feeling: SQUINT }
+              : {}),
         },
         dt,
         skip,

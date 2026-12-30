@@ -8,7 +8,7 @@ import { getInterior } from '../../../shared/world/interiors';
 import { LIBRARY, onGround } from '../../support/places';
 import type { ClientMessage } from '../../../shared/protocol/messages';
 import { App } from '../../../src/App';
-import { setClient, type GameClient } from '../../../src/game/client/GameClient';
+import { getClient, setClient, type GameClient } from '../../../src/game/client/GameClient';
 import { setViewport, type Viewport } from '../../../src/game/scene/Viewport';
 import { Chat } from '../../../src/ui/Chat';
 import * as session from '../../../src/game/session';
@@ -94,6 +94,8 @@ beforeEach(() => {
   setClient({
     send: (message: ClientMessage) => sent.push(message),
     emote: (emote: string) => sent.push({ t: 'emote', emote } as ClientMessage),
+    gesture: (kind: string, to: string) => sent.push({ t: 'gesture', kind, to } as ClientMessage),
+    companion: () => null,
     interact: vi.fn(),
     respawn: vi.fn(),
     dispose: vi.fn(),
@@ -529,6 +531,19 @@ describe('panels', () => {
     openPanel('emotes');
     click(/Dance/);
     expect(sent.at(-1)).toEqual({ t: 'emote', emote: 'dance' });
+  });
+
+  it('offers a gesture to whoever stands close, and none when nobody does', () => {
+    const view = openPanel('emotes');
+    expect(screen.getByRole('button', { name: 'High five' })).toBeDisabled();
+    view.unmount();
+    getClient()!.companion = () => ({ id: 'ada', name: 'Ada', player: true });
+    openPanel('emotes');
+    expect(screen.getByText('Ada is asked first.')).toBeTruthy();
+    click('High five');
+    expect(sent.at(-1)).toEqual({ t: 'gesture', kind: 'high-five', to: 'ada' });
+    expect(store().toasts.at(-1)).toMatchObject({ title: 'High five?', body: 'Waiting for Ada.' });
+    expect(store().panel).toBeNull();
   });
 
   it('changes clothes on campus and saves the look to the character', async () => {
@@ -1163,7 +1178,7 @@ describe('in play', () => {
     expect(screen.queryByTestId('hud')).toBeNull();
     fireEvent.change(screen.getByLabelText('Zoom'), { target: { value: '30' } });
     fireEvent.click(screen.getByLabelText('Moving camera'));
-    expect(store().photo).toEqual({ drift: true, fov: 30 });
+    expect(store().photo).toEqual({ drift: true, fov: 30, selfie: false });
     fireEvent.click(screen.getByRole('button', { name: 'Wave' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Take picture' }));

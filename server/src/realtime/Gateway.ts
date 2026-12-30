@@ -18,6 +18,7 @@ import { LOCAL_CHAT_RANGE, selectVoicePeers } from '../../../shared/social/proxi
 import { cleanText, maskProfanity } from '../../../shared/social/text';
 import type { Config } from '../config';
 import type { AuthService } from '../services/auth';
+import { createLineWriter } from '../services/lines';
 import type { Bus } from '../services/bus';
 import type { PlayerService } from '../services/players';
 import type { SocialService } from '../services/social';
@@ -59,6 +60,9 @@ export class Gateway {
 
   constructor(private readonly deps: GatewayDeps) {
     const { config, log, players } = deps;
+    const line =
+      config.lines &&
+      createLineWriter(config.lines, (error) => log.warn({ err: error }, 'no line was written'));
     this.worlds = config.worlds.map(
       (name) =>
         new WorldInstance(
@@ -71,6 +75,7 @@ export class Gateway {
               void players
                 .logActivity(userId, kind, ref)
                 .catch((error: unknown) => log.error({ error }, 'activity log failed')),
+            ...(line ? { line } : {}),
           },
           (error) => log.error({ err: error, world: name }, 'world tick failed'),
         ),
@@ -240,6 +245,7 @@ export class Gateway {
       inventory: player.inventory,
       online: true,
     });
+    connection.send({ t: 'gatherings', list: world.sim.gatheringsFor(user.id) });
     socket.on('pong', () => {
       connection.alive = true;
     });
@@ -540,7 +546,9 @@ export class Gateway {
     });
     bus.on('group', ({ userId, groupId }) => {
       const connection = this.byUser.get(userId);
-      if (connection) connection.groupId = groupId;
+      if (!connection) return;
+      connection.groupId = groupId;
+      this.world(connection.worldId)?.sim.tellGatherings();
     });
     bus.on('block', ({ blocker, blocked, active }) => {
       const first = this.byUser.get(blocker);

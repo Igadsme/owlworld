@@ -181,6 +181,7 @@ export class FakeAudioContext {
   createMediaStreamSource = (stream: unknown) => this.node('stream', { stream });
   createAnalyser = () =>
     this.node('analyser', {
+      context: { sampleRate: 48_000 },
       getByteTimeDomainData: (into: Uint8Array) => into.fill(128 + this.loudness),
     });
   createBuffer = (channels: number, length: number) => {

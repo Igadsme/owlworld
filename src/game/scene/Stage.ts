@@ -4,6 +4,7 @@ import type { Settings } from '../../../shared/core/settings';
 import type { VehicleKind } from '../../../shared/traffic/kinds';
 import {
   flash,
+  goldenHour,
   seasonAt,
   strikeAt,
   sunHour,
@@ -407,7 +408,13 @@ export class Stage {
         { x: move.x, y: rise, z: move.z },
         client.camera,
         client.collision,
-        { dt, fov: photo.fov, drift: photo.drift, ceiling },
+        {
+          dt,
+          fov: photo.fov,
+          drift: photo.drift,
+          ceiling,
+          selfie: photo.selfie ? client.facing : undefined,
+        },
       );
     } else {
       if (this.photo.running) {
@@ -465,6 +472,7 @@ export class Stage {
     if (!interior && this.renderer) this.sky.light(this.renderer, this.scene, light, weather);
     this.vehicles.update(client, dt, this.camera.position, this.seconds);
     this.people.wet = !interior && weather.rain > 0.3;
+    this.people.bright = !interior && weather.cloud < 0.3 && goldenHour(light) > 0.45;
     this.people.update(
       client,
       dt,
