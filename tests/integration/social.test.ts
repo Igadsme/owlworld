@@ -240,10 +240,10 @@ describe('voice signaling', () => {
     const [a, b] = [await h.player('Voice A'), await h.player('Voice B')];
     const [sa, sb] = [await a.join(), await b.join()];
     sa.send({ t: 'rtc', to: b.id, signal: offer });
-    sa.send({ t: 'voice', enabled: true });
+    sa.send({ t: 'voice', enabled: true, mic: true });
     await sleep(700);
     expect(sa.of('voice-peers').flatMap((message) => message.peers)).toEqual([]);
-    sb.send({ t: 'voice', enabled: true });
+    sb.send({ t: 'voice', enabled: true, mic: true });
     const [pa, pb] = await Promise.all([
       sa.waitFor('voice-peers', (message) => message.peers.length === 1),
       sb.waitFor('voice-peers', (message) => message.peers.length === 1),
@@ -269,8 +269,8 @@ describe('voice signaling', () => {
     const { privacy } = await a.me();
     await a.put('/api/me/privacy', { ...privacy, voice: 'friends' });
     const [sa, sb] = [await a.join(), await b.join()];
-    sa.send({ t: 'voice', enabled: true });
-    sb.send({ t: 'voice', enabled: true });
+    sa.send({ t: 'voice', enabled: true, mic: true });
+    sb.send({ t: 'voice', enabled: true, mic: true });
     await sleep(700);
     expect(sb.of('voice-peers').flatMap((message) => message.peers)).toEqual([]);
     await befriend(a, b);
@@ -283,6 +283,80 @@ describe('voice signaling', () => {
     await sa.close();
     await sb.close();
   });
+  it('lets people listen without a microphone, but not pair up in silence', async () => {
+    const [a, b] = [await h.player('Voice E'), await h.player('Voice F')];
+    const [sa, sb] = [await a.join(), await b.join()];
+    sa.send({ t: 'voice', enabled: true, mic: false });
+    sb.send({ t: 'voice', enabled: true, mic: false });
+    await sleep(700);
+    expect(sb.of('voice-peers').flatMap((message) => message.peers)).toEqual([]);
+    sa.send({ t: 'voice', enabled: true, mic: true });
+    const [pa, pb] = await Promise.all([
+      sa.waitFor('voice-peers', (message) => message.peers.length === 1),
+      sb.waitFor('voice-peers', (message) => message.peers.length === 1),
+    ]);
+    expect([pa.peers[0].mic, pb.peers[0].mic]).toEqual([false, true]);
+    // The other side hears about a microphone that came later, without a new pairing.
+    sb.send({ t: 'voice', enabled: true, mic: true });
+    const later = await sa.waitFor('voice-peers', (message) => message.peers[0]?.mic === true);
+    expect(later.peers[0]).toEqual({ ...pa.peers[0], mic: true });
+    await sa.close();
+    await sb.close();
+  });
+
+  it('starts a new call when someone comes straight back', async () => {
+    const [a, b] = [await h.player('Voice G'), await h.player('Voice H')];
+    const [sa, sb] = [await a.join(), await b.join()];
+    for (const socket of [sa, sb]) socket.send({ t: 'voice', enabled: true, mic: true });
+    await sa.waitFor('voice-peers', (message) => message.peers.length === 1);
+    // Faster than the pairing timer: the server must not take the new page for the old one.
+    const again = await b.join();
+    again.send({ t: 'voice', enabled: true, mic: true });
+    await again.waitFor('voice-peers', (message) => message.peers.length === 1);
+    expect(sa.of('voice-peers').map((message) => message.peers.length)).toEqual([1, 0, 1]);
+    await sa.close();
+    await sb.close();
+    await again.close();
+  });
+
+  it('ignores voice messages that are not exactly right, and drops who keeps sending them', async () => {
+    const [a, b] = [await h.player('Voice I'), await h.player('Voice J')];
+    const [sa, sb] = [await a.join(), await b.join()];
+    sb.send({ t: 'voice', enabled: true, mic: true });
+    for (const bad of [
+      { t: 'voice', enabled: true },
+      { t: 'voice', enabled: 'yes', mic: true },
+      { t: 'voice', enabled: true, mic: true, peers: [b.id] },
+    ])
+      sa.send(bad as never);
+    // Claiming a microphone while leaving changes nothing for the others.
+    sa.send({ t: 'voice', enabled: false, mic: true });
+    await sleep(700);
+    expect(sb.of('voice-peers').flatMap((message) => message.peers)).toEqual([]);
+    for (let i = 0; i < 25; i += 1) sa.send({ t: 'voice', enabled: true } as never);
+    expect(await sa.closed()).toBe(1008);
+    await sb.close();
+  });
+
+  it('tells a player that a moderator muted them', async () => {
+    const [a, b] = [await h.player('Voice M'), await h.player('Voice N')];
+    const moderator = await h.player('Quiet Keeper');
+    await h.app.moderation.setRole(null, moderator.id, 'moderator');
+    const [sa, sb] = [await a.join(), await b.join()];
+    for (const socket of [sa, sb]) socket.send({ t: 'voice', enabled: true, mic: true });
+    await sa.waitFor('voice-peers', (message) => message.peers.length === 1);
+    await moderator.post(`/api/admin/users/${a.id}/restrict`, {
+      action: 'mute',
+      minutes: 10,
+      reason: 'shouting',
+    });
+    const message = await sa.waitFor('voice-peers', (last) => last.restricted);
+    expect(message.peers).toEqual([]);
+    await until(() => sb.of('voice-peers').at(-1)?.peers.length === 0, 'voice cut');
+    await sa.close();
+    await sb.close();
+  });
+
   it('issues expiring TURN credentials and never the shared secret', () => {
     const secret = 'a-very-long-turn-shared-secret';
     const config = loadConfig({
@@ -294,5 +368,14 @@ describe('voice signaling', () => {
     expect(servers).toHaveLength(2);
     expect(servers[1].username).toBe('4600:user-1');
     expect(JSON.stringify(servers)).not.toContain(secret);
+    expect(iceServers(config, 'user-1').relayOnly).toBe(false);
+  });
+
+  it('keeps players from seeing addresses only when there is a relay to do it with', () => {
+    expect(() => loadConfig({ VOICE_RELAY_ONLY: 'true' })).toThrow(/nobody could hear/);
+    const relay = { TURN_URLS: 'turn:t.example', TURN_SECRET: 'a-very-long-turn-shared-secret' };
+    const config = loadConfig({ ...relay, VOICE_RELAY_ONLY: 'true' });
+    expect(iceServers(config, 'user-1').relayOnly).toBe(true);
+    expect(() => loadConfig({ TLS_CERT: 'only-half.crt' })).toThrow(/go together/);
   });
 });

@@ -21,6 +21,10 @@ export class Connection {
   blocked = new Set<string>();
   groupId: string | null = null;
   voice = false;
+  /** Whether this player said they have a working microphone, or only listens. */
+  mic = false;
+  /** The last voice pairing sent, so that only changes go out. */
+  voiceSent = '';
   alive = true;
   closed = false;
   lastTexts: string[] = [];

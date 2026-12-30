@@ -174,6 +174,7 @@ export class FakeAudioContext {
   createOscillator = () => this.node('oscillator', { frequency: this.param() });
   createBiquadFilter = () =>
     this.node('filter', { frequency: this.param(), Q: this.param(), gain: this.param() });
+  createDelay = () => this.node('delay', { delayTime: this.param() });
   createConvolver = () => this.node('convolver');
   createDynamicsCompressor = () => this.node('limiter', { threshold: this.param() });
   createBufferSource = () => this.node('noise', { playbackRate: this.param(1) });

@@ -16,7 +16,7 @@ import { Game, Panels, World } from '../../../src/ui/Game';
 import { CampusChoice, Menu } from '../../../src/ui/Menu';
 import { Account } from '../../../src/ui/Settings';
 import { freshSession, useGameStore, type Panel } from '../../../src/state/store';
-import { place, startSolo, stubCanvas } from './support';
+import { FakeAudioContext, place, startSolo, stubCanvas } from './support';
 
 const store = () => useGameStore.getState();
 const set = useGameStore.setState;
@@ -319,6 +319,7 @@ describe('panels', () => {
 
   it('gives every setting a control that changes it', () => {
     vi.stubGlobal('RTCPeerConnection', class {});
+    vi.stubGlobal('AudioContext', FakeAudioContext);
     const devices = [
       { kind: 'audioinput', deviceId: 'mic-1', label: 'Desk microphone' },
       { kind: 'audioinput', deviceId: 'mic-2', label: '' },
@@ -380,6 +381,7 @@ describe('panels', () => {
 
   it('lists microphones by name and keeps a saved one that is unplugged', async () => {
     vi.stubGlobal('RTCPeerConnection', class {});
+    vi.stubGlobal('AudioContext', FakeAudioContext);
     vi.stubGlobal('navigator', {
       ...navigator,
       mediaDevices: {
@@ -1065,7 +1067,7 @@ describe('in play', () => {
     render(<Game />);
     click('Turn on voice chat');
     expect(turnOn).toHaveBeenCalledOnce();
-    act(() => set({ voice: 'on', chatOpen: true }));
+    act(() => set({ voice: 'on', voiceMic: 'on', chatOpen: true }));
     fireEvent.keyDown(window, { code: 'KeyV' });
     expect(hold).toHaveBeenLastCalledWith(true);
     fireEvent.keyDown(window, { code: 'KeyV', repeat: true });
@@ -1235,13 +1237,18 @@ describe('in play', () => {
   });
 
   it('shows reconnecting, voice states, and who is talking', () => {
-    set({ connection: 'reconnecting', retry: { attempt: 3, retryInMs: 100 }, voice: 'denied' });
+    set({
+      connection: 'reconnecting',
+      retry: { attempt: 3, retryInMs: 100 },
+      voice: 'on',
+      voiceMic: 'denied',
+    });
     render(<Game />);
     expect(screen.getByTestId('reconnecting')).toHaveTextContent('try 3');
     expect(screen.getByTestId('voice')).toHaveTextContent('Microphone blocked');
     act(() =>
       set({
-        voice: 'on',
+        voiceMic: 'on',
         speakers: { ada: true },
         roster: {
           ada: {

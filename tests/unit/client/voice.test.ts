@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage } from '../../../shared/protocol/messages';
-import { VoiceChat, type VoiceHost } from '../../../src/net/voice';
+import {
+  VoiceChat,
+  type IceSettings,
+  type VoiceHost,
+  type VoiceLink,
+} from '../../../src/net/voice';
 import { FakeAudioContext } from './support';
 
 class FakeTrack {
@@ -20,24 +25,43 @@ class FakeStream {
 class FakeConnection {
   static all: FakeConnection[] = [];
   static failOffer = false;
-  signalingState = 'stable';
   connectionState = 'new';
   localDescription: { type: string; sdp: string } | null = null;
   remoteDescription: { type: string; sdp: string } | null = null;
-  senders: { track: FakeTrack | null; replaceTrack: ReturnType<typeof vi.fn> }[] = [];
+  transceivers: {
+    direction: string;
+    sender: { track: FakeTrack | null; replaceTrack: (track: FakeTrack | null) => Promise<void> };
+  }[] = [];
   added: unknown[] = [];
   offers: unknown[] = [];
   onicecandidate: ((event: { candidate: unknown }) => void) | null = null;
-  ontrack: ((event: { streams: FakeStream[]; track: FakeTrack }) => void) | null = null;
+  ontrack: ((event: { track: FakeTrack }) => void) | null = null;
   onconnectionstatechange: (() => void) | null = null;
   close = vi.fn();
+  setConfiguration = vi.fn();
+  stats: Record<string, unknown>[] = [];
   constructor(readonly config: unknown) {
     FakeConnection.all.push(this);
   }
-  addTrack(track: FakeTrack): void {
-    this.senders.push({ track, replaceTrack: vi.fn() });
+  get track(): FakeTrack | null {
+    return this.transceivers[0].sender.track;
   }
-  getSenders = () => this.senders;
+  become(state: string): void {
+    this.connectionState = state;
+    this.onconnectionstatechange?.();
+  }
+  addTransceiver(_kind: string, { direction }: { direction: string }) {
+    const sender = {
+      track: null as FakeTrack | null,
+      replaceTrack: async (track: FakeTrack | null) => {
+        sender.track = track;
+      },
+    };
+    this.transceivers.push({ direction, sender });
+    return this.transceivers[0];
+  }
+  getTransceivers = () => this.transceivers;
+  getStats = async () => this.stats;
   async createOffer(options: unknown) {
     if (FakeConnection.failOffer) throw new Error('no');
     this.offers.push(options);
@@ -48,12 +72,13 @@ class FakeConnection {
   }
   async setLocalDescription(description: { type: string; sdp: string }) {
     this.localDescription = description;
-    this.signalingState = description.type === 'offer' ? 'have-local-offer' : 'stable';
   }
   async setRemoteDescription(description: { type: string; sdp: string }) {
     if (description.sdp === 'stale') throw new Error('stale');
     this.remoteDescription = description;
-    this.signalingState = description.type === 'offer' ? 'have-remote-offer' : 'stable';
+    // As browsers do: an offer brings a line of its own, which only listens until told otherwise.
+    if (description.type === 'offer' && this.transceivers.length === 0)
+      this.addTransceiver('audio', { direction: 'recvonly' });
   }
   async addIceCandidate(candidate: unknown) {
     this.added.push(candidate);
@@ -68,16 +93,25 @@ let speakers: Record<string, boolean>;
 let talking: boolean;
 let media: { getUserMedia: ReturnType<typeof vi.fn> } & EventTarget;
 let streams: FakeStream[];
+let mic: string[];
+let links: Record<string, VoiceLink>;
+let blocked: boolean;
+let restricted: boolean;
+let ice: IceSettings;
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 const make = (): VoiceChat =>
   new VoiceChat({
     send: (message) => sent.push(message),
-    iceServers: async () => [{ urls: 'stun:stun.example.test' }],
+    ice: async () => ice,
     locate: () => (distance === null ? null : { dx: distance, dz: 0, distance }),
     listenerYaw: () => 0,
     options: () => options,
     onStatus: (next, detail) => status.push(detail ? `${next}: ${detail}` : next),
+    onMic: (next) => mic.push(next),
+    onLinks: (next) => (links = next),
+    onBlocked: (next) => (blocked = next),
+    onRestricted: (next) => (restricted = next),
     onSpeaking: (next) => (speakers = next),
     onTalking: (next) => (talking = next),
   });
@@ -90,6 +124,10 @@ beforeEach(() => {
   talking = false;
   distance = 2;
   streams = [];
+  mic = [];
+  links = {};
+  blocked = restricted = false;
+  ice = { iceServers: [{ urls: 'stun:stun.example.test' }], relayOnly: false };
   FakeConnection.all = [];
   FakeConnection.failOffer = false;
   options = {
@@ -120,41 +158,99 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const peers = (...list: { id: string; initiator: boolean; mic?: boolean }[]) => ({
+  t: 'voice-peers' as const,
+  peers: list.map((peer) => ({ mic: true, ...peer })),
+  restricted: false,
+});
+const refuse = (name: string): unknown =>
+  media.getUserMedia.mockRejectedValueOnce(new DOMException('', name));
+
 const join = async (initiator = true): Promise<[VoiceChat, FakeConnection]> => {
   const voice = make();
   await voice.start();
-  voice.receive({ t: 'voice-peers', peers: [{ id: 'ada', initiator }] });
+  voice.receive(peers({ id: 'ada', initiator }));
   await settle();
   return [voice, FakeConnection.all[0]];
 };
+const offerFrom = (session: number) =>
+  ({ type: 'offer', sdp: `v=0\r\no=- ${session} 2 IN IP4 127.0.0.1\r\n` }) as const;
 
 describe('voice chat', () => {
   it('asks for nothing until it is turned on, and releases the microphone when it is off', async () => {
     const voice = make();
-    voice.receive({ t: 'voice-peers', peers: [{ id: 'ada', initiator: true }] });
+    voice.receive(peers({ id: 'ada', initiator: true }));
     expect(media.getUserMedia).not.toHaveBeenCalled();
     expect(FakeConnection.all).toHaveLength(0);
 
     await voice.start();
     expect(status).toEqual(['starting', 'on']);
-    expect(sent).toEqual([{ t: 'voice', enabled: true }]);
+    expect(mic).toEqual(['asking', 'on']);
+    expect(sent).toEqual([
+      { t: 'voice', enabled: true, mic: false },
+      { t: 'voice', enabled: true, mic: true },
+    ]);
     expect(voice.isActive).toBe(true);
     await voice.start();
     expect(media.getUserMedia).toHaveBeenCalledTimes(1);
 
     voice.stop();
     expect(streams[0].tracks[0].stop).toHaveBeenCalled();
-    expect(sent.at(-1)).toEqual({ t: 'voice', enabled: false });
+    expect(sent.at(-1)).toEqual({ t: 'voice', enabled: false, mic: false });
     expect(FakeAudioContext.last.state).toBe('closed');
+    expect([status.at(-1), mic.at(-1)]).toEqual(['off', 'off']);
   });
 
-  it('explains a refused, missing, or unsupported microphone', async () => {
-    media.getUserMedia.mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
+  it.each([
+    ['NotAllowedError', 'denied'],
+    ['NotFoundError', 'missing'],
+    ['NotReadableError', 'busy'],
+  ])('goes on listening when the microphone fails with %s', async (error, state) => {
+    refuse(error);
+    const voice = make();
+    await voice.start();
+    expect([status.at(-1), mic.at(-1)]).toEqual(['on', state]);
+    voice.receive(peers({ id: 'ada', initiator: true }));
+    await settle();
+    const [connection] = FakeConnection.all;
+    expect(connection.transceivers[0].direction).toBe('sendrecv');
+    expect(connection.track).toBeNull();
+    connection.ontrack?.({ track: new FakeTrack() });
+    FakeAudioContext.last.loudness = 30;
+    vi.advanceTimersByTime(100);
+    expect(speakers).toEqual({ ada: true });
+    expect(voice.gainOf('ada')).toBeGreaterThan(0.8);
+
+    // Trying again puts the microphone into the call that is already there.
+    await voice.openMicrophone();
+    expect(mic.at(-1)).toBe('on');
+    expect(sent.at(-1)).toEqual({ t: 'voice', enabled: true, mic: true });
+    expect(connection.track).toBe(streams[0].tracks[0]);
+    voice.closeMicrophone();
+    expect(connection.track).toBeNull();
+    expect(sent.at(-1)).toEqual({ t: 'voice', enabled: true, mic: false });
+    expect(voice.isActive).toBe(true);
+  });
+
+  it('listens without ever asking for the microphone, also where browsers hide it', async () => {
+    const voice = make();
+    await voice.start(false);
+    expect([status.at(-1), mic]).toEqual(['on', []]);
+    expect(media.getUserMedia).not.toHaveBeenCalled();
+    voice.stop();
+    vi.stubGlobal('navigator', {});
     await make().start();
-    expect(status.at(-1)).toBe('denied');
-    media.getUserMedia.mockRejectedValueOnce(new DOMException('', 'NotFoundError'));
-    await make().start();
-    expect(status.at(-1)).toBe('error: No microphone was found.');
+    expect([status.at(-1), mic.at(-1)]).toEqual(['on', 'insecure']);
+  });
+
+  it('does not start without a server or browser support', async () => {
+    const voice = new VoiceChat({
+      ...(make() as unknown as { host: VoiceHost }).host,
+      ice: async () => Promise.reject(new Error('offline')),
+    });
+    await voice.start();
+    expect(status.at(-1)).toBe('error: Voice could not reach the server. Try again.');
+    expect(voice.isActive).toBe(false);
     vi.stubGlobal('RTCPeerConnection', undefined);
     await make().start();
     expect(status.at(-1)).toBe('unsupported');
@@ -163,17 +259,18 @@ describe('voice chat', () => {
   it('drops the microphone when voice is turned off while the permission prompt is open', async () => {
     const voice = make();
     const starting = voice.start();
+    await settle();
     voice.stop();
     await starting;
-    expect(streams[0].tracks[0].stop).toHaveBeenCalled();
+    for (const stream of streams) expect(stream.tracks[0].stop).toHaveBeenCalled();
     expect(status.at(-1)).toBe('off');
   });
 
   it('falls back to another microphone when the chosen one is gone', async () => {
     options.microphoneId = 'headset';
-    media.getUserMedia.mockRejectedValueOnce(new DOMException('', 'OverconstrainedError'));
+    refuse('OverconstrainedError');
     await make().start();
-    expect(status.at(-1)).toBe('on');
+    expect(mic.at(-1)).toBe('on');
     expect(media.getUserMedia.mock.calls[0][0]).toMatchObject({
       audio: { deviceId: { exact: 'headset' } },
     });
@@ -181,7 +278,11 @@ describe('voice chat', () => {
 
   it('offers to new peers, relays candidates, and accepts the answer', async () => {
     const [voice, connection] = await join();
-    expect(connection.config).toEqual({ iceServers: [{ urls: 'stun:stun.example.test' }] });
+    expect(connection.config).toEqual({
+      iceServers: [{ urls: 'stun:stun.example.test' }],
+      iceTransportPolicy: 'all',
+    });
+    expect(connection.track).toBe(streams[0].tracks[0]);
     expect(sent.at(-1)).toEqual({
       t: 'rtc',
       to: 'ada',
@@ -193,6 +294,7 @@ describe('voice chat', () => {
 
     const candidate = { type: 'candidate', candidate: 'x', sdpMid: '0', sdpMLineIndex: 0 } as const;
     voice.receive({ t: 'rtc', from: 'ada', signal: candidate });
+    await settle();
     expect(connection.added).toHaveLength(0);
     voice.receive({ t: 'rtc', from: 'ada', signal: { type: 'answer', sdp: 'theirs' } });
     await settle();
@@ -204,51 +306,102 @@ describe('voice chat', () => {
     expect(voice.peerCount).toBe(1);
   });
 
-  it('answers offers, and only the polite side yields when both offer at once', async () => {
+  it('sends everything through the relay when the server says so', async () => {
+    ice = { iceServers: [{ urls: 'turn:relay.example.test' }], relayOnly: true };
+    const [, connection] = await join();
+    expect(connection.config).toEqual({
+      ...ice,
+      relayOnly: undefined,
+      iceTransportPolicy: 'relay',
+    });
+  });
+
+  it('answers offers with its own sound, and never takes one on the offering side', async () => {
     const [voice, connection] = await join(false);
     expect(connection.offers).toHaveLength(0);
-    voice.receive({ t: 'rtc', from: 'ada', signal: { type: 'offer', sdp: 'theirs' } });
+    voice.receive({ t: 'rtc', from: 'ada', signal: offerFrom(1) });
     await settle();
     expect(sent.at(-1)).toEqual({
       t: 'rtc',
       to: 'ada',
       signal: { type: 'answer', sdp: 'my-answer' },
     });
+    expect(connection.transceivers[0].direction).toBe('sendrecv');
+    expect(connection.track).toBe(streams[0].tracks[0]);
     voice.receive({ t: 'rtc', from: 'ada', signal: { type: 'offer', sdp: 'stale' } });
     await settle();
     expect(voice.peerCount).toBe(1);
 
     FakeConnection.all = [];
-    const [impolite, ours] = await join(true);
-    impolite.receive({ t: 'rtc', from: 'ada', signal: { type: 'offer', sdp: 'theirs' } });
+    const [offering, ours] = await join(true);
+    offering.receive({ t: 'rtc', from: 'ada', signal: offerFrom(1) });
     await settle();
     expect(ours.remoteDescription).toBeNull();
   });
 
-  it('retries a failed route three times, and closes peers who leave', async () => {
-    const [voice, connection] = await join();
-    for (let i = 0; i < 5; i += 1) {
-      connection.connectionState = 'failed';
-      connection.signalingState = 'stable';
-      connection.onconnectionstatechange?.();
-      await settle();
-    }
-    expect(connection.offers).toHaveLength(4);
-    expect(connection.offers.at(-1)).toEqual({ iceRestart: true });
-    connection.connectionState = 'connected';
-    connection.onconnectionstatechange?.();
-    voice.receive({ t: 'voice-peers', peers: [] });
-    expect(connection.close).toHaveBeenCalled();
-    expect(voice.peerCount).toBe(0);
-    FakeConnection.failOffer = true;
-    voice.receive({ t: 'voice-peers', peers: [{ id: 'ben', initiator: true }] });
+  it('starts over when the other side did, but not for new routes', async () => {
+    const [voice, connection] = await join(false);
+    voice.receive({ t: 'rtc', from: 'ada', signal: offerFrom(1) });
+    voice.receive({ t: 'rtc', from: 'ada', signal: offerFrom(1) });
     await settle();
+    expect(FakeConnection.all).toHaveLength(1);
+    voice.receive({ t: 'rtc', from: 'ada', signal: offerFrom(2) });
+    await settle();
+    expect(connection.close).toHaveBeenCalled();
+    expect(FakeConnection.all).toHaveLength(2);
+    expect(FakeConnection.all[1].remoteDescription).toEqual(offerFrom(2));
+    expect(FakeConnection.all[1].track).toBe(streams[0].tracks[0]);
+  });
+
+  it('keeps trying a broken link for as long as they stand together', async () => {
+    const [voice, first] = await join();
+    expect(links.ada).toEqual({ state: 'connecting', mic: true });
+    first.become('connected');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(links.ada.state).toBe('connected');
+    // A first failure looks for new routes, later ones begin again.
+    first.become('failed');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(first.offers).toEqual([{ iceRestart: false }, { iceRestart: true }]);
+    expect(first.setConfiguration).toHaveBeenCalled();
+    for (let i = 1; i < 6; i += 1) {
+      FakeConnection.all.at(-1)!.become('failed');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(FakeConnection.all.length).toBeGreaterThan(i);
+    }
+    expect(links.ada.state).toBe('failed');
+    expect(voice.peerCount).toBe(1);
+    const last = FakeConnection.all.at(-1)!;
+    last.become('connected');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(links.ada.state).toBe('connected');
+    // A short interruption mostly mends itself.
+    last.become('disconnected');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(last.offers).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(last.offers).toHaveLength(2);
+
+    voice.receive(peers());
+    expect(last.close).toHaveBeenCalled();
     expect(voice.peerCount).toBe(0);
+    expect(links).toEqual({});
+  });
+
+  it('tries again after an offer that could not be made', async () => {
+    FakeConnection.failOffer = true;
+    const [voice, first] = await join();
+    expect(first.offers).toHaveLength(0);
+    FakeConnection.failOffer = false;
+    await vi.advanceTimersByTimeAsync(10_200);
+    expect(first.close).toHaveBeenCalled();
+    expect(FakeConnection.all[1].offers).toHaveLength(1);
+    expect(voice.peerCount).toBe(1);
   });
 
   it('gets quieter with distance and silent for muted, distant, or out of sight players', async () => {
     const [voice, connection] = await join();
-    connection.ontrack?.({ streams: [new FakeStream()], track: new FakeTrack() });
+    connection.ontrack?.({ track: new FakeTrack() });
     FakeAudioContext.last.loudness = 30;
     vi.advanceTimersByTime(100);
     const near = voice.gainOf('ada');
@@ -297,7 +450,7 @@ describe('voice chat', () => {
     sent = [];
     voice.rejoin();
     expect(connection.close).toHaveBeenCalled();
-    expect(sent).toEqual([{ t: 'voice', enabled: true }]);
+    expect(sent).toEqual([{ t: 'voice', enabled: true, mic: true }]);
     expect(media.getUserMedia).toHaveBeenCalledTimes(1);
     voice.stop();
     sent = [];
@@ -311,7 +464,7 @@ describe('voice chat', () => {
     media.dispatchEvent(new Event('devicechange'));
     await settle();
     expect(streams).toHaveLength(2);
-    expect(connection.senders[0].replaceTrack).toHaveBeenCalledWith(streams[1].tracks[0]);
+    expect(connection.track).toBe(streams[1].tracks[0]);
     streams[1].tracks[0].onended?.();
     await settle();
     expect(streams).toHaveLength(3);
@@ -321,9 +474,84 @@ describe('voice chat', () => {
     options.speakerId = 'desk';
     await voice.applySpeaker();
     expect(FakeAudioContext.last.setSinkId).toHaveBeenLastCalledWith('desk');
-    media.getUserMedia.mockRejectedValue(new Error('gone'));
+    media.getUserMedia.mockRejectedValue(new DOMException('', 'NotFoundError'));
     await voice.changeMicrophone();
-    expect(status.at(-1)).toBe('error: The microphone stopped working.');
-    expect(voice.isActive).toBe(false);
+    expect(mic.at(-1)).toBe('missing');
+    expect(connection.track).toBeNull();
+    expect(voice.isActive).toBe(true);
+    expect(sent.at(-1)).toEqual({ t: 'voice', enabled: true, mic: false });
+    // Plugging one in is enough to talk again.
+    media.getUserMedia.mockResolvedValue(new FakeStream());
+    media.dispatchEvent(new Event('devicechange'));
+    await settle();
+    expect(mic.at(-1)).toBe('on');
+  });
+
+  it('says when the browser holds the sound back, and starts it from a click', async () => {
+    await join();
+    FakeAudioContext.last.resume.mockImplementation(async () => undefined);
+    FakeAudioContext.last.state = 'suspended';
+    vi.advanceTimersByTime(100);
+    expect(blocked).toBe(true);
+    FakeAudioContext.last.resume.mockImplementation(async () => {
+      FakeAudioContext.last.state = 'running';
+    });
+    window.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(100);
+    expect(blocked).toBe(false);
+  });
+
+  it('passes on that a moderator muted the player', async () => {
+    const [voice] = await join();
+    voice.receive({ ...peers(), restricted: true });
+    expect(restricted).toBe(true);
+    voice.stop();
+    expect(restricted).toBe(false);
+  });
+
+  it('fetches new relay credentials before the old ones expire', async () => {
+    const [voice] = await join();
+    ice = { ...ice, iceServers: [{ urls: 'turn:new.example.test' }] };
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    voice.receive(peers({ id: 'ben', initiator: true }));
+    expect(FakeConnection.all.at(-1)!.config).toMatchObject({ iceServers: ice.iceServers });
+  });
+
+  it('reports how every link does', async () => {
+    const [voice, connection] = await join();
+    connection.become('connected');
+    expect(await voice.report()).toMatchObject([{ id: 'ada', route: null, received: 0 }]);
+    connection.stats = [
+      {
+        id: 'in',
+        type: 'inbound-rtp',
+        kind: 'audio',
+        bytesReceived: 42_000,
+        packetsReceived: 90,
+        packetsLost: 10,
+      },
+      {
+        id: 'pair',
+        type: 'candidate-pair',
+        nominated: true,
+        state: 'succeeded',
+        localCandidateId: 'l',
+        remoteCandidateId: 'r',
+        currentRoundTripTime: 0.034,
+      },
+      { id: 'l', type: 'local-candidate', candidateType: 'host' },
+      { id: 'r', type: 'remote-candidate', candidateType: 'relay' },
+    ];
+    expect(await voice.report()).toMatchObject([
+      {
+        id: 'ada',
+        state: 'connected',
+        mic: true,
+        route: 'relay',
+        received: 42,
+        lost: 0.1,
+        delay: 34,
+      },
+    ]);
   });
 });

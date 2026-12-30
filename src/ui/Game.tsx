@@ -9,7 +9,8 @@ import { OwlMark } from './icons';
 import { Button, Dialog } from './kit';
 import { CampusMap } from './CampusMap';
 import { Backpack, Emotes, EventsBoard, Journal, Shop, Wardrobe } from './Panels';
-import { Account, SettingsPanel, VoiceIntro } from './Settings';
+import { Account, SettingsPanel } from './Settings';
+import { VoiceIntro } from './Voice';
 import { Profile, Report, Social } from './Social';
 import { DialogueBox, Minigame, Notice } from './Talk';
 

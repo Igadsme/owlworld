@@ -12,7 +12,7 @@ declare global {
 }
 
 export const PASSWORD = 'brave-lantern-feather-9';
-export const ORIGIN = 'http://127.0.0.1:4173';
+export const ORIGIN = process.env.E2E_ORIGIN ?? 'http://127.0.0.1:4173';
 
 let sequence = 0;
 /** Letters only, so names pass the name rules and never collide between workers. */

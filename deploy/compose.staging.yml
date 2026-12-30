@@ -8,6 +8,7 @@ services:
     environment:
       PUBLIC_URL: https://localhost:8443
       SMTP_URL: smtp://mail:1025
+      VOICE_RELAY_ONLY: 'false'
 
   proxy:
     environment:

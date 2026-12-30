@@ -7,7 +7,7 @@ import type { WeatherKind } from '../env/clock';
 import type { MinigameId, ZoneId } from '../world/types';
 import { EMOTES } from './binary';
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 /** Larger frames are dropped before parsing. SDP offers are the biggest legitimate message. */
 export const MAX_MESSAGE_BYTES = 16 * 1024;
 
@@ -59,7 +59,8 @@ export const clientMessageSchema = z.discriminatedUnion('t', [
     to: uuid.optional(),
     text: z.string().min(1).max(500),
   }),
-  z.strictObject({ t: z.literal('voice'), enabled: z.boolean() }),
+  /** `mic` is whether the player can speak; without it they only listen. */
+  z.strictObject({ t: z.literal('voice'), enabled: z.boolean(), mic: z.boolean() }),
   z.strictObject({ t: z.literal('rtc'), to: uuid, signal: signalSchema }),
   z.strictObject({ t: z.literal('ping'), time: z.number() }),
 ]);
@@ -137,7 +138,12 @@ export type ServerMessage =
   | { t: 'goal'; by: string }
   | { t: 'chat'; message: ChatMessage }
   | { t: 'chat-error'; reason: string }
-  | { t: 'voice-peers'; peers: { id: string; initiator: boolean }[] }
+  /** Who to be connected with. `mic` says if they can speak; `restricted`, that a moderator muted you. */
+  | {
+      t: 'voice-peers';
+      peers: { id: string; initiator: boolean; mic: boolean }[];
+      restricted: boolean;
+    }
   | { t: 'rtc'; from: string; signal: VoiceSignal }
   /** Something in the social graph changed; the client refetches the named list. */
   | { t: 'social'; what: 'friends' | 'groups' | 'notifications' | 'presence' }

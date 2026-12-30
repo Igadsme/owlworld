@@ -96,11 +96,15 @@ test.describe('movement and camera', () => {
       for (const key of keys) await page.keyboard.down(key);
       const top = await page.evaluate(async () => {
         const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
-        const until = performance.now() + 1500;
+        // However long it takes to get going: until it has not gone any faster for a while.
+        let until = performance.now() + 15_000;
         let fastest = 0;
         while (performance.now() < until) {
           await new Promise(requestAnimationFrame);
-          fastest = Math.max(fastest, Number(probe.dataset.speed));
+          const speed = Number(probe.dataset.speed);
+          if (speed <= fastest) continue;
+          fastest = speed;
+          until = performance.now() + 1500;
         }
         return fastest;
       });
@@ -130,17 +134,38 @@ test.describe('movement and camera', () => {
       return (x - door.x) * door.nx + (z - door.z) * door.nz;
     };
     await place(page, 'kennesaw', at(3), facing);
-    await hold(page, ['KeyW'], 2500);
+    await page.keyboard.down('KeyW');
+    await expect.poll(outside, { timeout: 20_000 }).toBeLessThan(2);
+    await page.waitForTimeout(1500);
+    await page.keyboard.up('KeyW');
     expect(await outside()).toBeLessThan(2);
     expect(await outside()).toBeGreaterThan(0);
 
     const { bounds } = getCampus('kennesaw');
     await place(page, 'kennesaw', [bounds.maxX - 12, 0, 0], -Math.PI / 2);
-    await hold(page, ['ShiftLeft', 'KeyW'], 4000);
-    const edge = await state(page);
-    expect(edge.x).toBeLessThan(bounds.maxX);
-    await hold(page, ['ShiftLeft', 'KeyW'], 1000);
-    expect((await state(page)).x).toBeCloseTo(edge.x, 0);
+    // How long the last metres take depends on the computer, so run until there is no going on.
+    await page.keyboard.down('ShiftLeft');
+    await page.keyboard.down('KeyW');
+    await expect
+      .poll(async () => (await state(page)).x, { timeout: 30_000 })
+      .toBeGreaterThan(bounds.maxX - 6);
+    let edge = (await state(page)).x;
+    await expect
+      .poll(
+        async () => {
+          const before = edge;
+          await page.waitForTimeout(1000);
+          edge = (await state(page)).x;
+          return edge - before;
+        },
+        { timeout: 30_000 },
+      )
+      .toBeLessThan(0.05);
+    await page.waitForTimeout(1000);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('ShiftLeft');
+    expect(edge).toBeLessThan(bounds.maxX);
+    expect((await state(page)).x).toBeCloseTo(edge, 0);
   });
 
   test('camera follows, orbits, zooms, pauses, resumes, and resets', async ({ page }) => {

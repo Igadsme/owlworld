@@ -349,7 +349,7 @@ describe('playing online', () => {
     welcome();
     client.onVoice = vi.fn();
     client.onSocial = vi.fn();
-    receive({ t: 'voice-peers', peers: [] });
+    receive({ t: 'voice-peers', peers: [], restricted: false });
     receive({ t: 'social', what: 'friends' });
     expect(client.onVoice).toHaveBeenCalledOnce();
     expect(client.onSocial).toHaveBeenCalledWith('friends');

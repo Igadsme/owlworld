@@ -70,6 +70,9 @@ export async function createApp(
 ): Promise<App> {
   const errors = new ErrorLog();
   const http = Fastify({
+    ...(config.tls
+      ? { https: { cert: fs.readFileSync(config.tls.cert), key: fs.readFileSync(config.tls.key) } }
+      : {}),
     logger: {
       level: config.logLevel,
       redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
@@ -137,9 +140,11 @@ export async function createApp(
         frameAncestors: ["'none'"],
       },
     },
-    strictTransportSecurity: config.secureCookies
-      ? { maxAge: 31_536_000, includeSubDomains: true }
-      : false,
+    // Only a real deployment: browsers would remember it for a home-made certificate too.
+    strictTransportSecurity:
+      config.secureCookies && config.env === 'production'
+        ? { maxAge: 31_536_000, includeSubDomains: true }
+        : false,
     referrerPolicy: { policy: 'no-referrer' },
     crossOriginOpenerPolicy: { policy: 'same-origin' },
   });
@@ -591,5 +596,5 @@ export function iceServers(config: Config, userId: string, now = Date.now()) {
     const credential = createHmac('sha1', config.turnSecret).update(username).digest('base64');
     servers.push({ urls: config.turnUrls, username, credential });
   }
-  return { iceServers: servers };
+  return { iceServers: servers, relayOnly: config.voiceRelayOnly };
 }

@@ -19,8 +19,24 @@ test('client memory stays level over many building visits', async ({ page }) => 
   // Dusk and dawn change what is drawn, so the whole tour happens around noon.
   await page.evaluate(() => window.__owlworld!.hour(11));
   const cdp = await page.context().newCDPSession(page);
+  const geometries = () => page.evaluate(() => window.__owlworld!.stats().geometries ?? 0);
   const measure = async () => {
-    await page.waitForTimeout(600);
+    // The same minute of the day, so that the same people are about.
+    await page.evaluate(() => window.__owlworld!.hour(11));
+    // Shapes reach the graphics card when they first come into view, so look all around first.
+    for (const yaw of [0, 0.5, 1, 1.5]) {
+      await page.evaluate((angle) => window.__owlworld!.look(angle), yaw * Math.PI);
+      await page.waitForTimeout(700);
+    }
+    // People come into view and buildings gain detail bit by bit.
+    let last = -1;
+    let steady = 0;
+    while (steady < 5) {
+      await page.waitForTimeout(500);
+      const now = await geometries();
+      steady = now === last ? steady + 1 : 0;
+      last = now;
+    }
     await cdp.send('HeapProfiler.collectGarbage');
     const { usedSize } = await cdp.send('Runtime.getHeapUsage');
     const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');

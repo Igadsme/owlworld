@@ -1704,15 +1704,10 @@ th[scope='row'] span {
   position: absolute;
   right: 1rem;
   bottom: 1rem;
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: 0.35rem;
-  max-width: 24rem;
+  max-width: 19rem;
   font-size: 0.9rem;
 }
-.voice-row,
-.voice-names {
+.voice-row {
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -1721,9 +1716,66 @@ th[scope='row'] span {
   background: var(--paper);
   box-shadow: var(--shadow);
 }
-.voice-names {
-  padding: 0.3rem 0.7rem;
-  background: #d3e8c4;
+.voice-status {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.voice-status > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-status small {
+  color: var(--ink-soft);
+}
+.voice-status .voice-names {
+  color: var(--fern);
+  font-weight: 600;
+}
+.meter {
+  display: block;
+  height: 0.6rem;
+  margin: 0.35rem 0 0.6rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--paper-3);
+}
+.meter > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--fern);
+}
+.findings {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finding {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.finding > strong {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.finding p {
+  margin: 0.25rem 0 0.5rem;
+}
+.finding-verdict {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.finding.is-good .finding-verdict {
+  color: var(--fern);
+}
+.finding.is-bad .finding-verdict {
+  color: var(--coral);
 }
 .voice-main {
   display: grid;

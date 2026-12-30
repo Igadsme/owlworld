@@ -44,6 +44,7 @@
     "verify:start": "node scripts/verify-start.mjs",
     "test:load": "npm run build && tsx tests/load/run.ts",
     "test:security": "npm audit --audit-level=high && vitest run --project integration tests/integration/auth.test.ts tests/integration/admin.test.ts tests/integration/security.test.ts",
+    "verify:voice": "tsx scripts/verify-voice.ts",
     "verify:infra": "node scripts/verify-infra.mjs",
     "screenshots": "npm run build:e2e && tsx scripts/screenshots.ts"
   },

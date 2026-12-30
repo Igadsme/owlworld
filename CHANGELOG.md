@@ -9,6 +9,8 @@
 - Characters saved in the old campus start again at the Kennesaw plaza with everything they own. Quests and people moved to real places.
 - Positions of other players are sent to the nearest 3 cm, because the campuses are up to 1.6 km long.
 - **Realistic people.** Bodies, faces, skin, hair, and clothes with natural proportions, 16 faces, two ages, and three frames to choose from. Feet stay planted, legs bend on steps, and people blink, glance, and look at whoever is near. Saved characters keep their clothes and get a neutral frame to change.
+- **Voice you can hear.** You can listen without a microphone, a microphone that fails says why, and broken connections keep trying instead of giving up silently. Settings has a voice check for the microphone, speakers, network, and everyone near you. A public server sends all voice through its relay, so players do not see each other's internet address. See [VOICE_CHAT.md](docs/VOICE_CHAT.md).
+- `npm run server -- --lan` lets other computers on your network join over HTTPS, which the microphone needs.
 - The campus opens about twice as fast on slow computers, and the first visit picks graphics that suit the machine.
 - Known gaps: most buildings have not been compared with the real ones by eye.
 

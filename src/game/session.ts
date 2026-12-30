@@ -12,7 +12,7 @@ import {
   type SoloSave,
   type Transport,
 } from '../net/transport';
-import { VoiceChat } from '../net/voice';
+import { VoiceChat, type IceSettings } from '../net/voice';
 import { freshSession, hasStoredSettings, useGameStore } from '../state/store';
 import { getAudio } from './audio/AudioEngine';
 import { GameClient, getClient, setClient } from './client/GameClient';
@@ -24,18 +24,25 @@ const store = useGameStore;
 let voice: VoiceChat | null = null;
 export const getVoice = (): VoiceChat | null => voice;
 
-const VOICE_KEY = 'owlworld.voice.v1';
+const VOICE_KEY = 'owlworld.voice.v2';
+type VoiceChoice = 'talk' | 'listen';
+
 /** Turns voice on, explaining first what it does the first time in this browser. */
-export function turnOnVoice(agreed = false): void {
+export function turnOnVoice(choice?: VoiceChoice): void {
   try {
-    if (agreed) localStorage.setItem(VOICE_KEY, 'yes');
-    else agreed = localStorage.getItem(VOICE_KEY) === 'yes';
+    if (choice) localStorage.setItem(VOICE_KEY, choice);
+    else {
+      const stored = localStorage.getItem(VOICE_KEY);
+      if (stored === 'talk' || stored === 'listen') choice = stored;
+    }
   } catch {
     // Without storage the explanation simply shows every time.
   }
-  if (agreed) void voice?.start();
+  if (choice) void voice?.start(choice === 'talk');
   else store.getState().openPanel('voice');
 }
+
+export const iceSettings = (): Promise<IceSettings> => get<IceSettings>('/api/voice/ice');
 
 interface SessionView {
   me: Me | null;
@@ -220,8 +227,7 @@ export async function refreshSocial(what: string): Promise<void> {
 function createVoice(client: GameClient): VoiceChat {
   return new VoiceChat({
     send: (message) => client.send(message),
-    iceServers: async () =>
-      (await get<{ iceServers: RTCIceServer[] }>('/api/voice/ice')).iceServers,
+    ice: iceSettings,
     locate: (id) => {
       const remote = client.remotes.get(id);
       const at =
@@ -246,6 +252,10 @@ function createVoice(client: GameClient): VoiceChat {
       };
     },
     onStatus: (status, detail) => store.setState({ voice: status, voiceDetail: detail ?? null }),
+    onMic: (voiceMic) => store.setState({ voiceMic }),
+    onLinks: (voiceLinks) => store.setState({ voiceLinks }),
+    onBlocked: (voiceBlocked) => store.setState({ voiceBlocked }),
+    onRestricted: (voiceRestricted) => store.setState({ voiceRestricted }),
     onSpeaking: (speakers) => store.setState({ speakers }),
     onTalking: (talking) => store.setState({ talking }),
   });

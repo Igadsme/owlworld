@@ -18,7 +18,7 @@ npm run server
 
 Then open http://localhost:8787. To change the code and see it at once, use the [development setup](docs/DEVELOPMENT_SETUP.md) instead.
 
-`npm run seed` adds four ready-made accounts, one of each role. Open a second browser or a private window to be two people at once. Without the server the game still runs as solo play.
+`npm run seed` adds four ready-made accounts, one of each role. Open a second browser or a private window to be two people at once. `npm run server -- --lan` lets other computers on your network join, with voice; it prints the address to open. Without the server the game still runs as solo play.
 
 | Key              | Does                    | Key   | Does            |
 | ---------------- | ----------------------- | ----- | --------------- |
@@ -40,7 +40,7 @@ Every key is listed in the game under Settings.
 - A map of both campuses with search, routes, walking times, and floor plans
 - Accounts or guest passes, up to three characters each, and progress that follows you between computers
 - Shared worlds for 50 people each, with friends, groups, private messages, blocking, reporting, and moderation
-- Voice chat between people standing near each other. It is off until you turn it on and is never recorded
+- Voice chat between people standing near each other, with or without a microphone of your own. It is off until you turn it on and is never recorded. [How it works, and what to do when it does not](docs/VOICE_CHAT.md)
 - Keyboard-only play, large text, reduced motion, and WCAG AA contrast on every screen
 
 ![Inside the library](docs/images/library.jpg)

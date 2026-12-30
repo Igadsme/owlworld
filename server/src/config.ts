@@ -41,6 +41,11 @@ const environmentSchema = z.object({
   STUN_URLS: list,
   TURN_URLS: list,
   TURN_SECRET: z.string().optional(),
+  /** Send all voice through the relay, so that players never learn each other's address. */
+  VOICE_RELAY_ONLY: flag(false),
+  /** Certificate and key files, to serve HTTPS directly. A proxy usually does this instead. */
+  TLS_CERT: z.string().optional(),
+  TLS_KEY: z.string().optional(),
   METRICS_TOKEN: z.string().min(16).optional(),
   /** Shifts the campus clock; staging and tests use it to pick a time of day. */
   CLOCK_OFFSET_MS: z.coerce.number().default(0),
@@ -69,6 +74,8 @@ export interface Config {
   stunUrls: string[];
   turnUrls: string[];
   turnSecret: string | null;
+  voiceRelayOnly: boolean;
+  tls: { cert: string; key: string } | null;
   metricsToken: string | null;
   clockOffsetMs: number;
   rateLimitScale: number;
@@ -99,8 +106,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       problems.push('SMTP_URL is required unless REQUIRE_EMAIL_VERIFICATION=false.');
     if (env.RATE_LIMIT_SCALE !== 1) problems.push('RATE_LIMIT_SCALE must be 1.');
   }
-  if (problems.length > 0)
-    throw new Error(`Refusing to start in production:\n  ${problems.join('\n  ')}`);
+  if (env.VOICE_RELAY_ONLY && (env.TURN_URLS.length === 0 || !env.TURN_SECRET))
+    problems.push('VOICE_RELAY_ONLY needs TURN_URLS and TURN_SECRET, or nobody could hear anyone.');
+  if (Boolean(env.TLS_CERT) !== Boolean(env.TLS_KEY))
+    problems.push('TLS_CERT and TLS_KEY go together.');
+  if (problems.length > 0) throw new Error(`Refusing to start:\n  ${problems.join('\n  ')}`);
   return {
     env: env.NODE_ENV,
     host: env.HOST,
@@ -127,6 +137,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     stunUrls: env.STUN_URLS,
     turnUrls: env.TURN_URLS,
     turnSecret: env.TURN_SECRET ?? null,
+    voiceRelayOnly: env.VOICE_RELAY_ONLY,
+    tls: env.TLS_CERT && env.TLS_KEY ? { cert: env.TLS_CERT, key: env.TLS_KEY } : null,
     metricsToken: env.METRICS_TOKEN ?? null,
     clockOffsetMs: env.CLOCK_OFFSET_MS,
     rateLimitScale: env.RATE_LIMIT_SCALE,

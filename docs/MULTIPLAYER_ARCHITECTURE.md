@@ -39,11 +39,9 @@ Blocking works both ways and at once: no chat, voice, requests, names, or bodies
 
 ## Voice
 
-Twice a second the server works out who should hear whom: voice on for both, same zone, within 26 metres (32 to disconnect, so nobody flickers at the edge), not blocked or muted, privacy allows it, and at most the 8 nearest. It tells each pair to connect and which one starts. Offers, answers, and candidates pass through the server and only between approved pairs.
+Twice a second the server works out who should hear whom: voice on for both, a microphone on at least one side, same zone, within 26 metres (32 to disconnect, so nobody flickers at the edge), not blocked or muted, privacy allows it, and at most the 8 nearest. It tells each pair to connect and which one starts. Offers, answers, and candidates pass through the server and only between approved pairs.
 
-Sound flows directly between browsers with WebRTC encryption. Volume and left-right position are set ten times a second from the real distance. TURN credentials are signed for each player and expire.
-
-The microphone is requested when the player turns voice on, and released when they turn it off, leave, are removed, or lose the connection for good.
+Sound flows between browsers with WebRTC encryption, directly or through a relay. [VOICE_CHAT.md](VOICE_CHAT.md) has the rest: how links recover, the relay, the voice check, and what is tested.
 
 ## Losing the connection
 
