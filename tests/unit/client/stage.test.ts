@@ -289,6 +289,12 @@ describe('people', () => {
         pose('stand', a),
       ),
     ).toEqual(['talk', 'stretch', 'perform', 'browse', 'jacks', 'idle']);
+    const resting = (motion: string) =>
+      [0, 1, 2, 3, 4].map((seed) =>
+        npcClip({ motion, activity: 'relaxing' } as Parameters<typeof npcClip>[0], seed),
+      );
+    expect(resting('stand').filter((clip) => clip === 'phone')).toHaveLength(2);
+    expect(resting('sit').filter((clip) => clip === 'sit-phone')).toHaveLength(2);
   });
 
   it('marks people who have something new to say', () => {

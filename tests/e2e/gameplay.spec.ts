@@ -196,6 +196,47 @@ test.describe('movement and camera', () => {
     await expect.poll(() => fromSpawn(page)).toBeLessThan(3);
   });
 
+  test('first person, photo mode, and a key of your own', async ({ page }) => {
+    await enterSolo(page);
+    const store = <T>(read: string): Promise<T> =>
+      page.evaluate(
+        (key) =>
+          (window.__owlworld!.store().settings as unknown as Record<string, unknown>)[key] as T,
+        read,
+      );
+    await page.keyboard.press('KeyO');
+    await expect.poll(() => store('cameraView')).toBe('first');
+    await page.keyboard.press('KeyO');
+    await expect.poll(() => store('cameraView')).toBe('third');
+
+    await page.evaluate(() => window.__owlworld!.store().set({ photo: { drift: false, fov: 40 } }));
+    await expect(page.getByTestId('photo-mode')).toBeVisible();
+    await expect(page.getByTestId('hud')).toHaveCount(0);
+    const saved = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Take picture' }).click();
+    expect((await saved).suggestedFilename()).toMatch(/^owlworld-.*\.png$/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('photo-mode')).toHaveCount(0);
+    await expect(page.getByTestId('hud')).toBeAttached();
+
+    await page.evaluate(() =>
+      window.__owlworld!.store().set({ panel: 'settings', settingsTab: 'controls' }),
+    );
+    await page.getByRole('button', { name: /^Walk forward/ }).click();
+    await page.keyboard.press('KeyI');
+    await expect(page.getByRole('button', { name: /^Walk forward/ })).toContainText('I');
+    await page.keyboard.press('Escape');
+    const start = await state(page);
+    await page.keyboard.down('KeyI');
+    await expect
+      .poll(async () => {
+        const now = await state(page);
+        return Math.hypot(now.x - start.x, now.z - start.z);
+      })
+      .toBeGreaterThan(0.5);
+    await page.keyboard.up('KeyI');
+  });
+
   test('settings apply, persist, and resizing keeps the page usable', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Settings' }).click();

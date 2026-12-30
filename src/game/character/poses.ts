@@ -13,6 +13,8 @@ export type ClipName =
   | 'browse'
   | 'jacks'
   | 'perform'
+  | 'phone'
+  | 'sit-phone'
   | 'sleep';
 
 /**
@@ -157,6 +159,16 @@ function stride(p: PoseWriter, cycle: number, run: boolean, reach: number): void
 
 /** Sitting on something 45 cm high. Hip height comes from the seat, not from the legs. */
 export const SEAT_HIPS = 0.565;
+/** Reading a phone held in the right hand, with the thumb at work. */
+function scroll(p: PoseWriter, t: number): void {
+  const flick = max(0, sin(t * 2.6)) ** 6;
+  p.turn('head', 0.3 + sin(t * 0.4) * 0.03)
+    .turn('armR', -0.62, 0, -0.04)
+    .turn('foreR', -1.35, 0.5, 0.05)
+    .turn('handR', -0.2, 0.55, 0)
+    .turn('thumbR', 0, 0, flick * 0.35);
+}
+
 function seated(p: PoseWriter): void {
   p.out[SEATED] = 1;
   p.air(0, 0)
@@ -271,6 +283,15 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('foreR', -0.95 + sin(t * 2.9) * 0.3)
       .turn('foreL', -0.35 + sin(t * 1.7) * 0.2)
       .turn('head', sin(t * 2.2) * 0.06, sin(t * 0.7) * 0.18);
+  },
+  phone: (p, t) => {
+    CLIPS.idle(p, t, 0, 1);
+    scroll(p, t);
+  },
+  'sit-phone': (p, t) => {
+    seated(p);
+    breathe(p, t, 0.6);
+    scroll(p, t);
   },
   wave: (p, t) => {
     breathe(p, t);
@@ -623,7 +644,8 @@ export class Animator {
     if (clip === this.clip) return;
     this.from.set(this.current);
     this.blend = 0;
-    const looping = clip === 'idle' || clip.startsWith('sit') || clip === 'talk';
+    const looping =
+      clip === 'idle' || clip === 'phone' || clip.startsWith('sit') || clip === 'talk';
     if (!looping) this.time = 0;
     this.clip = clip;
   }
