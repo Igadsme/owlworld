@@ -444,8 +444,11 @@ export function createMaterials(options: {
               '#include <lights_fragment_end>',
               `#include <lights_fragment_end>
               #if NUM_DIR_LIGHTS > 0
-              float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
-              reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * through * 0.2;
+              // Leaves pass on yellow-green light: a little from anywhere, much more towards the sun.
+              float towards = max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction));
+              vec3 passed = diffuseColor.rgb * vec3(1.15, 1.2, 0.55) * directionalLights[0].color;
+              reflectedLight.directDiffuse += passed * (0.045 + 0.3 * pow(towards, 3.0));
+              reflectedLight.indirectDiffuse *= 1.35;
               #endif`,
             );
         },

@@ -70,14 +70,15 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'oak',
     seeds: [35729, 1204],
-    leaves: [1250, 230],
-    branches: [1500, 260],
+    leaves: [3000, 520],
+    branches: [1700, 280],
     adjust: ({ branch, leaves }) => {
       branch.start[1] = 0.36;
       branch.children[0] = 8;
       branch.children[1] = 5;
       leaves.start = 0.05;
-      leaves.size = 2.7;
+      leaves.size = 1.9;
+      leaves.count = Math.max(leaves.count, 30);
     },
   },
   'tree-maple': {
@@ -86,13 +87,13 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'oak',
     seeds: [30895, 88],
-    leaves: [1100, 200],
+    leaves: [2700, 460],
     branches: [1300, 220],
     adjust: ({ branch, leaves }) => {
       branch.start[1] = 0.26;
       branch.children[0] = 12;
-      leaves.size = 2.5;
-      leaves.count = Math.max(leaves.count, 16);
+      leaves.size = 1.75;
+      leaves.count = Math.max(leaves.count, 34);
     },
   },
   'tree-myrtle': {
@@ -101,12 +102,12 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'ash',
     seeds: [5517],
-    leaves: [700, 130],
+    leaves: [1500, 280],
     branches: [900, 160],
     adjust: ({ branch, leaves }) => {
       branch.angle[1] = 20;
-      leaves.count = 26;
-      leaves.size = 2;
+      leaves.count = 44;
+      leaves.size = 1.4;
     },
   },
   // Loblolly pine: a long bare trunk with the crown held high.
@@ -116,19 +117,19 @@ const SPECIES: Record<string, Species> = {
     bark: 'pine',
     leaf: 'pine',
     seeds: [13977, 402],
-    leaves: [1000, 190],
+    leaves: [2600, 460],
     branches: [1200, 170],
     adjust: ({ branch, leaves }) => {
-      branch.start[1] = 0.5;
-      branch.children[0] = 40;
+      branch.start[1] = 0.42;
+      branch.children[0] = 52;
       branch.angle[1] = 74;
-      branch.length[1] = 13;
+      branch.length[1] = 17;
       branch.gnarliness[0] = 0.03;
       branch.gnarliness[1] = 0.12;
       branch.radius[0] = 0.8;
       branch.taper[0] = 0.62;
-      leaves.count = 24;
-      leaves.size = 3.1;
+      leaves.count = 34;
+      leaves.size = 2.7;
       leaves.sizeVariance = 0.4;
       leaves.start = 0.3;
     },
@@ -139,11 +140,11 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'ash',
     seeds: [45590],
-    leaves: [420, 90],
+    leaves: [760, 140],
     branches: [160, 60],
     adjust: ({ leaves }) => {
       leaves.count = 24;
-      leaves.size = 4.6;
+      leaves.size = 3.4;
     },
   },
 };
@@ -176,7 +177,7 @@ function thin(data: MeshData, keep: number, centre: [number, number, number], re
         root[axis] += data.position[(from + v) * 3 + axis] / CARD;
     const out = root.map((value, axis) => value - centre[axis]);
     const depth = Math.min(1, Math.hypot(...out) / reach);
-    const shade = 0.42 + 0.58 * depth ** 1.4 + Math.max(0, out[1] / reach) * 0.1;
+    const shade = 0.55 + 0.45 * depth ** 1.4 + Math.max(0, out[1] / reach) * 0.1;
     for (let v = 0; v < CARD; v += 1) {
       const to = n * CARD + v;
       const at = [0, 1, 2].map((axis) => {

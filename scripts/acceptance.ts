@@ -100,6 +100,11 @@ const front = (
     at,
     hour,
     before: async (page) => {
+      await page.waitForFunction(([px, , pz]) => {
+        const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
+        const { playerX, playerZ } = probe.dataset;
+        return Math.hypot(Number(playerX) - px, Number(playerZ) - pz) < 12;
+      }, at);
       const standing = await page.evaluate(() => {
         const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
         return [Number(probe.dataset.playerX), Number(probe.dataset.playerZ)] as const;
@@ -116,7 +121,7 @@ const front = (
 };
 
 const SCENES: Scene[] = [
-  front('carmichael', 'kennesaw', [30, -28], [-6, -37], 5, 10),
+  front('carmichael', 'kennesaw', [22, -46], [-6, -36], 4, 10),
   front('burruss', 'kennesaw', [96, -72], [91, -108], 7, 13),
   front('social-sciences', 'kennesaw', [-213, -118], [-242, -86], 8, 9),
   front('academic-learning-center', 'kennesaw', [42, -122], [8, -138], 7, 10),
