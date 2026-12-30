@@ -59,6 +59,10 @@ export class GeoBuilder {
     return this.index.length === 0;
   }
 
+  get vertices(): number {
+    return this.position.length / 3;
+  }
+
   get triangles(): number {
     return this.index.length / 3;
   }

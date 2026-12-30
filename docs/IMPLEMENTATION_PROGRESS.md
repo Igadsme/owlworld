@@ -4,24 +4,24 @@ Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PR
 
 ## Milestones
 
-| #   | Milestone               | State       | What is there, and what is not                                                                                                  |
-| --- | ----------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| M1  | Audit and foundation    | Complete    | Zones for two campuses, new protocol version, save migration, shuttle                                                           |
-| M2  | Geography               | Complete    | Real footprints, heights, streets, walks, and ground. [Pipeline](GEOSPATIAL_PIPELINE.md), [inventory](CAMPUS_INVENTORY.md)      |
-| M3  | Graphics and exteriors  | In place    | Lit materials, terrain, trees, sky, shadows, four quality levels. Exteriors not yet compared with the real buildings one by one |
-| M4  | People                  | Not started | People still look like 1.0                                                                                                      |
-| M5  | Interiors               | In place    | 115 generated, every room reached by a test. Only a handful looked at by eye                                                    |
-| M6  | Maps and navigation     | In place    | Map per campus, search, routes, walking times, floor plans. Directions need a review pass                                       |
-| M7  | Voice                   | Not started | Voice works between two test browsers on one machine. The report that players cannot hear each other is still open              |
-| M8  | Campus life, interface  | Not started |                                                                                                                                 |
-| M9  | Performance, acceptance | Not started | No measurement on a real graphics card                                                                                          |
-| M10 | Release                 | Not started |                                                                                                                                 |
+| #   | Milestone               | State       | What is there, and what is not                                                                                                       |
+| --- | ----------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| M1  | Audit and foundation    | Complete    | Zones for two campuses, new protocol version, save migration, shuttle                                                                |
+| M2  | Geography               | Complete    | Real footprints, heights, streets, walks, and ground. [Pipeline](GEOSPATIAL_PIPELINE.md), [inventory](CAMPUS_INVENTORY.md)           |
+| M3  | Graphics and exteriors  | In place    | Lit materials, terrain, trees, sky, shadows, four quality levels. Exteriors not yet compared with the real buildings one by one      |
+| M4  | People                  | In place    | Realistic morphing bodies, faces, hair, and clothes, with planted feet and glances. [Pipeline](CHARACTER_PIPELINE.md) and its limits |
+| M5  | Interiors               | In place    | 115 generated, every room reached by a test. Only a handful looked at by eye                                                         |
+| M6  | Maps and navigation     | In place    | Map per campus, search, routes, walking times, floor plans. Directions need a review pass                                            |
+| M7  | Voice                   | Not started | Voice works between two test browsers on one machine. The report that players cannot hear each other is still open                   |
+| M8  | Campus life, interface  | Not started |                                                                                                                                      |
+| M9  | Performance, acceptance | Not started | No measurement on a real graphics card                                                                                               |
+| M10 | Release                 | Not started |                                                                                                                                      |
 
 ## Latest checks
 
 | Check                   | Result on 30 December 2026                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------- |
-| Unit and integration    | 321 of 321 pass                                                                                |
+| Unit and integration    | 336 of 336 pass                                                                                |
 | Coverage                | 92.4% statements, 84.3% branches, 90.3% functions, 94.0% lines. The gate is 90/80/90/90        |
 | Browser tests, Chromium | 33 of 33 gameplay, account, multiplayer, accessibility, memory, and release tests pass locally |
 | Firefox and WebKit      | Run in CI                                                                                      |
@@ -45,4 +45,4 @@ Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PR
 
 ## Next
 
-M4: replace the people with realistic, rigged characters.
+M5: look through the interiors by eye. M7, voice, follows straight after the map review.

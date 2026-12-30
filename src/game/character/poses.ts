@@ -1,6 +1,6 @@
 import { clamp, TAU } from '../../../shared/core/math';
 import type { AnimationName } from '../../../shared/protocol/binary';
-import { BONE, BONES, type BoneName } from './rig';
+import { BONE, BONES, type BoneName, type SidedBone } from './rig';
 
 /** Networked animations plus local-only ones for landings, NPC routines, and the preview. */
 export type ClipName =
@@ -15,18 +15,28 @@ export type ClipName =
   | 'perform'
   | 'sleep';
 
-/** Euler angles for every bone followed by hip offsets x, y, z. */
-export const POSE_SIZE = BONES.length * 3 + 3;
+/**
+ * Euler angles for every bone, then hip offsets x, y, z, then how high the lower foot is off the
+ * ground, how firmly the feet belong on the ground (0 lets them hang, 1 plants them), and how much
+ * of the weight is on a seat.
+ */
+export const POSE_SIZE = BONES.length * 3 + 6;
 export type Pose = Float32Array;
 export const createPose = (): Pose => new Float32Array(POSE_SIZE);
-const HIP = BONES.length * 3;
+export const HIP = BONES.length * 3;
+export const AIR = HIP + 3;
+export const PLANTED = HIP + 4;
+export const SEATED = HIP + 5;
 
 const { sin, cos, abs, max } = Math;
 
-/** Small authoring vocabulary: rotate a bone, move the hips. */
+/** Small authoring vocabulary: rotate a bone, move the hips, leave the ground. */
 class PoseWriter {
   constructor(readonly out: Pose) {
     out.fill(0);
+    out[PLANTED] = 1;
+    // Nobody holds their hands flat: fingers rest half curled.
+    this.both('knuckle', 0, 0, -0.38).both('finger', 0, 0, -0.55).both('thumb', 0.1, 0, -0.12);
   }
   turn(bone: BoneName, x: number, y = 0, z = 0): this {
     const i = BONE[bone] * 3;
@@ -41,8 +51,14 @@ class PoseWriter {
     this.out[HIP + 2] += z;
     return this;
   }
+  /** Lets the feet leave the ground by this much, or hang freely with `planted` at 0. */
+  air(height: number, planted = 1): this {
+    this.out[AIR] = height;
+    this.out[PLANTED] = planted;
+    return this;
+  }
   /** Same joint on both sides, mirrored. */
-  both(joint: 'arm' | 'fore' | 'hand' | 'thigh' | 'shin' | 'foot', x: number, y = 0, z = 0): this {
+  both(joint: SidedBone, x: number, y = 0, z = 0): this {
     this.turn(`${joint}L`, x, y, z);
     return this.turn(`${joint}R`, x, -y, -z);
   }
@@ -55,40 +71,104 @@ function breathe(p: PoseWriter, t: number, amount = 1): void {
     .both('arm', 0, 0, 0.07 + 0.012 * b);
 }
 
+/** A smooth loop through evenly spaced samples, in degrees, returned in radians. */
+function loop(samples: readonly number[]): (phase: number) => number {
+  const n = samples.length;
+  return (phase) => {
+    const t = (phase - Math.floor(phase)) * n;
+    const i = Math.floor(t);
+    const f = t - i;
+    const a = samples[(i + n - 1) % n];
+    const b = samples[i % n];
+    const c = samples[(i + 1) % n];
+    const d = samples[(i + 2) % n];
+    const v = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+    return (v * Math.PI) / 180;
+  };
+}
+
+/**
+ * How far each joint bends through one stride, from heel strike to the next heel strike of the
+ * same foot. The figures are the usual ones for healthy adults from gait studies, every 10%.
+ */
+const GAIT = {
+  walk: {
+    hip: loop([30, 25, 15, 5, -5, -10, -3, 15, 28, 33]),
+    knee: loop([6, 16, 16, 10, 6, 11, 35, 60, 52, 20]),
+    ankle: loop([0, -4, 4, 8, 11, 8, -14, -10, -1, 2]),
+    toe: loop([0, 0, 0, 0, 6, 26, 24, 0, 0, 0]),
+  },
+  run: {
+    hip: loop([34, 31, 17, 0, -11, -6, 14, 38, 50, 45]),
+    knee: loop([18, 38, 38, 22, 18, 46, 86, 98, 74, 34]),
+    ankle: loop([4, 15, 21, 6, -22, -16, -6, 0, 3, 5]),
+    toe: loop([0, 0, 4, 18, 26, 0, 0, 0, 0, 0]),
+  },
+} as const;
+
+/** Steps get longer with speed, up to a point; past that they get quicker. */
+export function strideReach(speed: number, run: boolean): number {
+  return run ? clamp(0.55 + speed * 0.085, 0.6, 1.15) : clamp(0.45 + speed * 0.29, 0.5, 1.22);
+}
+
 /** `cycle` is measured in strides, so feet stay planted at any speed. */
-function stride(p: PoseWriter, cycle: number, run: number): void {
-  const a = cycle * TAU;
-  const swing = 0.52 + run * 0.42;
+function stride(p: PoseWriter, cycle: number, run: boolean, reach: number): void {
+  const gait = run ? GAIT.run : GAIT.walk;
+  const lean = run ? 0.11 + reach * 0.05 : 0.02 + reach * 0.02;
   for (const [side, phase] of [
     ['L', 0],
-    ['R', Math.PI],
+    ['R', 0.5],
   ] as const) {
-    const s = sin(a + phase);
-    const lift = max(0, cos(a + phase));
-    p.turn(`thigh${side}`, -s * swing - lift * run * 0.32)
-      .turn(`shin${side}`, 0.12 + lift * (0.85 + run * 0.8) + run * 0.2)
-      .turn(`foot${side}`, s * 0.22 - lift * 0.12);
+    const at = cycle + phase;
     const out = side === 'L' ? 1 : -1;
-    p.turn(`arm${side}`, s * (0.42 + run * 0.5), 0, out * (0.09 + run * 0.05)).turn(
-      `fore${side}`,
-      -0.22 - run * 1.15 + s * 0.12,
-    );
+    const hip = gait.hip(at) * reach;
+    const knee = gait.knee(at) * (0.35 + 0.65 * reach);
+    p.turn(`thigh${side}`, -hip - lean, 0, 0)
+      .turn(`shin${side}`, knee)
+      .turn(`foot${side}`, -gait.ankle(at) * (0.4 + 0.6 * reach))
+      .turn(`toe${side}`, -gait.toe(at) * reach);
+    // Each arm swings with the opposite leg.
+    const swing = gait.hip(at + 0.5) * reach;
+    if (run)
+      p.turn(`arm${side}`, 0.42 - swing * 0.95, 0, out * 0.1).turn(
+        `fore${side}`,
+        -1.45 - swing * 0.3,
+        0,
+        -out * 0.16,
+      );
+    else
+      p.turn(`arm${side}`, 0.13 - swing * 0.75, 0, out * 0.045).turn(
+        `fore${side}`,
+        -0.2 - Math.max(0, swing) * 0.45,
+      );
+    if (run) p.both('knuckle', 0, 0, -0.35).both('finger', 0, 0, -0.35);
   }
-  p.hips(-0.025 - run * 0.03 + abs(sin(a)) * (0.03 + run * 0.045))
-    .turn('hips', 0.03 + run * 0.12, sin(a) * 0.1)
-    .turn('chest', 0.02 + run * 0.07, -sin(a) * 0.17)
-    .turn('head', -run * 0.14, sin(a) * 0.05);
+  const twist = sin(cycle * TAU + 1.2) * reach;
+  const sway = sin(cycle * TAU);
+  p.hips(0, 0, sway * (run ? 0.012 : 0.02))
+    .turn('hips', lean, twist * 0.075, sway * (run ? 0.03 : 0.045))
+    .turn('spine', lean * 0.2, -twist * 0.07, -sway * 0.035)
+    .turn('chest', 0, -twist * (run ? 0.16 : 0.09), -sway * 0.02)
+    .turn('neck', -lean * 0.5, twist * 0.05, 0)
+    .turn('head', -lean * 0.6, twist * 0.04, 0);
+  // Between push-off and landing a runner touches nothing.
+  if (run) p.air(max(0, sin((cycle * 2 - 0.76) * Math.PI)) ** 2 * 0.05 * reach);
 }
 
+/** Sitting on something 45 cm high. Hip height comes from the seat, not from the legs. */
+export const SEAT_HIPS = 0.565;
 function seated(p: PoseWriter): void {
-  p.hips(-0.3, -0.05)
-    .both('thigh', -1.5, 0.1, 0.06)
-    .both('shin', 1.48)
+  p.out[SEATED] = 1;
+  p.air(0, 0)
+    .hips(0, -0.02)
+    .both('thigh', -1.52, 0.06, 0.05)
+    .both('shin', 1.5)
     .turn('spine', -0.04)
-    .turn('chest', 0.06);
+    .turn('chest', 0.06)
+    .both('foot', 0.02);
 }
 
-type Author = (p: PoseWriter, t: number, cycle: number) => void;
+type Author = (p: PoseWriter, t: number, cycle: number, reach: number) => void;
 
 const CLIPS: Record<ClipName, Author> = {
   idle: (p, t) => {
@@ -102,11 +182,12 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('thighL', -0.03)
       .turn('shinL', 0.06);
   },
-  walking: (p, _t, cycle) => stride(p, cycle, 0),
-  running: (p, _t, cycle) => stride(p, cycle, 1),
+  walking: (p, _t, cycle, reach) => stride(p, cycle, false, reach),
+  running: (p, _t, cycle, reach) => stride(p, cycle, true, reach),
   jumping: (p, t) => {
     const k = clamp(t * 5, 0, 1);
-    p.hips(0.02)
+    p.air(0, 0)
+      .hips(0.02)
       .turn('spine', -0.05)
       .turn('thighL', -0.95 * k)
       .turn('shinL', 1.15 * k)
@@ -119,7 +200,8 @@ const CLIPS: Record<ClipName, Author> = {
   },
   falling: (p, t) => {
     const flutter = sin(t * 14) * 0.06;
-    p.both('thigh', -0.45, 0, 0.1)
+    p.air(0, 0)
+      .both('thigh', -0.45, 0, 0.1)
       .both('shin', 0.75)
       .both('foot', 0.35)
       .both('arm', -0.3, 0, 1.25 + flutter)
@@ -165,8 +247,8 @@ const CLIPS: Record<ClipName, Author> = {
     seated(p);
     breathe(p, t, 0.6);
     const k = 0.5 + 0.5 * sin(t * 4.2);
-    p.turn('armR', -0.7 - 0.36 * k, 0, 0.12)
-      .turn('foreR', -1.45 - 0.62 * k, 0, 0.28)
+    p.turn('armR', -0.42 - 0.34 * k, 0, 0.12)
+      .turn('foreR', -1.5 - 0.52 * k, 0, 0.3)
       .turn('armL', -0.42)
       .turn('foreL', -0.7, 0, -0.12)
       .turn('head', 0.06 + 0.12 * k);
@@ -175,14 +257,16 @@ const CLIPS: Record<ClipName, Author> = {
     seated(p);
     breathe(p, t, 0.8);
     const up = clamp(t * 5, 0, 1);
-    p.turn('armR', -0.15 * up, 0, -2.5 * up)
-      .turn('foreR', -0.2, 0, (-0.25 + sin(t * 10) * 0.42) * up)
+    p.turn('armR', -0.35 * up, 0, -1.75 * up)
+      .turn('foreR', -0.35, 0, (-1.0 + sin(t * 9) * 0.34) * up)
+      .both('knuckle', 0, 0, 0.3)
+      .both('finger', 0, 0, 0.4)
       .turn('handR', 0, 0, sin(t * 10 - 0.6) * 0.3 * up)
       .turn('armL', -0.42)
       .turn('foreL', -0.62, 0, -0.12);
   },
   talk: (p, t) => {
-    CLIPS.idle(p, t, 0);
+    CLIPS.idle(p, t, 0, 1);
     p.turn('armR', -0.45 + sin(t * 2.1) * 0.16, 0, -0.1)
       .turn('foreR', -0.95 + sin(t * 2.9) * 0.3)
       .turn('foreL', -0.35 + sin(t * 1.7) * 0.2)
@@ -191,8 +275,10 @@ const CLIPS: Record<ClipName, Author> = {
   wave: (p, t) => {
     breathe(p, t);
     const up = clamp(t * 5, 0, 1);
-    p.turn('armR', -0.15 * up, 0, -2.5 * up)
-      .turn('foreR', -0.2, 0, (-0.25 + sin(t * 10) * 0.42) * up)
+    p.turn('armR', -0.35 * up, 0, -1.75 * up)
+      .turn('foreR', -0.35, 0, (-1.0 + sin(t * 9) * 0.34) * up)
+      .both('knuckle', 0, 0, 0.3)
+      .both('finger', 0, 0, 0.4)
       .turn('handR', 0, 0, sin(t * 10 - 0.6) * 0.3 * up)
       .turn('head', 0, 0, -0.08 * up)
       .turn('spine', 0, 0, 0.06 * up);
@@ -217,7 +303,7 @@ const CLIPS: Record<ClipName, Author> = {
   },
   cheer: (p, t) => {
     const hop = abs(sin(t * 7.5));
-    p.hips(hop * 0.11 - 0.03)
+    p.air(hop * 0.11)
       .both('thigh', -0.25 * (1 - hop), 0, 0.06)
       .both('shin', 0.5 * (1 - hop))
       .both('arm', -0.2, 0, 2.7 + sin(t * 15) * 0.13)
@@ -264,8 +350,8 @@ const CLIPS: Record<ClipName, Author> = {
   eat: (p, t) => {
     breathe(p, t);
     const k = 0.5 + 0.5 * sin(t * 4.2);
-    p.turn('armR', -0.7 - 0.36 * k, 0, 0.12)
-      .turn('foreR', -1.45 - 0.62 * k, 0, 0.28)
+    p.turn('armR', -0.42 - 0.34 * k, 0, 0.12)
+      .turn('foreR', -1.5 - 0.52 * k, 0, 0.3)
       .turn('head', 0.13 * k)
       .turn('foreL', -0.5);
   },
@@ -287,7 +373,7 @@ const CLIPS: Record<ClipName, Author> = {
   },
   jacks: (p, t) => {
     const k = 0.5 - 0.5 * cos(t * 6.4);
-    p.hips(abs(sin(t * 6.4)) * 0.09 - 0.02)
+    p.air(abs(sin(t * 6.4)) * 0.08)
       .both('arm', -0.05, 0, 0.12 + 2.5 * k)
       .both('thigh', 0, 0, 0.32 * k)
       .both('shin', 0.12);
@@ -316,9 +402,23 @@ const CLIPS: Record<ClipName, Author> = {
   },
 };
 
-export function writePose(out: Pose, clip: ClipName, time: number, cycle: number): Pose {
-  CLIPS[clip](new PoseWriter(out), time, cycle);
+export function writePose(out: Pose, clip: ClipName, time: number, cycle: number, reach = 1): Pose {
+  CLIPS[clip](new PoseWriter(out), time, cycle, reach);
+  shoulders(out);
   return out;
+}
+
+/** Past about a right angle the shoulder blade has to help an arm up. */
+function shoulders(out: Pose): void {
+  for (const [side, sign] of [
+    ['L', 1],
+    ['R', -1],
+  ] as const) {
+    const arm = BONE[`arm${side}`] * 3 + 2;
+    const lifted = max(0, out[arm] * sign - 0.7) * 0.34;
+    out[arm] -= sign * lifted;
+    out[BONE[`clav${side}`] * 3 + 2] += sign * lifted * 0.8;
+  }
 }
 
 const BLEND: Partial<Record<ClipName, number>> = {
@@ -328,20 +428,191 @@ const BLEND: Partial<Record<ClipName, number>> = {
   sitting: 0.28,
 };
 
+/** Lengths a pose needs to know to put feet on the ground. Metres. */
+export interface Build {
+  /** Height of the hip bone and of the leg joints when standing straight. */
+  hips: number;
+  thigh: number;
+  shin: number;
+  /** Ankle joint above the sole. */
+  ankle: number;
+  /** From hip bone down to the hip joints. */
+  drop: number;
+  heel: number;
+  ball: number;
+}
+
+export function measure(joints: ArrayLike<number>): Build {
+  const y = (bone: BoneName): number => joints[BONE[bone] * 3 + 1];
+  const z = (bone: BoneName): number => joints[BONE[bone] * 3 + 2];
+  const span = (a: BoneName, b: BoneName): number => Math.hypot(y(a) - y(b), z(a) - z(b));
+  return {
+    hips: y('hips'),
+    thigh: span('thighL', 'shinL'),
+    shin: span('shinL', 'footL'),
+    ankle: y('footL'),
+    drop: y('hips') - y('thighL'),
+    heel: -0.55 * (z('toeL') - z('footL')),
+    ball: z('toeL') - z('footL'),
+  };
+}
+
+interface Leg {
+  /** Ankle relative to the hip joint, and the pitch of the foot. Positive pitch is toes down. */
+  y: number;
+  z: number;
+  pitch: number;
+}
+
+/** Where one ankle ends up, treating the leg as moving in its own fore-and-aft plane. */
+function legAt(pose: Pose, build: Build, side: 'L' | 'R'): Leg {
+  const tilt = pose[BONE.hips * 3];
+  const thigh = tilt + pose[BONE[`thigh${side}`] * 3];
+  const shin = thigh + pose[BONE[`shin${side}`] * 3];
+  return {
+    y: -build.thigh * cos(thigh) - build.shin * cos(shin),
+    z: -build.thigh * sin(thigh) - build.shin * sin(shin),
+    pitch: shin + pose[BONE[`foot${side}`] * 3],
+  };
+}
+
+/** Lowest point of the sole relative to the hip joint. */
+function soleAt(leg: Leg, build: Build): number {
+  const down = build.ankle * cos(leg.pitch);
+  const heel = -down - build.heel * sin(leg.pitch);
+  const ball = -down - build.ball * sin(leg.pitch);
+  return leg.y + Math.min(heel, ball);
+}
+
+/** The part of a stride in which a foot carries weight, flat on the ground. */
+const STANCE = { walk: [0.1, 0.44], run: [0.06, 0.3] } as const;
+
+interface Stride {
+  /** How far the body travels during one full stride, so that feet do not slide. */
+  length: number;
+  /** Where the ankle is, relative to the hip, halfway through carrying the weight. */
+  middle: number;
+}
+function measureStride(build: Build, run: boolean, reach: number): Stride {
+  const pose = createPose();
+  const clip = run ? 'running' : 'walking';
+  const [from, to] = run ? STANCE.run : STANCE.walk;
+  const start = legAt(writePose(pose, clip, 0, from, reach), build, 'L').z;
+  const end = legAt(writePose(pose, clip, 0, to, reach), build, 'L').z;
+  return { length: Math.max(0.4, (start - end) / (to - from)), middle: (start + end) / 2 };
+}
+
+/** Bends one leg so that its ankle rises by `lift` and moves forward by `along`. */
+function liftFoot(pose: Pose, build: Build, side: 'L' | 'R', lift: number, along = 0): void {
+  const leg = legAt(pose, build, side);
+  const y = leg.y + lift;
+  leg.z += along;
+  const most = (build.thigh + build.shin) * 0.9995;
+  const least = Math.abs(build.thigh - build.shin) + 0.05;
+  const reach = clamp(Math.hypot(y, leg.z), least, most);
+  const bend = Math.acos(
+    clamp(
+      (reach * reach - build.thigh ** 2 - build.shin ** 2) / (2 * build.thigh * build.shin),
+      -1,
+      1,
+    ),
+  );
+  const line = Math.atan2(-leg.z, -y);
+  const thigh = line - Math.asin(clamp((build.shin * sin(bend)) / reach, -1, 1));
+  const tilt = pose[BONE.hips * 3];
+  pose[BONE[`thigh${side}`] * 3] = thigh - tilt;
+  pose[BONE[`shin${side}`] * 3] = bend;
+  pose[BONE[`foot${side}`] * 3] = leg.pitch - thigh - bend;
+}
+
+/** Joint curves alone let a loaded foot creep. This keeps it exactly level with the ground. */
+function holdFeet(pose: Pose, build: Build, cycle: number, run: boolean, stride: Stride): void {
+  const [from, to] = run ? STANCE.run : STANCE.walk;
+  const middle = (from + to) / 2;
+  const ease = 0.07;
+  for (const [side, offset] of [
+    ['L', 0],
+    ['R', 0.5],
+  ] as const) {
+    const at = (cycle + offset) % 1;
+    const inside = Math.min(at - from, to - at) / ease + 1;
+    if (inside <= 0) continue;
+    const weight = Math.min(1, inside);
+    const wanted = stride.middle - (at - middle) * stride.length;
+    const along = wanted - legAt(pose, build, side).z;
+    liftFoot(pose, build, side, 0, along * weight * weight * (3 - 2 * weight));
+  }
+}
+
+/**
+ * Settles a pose on the ground: returns the height of the hip bone above the character's feet, and
+ * bends the legs where one foot stands higher than the other. `steps` is the height of the ground
+ * under each foot relative to the character's own height.
+ */
+export function plantFeet(
+  pose: Pose,
+  build: Build,
+  steps: readonly [left: number, right: number] = [0, 0],
+): number {
+  const planted = pose[PLANTED];
+  const seat = pose[SEATED];
+  const free = build.hips + pose[HIP + 1] + (SEAT_HIPS - build.hips) * seat;
+  if (seat > 0) {
+    // The seat decides where the hips are; the legs then reach for the floor.
+    for (const side of ['L', 'R'] as const) {
+      const sole = free - build.drop + soleAt(legAt(pose, build, side), build);
+      liftFoot(pose, build, side, -sole * seat);
+    }
+  }
+  if (planted <= 0) return free;
+  const left = soleAt(legAt(pose, build, 'L'), build);
+  const right = soleAt(legAt(pose, build, 'R'), build);
+  const lower = Math.min(steps[0], steps[1], 0);
+  const hips = -Math.min(left, right) + build.drop + pose[AIR] + lower;
+  if (steps[0] !== lower || steps[1] !== lower) {
+    liftFoot(pose, build, 'L', (steps[0] - lower) * planted);
+    liftFoot(pose, build, 'R', (steps[1] - lower) * planted);
+  }
+  return free + (hips - free) * planted;
+}
+
+/** Relaxed eyelids cover the top of the iris; a blink brings them down the rest of the way. */
+const LID_REST = 0.06;
+const LID_SHUT = 0.5;
+
 /** Plays one clip at a time and crossfades from wherever the body actually was. */
 export class Animator {
   private readonly current = createPose();
   private readonly from = createPose();
   private readonly target = createPose();
+  private readonly out = createPose();
   private clip: ClipName = 'idle';
   private time: number;
   private cycle = 0;
   private blend = 1;
+  private reach = 1;
+  private blinkIn: number;
+  private glance = 0;
+  private glanceTo = 0;
+  private glanceIn = 0;
+  /** 0 to 1: how loudly this person is talking, for the jaw. */
+  voice = 0;
+  /** Where the head should turn, relative to the body: left and up, in radians. */
+  attention: { yaw: number; pitch: number } | null = null;
+  private readonly look = { yaw: 0, pitch: 0 };
 
   /** `offset` desynchronises crowds so nobody breathes in unison. */
-  constructor(offset = 0) {
+  constructor(
+    offset = 0,
+    private build: Build | null = null,
+  ) {
     this.time = offset;
     this.cycle = offset % 1;
+    this.blinkIn = 0.6 + ((offset * 7.3) % 4);
+  }
+
+  resize(build: Build): void {
+    this.build = build;
   }
 
   get playing(): ClipName {
@@ -357,17 +628,54 @@ export class Animator {
     this.clip = clip;
   }
 
-  /** `speed` is ground speed in metres per second, which drives stride length. */
+  /** `speed` is ground speed in metres per second, which drives how long and quick the steps are. */
   update(dt: number, speed = 0): Pose {
     this.time += dt;
-    const strideLength = this.clip === 'running' ? 2.65 : 1.62;
-    this.cycle += (dt * speed) / strideLength;
-    writePose(this.target, this.clip, this.time, this.cycle);
-    this.blend = Math.min(1, this.blend + dt / (BLEND[this.clip] ?? 0.17));
+    const run = this.clip === 'running';
+    this.reach += (strideReach(speed, run) - this.reach) * Math.min(1, dt * 8);
+    const stride = this.build && measureStride(this.build, run, this.reach);
+    this.cycle += (dt * speed) / (stride?.length ?? (run ? 2.65 : 1.5) * this.reach);
+    writePose(this.target, this.clip, this.time, this.cycle, this.reach);
+    if (this.build && stride && (run || this.clip === 'walking'))
+      holdFeet(this.target, this.build, this.cycle, run, stride);
+    this.blend = Math.min(1, this.blend + dt / (BLEND[this.clip] ?? 0.2));
     const k = this.blend * this.blend * (3 - 2 * this.blend);
     for (let i = 0; i < POSE_SIZE; i += 1)
       this.current[i] = this.from[i] + (this.target[i] - this.from[i]) * k;
-    return this.current;
+    this.out.set(this.current);
+    this.face(dt);
+    return this.out;
+  }
+
+  /** Blinking, glancing about, turning to look at someone, and talking. */
+  private face(dt: number): void {
+    const { out, look } = this;
+    this.blinkIn -= dt;
+    if (this.blinkIn < -0.16) this.blinkIn = 1.8 + ((this.time * 37.7) % 3.6);
+    const shut =
+      this.clip === 'sleep' ? 1 : this.blinkIn < 0 ? sin((-this.blinkIn / 0.16) * Math.PI) : 0;
+    this.glanceIn -= dt;
+    if (this.glanceIn < 0) {
+      this.glanceIn = 0.7 + ((this.time * 13.1) % 2.4);
+      this.glanceTo = sin(this.time * 91.7) * 0.22;
+    }
+    this.glance += (this.glanceTo - this.glance) * Math.min(1, dt * 22);
+    const ease = Math.min(1, dt * 5);
+    const wanted = this.attention;
+    look.yaw += (clamp(wanted?.yaw ?? 0, -1.15, 1.15) - look.yaw) * ease;
+    look.pitch += (clamp(wanted?.pitch ?? 0, -0.5, 0.5) - look.pitch) * ease;
+    out[BONE.neck * 3 + 1] += look.yaw * 0.35;
+    out[BONE.head * 3 + 1] += look.yaw * 0.45;
+    out[BONE.head * 3] -= look.pitch * 0.7;
+    const eyes = wanted ? look.yaw * 0.2 : this.glance;
+    for (const side of ['L', 'R'] as const) {
+      out[BONE[`eye${side}`] * 3 + 1] += eyes;
+      out[BONE[`lid${side}`] * 3] += LID_REST + shut * LID_SHUT;
+    }
+    const talking = this.clip === 'talk' || this.clip === 'sit-talk' ? 0.55 : this.voice;
+    if (talking > 0.01)
+      out[BONE.jaw * 3] +=
+        talking * 0.13 * max(0, 0.45 + 0.55 * sin(this.time * 17) * sin(this.time * 7.3));
   }
 
   get landed(): boolean {

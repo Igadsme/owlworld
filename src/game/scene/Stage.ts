@@ -7,6 +7,7 @@ import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import { npcPose } from '../../../shared/npc/routine';
 import { buildingOf, campusOf, getCampus, isOutdoors } from '../../../shared/world/campus';
 import type { CampusId, ZoneId } from '../../../shared/world/types';
+import { openPeople } from '../character/material';
 import { useGameStore } from '../../state/store';
 import { clockShift, type GameClient } from '../client/GameClient';
 import {
@@ -96,7 +97,7 @@ export class Stage {
     this.sky = new SkyRig(this.noise, shadows, { rich, ultra: quality === 'ultra' });
     this.sky.reach = DRAW_DISTANCE[quality];
     this.blobs = shadows === 'off' ? new BlobShadows() : null;
-    this.people = new People(this.materials.main, shadows, this.blobs, quality === 'low' ? 9 : 16);
+    this.people = new People(shadows, this.blobs, quality === 'low' ? 7 : 16);
     this.labels = labelLayer ? new Labels(labelLayer) : null;
     this.pickups = new PickupField(this.materials.glow);
     this.beacon = new Beacon(this.materials.glow);
@@ -123,10 +124,15 @@ export class Stage {
   /** Fetches the shared models and pictures, then builds the campus to start on. */
   async load(start: CampusId, onProgress: Progress): Promise<void> {
     onProgress(0.03, 'Unlocking the gates');
-    const [library, furniture] = await Promise.all([
+    const [library, furniture, kit] = await Promise.all([
       loadPropMeshes((fraction) => onProgress(0.03 + fraction * 0.27, 'Planting trees')),
       loadFurniture(this.materials.rich),
+      openPeople({
+        rich: this.materials.rich,
+        atlas: this.options.textures === 'high' ? 4096 : 2048,
+      }),
     ]);
+    this.people.kit = kit;
     this.furniture = furniture;
     const { textures } = this.materials;
     let photos = null;
@@ -403,6 +409,8 @@ export class Stage {
     if (this.assets) disposeMeshes(this.assets.library);
     this.assets?.photos?.dispose();
     disposeMeshes(this.furniture);
+    this.people.kit?.dispose();
+    this.people.kit = null;
     this.assets = null;
   }
 

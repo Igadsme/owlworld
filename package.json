@@ -33,6 +33,7 @@
     "assets:trees": "tsx scripts/assets/trees.ts",
     "assets:furniture": "tsx scripts/assets/furniture.ts",
     "assets:textures": "python3 scripts/assets/textures.py",
+    "assets:people": "python3 scripts/assets/people.py",
     "geo": "tsx scripts/geo/build.ts",
     "geo:check": "tsx scripts/geo/build.ts --check",
     "npcs": "tsx scripts/npcs.ts",

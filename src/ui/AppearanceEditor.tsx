@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AGES,
   BACKWEAR,
   BODY_TYPES,
   BOTTOM_STYLES,
@@ -9,6 +10,8 @@ import {
   EYE_SHAPES,
   EYEWEAR,
   FACE_DETAILS,
+  FACES,
+  FRAMES,
   HAIR_COLORS,
   HAIR_STYLES,
   HEADWEAR,
@@ -63,9 +66,9 @@ const COLOR_NAMES: Record<string, readonly string[]> = {
     'Charcoal',
     'Slate',
     'Brick',
-    'Orange',
-    'Marigold',
-    'Fern',
+    'Rust',
+    'Mustard',
+    'Olive',
     'Teal',
     'Sky',
     'Navy',
@@ -269,6 +272,18 @@ export function AppearanceEditor({
                 onChange={(skin) => set({ skin })}
               />
               <Choices
+                label="Frame"
+                options={FRAMES}
+                value={look.frame}
+                onChange={(frame) => set({ frame })}
+              />
+              <Choices
+                label="Age"
+                options={AGES}
+                value={look.age}
+                onChange={(age) => set({ age })}
+              />
+              <Choices
                 label="Build"
                 options={BODY_TYPES}
                 value={look.body}
@@ -287,6 +302,15 @@ export function AppearanceEditor({
           )}
           {section === 'face' && (
             <>
+              <Slider
+                label="Face shape"
+                value={look.face + 1}
+                min={1}
+                max={FACES}
+                step={1}
+                format={(value) => `${value} of ${FACES}`}
+                onChange={(value) => set({ face: value - 1 })}
+              />
               <Choices
                 label="Eyes"
                 options={EYE_SHAPES}

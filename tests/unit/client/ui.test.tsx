@@ -436,8 +436,11 @@ describe('panels', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Body' }));
     fireEvent.change(screen.getByLabelText('Height'), { target: { value: '1.05' } });
     expect(look.height).toBe(1.05);
+    fireEvent.click(screen.getByRole('tab', { name: 'Face' }));
+    fireEvent.change(screen.getByLabelText('Face shape'), { target: { value: '7' } });
+    expect(look.face).toBe(6);
     for (const key of Object.keys(DEFAULT_APPEARANCE))
-      if (!['height', 'version', 'v'].includes(key)) expect(changed, key).toContain(key);
+      if (!['height', 'face', 'version', 'v'].includes(key)) expect(changed, key).toContain(key);
     fireEvent.click(screen.getByRole('tab', { name: 'Extras' }));
     const locked = screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => radio.disabled);
     expect(locked.length).toBeGreaterThan(0);

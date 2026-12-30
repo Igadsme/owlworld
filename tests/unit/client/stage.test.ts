@@ -9,7 +9,8 @@ import type { BuildingProgram } from '../../../shared/world/manifest';
 import type { ZoneId } from '../../../shared/world/types';
 import { getZone } from '../../../shared/world/zones';
 import { ANIMATIONS } from '../../../shared/protocol/binary';
-import { CharacterView, characterGeometry } from '../../../src/game/scene/CharacterView';
+import { CharacterView, characterModels } from '../../../src/game/scene/CharacterView';
+import { openPeople, type PeopleKit } from '../../../src/game/character/material';
 import { npcClip, questBadge } from '../../../src/game/scene/People';
 import { Stage, weatherOverride } from '../../../src/game/scene/Stage';
 import { createMaterials } from '../../../src/game/render/materials';
@@ -60,7 +61,7 @@ describe('Stage', () => {
     stage.dispose();
     stage.dispose();
     expect(stage.scene.children).toHaveLength(0);
-    expect(characterGeometry.size).toBe(0);
+    expect(characterModels.size).toBe(0);
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -192,24 +193,31 @@ describe('InteriorScene', () => {
 });
 
 describe('CharacterView', () => {
+  let kit: PeopleKit;
+  beforeAll(async () => {
+    serveAssets();
+    kit = await openPeople({ rich: true });
+  });
+  afterAll(() => {
+    kit.dispose();
+    vi.restoreAllMocks();
+  });
+
   it('shares geometry between lookalikes and frees it with the last one', () => {
-    const material = new THREE.MeshBasicMaterial();
-    const [a, b] = [0, 1].map(
-      (seed) => new CharacterView(DEFAULT_APPEARANCE, material, true, seed),
-    );
-    expect(characterGeometry.size).toBe(1);
+    const [a, b] = [0, 1].map((seed) => new CharacterView(DEFAULT_APPEARANCE, kit, true, seed));
+    expect(characterModels.size).toBe(1);
     a.setLook({ ...DEFAULT_APPEARANCE, bottom: 'skirt' });
-    expect(characterGeometry.size).toBe(2);
+    expect(characterModels.size).toBe(2);
     b.setDetail(1);
     b.setLook({ ...DEFAULT_APPEARANCE, bottom: 'shorts' });
     b.setLook({ ...DEFAULT_APPEARANCE, bottom: 'shorts' });
     a.dispose();
     b.dispose();
-    expect(characterGeometry.size).toBe(0);
+    expect(characterModels.size).toBe(0);
   });
 
   it('animates every clip with finite poses', () => {
-    const view = new CharacterView(DEFAULT_APPEARANCE, new THREE.MeshBasicMaterial(), false);
+    const view = new CharacterView(DEFAULT_APPEARANCE, kit, false);
     for (const clip of ANIMATIONS) {
       for (let i = 0; i < 20; i += 1)
         view.update({ x: 0, y: 0, z: 0, facing: 0, clip, speed: 3 }, 0.05, i % 3 === 0);

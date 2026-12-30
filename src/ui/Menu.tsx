@@ -746,8 +746,9 @@ function Credits() {
           Fronts of buildings are our interpretation, and every room layout is invented.
         </p>
         <p>
-          Furniture and surface photographs: Poly Haven, CC0. Trees: grown with ez-tree by Daniel
-          Greenheck, MIT License. Sounds and animation were made for this project.
+          People: MakeHuman, CC0. Furniture and surface photographs: Poly Haven, CC0. Trees: grown
+          with ez-tree by Daniel Greenheck, MIT License. Sounds and animation were made for this
+          project.
         </p>
         <p>
           Typefaces: Bricolage Grotesque by Mathieu Triay and Figtree by Erik Kennedy, both under
