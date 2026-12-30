@@ -58,6 +58,7 @@ interface Cell {
   circles: CircleCollider[];
   surfaces: Surface[];
   segments: SegmentCollider[];
+  rings: SolidRing[];
 }
 
 /** Everything solid in a zone beyond boxes. */
@@ -81,8 +82,7 @@ export function surfaceHeight(surface: Surface, x: number, z: number): number {
 /** Immutable collision set with a uniform-grid broad phase. */
 export class CollisionWorld {
   private readonly cells = new Map<number, Cell>();
-  private readonly found: Cell = { boxes: [], circles: [], surfaces: [], segments: [] };
-  private readonly rings: readonly SolidRing[];
+  private readonly found: Cell = emptyCell();
   readonly terrain: HeightGrid | undefined;
   readonly openDoors = new Set<string>();
 
@@ -92,7 +92,6 @@ export class CollisionWorld {
     extras: CollisionExtras = {},
   ) {
     const { circles = [], surfaces = [], segments = [], rings = [] } = extras;
-    this.rings = rings;
     this.terrain = extras.terrain;
     for (const box of boxes) this.insert(box, (cell) => cell.boxes.push(box));
     for (const surface of surfaces) this.insert(surface, (cell) => cell.surfaces.push(surface));
@@ -107,11 +106,14 @@ export class CollisionWorld {
         (cell) => cell.circles.push(circle),
       );
     for (const segment of segments) this.insertSegment(segment);
-    for (const { ring, minY, maxY } of rings)
+    for (const solid of rings) {
+      const { ring, minY, maxY } = solid;
+      this.insert(solid.bounds, (cell) => cell.rings.push(solid));
       ring.forEach(([x1, z1], i) => {
         const [x2, z2] = ring[(i + 1) % ring.length];
         this.insertSegment({ x1, z1, x2, z2, minY, maxY });
       });
+    }
   }
 
   private insertSegment(segment: SegmentCollider): void {
@@ -146,7 +148,7 @@ export class CollisionWorld {
         const key = (cx + 512) * 1024 + (cz + 512);
         let cell = this.cells.get(key);
         if (!cell) {
-          cell = { boxes: [], circles: [], surfaces: [], segments: [] };
+          cell = emptyCell();
           this.cells.set(key, cell);
         }
         add(cell);
@@ -160,11 +162,12 @@ export class CollisionWorld {
     const maxCz = Math.floor(area.maxZ / CELL);
     if (minCx === maxCx && minCz === maxCz)
       return this.cells.get((minCx + 512) * 1024 + (minCz + 512)) ?? EMPTY_CELL;
-    const { boxes, circles, surfaces, segments } = this.found;
+    const { boxes, circles, surfaces, segments, rings } = this.found;
     boxes.length = 0;
     circles.length = 0;
     surfaces.length = 0;
     segments.length = 0;
+    rings.length = 0;
     for (let cx = minCx; cx <= maxCx; cx += 1)
       for (let cz = minCz; cz <= maxCz; cz += 1) {
         const cell = this.cells.get((cx + 512) * 1024 + (cz + 512));
@@ -175,6 +178,7 @@ export class CollisionWorld {
           if (!surfaces.includes(surface)) surfaces.push(surface);
         for (const segment of cell.segments)
           if (!segments.includes(segment)) segments.push(segment);
+        for (const ring of cell.rings) if (!rings.includes(ring)) rings.push(ring);
       }
     return this.found;
   }
@@ -289,10 +293,9 @@ export class CollisionWorld {
     }
     for (const wall of cell.segments) {
       if (wall.maxY <= feet || wall.minY >= head) continue;
-      const [nearX, nearZ] = nearestOn(wall, x, z);
-      if ((x - nearX) ** 2 + (z - nearZ) ** 2 < radius * radius - 1e-6) return true;
+      if (distanceSquaredTo(wall, x, z) < radius * radius - 1e-6) return true;
     }
-    for (const { ring, bounds, minY, maxY } of this.rings) {
+    for (const { ring, bounds, minY, maxY } of cell.rings) {
       if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) continue;
       if (maxY > feet && minY < head && insideRing(ring, x, z)) return true;
     }
@@ -348,7 +351,10 @@ export class CollisionWorld {
   }
 }
 
-const EMPTY_CELL: Cell = { boxes: [], circles: [], surfaces: [], segments: [] };
+function emptyCell(): Cell {
+  return { boxes: [], circles: [], surfaces: [], segments: [], rings: [] };
+}
+const EMPTY_CELL = emptyCell();
 
 function nearestOn(wall: SegmentCollider, x: number, z: number): [number, number] {
   const dx = wall.x2 - wall.x1;
@@ -357,6 +363,15 @@ function nearestOn(wall: SegmentCollider, x: number, z: number): [number, number
   const t =
     length > 0 ? Math.max(0, Math.min(1, ((x - wall.x1) * dx + (z - wall.z1) * dz) / length)) : 0;
   return [wall.x1 + dx * t, wall.z1 + dz * t];
+}
+
+function distanceSquaredTo(wall: SegmentCollider, x: number, z: number): number {
+  const dx = wall.x2 - wall.x1;
+  const dz = wall.z2 - wall.z1;
+  const length = dx * dx + dz * dz;
+  const t =
+    length > 0 ? Math.max(0, Math.min(1, ((x - wall.x1) * dx + (z - wall.z1) * dz) / length)) : 0;
+  return (x - wall.x1 - dx * t) ** 2 + (z - wall.z1 - dz * t) ** 2;
 }
 
 /** Where a sight line meets an upright wall, stopping `padding` metres short of it. */

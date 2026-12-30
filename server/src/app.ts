@@ -128,12 +128,7 @@ export async function createApp(
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:'],
         fontSrc: ["'self'"],
-        // Pictures packed inside the furniture models are unpacked through blob addresses.
-        connectSrc: [
-          "'self'",
-          'blob:',
-          ...config.origins.map((origin) => origin.replace(/^http/, 'ws')),
-        ],
+        connectSrc: ["'self'", ...config.origins.map((origin) => origin.replace(/^http/, 'ws'))],
         mediaSrc: ["'self'", 'blob:'],
         workerSrc: ["'self'", 'blob:'],
         objectSrc: ["'none'"],
