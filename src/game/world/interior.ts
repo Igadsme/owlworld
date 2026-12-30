@@ -38,8 +38,8 @@ const ALUMINIUM = tone('#a9aeb1');
 const PANEL_LIGHT = tone('#ffffff').multiplyScalar(1.35);
 
 const FLOORS: Record<FloorFinish, { surface: SurfaceName; tint: string }> = {
-  carpet: { surface: 'carpet', tint: '#ffffff' },
-  tile: { surface: 'terrazzo', tint: '#ffffff' },
+  carpet: { surface: 'carpet', tint: '#a9b0b6' },
+  tile: { surface: 'terrazzo', tint: '#cfcac0' },
   wood: { surface: 'oak', tint: '#f0e4d2' },
   concrete: { surface: 'floor-concrete', tint: '#e6e6e4' },
   rubber: { surface: 'floor-concrete', tint: '#5c6064' },
@@ -628,7 +628,7 @@ function drawOuterWalls(
   signs: Sign[],
 ): void {
   const { ring, floorHeight, style } = interior;
-  const inward = signedArea(ring) > 0 ? 1 : -1;
+  const inward = signedArea(ring) > 0 ? -1 : 1;
   const tall = floorHeight > 4;
   const glassy = style === 'glass' || style === 'brick-glass';
   const homely = interior.program === 'residence';

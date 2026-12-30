@@ -113,7 +113,7 @@ export function buildInteriorZone(id: ZoneId): Zone {
   const top = floors * height;
   const segments: SegmentCollider[] = ring.map(([x1, z1], i) => {
     const [x2, z2] = ring[(i + 1) % ring.length];
-    return { x1, z1, x2, z2, minY: 0, maxY: top, seeThrough: true };
+    return { x1, z1, x2, z2, minY: 0, maxY: top };
   });
   const { boxes, surfaces } = coreColliders(interior);
   const interactables: Interactable[] = [];

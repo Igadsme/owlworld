@@ -2,19 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { MOVEMENT } from '../../shared/core/controller';
 import { DAY_MS, HOUR_MS } from '../../shared/env/clock';
 import { EVENTS } from '../../shared/env/events';
-import { getQuest } from '../../shared/activities/quests';
+import { getQuest, QUESTS } from '../../shared/activities/quests';
 import { crowdDialogue, DIALOGUE, dialogueNode } from '../../shared/npc/dialogue';
 import { eventVenue, getNpc, getNpcs } from '../../shared/npc/npcs';
 import { getLeg, npcPose } from '../../shared/npc/routine';
-import { createCollision, getZone, ZONE_IDS } from '../../shared/world/zones';
+import { campusOf, getCampus, isOutdoors } from '../../shared/world/campus';
+import { getInterior } from '../../shared/world/interiors';
+import type { CollisionWorld } from '../../shared/core/collision';
+import type { ZoneId } from '../../shared/world/types';
+import { createCollision, getZone } from '../../shared/world/zones';
 
-const collisions = new Map(
-  ZONE_IDS.map((id) => {
-    const collision = createCollision(id);
+const collisions = new Map<ZoneId, CollisionWorld>();
+const collisionOf = (id: ZoneId): CollisionWorld => {
+  let collision = collisions.get(id);
+  if (!collision) {
+    collision = createCollision(id);
     for (const box of getZone(id).boxes) if (box.id) collision.openDoors.add(box.id);
-    return [id, collision];
-  }),
-);
+    collisions.set(id, collision);
+  }
+  return collision;
+};
 
 describe('NPC routines', () => {
   it('are identical for every observer at the same time', () => {
@@ -26,7 +33,13 @@ describe('NPC routines', () => {
       npc.schedule.forEach((slot, i) => {
         const previous = npc.schedule[(i + npc.schedule.length - 1) % npc.schedule.length];
         if (previous === slot) return;
-        for (const part of getLeg(previous.spot, slot.spot).segments) {
+        for (const part of getLeg(previous.spot, slot.spot).legs) {
+          // Stair flights are straight and have their own checks.
+          if (part.toFloor !== undefined) continue;
+          const collision = collisionOf(part.zone);
+          const floorY = isOutdoors(part.zone)
+            ? null
+            : part.floor * getInterior(part.zone).floorHeight;
           // The first and last hops step on and off seats, so only the walk between is checked.
           for (let p = 2; p < part.points.length - 1; p += 1) {
             const [ax, az] = part.points[p - 1];
@@ -35,7 +48,8 @@ describe('NPC routines', () => {
             for (let s = 0; s <= steps; s += 1) {
               const x = ax + ((bx - ax) * s) / steps;
               const z = az + ((bz - az) * s) / steps;
-              if (collisions.get(part.zone)!.overlaps(x, 0, z, 0.15, MOVEMENT.height))
+              const y = floorY ?? getCampus(campusOf(part.zone)).height(x, z);
+              if (collision.overlaps(x, y, z, 0.15, MOVEMENT.height))
                 expect.fail(`${npc.id} clips something in ${part.zone} at ${x},${z}`);
             }
           }
@@ -60,8 +74,9 @@ describe('NPC routines', () => {
     for (let hour = 0; hour < 24; hour += 0.5) {
       const taken = new Set<string>();
       for (const npc of getNpcs()) {
-        const seat = npcPose(npc, hour * HOUR_MS)?.seatId;
-        if (!seat) continue;
+        const pose = npcPose(npc, hour * HOUR_MS);
+        if (!pose?.seatId) continue;
+        const seat = `${pose.zone} ${pose.seatId}`;
         expect(taken.has(seat), `${seat} at ${hour}`).toBe(false);
         taken.add(seat);
       }
@@ -74,7 +89,7 @@ describe('NPC routines', () => {
       const crowd = getNpcs().filter((npc) => {
         const pose = npcPose(npc, time);
         return (
-          pose?.zone === 'campus' &&
+          pose?.zone === event.campus &&
           pose.x > event.area.minX &&
           pose.x < event.area.maxX &&
           pose.z > event.area.minZ &&
@@ -87,9 +102,9 @@ describe('NPC routines', () => {
   it('sleep, eat, and study at sensible hours', () => {
     const at = (hour: number, zone: string): number =>
       getNpcs().filter((npc) => npcPose(npc, hour * HOUR_MS)?.zone === zone).length;
-    expect(at(8.5, 'dining')).toBeGreaterThan(10);
-    expect(at(3, 'perch')).toBeGreaterThan(8);
-    expect(at(3, 'campus')).toBeLessThan(10);
+    expect(at(12.6, 'kennesaw/the-commons')).toBeGreaterThan(10);
+    expect(at(3, 'kennesaw') + at(3, 'marietta')).toBeLessThan(10);
+    expect(at(15.5, 'kennesaw/sturgis-library')).toBeGreaterThan(3);
   });
 });
 
@@ -113,7 +128,7 @@ describe('dialogue', () => {
         Object.values(tree).flatMap((node) => node.choices.flatMap((c) => c.startQuest ?? [])),
       ),
     );
-    expect(offered.size).toBe(14);
+    expect(offered.size).toBe(QUESTS.length);
   });
   it('generates crowd small talk about what they are doing', () => {
     const npc = getNpcs().find((candidate) => !candidate.named)!;

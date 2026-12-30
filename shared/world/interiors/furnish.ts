@@ -72,10 +72,10 @@ class Placer {
       const blocked = this.layout.doors.some(
         (door) =>
           door.floor === room.floor &&
-          door.x > area.minX - 1.1 &&
-          door.x < area.maxX + 1.1 &&
-          door.z > area.minZ - 1.1 &&
-          door.z < area.maxZ + 1.1,
+          door.x > area.minX - 1.45 &&
+          door.x < area.maxX + 1.45 &&
+          door.z > area.minZ - 1.45 &&
+          door.z < area.maxZ + 1.45,
       );
       const front = this.layout.core?.liftFront;
       const atLift =
@@ -202,8 +202,8 @@ const teachingRoom =
       },
     });
     p.put('desk', -1.2, 1.2);
-    for (let v = 2.9; v < p.depth - 1.2; v += long ? 1.7 : 1.55)
-      for (const u of long ? p.across(2.7, 4.1) : p.across(1.45, 1.35))
+    for (let v = 2.9; v < p.depth - (long ? 2.35 : 2.15); v += long ? 2 : 1.65)
+      for (const u of long ? p.across(2.8, 4.2) : p.across(1.65, 1.35))
         if (long) {
           if (!p.put('long-table', u, v)) continue;
           for (const x of [-1.1, 0, 1.1])
@@ -228,7 +228,7 @@ const lounge: Furnisher = (p) => {
 
 const tables: Furnisher = (p) => {
   const middle = p.depth / 2;
-  for (let v = 1.6; v < p.depth - 1.2; v += 2.9)
+  for (let v = 1.7; v < p.depth - 2.2; v += 2.9)
     for (const u of p.across(1.9, 4.2))
       if (Math.abs(v - middle) < 1.5) p.tableSet(u, v, 'dining');
       else p.longTable(u, v, 'dining');
@@ -264,8 +264,8 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   'computer-lab': (p, layout) => {
     const library = layout.program === 'library';
     p.put('whiteboard', 0, 0.08);
-    for (let v = 1.8; v < p.depth - 1.1; v += 2)
-      for (const u of p.across(1.75, 1.6))
+    for (let v = 1.8; v < p.depth - 2.3; v += 2.6)
+      for (const u of p.across(1.95, 1.6))
         p.workstation(
           u,
           v,
@@ -277,7 +277,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   'science-lab': (p) => {
     p.put('whiteboard', -1.5, 0.08);
     for (const u of p.spread(1.8, p.width / 2 - 1, 2)) p.put('fume-hood', u, 0.5);
-    for (let v = 2.4; v < p.depth - 1.2; v += 2.3)
+    for (let v = 2.4; v < p.depth - 2.25; v += 2.4)
       for (const u of p.across(2.6, 4))
         if (p.put('lab-bench', u, v))
           for (const x of [-0.9, 0, 0.9])
@@ -286,7 +286,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   },
   workshop: (p) => {
     p.put('whiteboard', 0, 0.08);
-    for (let v = 2; v < p.depth - 1.2; v += 2.6)
+    for (let v = 2; v < p.depth - 2.25; v += 2.6)
       for (const u of p.across(2.2, 3.4))
         if (p.put('workbench', u, v)) {
           p.put('stool', u - 0.5, v + 0.85, 2);
@@ -304,7 +304,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     p.put('server-rack', -p.left - 0.5, 0.6);
   },
   studio: (p) => {
-    for (let v = 1.8; v < p.depth - 1.2; v += 2.8)
+    for (let v = 1.8; v < p.depth - 2.25; v += 2.8)
       for (const u of p.across(2.2, 3.8))
         if (p.put('workbench', u, v)) p.put('stool', u, v + 0.85, 2);
     for (const u of p.across(0.8, 1.9)) p.put('easel', u, 0.5);
@@ -349,12 +349,13 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     p.put('vending', -p.left - 0.5, p.depth - 0.9, 3, { interact: { ...snack } });
   },
   reading: (p) => {
-    for (let v = 1.7; v < p.depth - 2.6; v += 2.7)
-      for (const u of p.across(2, 4.4)) p.longTable(u, v, 'study');
+    // Armchairs line the back wall, away from where people come in.
     for (const u of p.across(1, 2.4)) {
-      p.put('armchair', u, p.depth - 0.7, 2, { seatTag: 'study' });
-      p.put('floor-lamp', u + 1.1, p.depth - 0.5);
+      p.put('armchair', u, 0.6, 0, { seatTag: 'study' });
+      p.put('floor-lamp', u + 1.1, 0.4);
     }
+    for (let v = 3.3; v < p.depth - 2; v += 2.7)
+      for (const u of p.across(2.6, 4.4)) p.longTable(u, v, 'study');
   },
   stacks: (p) => {
     for (const u of p.across(0.5, 1.75))
@@ -429,11 +430,12 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
       minigame: 'workout',
       tag: 'workout',
     } as const;
-    for (const u of p.across(1, 1.6)) p.put('treadmill', u, 1.3, 0, { interact: { ...cardio } });
-    for (const u of p.across(1, 1.5)) p.put('bike', u, 4);
-    for (let v = 7; v < p.depth - 3; v += 2.8)
-      for (const u of p.across(1.4, 2.4)) p.put('weight-bench', u, v, 0, { seatTag: 'gym' });
-    for (const u of p.across(2, 3.2)) p.put('dumbbell-rack', u, p.depth - 1.4, 2);
+    for (const u of p.across(1.6, 1.6)) p.put('treadmill', u, 1.3, 0, { interact: { ...cardio } });
+    if (p.depth > 6.4) for (const u of p.across(1.6, 1.5)) p.put('bike', u, 4.1);
+    for (let v = 7; v < p.depth - 3.2; v += 2.8)
+      for (const u of p.across(1.6, 2.4)) p.put('weight-bench', u, v, 0, { seatTag: 'gym' });
+    if (p.depth > 8)
+      for (const u of p.across(2.6, 3.8)) p.put('dumbbell-rack', u, p.depth - 0.4, 2);
   },
   climbing: (p) => {
     for (const u of p.across(3.6, 7.2)) {

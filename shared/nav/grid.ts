@@ -99,13 +99,24 @@ export class NavGrid {
     const length = distance2d(a[0], a[1], b[0], b[1]);
     const steps = Math.max(1, Math.ceil(length / (this.cell * 0.4)));
     let total = 0;
+    let before = -1;
     for (let i = 0; i <= steps; i += 1) {
       const t = i / steps;
       const index = this.index(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
       if (index < 0 || this.cost(index) <= 0) return Infinity;
+      if (before >= 0 && this.squeezes(before, index)) return Infinity;
+      before = index;
       total += this.cost(index);
     }
     return (total / (steps + 1)) * length;
+  }
+
+  /** True for a diagonal step that cuts the corner of a blocked cell. */
+  private squeezes(from: number, to: number): boolean {
+    const [c0, c1] = [from % this.columns, to % this.columns];
+    if (c0 === c1) return false;
+    const [start, end] = [from - c0, to - c1];
+    return start !== end && (this.cost(start + c1) <= 0 || this.cost(end + c0) <= 0);
   }
 
   /** A* followed by cost-aware string pulling. Returns null when no route exists. */

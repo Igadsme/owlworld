@@ -136,7 +136,6 @@ type Venue =
   | 'study'
   | 'lab'
   | 'lounge'
-  | 'dorm'
   | 'gym'
   | 'green'
   | 'amphitheater'
@@ -189,14 +188,14 @@ function shoppers(zone: ZoneId): Spot[] {
     });
 }
 
-/** People vanish into a private room and come back out in the morning. */
-const residence = (zone: CampusId, id: string): Spot[] => {
-  const building = getCampus(zone).buildings.find((entry) => entry.id === id);
-  if (!building) throw new Error(`No residence ${id}`);
-  const { door } = building;
-  const spot = stand(zone, door.x + door.nx, door.z + door.nz, 0, building.name ?? 'home');
-  return Array.from({ length: 80 }, () => ({ ...spot, pose: 'hidden' as const }));
-};
+/** Front doors people can vanish behind: residence halls, decks they parked in, and offices. */
+const homes = (campus: CampusId): Spot[] =>
+  getCampus(campus)
+    .buildings.filter(({ name, context }) => name && !context)
+    .map(({ door, name }) => ({
+      ...stand(campus, door.x + door.nx, door.z + door.nz, 0, name ?? 'home'),
+      pose: 'hidden' as const,
+    }));
 
 function buildVenues(campus: CampusId): Record<Venue, Spot[]> {
   if (campus === 'kennesaw') {
@@ -208,6 +207,9 @@ function buildVenues(campus: CampusId): Record<Venue, Spot[]> {
       class: [
         ...seatSpots('kennesaw/kennesaw-hall', ['classroom'], 'Kennesaw Hall'),
         ...seatSpots('kennesaw/english-building', ['classroom'], 'the English Building'),
+        ...seatSpots('kennesaw/burruss-building', ['classroom'], 'the Burruss Building'),
+        ...seatSpots('kennesaw/social-sciences-building', ['classroom'], 'Social Sciences'),
+        ...seatSpots('kennesaw/science-building', ['classroom'], 'the Science Building'),
       ],
       study: seatSpots('kennesaw/sturgis-library', ['study', 'computer'], 'Sturgis Library'),
       lab: seatSpots(
@@ -220,7 +222,6 @@ function buildVenues(campus: CampusId): Record<Venue, Spot[]> {
         ['lounge'],
         'Carmichael Student Center',
       ),
-      dorm: residence(campus, 'summit-ii'),
       gym: [
         ...treadmills('kennesaw/siegel-recreation-center', 'the recreation center'),
         ...seatSpots('kennesaw/siegel-recreation-center', ['gym'], 'the recreation center'),
@@ -253,7 +254,6 @@ function buildVenues(campus: CampusId): Record<Venue, Spot[]> {
     study: seatSpots('marietta/johnson-library', ['study', 'computer'], 'Johnson Library'),
     lab: seatSpots('marietta/atrium-building', ['computer', 'study'], 'the Atrium Building'),
     lounge: seatSpots('marietta/wilson-student-center', ['lounge'], 'the student center'),
-    dorm: residence(campus, 'howell-hall'),
     gym: [
       ...treadmills('marietta/recreation-wellness-center', 'the recreation center'),
       ...seatSpots('marietta/recreation-wellness-center', ['gym'], 'the recreation center'),
@@ -300,36 +300,63 @@ const MAJORS = [
 class SeatBook {
   private readonly bookings = new Map<string, [number, number][]>();
 
+  private of(spot: Spot): [number, number][] {
+    const key = `${spot.zone}:${spot.x.toFixed(2)}:${spot.z.toFixed(2)}:${Math.round(spot.y)}`;
+    let booked = this.bookings.get(key);
+    if (!booked) {
+      booked = [];
+      this.bookings.set(key, booked);
+    }
+    return booked;
+  }
+
   take(spots: Spot[], from: number, to: number, rng: () => number): Spot | null {
     const offset = Math.floor(rng() * spots.length);
     for (let i = 0; i < spots.length; i += 1) {
-      const spot = spots[(offset + i * 7) % spots.length];
-      if (spot.pose === 'hidden') return spot;
-      const key = `${spot.zone}:${spot.x.toFixed(2)}:${spot.z.toFixed(2)}:${Math.round(spot.y)}`;
-      const booked = this.bookings.get(key) ?? [];
-      if (booked.some(([start, end]) => from < end + 0.6 && to + 0.6 > start)) continue;
-      this.bookings.set(key, [...booked, [from, to]]);
+      const spot = spots[(offset + i) % spots.length];
+      const booked = this.of(spot);
+      if (booked.some(([start, end]) => from < end && to > start)) continue;
+      booked.push([from, to]);
       return spot;
     }
     return null;
   }
+
+  /** Keeps a spot for longer, if nobody else has it next. */
+  extend(spot: Spot, from: number, to: number): boolean {
+    const booked = this.of(spot);
+    const own = booked.find(([start]) => start === from);
+    if (!own || booked.some((other) => other !== own && from < other[1] && to > other[0]))
+      return false;
+    own[1] = to;
+    return true;
+  }
 }
 
+/** How far from the middle of their day someone will walk, in metres. */
+const PATCH = 240;
+/** Longest that a planned start may slip because the walk before it took longer. */
+const SLIP = 0.4;
+
+/**
+ * One person's day. A campus hour lasts two minutes, so real distances take hours to cross: people
+ * keep to one part of campus, and leave out a stop they could not reach in time.
+ */
 function crowdSchedule(
   index: number,
   role: NpcRole,
   venues: Record<Venue, Spot[]>,
+  doors: Spot[],
+  events: { at: number; end: number; venue: Venue; activity: NpcActivity }[],
   book: SeatBook,
 ): ScheduleSlot[] {
   const rng = createRng(5000 + index * 131);
-  const plan: { at: number; venue: Venue; activity: NpcActivity }[] = [];
-  const wake = 6.2 + rng() * 2.4;
-  const morningEvent = rng() < 0.12;
-  plan.push(
-    morningEvent
-      ? { at: 6.9, venue: 'stretch', activity: 'stretching' }
-      : { at: wake, venue: 'dining', activity: 'eating' },
-  );
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)];
+  const event = rng() < 0.7 ? events[index % events.length] : null;
+  const hub = pick(venues[event?.venue ?? pick(['study', 'lounge', 'class', 'dining', 'green'])]);
+  const [hubX, hubZ] = outsideOf(hub);
+  const near = (spots: Spot[]): Spot[] =>
+    spots.filter((spot) => distance2d(...outsideOf(spot), hubX, hubZ) < PATCH);
   const day: [Venue, NpcActivity][] =
     role === 'faculty'
       ? [
@@ -347,53 +374,69 @@ function crowdSchedule(
           ['green', 'chatting'],
           ['shop', 'browsing'],
         ];
-  const block = (at: number): void => {
-    const [venue, activity] = day[Math.floor(rng() * day.length)];
-    plan.push({ at, venue, activity });
+  const local = day.filter(([venue]) => near(venues[venue]).length > 0);
+  const block = (at: number): { at: number; venue: Venue; activity: NpcActivity } => {
+    const [venue, activity] = local.length > 0 ? pick(local) : (['green', 'relaxing'] as const);
+    return { at, venue, activity };
   };
-  block(wake + 1.6 + rng() * 0.6);
-  plan.push(
-    rng() < 0.35
-      ? { at: 11 + rng() * 0.5, venue: 'market', activity: 'chatting' }
-      : { at: 11.4 + rng() * 1.2, venue: 'dining', activity: 'eating' },
-  );
-  block(13.4 + rng() * 0.8);
-  if (rng() < 0.3) plan.push({ at: 14.9 + rng() * 0.4, venue: 'pitch', activity: 'watching' });
-  else block(15.4 + rng() * 0.6);
-  plan.push(
-    rng() < 0.55
-      ? { at: 17.6 + rng() * 0.5, venue: 'amphitheater', activity: 'watching' }
-      : { at: 17.4 + rng() * 0.8, venue: 'dining', activity: 'eating' },
-  );
-  plan.push(
-    rng() < 0.3
-      ? { at: 20.8, venue: 'stars', activity: 'watching' }
-      : { at: 20.6 + rng() * 0.6, venue: rng() < 0.5 ? 'study' : 'lounge', activity: 'studying' },
-  );
-  plan.push({ at: 23.2 + rng() * 0.5, venue: 'dorm', activity: 'sleeping' });
+  const wake = 6 + rng() * 2.6;
+  let plan = [
+    { at: wake, venue: 'dining' as Venue, activity: 'eating' as NpcActivity },
+    block(wake + 2.6 + rng()),
+    { at: 11.6 + rng() * 1.2, venue: 'dining' as Venue, activity: 'eating' as NpcActivity },
+    block(14 + rng()),
+    block(16.4 + rng()),
+    { at: 18.4 + rng() * 0.8, venue: 'dining' as Venue, activity: 'eating' as NpcActivity },
+    block(20.6 + rng() * 0.6),
+  ];
+  if (event)
+    plan = [...plan.filter(({ at }) => at < event.at - 1.7 || at > event.end - 0.2), event].sort(
+      (a, b) => a.at - b.at,
+    );
   const slots: ScheduleSlot[] = [];
+  let arrival = -Infinity;
   plan.forEach((entry, i) => {
-    const previous = slots[slots.length - 1];
-    const earlier = slots[slots.length - 2];
-    // Nobody leaves for the next place before they could have reached the current one.
-    const at = previous
-      ? Math.max(entry.at, previous.at + (earlier ? walkHours(earlier.spot, previous.spot) : 0.8))
-      : entry.at;
-    const end = i + 1 < plan.length ? Math.max(plan[i + 1].at, at + 1) : plan[0].at + 24;
-    const spot = book.take(venues[entry.venue], at, end + 0.8, rng) ?? venues.dorm[0];
-    slots.push({ at, spot, activity: entry.activity });
+    const previous = slots.at(-1);
+    const at = Math.max(entry.at, arrival + 0.3);
+    const until = (plan[i + 1]?.at ?? 23.4) + SLIP;
+    const spot = at - entry.at > SLIP ? null : book.take(near(venues[entry.venue]), at, until, rng);
+    const walk = previous && spot ? walkHours(previous.spot, spot) : 0;
+    if (spot && walk < (entry === event ? 2.6 : 2)) {
+      slots.push({ at, spot, activity: entry.activity });
+      arrival = at + walk;
+    } else if (previous && previous.spot.pose !== 'hidden') {
+      // Stay where they are, or step out of sight if somebody else has the seat next.
+      if (!book.extend(previous.spot, previous.at, until))
+        slots.push({ at, spot: closest(doors, previous.spot), activity: 'relaxing' });
+    }
   });
+  const last = slots.at(-1)?.spot ?? hub;
+  const home = closest(doors, last);
+  const late = event && slots.at(-1)?.at === event.at ? event.end : 0;
+  const leave = Math.max(22.4 + rng() * 0.9, arrival + 0.3, late);
+  slots.push({ at: leave, spot: home, activity: 'sleeping' });
   return slots;
+}
+
+/** Where someone at a spot would be if they stepped outside. */
+const outsideOf = (spot: Spot): [number, number] => {
+  const door = buildingOf(spot.zone)?.door;
+  return door ? [door.x, door.z] : [spot.x, spot.z];
+};
+
+function closest(doors: Spot[], from: Spot): Spot {
+  const [x, z] = outsideOf(from);
+  return doors.reduce((best, door) =>
+    distance2d(door.x, door.z, x, z) < distance2d(best.x, best.z, x, z) ? door : best,
+  );
 }
 
 /** Generous estimate of walking time in campus hours, detours included. */
 function walkHours(from: Spot, to: Spot): number {
-  const outside = (spot: Spot): [number, number] =>
-    buildingOf(spot.zone)?.center ?? [spot.x, spot.z];
-  const [ax, az] = outside(from);
-  const [bx, bz] = outside(to);
-  const indoors = (isOutdoors(from.zone) ? 0 : 80) + (isOutdoors(to.zone) ? 0 : 80);
-  const metres = (Math.abs(ax - bx) + Math.abs(az - bz)) * 1.35 + indoors + 20;
+  const [ax, az] = outsideOf(from);
+  const [bx, bz] = outsideOf(to);
+  const indoors = (isOutdoors(from.zone) ? 0 : 60) + (isOutdoors(to.zone) ? 0 : 60);
+  const metres = distance2d(ax, az, bx, bz) * 1.5 + indoors + 20;
   return (metres / 1.35) * (1000 / HOUR_MS);
 }
 
@@ -581,27 +624,6 @@ function namedNpcs(): Npc[] {
           ),
           activity: 'working',
         },
-        {
-          at: 14.4,
-          spot: stand(
-            'marietta',
-            PITCH.x - 24,
-            PITCH.z - PITCH.width / 2 - 1.6,
-            Math.PI,
-            'the pitch',
-          ),
-          activity: 'teaching',
-        },
-        {
-          at: 17.2,
-          spot: beside(
-            'marietta/recreation-wellness-center',
-            'gym-checkin',
-            'the front desk',
-            -0.9,
-          ),
-          activity: 'working',
-        },
       ],
     ),
     make(
@@ -748,6 +770,11 @@ export function getNpcs(): Npc[] {
   let i = 0;
   for (const campus of CAMPUS_IDS) {
     const venues = buildVenues(campus);
+    const doors = homes(campus);
+    const events = EVENTS.filter((event) => event.campus === campus).map((event) => {
+      const [venue, activity] = EVENT_VENUES[event.id];
+      return { at: event.start - 1.2, end: event.end, venue, activity };
+    });
     const book = new SeatBook();
     for (let n = 0; n < CROWD[campus]; n += 1, i += 1) {
       const rng = createRng(900 + i * 77);
@@ -764,7 +791,7 @@ export function getNpcs(): Npc[] {
               ? `${MAJORS[Math.floor(rng() * MAJORS.length)]} faculty`
               : 'Campus staff',
         appearance: randomAppearance(3100 + i * 211),
-        schedule: crowdSchedule(i, role, venues, book),
+        schedule: crowdSchedule(i, role, venues, doors, events, book),
         walkSpeed: 1.35 + rng() * 0.5,
         named: false,
       });

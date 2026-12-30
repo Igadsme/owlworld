@@ -77,8 +77,7 @@ describe('character controller', () => {
     const world = new CollisionWorld(
       bounds,
       [boxAt(0, -12, 4, 8, 3.7, 4)],
-      [],
-      [{ minX: -2, maxX: 2, minZ: -8, maxZ: 0, y0: 4, y1: 0, axis: 'z' }],
+      { surfaces: [{ minX: -2, maxX: 2, minZ: -8, maxZ: 0, y0: 4, y1: 0, axis: 'z' }] },
     );
     const up = run(createCharacterState([0, 0, 1]), { z: -1 }, 95, world);
     expect(up.position[1]).toBeCloseTo(4, 1);

@@ -51,7 +51,7 @@ export function sealUnreachable(layout: Layout, furniture: Furniture[]): Furnitu
     }
     for (const piece of furniture) {
       const spec = furnitureSpec(piece.kind);
-      if (piece.floor !== floor || !spec.solid || spec.height <= 0.45) continue;
+      if (piece.floor !== floor || !spec.solid || spec.height < 0.3) continue;
       const [w, d] = piece.turn % 2 === 0 ? [spec.width, spec.depth] : [spec.depth, spec.width];
       fill(grid, {
         minX: piece.x - w / 2,
