@@ -9,6 +9,7 @@ import { LIBRARY, onGround } from '../../support/places';
 import type { ClientMessage } from '../../../shared/protocol/messages';
 import { App } from '../../../src/App';
 import { setClient, type GameClient } from '../../../src/game/client/GameClient';
+import { setViewport, type Viewport } from '../../../src/game/scene/Viewport';
 import { Chat } from '../../../src/ui/Chat';
 import * as session from '../../../src/game/session';
 import { AppearanceEditor } from '../../../src/ui/AppearanceEditor';
@@ -1112,6 +1113,41 @@ describe('in play', () => {
     expect(screen.getByTestId('voice')).toHaveTextContent('You are talking');
     click('Leave');
     expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('takes and saves a picture, and leaves photo mode with Escape', async () => {
+    const photograph = vi
+      .fn<() => Promise<Blob | null>>()
+      .mockResolvedValueOnce(new Blob(['png']))
+      .mockResolvedValue(null);
+    setViewport({ photograph, dispose: () => undefined } as unknown as Viewport);
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:picture', revokeObjectURL: vi.fn() }),
+    );
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    set({ photo: { drift: false, fov: 50 }, toasts: [] });
+    render(<Game />);
+    expect(screen.queryByTestId('hud')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Zoom'), { target: { value: '30' } });
+    fireEvent.click(screen.getByLabelText('Moving camera'));
+    expect(store().photo).toEqual({ drift: true, fov: 30 });
+    fireEvent.click(screen.getByRole('button', { name: 'Wave' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Take picture' }));
+    await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('Picture saved'));
+    expect(click).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Take picture' }));
+    await waitFor(() => expect(store().toasts.at(-1)?.kind).toBe('warning'));
+
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyU' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Show the photo tools' }));
+    escape();
+    expect(store().photo).toBeNull();
+    expect(screen.getByTestId('hud')).toBeTruthy();
+    setViewport(null);
   });
 
   it('closes the topmost thing first', () => {

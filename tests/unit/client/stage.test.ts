@@ -264,7 +264,17 @@ describe('CharacterView', () => {
 
   it('animates every clip with finite poses', () => {
     const view = new CharacterView(DEFAULT_APPEARANCE, kit, false);
-    for (const clip of ANIMATIONS) {
+    const local = [
+      'landing',
+      'sit-work',
+      'sit-talk',
+      'talk',
+      'stretch',
+      'browse',
+      'jacks',
+    ] as const;
+    const more = ['perform', 'phone', 'sit-phone', 'sleep'] as const;
+    for (const clip of [...ANIMATIONS, ...local, ...more]) {
       for (let i = 0; i < 20; i += 1)
         view.update({ x: 0, y: 0, z: 0, facing: 0, clip, speed: 3 }, 0.05, i % 3 === 0);
       view.group.updateMatrixWorld(true);

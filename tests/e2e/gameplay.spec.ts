@@ -31,6 +31,13 @@ test.describe('movement and camera', () => {
     expect(await canvas.evaluate((node) => (node as HTMLCanvasElement).width)).toBeGreaterThan(0);
     const stats = await page.evaluate(() => window.__owlworld!.stats());
     expect(stats.triangles).toBeGreaterThan(10_000);
+    // What one frame may cost on the lowest quality, which has to run without a graphics card.
+    await expect
+      .poll(async () => (await page.evaluate(() => window.__owlworld!.stats())).drawCalls ?? 0)
+      .toBeGreaterThan(0);
+    const cost = await page.evaluate(() => window.__owlworld!.stats());
+    expect(cost.drawCalls).toBeLessThan(500);
+    expect(cost.triangles).toBeLessThan(800_000);
     expect(errors).toEqual([]);
   });
 
@@ -64,12 +71,15 @@ test.describe('movement and camera', () => {
       for (;;) {
         await new Promise(requestAnimationFrame);
         highest = Math.max(highest, Number(probe.dataset.playerY));
-        if (probe.dataset.grounded === 'false') left = true;
-        else if (left) return highest;
+        // Leaves a mark, because a stalled machine can miss the half second in the air.
+        if (probe.dataset.grounded === 'false') {
+          left = true;
+          document.body.dataset.jumped = 'yes';
+        } else if (left) return highest;
       }
     });
     await page.keyboard.down('Space');
-    await expect.poll(async () => (await state(page)).grounded, { intervals: [30] }).toBe(false);
+    await expect(page.locator('body')).toHaveAttribute('data-jumped', 'yes');
     await page.keyboard.up('Space');
     await page.keyboard.press('Space');
     await page.keyboard.press('Space');

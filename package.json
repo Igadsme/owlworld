@@ -46,6 +46,7 @@
     "test:security": "npm audit --audit-level=high && vitest run --project integration tests/integration/auth.test.ts tests/integration/admin.test.ts tests/integration/security.test.ts",
     "verify:voice": "tsx scripts/verify-voice.ts",
     "verify:infra": "node scripts/verify-infra.mjs",
+    "performance": "npm run build:e2e && tsx scripts/performance.ts",
     "screenshots": "npm run build:e2e && tsx scripts/screenshots.ts"
   },
   "dependencies": {

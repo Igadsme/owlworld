@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCampus } from '../../../shared/world/campus';
-import { getInterior } from '../../../shared/world/interiors';
+import { getInterior, INTERIOR_IDS } from '../../../shared/world/interiors';
 import { DAY_MS } from '../../../shared/env/clock';
 import {
   ambienceMix,
@@ -135,6 +135,53 @@ describe('AudioEngine', () => {
       expect(audio.started(before), sound.type).toBeGreaterThan(0);
     }
     for (const node of audio.nodes) (node.onended as (() => void) | undefined)?.();
+  });
+
+  it('is busy in every kind of room that has a sound', () => {
+    const engine = new AudioEngine();
+    engine.unlock();
+    const audio = FakeAudioContext.last;
+    const heard = new Set<string>();
+    engine.update(scene(12.2), 0);
+    for (const zone of INTERIOR_IDS) {
+      const { rooms, floorHeight } = getInterior(zone);
+      for (const room of rooms) {
+        const [x, z] = room.center;
+        const spot = { zone, x, z, y: room.floor * floorHeight, crowd: 4, now: at(12.2) };
+        const kind = roomSound(spot);
+        if (!kind || heard.has(kind)) continue;
+        heard.add(kind);
+        const before = audio.nodes.length;
+        engine.update(spot, 11);
+        expect(audio.started(before), kind).toBeGreaterThan(0);
+      }
+    }
+    expect([...heard].sort()).toEqual([
+      'ball',
+      'chalk',
+      'keys',
+      'machine',
+      'pages',
+      'plates',
+      'weights',
+    ]);
+    engine.dispose();
+  });
+
+  it('sends a car past now and then beside a street', () => {
+    const engine = new AudioEngine();
+    engine.unlock();
+    const audio = FakeAudioContext.last;
+    const [x, z] = getCampus('kennesaw').roads.find((way) => way.name)!.points[0];
+    engine.update(scene(12.2, { x, z }), 0);
+    const passes = (dt: number): number => {
+      const before = audio.nodes.length;
+      engine.update(scene(12.2, { x, z }), dt);
+      return audio.nodes.slice(before).filter((node) => node.loop === true).length;
+    };
+    expect(passes(0.01)).toBe(0);
+    expect(passes(30)).toBe(1);
+    engine.dispose();
   });
 
   it('schedules birdsong, crickets, music, and the bell on the hour', () => {
