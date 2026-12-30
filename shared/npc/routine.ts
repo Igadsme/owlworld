@@ -1,7 +1,7 @@
 import { HOUR_MS, worldTime } from '../env/clock';
 import { findRoute, floorAt, sampleRoute, type Route } from '../nav/route';
 import type { ZoneId } from '../world/types';
-import type { Npc, NpcActivity, ScheduleSlot, Spot } from './npcs';
+import { getWalk, type Npc, type NpcActivity, type ScheduleSlot, type Spot } from './npcs';
 
 /**
  * NPC motion is a pure function of the shared world clock. Every client and the server compute the
@@ -26,11 +26,19 @@ const routes = new Map<string, Route>();
 const keyOf = (spot: Spot): string =>
   `${spot.zone}:${spot.x.toFixed(2)},${spot.y.toFixed(1)},${spot.z.toFixed(2)}`;
 
-/** The walk between two spots, worked out once and kept. */
+export const walkKey = (from: Spot, to: Spot): string => `${keyOf(from)}>${keyOf(to)}`;
+
+/** The walk between two spots: from the roster, or worked out once and kept. */
 export function getLeg(from: Spot, to: Spot): Route {
-  const key = `${keyOf(from)}>${keyOf(to)}`;
-  const cached = routes.get(key);
-  if (cached) return cached;
+  const key = walkKey(from, to);
+  const known = routes.get(key) ?? getWalk(key);
+  if (known) return known;
+  const route = findLeg(from, to);
+  routes.set(key, route);
+  return route;
+}
+
+export function findLeg(from: Spot, to: Spot): Route {
   const at = (spot: Spot): Parameters<typeof findRoute>[0] => ({
     zone: spot.zone,
     x: spot.x,
@@ -38,8 +46,7 @@ export function getLeg(from: Spot, to: Spot): Route {
     floor: floorAt(spot.zone, spot.y),
   });
   const route = findRoute(at(from), at(to));
-  if (!route) throw new Error(`No route for ${key}`);
-  routes.set(key, route);
+  if (!route) throw new Error(`No route for ${walkKey(from, to)}`);
   return route;
 }
 

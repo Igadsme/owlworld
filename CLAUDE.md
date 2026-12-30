@@ -9,7 +9,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing code, and [docs/IMPLEMEN
 - The server decides outcomes. A client message says what the player wants, never what happened. Every new message needs a schema, a limit, a reach check, and a test that abuses it.
 - Per-frame state stays in the engine, not in React or the store.
 - Test controls belong in `src/testing` or `tests/`. They must never be reachable in `npm run build`; `tests/e2e/release.spec.ts` checks.
-- Campus files in `shared/world/data` are generated. Change `data/geo/curation.json` or `scripts/geo/build.ts`, then run `npm run geo` and `npm run geo:report`. See [docs/GEOSPATIAL_PIPELINE.md](docs/GEOSPATIAL_PIPELINE.md).
+- Campus files in `shared/world/data` are generated. Change `data/geo/curation.json` or `scripts/geo/build.ts`, then run `npm run geo`, `npm run npcs`, and `npm run geo:report`. `npm run npcs` also follows any change to rooms, seats, schedules, or path finding. See [docs/GEOSPATIAL_PIPELINE.md](docs/GEOSPATIAL_PIPELINE.md).
 - Every interior is an invented layout and says so. Never copy a floor plan, and keep private rooms and sensitive sites closed.
 - Never edit an applied migration. Add the next numbered file, and keep it compatible with the previous release so rollback works.
 - Real building and street names are used as facts, from the map data. No university logos, seals, mascots, photographs, or floor plans, nothing that suggests the university endorses the game, and no assets copied from other games. Record anything third-party in [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md).

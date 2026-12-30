@@ -4,7 +4,10 @@ import { DAY_MS, HOUR_MS } from '../../shared/env/clock';
 import { EVENTS } from '../../shared/env/events';
 import { getQuest, QUESTS } from '../../shared/activities/quests';
 import { crowdDialogue, DIALOGUE, dialogueNode } from '../../shared/npc/dialogue';
-import { eventVenue, getNpc, getNpcs } from '../../shared/npc/npcs';
+import { getNpc, getNpcs } from '../../shared/npc/npcs';
+import roster from '../../shared/npc/data/roster.json';
+import { buildRoster } from '../../shared/npc/walks';
+import { eventVenue } from '../../shared/npc/roster';
 import { getLeg, npcPose } from '../../shared/npc/routine';
 import { campusOf, getCampus, isOutdoors } from '../../shared/world/campus';
 import { getInterior } from '../../shared/world/interiors';
@@ -24,6 +27,11 @@ const collisionOf = (id: ZoneId): CollisionWorld => {
 };
 
 describe('NPC routines', () => {
+  it('ships the roster that the campus, rooms, and schedules lead to', () => {
+    // When this fails, something people depend on has moved: run `npm run npcs`.
+    expect(buildRoster()).toEqual(roster);
+  }, 60_000);
+
   it('are identical for every observer at the same time', () => {
     const time = DAY_MS * 3 + 9.3 * HOUR_MS;
     for (const npc of getNpcs()) expect(npcPose(npc, time)).toEqual(npcPose(npc, time));

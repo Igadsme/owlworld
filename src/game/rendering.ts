@@ -54,6 +54,8 @@ export function timeShading(): number | null {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       spent = Math.min(spent, performance.now() - from);
+      // No need to keep a slow machine busy once it is known to be one.
+      if (pass > 0 && spent > 100) break;
     }
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return spent;

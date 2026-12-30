@@ -47,21 +47,22 @@ Every key is listed in the game under Settings.
 
 ## Commands
 
-| Command                    | What it does                                                               |
-| -------------------------- | -------------------------------------------------------------------------- |
-| `npm run check`            | Formatting, lint, types, unit tests, and the production build              |
-| `npm run verify:start`     | Starts the built game as described above and checks that it answers        |
-| `npm test`                 | Unit tests                                                                 |
-| `npm run test:integration` | Server tests on a throwaway PostgreSQL                                     |
-| `npm run test:coverage`    | Both of the above with coverage thresholds                                 |
-| `npm run test:e2e`         | Browser tests. `PLAYWRIGHT_BROWSER=firefox`, `webkit`, or `all` for others |
-| `npm run test:load`        | 50 simulated players against the built server                              |
-| `npm run test:security`    | Dependency audit and the authorization, abuse, and hostile input tests     |
-| `npm run verify:infra`     | Runs the deployment stack in Docker, including backup, restore, rollback   |
-| `npm run assets`           | Rebuilds the compressed 3D props from code                                 |
-| `npm run geo`              | Rebuilds the campus files from the map data                                |
-| `npm run geo:report`       | Rewrites the building inventory and coverage lists                         |
-| `npm run screenshots`      | Retakes the pictures in `docs/images`                                      |
+| Command                    | What it does                                                                |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `npm run check`            | Formatting, lint, types, unit tests, and the production build               |
+| `npm run verify:start`     | Starts the built game as described above and checks that it answers         |
+| `npm test`                 | Unit tests                                                                  |
+| `npm run test:integration` | Server tests on a throwaway PostgreSQL                                      |
+| `npm run test:coverage`    | Both of the above with coverage thresholds                                  |
+| `npm run test:e2e`         | Browser tests. `PLAYWRIGHT_BROWSER=firefox`, `webkit`, or `all` for others  |
+| `npm run test:load`        | 50 simulated players against the built server                               |
+| `npm run test:security`    | Dependency audit and the authorization, abuse, and hostile input tests      |
+| `npm run verify:infra`     | Runs the deployment stack in Docker, including backup, restore, rollback    |
+| `npm run assets`           | Rebuilds the compressed 3D props from code                                  |
+| `npm run geo`              | Rebuilds the campus files from the map data                                 |
+| `npm run npcs`             | Works out everyone's day and walks again after the campus or a room changes |
+| `npm run geo:report`       | Rewrites the building inventory and coverage lists                          |
+| `npm run screenshots`      | Retakes the pictures in `docs/images`                                       |
 
 ## Read more
 

@@ -35,6 +35,7 @@
     "assets:textures": "python3 scripts/assets/textures.py",
     "geo": "tsx scripts/geo/build.ts",
     "geo:check": "tsx scripts/geo/build.ts --check",
+    "npcs": "tsx scripts/npcs.ts",
     "geo:report": "tsx scripts/geo/report.ts",
     "test:integration": "vitest run --project integration",
     "preserver": "node scripts/check-node.mjs",
