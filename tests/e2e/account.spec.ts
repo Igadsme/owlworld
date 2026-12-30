@@ -10,6 +10,7 @@ import {
   place,
   read,
   standBy,
+  state,
   uniqueName,
   visitRowan,
   watchErrors,
@@ -85,8 +86,9 @@ test('a newcomer signs up, makes a character, finishes a quest, and finds it all
     expect(after.quests.orientation.status).toBe('done');
     expect(after.xp).toBe(before.xp);
     expect(after.feathers).toBe(before.feathers);
-    // They come back where they stood, not at the gate.
-    await expect(page.getByTestId('place')).toHaveText('Welcome Gate');
+    // They come back beside Rowan, where they stood.
+    const { x, z } = await state(page);
+    expect(Math.hypot(x - 36, z + 0.6)).toBeLessThan(1);
     await page.keyboard.press('KeyJ');
     await page.getByRole('tab', { name: 'Finished' }).click();
     await expect(page.getByRole('heading', { name: 'Campus Orientation' })).toBeVisible();

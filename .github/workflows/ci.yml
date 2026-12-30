@@ -30,6 +30,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run assets:check
+      - run: npm run geo:check
+      - run: npm run geo:report -- --check
       # Unit and database tests with coverage thresholds. Starts a throwaway PostgreSQL by itself.
       - run: npm run test:coverage
       - run: npm run build

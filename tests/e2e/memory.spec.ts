@@ -16,6 +16,8 @@ test('client memory stays level over many building visits', async ({ page }) => 
   const errors = watchErrors(page);
   await enterSolo(page);
   const rooms: ZoneId[] = [LIBRARY, UNION, COMMONS, CLASSROOMS, GYM];
+  // Dusk and dawn change what is drawn, so the whole tour happens around noon.
+  await page.evaluate(() => window.__owlworld!.hour(11));
   const cdp = await page.context().newCDPSession(page);
   const measure = async () => {
     await page.waitForTimeout(600);

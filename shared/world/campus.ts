@@ -2,8 +2,8 @@ import type { BoxCollider, CircleCollider, SolidRing } from '../core/collision';
 import { createRng, distance2d, hashString } from '../core/math';
 import type { Bounds } from '../core/movement';
 import { ANCHORS, type CampusAnchors } from './anchors';
-import kennesaw from './data/kennesaw.json';
-import marietta from './data/marietta.json';
+import kennesaw from './data/kennesaw.json' with { type: 'json' };
+import marietta from './data/marietta.json' with { type: 'json' };
 import type { Geographic } from './geo';
 import type { BuildingProgram, BuildingStyle, CampusData } from './manifest';
 import {

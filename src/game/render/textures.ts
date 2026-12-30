@@ -25,6 +25,7 @@ const SURFACES = {
   'bark-pine': 1,
 } as const;
 export type SurfaceName = keyof typeof SURFACES;
+export const SURFACE_NAMES = Object.keys(SURFACES) as SurfaceName[];
 export type LeafName = 'leaf-oak' | 'leaf-ash' | 'leaf-pine';
 const FLAT: ReadonlySet<string> = new Set(['vinyl']);
 
@@ -71,7 +72,7 @@ export class TextureLibrary {
   }
 
   waves(): THREE.Texture {
-    return this.load('water_n', false, 1);
+    return this.load('water', false, 1);
   }
 
   metres(name: SurfaceName): number {

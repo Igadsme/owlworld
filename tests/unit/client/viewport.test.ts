@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
 import { CAMPUS_IDS } from '../../../shared/world/campus';
 import { EVENTS } from '../../../shared/env/events';
 import { createMaterials } from '../../../src/game/render/materials';
+import { SURFACE_NAMES, TextureLibrary } from '../../../src/game/render/textures';
 import { DISTANCE, PITCH } from '../../../src/game/scene/CameraRig';
 import { Preview } from '../../../src/game/scene/Preview';
 import { weatherOverride } from '../../../src/game/scene/Stage';
@@ -413,6 +415,29 @@ describe('materials', () => {
     }
     high.dispose();
     low.dispose();
+  });
+});
+
+describe('TextureLibrary', () => {
+  it('only asks for pictures that ship with the game', () => {
+    const asked: string[] = [];
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(((
+      url: string,
+    ) => {
+      asked.push(url);
+      return new THREE.Texture();
+    }) as never);
+    const textures = new TextureLibrary(true);
+    for (const name of SURFACE_NAMES) {
+      textures.colour(name);
+      textures.relief(name);
+    }
+    for (const name of ['leaf-oak', 'leaf-ash', 'leaf-pine'] as const) textures.leaf(name);
+    textures.waves();
+    load.mockRestore();
+    serveAssets();
+    expect(asked.length).toBeGreaterThan(40);
+    expect(asked.filter((url) => !existsSync(`public${url}`))).toEqual([]);
   });
 });
 

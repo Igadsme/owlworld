@@ -3,3 +3,6 @@ public/assets/manifest.json
 # Written by scripts/geo
 data/geo/
 shared/world/data/
+# Written by scripts/geo/report.ts
+docs/CAMPUS_INVENTORY.md
+docs/BUILDING_COVERAGE.md

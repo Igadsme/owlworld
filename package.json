@@ -31,6 +31,7 @@
     "assets:textures": "python3 scripts/assets/textures.py",
     "geo": "tsx scripts/geo/build.ts",
     "geo:check": "tsx scripts/geo/build.ts --check",
+    "geo:report": "tsx scripts/geo/report.ts",
     "test:integration": "vitest run --project integration",
     "server": "node --env-file-if-exists=.env --import tsx server/src/main.ts",
     "test:load": "npm run build && tsx tests/load/run.ts",

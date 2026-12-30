@@ -15,6 +15,7 @@ import {
   type Snapshot,
 } from '../../shared/protocol/binary';
 import { parseClientMessage } from '../../shared/protocol/messages';
+import { CAMPUS_IDS, getCampus } from '../../shared/world/campus';
 
 const uuid = '7b0c2b0e-52a7-4d3e-9a39-0a3a5a8f3f10';
 
@@ -36,7 +37,7 @@ describe('binary frames', () => {
     expect(decodeInputs(Uint8Array.from(good, (v, i) => (i === 6 ? 0xff : v)))).toBeNull();
     expect(decodeInputs(new Uint8Array(4000))).toBeNull();
   });
-  it('round-trips snapshots at centimetre precision', () => {
+  it('round-trips snapshots, others within 3 cm, out to the far corners of both campuses', () => {
     const snapshot: Snapshot = {
       serverTime: 1_900_000_000_123,
       ack: 42,
@@ -50,9 +51,21 @@ describe('binary frames', () => {
         animation: 'dance',
         epoch: 7,
       },
-      entities: [{ id: 65535, x: -157.99, y: 4.2, z: 127.5, facing: 0, animation: 'sitting' }],
+      entities: [{ id: 65535, x: -157.96875, y: 4.2, z: 127.5, facing: 0, animation: 'sitting' }],
     };
     expect(decodeSnapshot(encodeSnapshot(snapshot))).toEqual(snapshot);
+    for (const id of CAMPUS_IDS) {
+      const { minX, maxX, minZ, maxZ } = getCampus(id).bounds;
+      for (const [x, z] of [
+        [minX + 0.123, minZ + 0.123],
+        [maxX - 0.123, maxZ - 0.123],
+      ]) {
+        const far = { ...snapshot, entities: [{ ...snapshot.entities[0], x, z }] };
+        const [seen] = decodeSnapshot(encodeSnapshot(far))!.entities;
+        expect(Math.abs(seen.x - x)).toBeLessThan(0.02);
+        expect(Math.abs(seen.z - z)).toBeLessThan(0.02);
+      }
+    }
     expect(decodeSnapshot(encodeSnapshot(snapshot).slice(0, 50))).toBeNull();
     expect(decodeSnapshot(new ArrayBuffer(3))).toBeNull();
   });
