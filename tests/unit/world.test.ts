@@ -16,6 +16,7 @@ import {
   onPath,
   placeAt,
 } from '../../shared/world/campus';
+import { furnitureSpec } from '../../shared/world/furniture';
 import { getInterior, INTERIOR_IDS } from '../../shared/world/interiors';
 import { insideRing, ringDistance } from '../../shared/world/polygon';
 import type { CampusId, ZoneId } from '../../shared/world/types';
@@ -287,5 +288,52 @@ describe('navigation', () => {
             reaches(step.marker.zone, step.marker.x, step.marker.z, 0),
             `${quest.id}: ${step.text}`,
           ).toBeLessThan(3);
+  });
+});
+
+describe('furnished rooms', () => {
+  const teaching = new Set(['classroom', 'lecture', 'science-lab', 'computer-lab', 'studio']);
+
+  it('hangs boards, screens, and pictures on a wall, clear of every door', () => {
+    const hung = new Set(['whiteboard', 'tv', 'notice-board', 'painting']);
+    const wrong: string[] = [];
+    for (const zone of INTERIOR_IDS) {
+      const { furniture, doors } = getInterior(zone);
+      for (const piece of furniture) {
+        if (!hung.has(piece.kind)) continue;
+        const { width } = furnitureSpec(piece.kind);
+        const flat = piece.turn % 2 === 0;
+        const over = doors.some((door) => {
+          if (door.floor !== piece.floor) return false;
+          const [along, away] = flat
+            ? [door.x - piece.x, door.z - piece.z]
+            : [door.z - piece.z, door.x - piece.x];
+          return Math.abs(away) < 0.4 && Math.abs(along) < width / 2 + 0.5;
+        });
+        if (over) wrong.push(`${zone}: ${piece.kind} at ${piece.x}, ${piece.z}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('leaves no large teaching room empty, even one with a store room behind it', () => {
+    const empty: string[] = [];
+    for (const zone of INTERIOR_IDS) {
+      const { rooms, furniture } = getInterior(zone);
+      for (const { kind, name, floor, locked, rect } of rooms) {
+        const [w, d] = [rect.maxX - rect.minX, rect.maxZ - rect.minZ];
+        if (locked || !teaching.has(kind) || Math.min(w, d) < 7) continue;
+        const inside = furniture.filter(
+          (piece) =>
+            piece.floor === floor &&
+            piece.x > rect.minX &&
+            piece.x < rect.maxX &&
+            piece.z > rect.minZ &&
+            piece.z < rect.maxZ,
+        );
+        if (inside.length < 6) empty.push(`${zone}: ${name}`);
+      }
+    }
+    expect(empty).toEqual([]);
   });
 });

@@ -22,6 +22,13 @@ const BOOKS = [
   '#9a6b41',
 ];
 
+const PRINTS = [
+  ['#d9d2c0', '#3f5a63', '#7b8f86', '#b9b59c', '#c2703d'],
+  ['#c9d3d6', '#2f3f55', '#5f7690', '#9fb0b8', '#e4b84c'],
+  ['#e5d6bd', '#7a4a34', '#b5764a', '#d8a36a', '#8c2f28'],
+  ['#dfe0d4', '#4c5f3f', '#7f9160', '#b4bd8b', '#f0e6c8'],
+];
+
 /** Oak and walnut parts go to their own geometry so that they can carry a photographed grain. */
 class WoodRouter extends GeoBuilder {
   constructor(
@@ -76,6 +83,12 @@ function books(k: Kit, w: number, y: number, z: number, h: number): void {
   }
 }
 
+function longTable(main: GeoBuilder): void {
+  main.soft(3.2, 0.06, 0.9, WOOD, { y: 0.7 }, 0.02);
+  for (const x of [-1.35, 1.35]) main.soft(0.1, 0.7, 0.7, WOOD_DARK, { x }, 0.02);
+  main.box(2.6, 0.08, 0.06, WOOD_DARK, { y: 0.3 });
+}
+
 /** Every piece is drawn facing +Z at the origin, matching its size in the shared catalog. */
 const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
   desk: ({ main }) => {
@@ -100,13 +113,19 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .sphere(0.46, tint, { y: 0.24, sy: 0.6, shade: 0.7 }, 16)
       .sphere(0.32, tint, { y: 0.44, z: -0.2, sy: 0.8 }, 14);
   },
-  'long-table': ({ main, bright }) => {
-    main.soft(3.2, 0.06, 0.9, WOOD, { y: 0.7 }, 0.02);
-    for (const x of [-1.35, 1.35]) main.soft(0.1, 0.7, 0.7, WOOD_DARK, { x }, 0.02);
-    main.box(2.6, 0.08, 0.06, WOOD_DARK, { y: 0.3 });
-    main.cylinder(0.02, 0.05, 0.3, BRASS, { y: 0.76 }, 8);
-    bright.box(0.5, 0.07, 0.14, '#ffe3a8', { y: 1.05 });
-    main.box(0.52, 0.03, 0.16, '#3f6a5c', { y: 1.12 });
+  'long-table': ({ main }) => longTable(main),
+  'study-table': ({ main, bright }) => {
+    longTable(main);
+    // Library lamps: a round base, a thin stem, and a green glass shade.
+    for (const x of [-0.8, 0.8]) {
+      main
+        .cylinder(0.075, 0.085, 0.02, '#a08444', { x, y: 0.76 }, 18)
+        .cylinder(0.009, 0.009, 0.3, '#a08444', { x, y: 0.78 }, 8);
+      bright.box(0.24, 0.006, 0.09, '#ffe9bd', { x, y: 1.066 });
+      main
+        .soft(0.3, 0.05, 0.14, '#24584a', { x, y: 1.07 }, 0.024)
+        .soft(0.27, 0.035, 0.09, '#24584a', { x, y: 1.105 }, 0.017);
+    }
   },
   bench: ({ main }) => {
     main.soft(3.2, 0.06, 0.4, WOOD_LIGHT, { y: 0.4 }, 0.02);
@@ -130,6 +149,37 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .soft(0.5, 0.34, 0.03, DARK, { x: 0.8, y: 1.12, z: 0, rx: -0.2 })
       .box(0.06, 0.12, 0.06, DARK, { x: 0.8, y: 1.04, z: -0.03 });
     main.sphere(0.055, BRASS, { x: -0.6, y: 1.07, z: 0.18, sy: 0.7 }, 12);
+  },
+  'kitchen-counter': ({ main }) => {
+    main
+      .box(3.3, 0.1, 0.56, DARK)
+      .box(3.4, 0.78, 0.62, WOOD_DARK, { y: 0.1 })
+      .soft(3.44, 0.04, 0.68, STONE, { y: 0.88 }, 0.01)
+      .box(3.44, 0.1, 0.02, STONE, { y: 0.92, z: -0.33 });
+    for (const x of [-1.4, -0.84, 0.3, 0.86, 1.42])
+      main
+        .box(0.53, 0.74, 0.02, WOOD, { x, y: 0.12, z: 0.315 })
+        .box(0.14, 0.014, 0.025, METAL, { x, y: 0.8, z: 0.335 });
+    // Cooker with an oven below, and a sink with a tall tap.
+    main
+      .box(0.56, 0.74, 0.03, '#2c3033', { x: -0.27, y: 0.12, z: 0.315 })
+      .box(0.42, 0.32, 0.034, '#11161a', { x: -0.27, y: 0.26, z: 0.316 })
+      .box(0.46, 0.02, 0.04, METAL, { x: -0.27, y: 0.68, z: 0.34 })
+      .box(0.54, 0.008, 0.5, '#15181b', { x: -0.27, y: 0.92 })
+      .box(0.56, 0.006, 0.4, '#a8afb2', { x: 0.95, y: 0.92 })
+      .box(0.48, 0.007, 0.32, '#6f777b', { x: 0.95, y: 0.92 })
+      .cylinder(0.014, 0.016, 0.28, METAL, { x: 0.95, y: 0.92, z: -0.25 }, 10)
+      .box(0.024, 0.02, 0.18, METAL, { x: 0.95, y: 1.19, z: -0.17 });
+    for (const [x, z] of [
+      [-0.4, -0.12],
+      [-0.14, -0.12],
+      [-0.4, 0.12],
+      [-0.14, 0.12],
+    ])
+      main.torus(0.075, 0.006, '#6a3028', { x, y: 0.93, z, rx: Math.PI / 2 }, undefined, 20);
+    main
+      .cylinder(0.075, 0.06, 0.2, '#c8cccb', { x: -1.2, y: 0.92, z: -0.1 }, 16)
+      .soft(0.36, 0.02, 0.24, WOOD_LIGHT, { x: 0.3, y: 0.92, z: 0.05 }, 0.006);
   },
   'food-counter': ({ main, bright, accent }) => {
     main
@@ -280,11 +330,15 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       [-1.1, 2, 3.2, 1.9, 0.05],
     ] as const)
       main.box(w, h, 0.4, '#a89d8c', { x, y, z: 0.14, rx: tilt });
-    const holds = ['#94473a', '#c2a04e', '#3d5c60', '#664a57', '#4f7db0'];
-    for (let i = 0; i < 64; i += 1)
+    // Plywood panels are bolted on in a grid, with a coloured band at the foot.
+    for (let x = -2.625; x < 3; x += 1.75)
+      for (let y = 0; y < 5.4; y += 1.375)
+        main.box(1.735, 1.36, 0.02, y < 1 ? '#5d7482' : '#cbb595', { x, y, z: 0.25 });
+    const holds = ['#b8392c', '#e0ab27', '#2c7f86', '#7a3f7c', '#2f6cb5', '#4d8b3c'];
+    for (let i = 0; i < 130; i += 1)
       main.sphere(
-        0.07 + rng() * 0.05,
-        holds[i % 5],
+        0.06 + rng() * 0.1,
+        holds[i % 6],
         {
           x: rng() * 6.6 - 3.3,
           y: 0.3 + rng() * 5,
@@ -468,12 +522,57 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
         );
     }
   },
+  painting: ({ main, rng }) => {
+    // Our own prints: blocks of colour and a few circles, in a thin frame with a wide mount.
+    const upright = rng() < 0.4;
+    const [w, h] = upright ? [0.8, 1.1] : [1.4, 0.95];
+    const [pw, ph] = [w - 0.24, h - 0.24];
+    const low = 0.62 - h / 2;
+    main
+      .box(w, h, 0.03, rng() < 0.5 ? DARK : WOOD_DARK, { y: low })
+      .box(w - 0.05, h - 0.05, 0.034, '#f3f1ea', { y: low + 0.025 });
+    const tints = PRINTS[Math.floor(rng() * PRINTS.length)];
+    main.box(pw, ph, 0.036, tints[0], { y: low + 0.12 });
+    let y = 0;
+    for (let i = 1; i < 4; i += 1) {
+      const band = ph * (0.12 + rng() * 0.2);
+      if (y + band > ph) break;
+      main.box(pw, band, 0.036 + i * 0.001, tints[i], { y: low + 0.12 + y });
+      y += band;
+    }
+    const r = ph * (0.12 + rng() * 0.08);
+    main.cylinder(
+      r,
+      r,
+      0.002,
+      tints[4],
+      {
+        x: (rng() - 0.5) * (pw - r * 2.4),
+        y: low + 0.12 + ph - r * 1.5,
+        z: 0.0195,
+        rx: Math.PI / 2,
+      },
+      28,
+    );
+  },
   tv: ({ main, bright }) => {
     main.soft(2, 1.15, 0.08, DARK, { y: 1.15 }, 0.02);
     bright
-      .box(1.88, 1.03, 0.012, '#3f7d90', { y: 1.21, z: 0.04 })
-      .box(1.88, 0.3, 0.012, '#5b7d57', { y: 1.21, z: 0.043 })
-      .sphere(0.13, '#ffd772', { x: 0.5, y: 1.9, z: 0.04, sz: 0.1 }, 14);
+      .box(1.88, 1.03, 0.012, '#1d2a38', { y: 1.21, z: 0.04 })
+      .box(0.9, 0.07, 0.012, '#dfe6ec', { x: -0.38, y: 2.02, z: 0.043 })
+      .box(1.7, 0.008, 0.012, '#c2a04e', { y: 1.95, z: 0.043 });
+    // A timetable: time, event, room.
+    for (let i = 0; i < 5; i += 1) {
+      const y = 1.82 - i * 0.12;
+      bright
+        .box(0.16, 0.035, 0.012, '#c2a04e', { x: -0.77, y, z: 0.043 })
+        .box([0.72, 0.54, 0.8, 0.62, 0.47][i], 0.035, 0.012, '#aab8c4', {
+          x: -0.6 + [0.72, 0.54, 0.8, 0.62, 0.47][i] / 2,
+          y,
+          z: 0.043,
+        })
+        .box(0.22, 0.035, 0.012, '#7f909e', { x: 0.72, y, z: 0.043 });
+    }
   },
   'server-rack': ({ main, bright, rng }) => {
     main.box(0.8, 2.1, 0.9, DARK);
@@ -600,8 +699,14 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .box(0.7, 1.62, 0.025, panel, { y: 0.32, z: 0.71 })
       .box(1, 0.05, 0.05, '#b9bfc2', { y: 1.95, z: 0.72 })
       .box(0.02, 0.1, 0.02, METAL, { x: 0.28, y: 1.02, z: 0.735 })
-      .soft(0.36, 0.4, 0.5, '#f2f3f1', { z: -0.36 }, 0.09)
-      .soft(0.38, 0.42, 0.18, '#f2f3f1', { y: 0.4, z: -0.6 }, 0.03);
+      .box(0.99, 1.65, 0.02, panel, { y: 0.3, z: -0.735 })
+      .cylinder(0.11, 0.14, 0.24, '#f2f3f1', { z: -0.36, sz: 1.35 }, 18)
+      .cylinder(0.185, 0.11, 0.17, '#f2f3f1', { y: 0.22, z: -0.33, sz: 1.3 }, 22)
+      .cylinder(0.195, 0.195, 0.025, '#dfe1df', { y: 0.39, z: -0.33, sz: 1.28 }, 24)
+      .cylinder(0.12, 0.12, 0.004, '#6f7679', { y: 0.415, z: -0.31, sz: 1.35 }, 20)
+      .soft(0.38, 0.36, 0.17, '#f2f3f1', { y: 0.38, z: -0.63 }, 0.03)
+      .soft(0.4, 0.03, 0.19, '#e6e8e6', { y: 0.74, z: -0.63 }, 0.012)
+      .box(0.05, 0.015, 0.02, METAL, { x: -0.12, y: 0.66, z: -0.535 });
     for (const x of [-0.485, 0.485]) main.box(0.04, 0.3, 0.04, METAL, { x, z: 0.72 });
   },
   'sink-counter': ({ main }) => {
@@ -731,7 +836,6 @@ export const MODELLED: Partial<Record<FurnitureKind, readonly string[]>> = {
   'round-table': ['round-table'],
   'low-shelf': ['low-shelf'],
   plant: ['plant'],
-  painting: ['painting-0', 'painting-1'],
 };
 
 /** Shapes for a kind drawn here, or null for one that comes from the model library. */

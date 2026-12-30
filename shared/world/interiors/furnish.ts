@@ -1,6 +1,7 @@
 import { hashString } from '../../core/math';
 import { furnitureSpec, type FurnitureKind } from '../furniture';
 import { FLOOR_HEIGHT, type Layout } from './layout';
+import type { Bounds } from '../../core/movement';
 import type { Furniture, Room } from './types';
 
 type Extra = Pick<Furniture, 'interact' | 'seatTag'>;
@@ -19,6 +20,16 @@ export function turnOffset(x: number, z: number, turn: number): [number, number]
   }
 }
 
+/** Pieces that hang on a wall and need one behind them. */
+const HUNG: ReadonlySet<FurnitureKind> = new Set(['whiteboard', 'tv', 'notice-board', 'painting']);
+const LANE = 0.8;
+
+const overlaps = (a: Bounds, b: Bounds, slack: number): boolean =>
+  a.minX < b.maxX - slack &&
+  a.maxX > b.minX + slack &&
+  a.minZ < b.maxZ - slack &&
+  a.maxZ > b.minZ + slack;
+
 /**
  * Places furniture in a room seen from its door: `u` runs left to right from the middle, `v` runs
  * from the back wall towards the door. Pieces that would not fit, block a door, or overlap another
@@ -27,7 +38,10 @@ export function turnOffset(x: number, z: number, turn: number): [number, number]
 class Placer {
   readonly width: number;
   readonly depth: number;
-  readonly taken: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+  readonly taken: Bounds[] = [];
+  private readonly hung: Bounds[] = [];
+  /** Floor kept clear between the doors of a room that people walk through. */
+  private readonly lanes: Bounds[] = [];
 
   constructor(
     private readonly layout: Layout,
@@ -38,6 +52,98 @@ class Placer {
     const across = front % 2 === 0;
     this.width = (across ? rect.maxX - rect.minX : rect.maxZ - rect.minZ) - 0.2;
     this.depth = (across ? rect.maxZ - rect.minZ : rect.maxX - rect.minX) - 0.2;
+    if (room.through) this.clearLanes();
+  }
+
+  /** Along the entrance side first, then straight to each of the other doors. */
+  private clearLanes(): void {
+    const { rect, front, floor } = this.room;
+    const lane = (x0: number, z0: number, x1: number, z1: number): void => {
+      this.lanes.push({
+        minX: Math.min(x0, x1) - LANE,
+        maxX: Math.max(x0, x1) + LANE,
+        minZ: Math.min(z0, z1) - LANE,
+        maxZ: Math.max(z0, z1) + LANE,
+      });
+    };
+    const inside = (low: number, high: number, at: number): number =>
+      Math.min(high - LANE, Math.max(low + LANE, at));
+    const [hx, hz] = turnOffset(0, this.depth / 2 - 0.9, front);
+    const [cx, cz] = [this.room.center[0] + hx, this.room.center[1] + hz];
+    if (front % 2 === 0) lane(rect.minX, cz, rect.maxX, cz);
+    else lane(cx, rect.minZ, cx, rect.maxZ);
+    for (const door of this.layout.doors) {
+      // Rooms need not be rectangles, so a door can be off to one side of the furnished part.
+      if (
+        door.floor !== floor ||
+        !this.room.patches.some(
+          (patch) =>
+            door.x > patch.minX - 0.6 &&
+            door.x < patch.maxX + 0.6 &&
+            door.z > patch.minZ - 0.6 &&
+            door.z < patch.maxZ + 0.6,
+        )
+      )
+        continue;
+      if (front % 2 === 0) {
+        const x = inside(rect.minX, rect.maxX, door.x);
+        lane(x, cz, x, door.z);
+        lane(x, inside(rect.minZ, rect.maxZ, door.z), door.x, inside(rect.minZ, rect.maxZ, door.z));
+      } else {
+        const z = inside(rect.minZ, rect.maxZ, door.z);
+        lane(cx, z, door.x, z);
+        lane(inside(rect.minX, rect.maxX, door.x), z, inside(rect.minX, rect.maxX, door.x), door.z);
+      }
+    }
+  }
+
+  /** True when a wall runs behind the whole width of a hung piece, with no door in it. */
+  private backed(area: Bounds): boolean {
+    const { layout, room } = this;
+    if (
+      layout.doors.some(
+        (door) =>
+          door.floor === room.floor &&
+          door.x > area.minX - 0.75 &&
+          door.x < area.maxX + 0.75 &&
+          door.z > area.minZ - 0.75 &&
+          door.z < area.maxZ + 0.75,
+      )
+    )
+      return false;
+    const near = (x: number, z: number, x1: number, z1: number, x2: number, z2: number) => {
+      const [dx, dz] = [x2 - x1, z2 - z1];
+      const t = Math.max(
+        0,
+        Math.min(1, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz || 1)),
+      );
+      return Math.hypot(x - x1 - dx * t, z - z1 - dz * t) < 0.2;
+    };
+    return [0.05, 0.5, 0.95].every((t) => {
+      const x = area.minX + (area.maxX - area.minX) * t;
+      const z = area.minZ + (area.maxZ - area.minZ) * t;
+      return (
+        layout.walls.some((w) => w.floor === room.floor && near(x, z, w.x1, w.z1, w.x2, w.z2)) ||
+        layout.ring.some(([x1, z1], i) =>
+          near(x, z, x1, z1, ...layout.ring[(i + 1) % layout.ring.length]),
+        )
+      );
+    });
+  }
+
+  /** Places a piece at `u`, or a little to either side when a walkway is in the way. */
+  fit(kind: FurnitureKind, u: number, v: number, extra: Extra = {}): number | null {
+    for (const nudge of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8])
+      if (this.put(kind, u + nudge, v, 0, extra)) return u + nudge;
+    return null;
+  }
+
+  /** Hangs a piece on the back wall as near to `u` as doors and gaps allow. */
+  hang(kind: FurnitureKind, u: number, extra: Extra = {}): boolean {
+    for (let step = 0; step < this.width; step += 0.5)
+      for (const side of step === 0 ? [0] : [1, -1])
+        if (this.put(kind, u + side * step, 0.08, 0, extra)) return true;
+    return false;
   }
 
   get left(): number {
@@ -48,8 +154,8 @@ class Placer {
     const spec = furnitureSpec(kind);
     const { room } = this;
     const [ox, oz] = turnOffset(u, v - this.depth / 2, room.front);
-    const x = Math.round((room.center[0] + ox) * 100) / 100;
-    const z = Math.round((room.center[1] + oz) * 100) / 100;
+    let x = Math.round((room.center[0] + ox) * 100) / 100;
+    let z = Math.round((room.center[1] + oz) * 100) / 100;
     const facing = (turn + room.front) % 4;
     const [w, d] = facing % 2 === 0 ? [spec.width, spec.depth] : [spec.depth, spec.width];
     const area = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 };
@@ -61,14 +167,26 @@ class Placer {
       area.maxZ > rect.maxZ + 0.01
     )
       return false;
+    if (HUNG.has(kind)) {
+      // The wall can be a little behind the furnished part, so slide back until it is flush.
+      const [bx, bz] = turnOffset(0, -0.05, facing);
+      let slides = 0;
+      while (!this.backed(area)) {
+        if ((slides += 1) > 24) return false;
+        area.minX += bx;
+        area.maxX += bx;
+        area.minZ += bz;
+        area.maxZ += bz;
+      }
+      x = Math.round((x + bx * slides) * 100) / 100;
+      z = Math.round((z + bz * slides) * 100) / 100;
+      if (this.hung.some((other) => overlaps(area, other, -0.15))) return false;
+      this.hung.push(area);
+    }
     if (spec.solid) {
-      const overlap = this.taken.some(
-        (other) =>
-          area.minX < other.maxX - 0.08 &&
-          area.maxX > other.minX + 0.08 &&
-          area.minZ < other.maxZ - 0.08 &&
-          area.maxZ > other.minZ + 0.08,
-      );
+      const overlap =
+        this.taken.some((other) => overlaps(area, other, 0.08)) ||
+        this.lanes.some((lane) => overlaps(area, lane, 0.02));
       const blocked = this.layout.doors.some(
         (door) =>
           door.floor === room.floor &&
@@ -112,8 +230,8 @@ class Placer {
     return this.spread(this.left + margin, -this.left - margin, step);
   }
 
-  tableSet(u: number, v: number, seatTag: string): void {
-    if (!this.put('round-table', u, v)) return;
+  tableSet(u: number, v: number, seatTag: string): boolean {
+    if (!this.put('round-table', u, v)) return false;
     for (const [x, z, turn] of [
       [-0.95, 0, 1],
       [0.95, 0, 3],
@@ -121,10 +239,16 @@ class Placer {
       [0, 0.95, 2],
     ])
       this.put('chair', u + x, v + z, turn, { seatTag });
+    return true;
   }
 
-  longTable(u: number, v: number, seatTag: string): void {
-    if (!this.put('long-table', u, v)) return;
+  longTable(
+    u: number,
+    v: number,
+    seatTag: string,
+    kind: 'long-table' | 'study-table' = 'long-table',
+  ): void {
+    if (!this.put(kind, u, v)) return;
     for (const x of [-1.1, 0, 1.1]) {
       this.put('chair', u + x, v - 0.72, 0, { seatTag });
       this.put('chair', u + x, v + 0.72, 2, { seatTag });
@@ -191,7 +315,7 @@ function lobbyDesk(layout: Layout): Extra['interact'] {
 const teachingRoom =
   (long: boolean): Furnisher =>
   (p) => {
-    p.put('whiteboard', 0, 0.08);
+    p.hang('whiteboard', 0);
     p.put('lectern', Math.min(2.6, p.width / 2 - 0.8), 1.2, 0, {
       interact: {
         kind: 'station',
@@ -205,9 +329,10 @@ const teachingRoom =
     for (let v = 2.9; v < p.depth - (long ? 2.35 : 2.15); v += long ? 2 : 1.65)
       for (const u of long ? p.across(2.8, 4.2) : p.across(1.65, 1.35))
         if (long) {
-          if (!p.put('long-table', u, v)) continue;
+          const at = p.fit('long-table', u, v);
+          if (at === null) continue;
           for (const x of [-1.1, 0, 1.1])
-            p.put('chair', u + x, v + 0.72, 2, { seatTag: 'classroom' });
+            p.put('chair', at + x, v + 0.72, 2, { seatTag: 'classroom' });
         } else if (p.put('student-desk', u, v))
           p.put('chair', u, v + 0.55, 2, { seatTag: 'classroom' });
   };
@@ -215,15 +340,19 @@ const teachingRoom =
 const lounge: Furnisher = (p) => {
   for (let v = 1.9; v < p.depth - 1.4; v += 4.4)
     for (const u of p.across(2.4, 5.2)) {
-      p.put('rug-long', u, v);
-      p.put('sofa', u, v - 1.25, 0, { seatTag: 'lounge' });
-      p.put('coffee-table', u, v);
-      p.put('armchair', u - 1.7, v + 0.35, 1, { seatTag: 'lounge' });
-      p.put('armchair', u + 1.7, v + 0.35, 3, { seatTag: 'lounge' });
+      const at = p.fit('sofa', u, v - 1.25, { seatTag: 'lounge' });
+      if (at === null) {
+        p.tableSet(u, v, 'lounge');
+        continue;
+      }
+      p.put('rug-long', at, v);
+      p.put('coffee-table', at, v);
+      p.put('armchair', at - 1.7, v + 0.35, 1, { seatTag: 'lounge' });
+      p.put('armchair', at + 1.7, v + 0.35, 3, { seatTag: 'lounge' });
     }
   p.put('plant', p.left + 0.4, 0.4);
   p.put('plant', -p.left - 0.4, 0.4);
-  p.put('tv', 0, 0.08);
+  p.hang('tv', 0);
 };
 
 const tables: Furnisher = (p) => {
@@ -244,6 +373,10 @@ const MEALS = [
 ];
 
 const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
+  corridor: (p) => {
+    for (const u of p.across(3, 7)) p.put('painting', u, 0.08);
+    for (const u of p.across(6.5, 7)) p.put('painting', u, p.depth - 0.08, 2);
+  },
   lobby: (p, layout) => {
     const interact = lobbyDesk(layout);
     const side = p.width / 2 - 2;
@@ -263,7 +396,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   lecture: teachingRoom(true),
   'computer-lab': (p, layout) => {
     const library = layout.program === 'library';
-    p.put('whiteboard', 0, 0.08);
+    p.hang('whiteboard', 0);
     for (let v = 1.8; v < p.depth - 2.3; v += 2.6)
       for (const u of p.across(1.95, 1.6))
         p.workstation(
@@ -275,17 +408,19 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     p.put('printer', -p.left - 0.45, 0.5);
   },
   'science-lab': (p) => {
-    p.put('whiteboard', -1.5, 0.08);
+    p.hang('whiteboard', -1.5);
     for (const u of p.spread(1.8, p.width / 2 - 1, 2)) p.put('fume-hood', u, 0.5);
     for (let v = 2.4; v < p.depth - 2.25; v += 2.4)
-      for (const u of p.across(2.6, 4))
-        if (p.put('lab-bench', u, v))
-          for (const x of [-0.9, 0, 0.9])
-            p.put('stool', u + x, v + 0.8, 2, { seatTag: 'classroom' });
+      for (const u of p.across(2.6, 4)) {
+        const at = p.fit('lab-bench', u, v);
+        if (at === null) continue;
+        for (const x of [-0.9, 0, 0.9])
+          p.put('stool', at + x, v + 0.8, 2, { seatTag: 'classroom' });
+      }
     p.put('sink-counter', p.left + 0.35, p.depth / 2, 1);
   },
   workshop: (p) => {
-    p.put('whiteboard', 0, 0.08);
+    p.hang('whiteboard', 0);
     for (let v = 2; v < p.depth - 2.25; v += 2.6)
       for (const u of p.across(2.2, 3.4))
         if (p.put('workbench', u, v)) {
@@ -311,26 +446,45 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     for (const u of p.across(1.2, 3.2)) p.put('painting', u, 0.06);
   },
   office: (p) => {
-    p.put('desk', 0, p.depth / 2 - 0.2, 0);
-    p.put('chair', 0, p.depth / 2 - 0.95, 0, { seatTag: 'office' });
+    // A deep or wide office is shared, with a desk for each person.
+    const rows = p.depth > 7 ? p.spread(2, p.depth - 2.6, 3) : [p.depth / 2 - 0.2];
+    for (const v of rows)
+      for (const u of p.width > 6 ? p.across(1.5, 3) : [0])
+        if (p.put('desk', u, v)) p.put('chair', u, v - 0.75, 0, { seatTag: 'office' });
     p.put('bookshelf', 0, 0.3);
     p.put('armchair', p.left + 0.6, p.depth - 1.1, 1);
     p.put('plant', -p.left - 0.35, 0.4);
   },
   meeting: (p) => {
     const v = p.depth / 2;
-    if (p.put('conference-table', 0, v))
-      for (const x of [-1.2, 0, 1.2]) {
-        p.put('chair', x, v - 0.95, 0, { seatTag: 'study' });
-        p.put('chair', x, v + 0.95, 2, { seatTag: 'study' });
-      }
-    p.put('tv', 0, 0.08);
-    p.put('whiteboard', p.left + 0.08, v, 1);
+    if (p.depth > 8 && p.width > 6) {
+      // Big event rooms are set out for an audience.
+      p.hang('whiteboard', 0);
+      p.put('lectern', Math.min(2.8, p.width / 2 - 0.8), 1.2);
+      p.put('conference-table', 0, 1.7);
+      for (let row = 3.6; row < p.depth - 2.2; row += 1.1)
+        for (const u of p.across(1.2, 0.75))
+          if (Math.abs(u) > 0.7) p.put('chair', u, row, 2, { seatTag: 'study' });
+      p.put('tv', p.left + 0.08, v, 1);
+    } else {
+      const at = p.fit('conference-table', 0, v);
+      if (at === null) {
+        for (const u of [1.4, -1.4, 0]) if (p.tableSet(u, v - 0.4, 'study')) break;
+      } else
+        for (const x of [-1.2, 0, 1.2]) {
+          p.put('chair', at + x, v - 0.95, 0, { seatTag: 'study' });
+          p.put('chair', at + x, v + 0.95, 2, { seatTag: 'study' });
+        }
+      p.hang('tv', 0);
+      p.put('whiteboard', p.left + 0.08, v, 1);
+    }
     p.put('plant', -p.left - 0.4, 0.4);
   },
   reception: (p) => {
-    p.put('info-desk', 0, 1.2);
-    p.put('chair', 0, 0.5, 0, { seatTag: 'office' });
+    const at = p.fit('info-desk', 0, 1.2);
+    if (at !== null) p.put('chair', at, 0.5, 0, { seatTag: 'office' });
+    else if (p.put('desk', p.left + 1.2, 1.4))
+      p.put('chair', p.left + 1.2, 0.65, 0, { seatTag: 'office' });
     p.put('sofa', p.left + 0.6, p.depth - 2.2, 1, { seatTag: 'lounge' });
     p.put('plant', -p.left - 0.4, 0.4);
   },
@@ -355,7 +509,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
       p.put('floor-lamp', u + 1.1, 0.4);
     }
     for (let v = 3.3; v < p.depth - 2; v += 2.7)
-      for (const u of p.across(2.6, 4.4)) p.longTable(u, v, 'study');
+      for (const u of p.across(2.6, 4.4)) p.longTable(u, v, 'study', 'study-table');
   },
   stacks: (p) => {
     for (const u of p.across(0.5, 1.75))
@@ -364,7 +518,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   },
   'study-room': (p) => {
     p.tableSet(0, p.depth / 2, 'study');
-    p.put('whiteboard', 0, 0.08);
+    p.hang('whiteboard', 0);
     p.workstation(p.left + 0.9, 0.7, 'focus', 'Study station');
   },
   servery: (p) => {
@@ -412,7 +566,9 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   },
   restroom: (p) => {
     for (const u of p.across(0.55, 1.05)) p.put('toilet-stall', u, 0.8);
-    p.put('sink-counter', p.left + 0.35, p.depth - 2.4, 1);
+    for (let v = 3.4; v < p.depth - 5.4; v += 1.05) p.put('toilet-stall', -p.left - 0.8, v, 3);
+    for (const v of p.depth > 9 ? [p.depth - 5, p.depth - 2.4] : [p.depth - 2.4])
+      p.put('sink-counter', p.left + 0.35, v, 1);
     p.put('trash', -p.left - 0.3, p.depth - 0.6);
   },
   court: (p) => {
@@ -460,7 +616,11 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   lockers: (p) => {
     for (const u of p.across(1.3, 2.5)) p.put('locker', u, 0.3);
     for (const u of p.across(1.8, 3.8)) p.put('bench', u, 2.2, 0, { seatTag: 'gym' });
-    for (const u of p.across(0.55, 1.05)) p.put('toilet-stall', u, p.depth - 3, 2);
+    for (let v = 4; v < p.depth - 5; v += 1.05) p.put('toilet-stall', p.left + 0.8, v, 1);
+    p.put('sink-counter', p.left + 0.35, p.depth - 3.2, 1);
+    for (const v of p.spread(4.2, p.depth - 3, 2.5)) p.put('locker', -p.left - 0.3, v, 3);
+    for (const v of p.spread(4.2, p.depth - 3, 3.8))
+      p.put('bench', -p.left - 1.6, v, 1, { seatTag: 'gym' });
   },
   arena: (p) => {
     const v = p.depth / 2;
@@ -481,9 +641,9 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   },
   rehearsal: (p) => {
     p.put('piano', p.left + 1.2, 0.6);
-    for (const u of p.across(1.2, 1.3)) p.put('chair', u, 2.8, 0, { seatTag: 'classroom' });
-    for (const u of p.across(1.2, 1.3)) p.put('chair', u, 4.2, 0, { seatTag: 'classroom' });
-    p.put('whiteboard', 1.4, 0.08);
+    for (const v of [Math.min(2.8, p.depth / 2), 4.2])
+      for (const u of p.across(1.2, 1.3)) p.put('chair', u, v, 2, { seatTag: 'classroom' });
+    p.hang('whiteboard', 1.4);
   },
   gallery: (p) => {
     for (const u of p.across(1.2, 2.8)) p.put('painting', u, 0.06);
@@ -521,9 +681,11 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     p.put('rug-round', 0, 2.8);
   },
   kitchen: (p) => {
-    p.put('counter', 0.6, 0.45);
+    if (!p.put('kitchen-counter', 0.6, 0.45))
+      if (!p.put('kitchen-counter', p.left + 0.45, p.depth / 2 - 0.4, 1))
+        p.put('kitchen-counter', -p.left - 0.45, p.depth / 2 - 0.4, 3);
     p.put('fridge', p.left + 0.35, 0.4);
-    p.tableSet(0, p.depth / 2 + 0.5, 'dorm');
+    for (const u of [0, 1.6, -1.6]) if (p.tableSet(u, p.depth / 2 + 0.2, 'dorm')) break;
   },
   laundry: (p) => {
     for (const u of p.across(0.5, 0.85)) p.put('washer', u, 0.4);
@@ -537,10 +699,7 @@ export function furnish(layout: Layout): Furniture[] {
     if (room.locked) continue;
     const placer = new Placer(layout, room, list);
     if (placer.width < 2 || placer.depth < 2) continue;
-    if (room.through) {
-      placer.put('plant', placer.left + 0.4, 0.4);
-      for (const u of placer.across(1.4, 3.6)) placer.put('painting', u, 0.06);
-    } else FURNISHERS[room.kind]?.(placer, layout);
+    FURNISHERS[room.kind]?.(placer, layout);
   }
   // A seeded shuffle of wall art keeps neighbouring corridors from looking stamped.
   for (const piece of list)
