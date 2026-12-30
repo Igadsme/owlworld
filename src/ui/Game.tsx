@@ -136,10 +136,10 @@ export function Loading() {
 }
 
 const PAUSE_TILES: [Panel, IconName, string][] = [
+  ['settings', 'sliders', 'Settings'],
   ['map', 'map', 'Map'],
   ['journal', 'journal', 'Journal'],
   ['events', 'calendar', 'Events'],
-  ['settings', 'sliders', 'Settings'],
   ['controls', 'target', 'Controls'],
 ];
 

@@ -155,10 +155,20 @@ export function around(
   return [dx * cos - dz * sin, dy, dx * sin + dz * cos];
 }
 
+/**
+ * The way ears filter a sound tells its direction well on headphones, but moves low notes hardly at
+ * all between two speakers. This share of plain left and right is added so both can tell.
+ */
+const SIDE = 0.9;
+
+const sideOf = ([x, y, z]: readonly [number, number, number]): number =>
+  (SIDE * x) / Math.hypot(x, y, z);
+
 /** A point in space around the listener's head. Loudness is up to whoever feeds it. */
 export class Spot {
   readonly input: BiquadFilterNode;
   private readonly panner: PannerNode;
+  private readonly side: StereoPannerNode;
 
   constructor(
     private readonly context: AudioContext,
@@ -171,14 +181,17 @@ export class Spot {
     this.panner = context.createPanner();
     this.panner.panningModel = 'HRTF';
     this.panner.rolloffFactor = 0;
-    this.input.connect(this.panner).connect(output);
+    this.side = context.createStereoPanner();
+    this.input.connect(this.panner).connect(this.side).connect(output);
     if (echo) this.input.connect(echo);
   }
 
   /** Glides there, for a sound that lasts. */
   move(dx: number, dy: number, dz: number, yaw: number, cutoff = CLEAR, ease = 0.05): void {
     const at = this.context.currentTime;
-    const [x, y, z] = around(dx, dy, dz, yaw);
+    const spot = around(dx, dy, dz, yaw);
+    const [x, y, z] = spot;
+    this.side.pan.setTargetAtTime(sideOf(spot), at, ease);
     this.panner.positionX.setTargetAtTime(x, at, ease);
     this.panner.positionY.setTargetAtTime(y, at, ease);
     this.panner.positionZ.setTargetAtTime(z, at, ease);
@@ -187,7 +200,9 @@ export class Spot {
 
   /** Puts it somewhere at once, for a sound that is over before anyone could turn. */
   place(dx: number, dy: number, dz: number, yaw: number, cutoff = CLEAR): this {
-    const [x, y, z] = around(dx, dy, dz, yaw);
+    const spot = around(dx, dy, dz, yaw);
+    const [x, y, z] = spot;
+    this.side.pan.value = sideOf(spot);
     this.panner.positionX.value = x;
     this.panner.positionY.value = y;
     this.panner.positionZ.value = z;
@@ -198,5 +213,6 @@ export class Spot {
   free(): void {
     this.input.disconnect();
     this.panner.disconnect();
+    this.side.disconnect();
   }
 }

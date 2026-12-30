@@ -526,9 +526,12 @@ function crowdSchedule(
         ];
   const local = day.filter(([venue]) => near(venues[venue]).length > 0);
   const lessons = local.filter(([venue]) => venue === 'class');
+  const meetups = local.filter(([venue]) => venue === 'huddle');
   const block = (at: number): Plan => {
-    // Before the evening, half of what people do is go to class.
-    const choice = at < 16.6 && lessons.length > 0 && rng() < 0.45 ? lessons : local;
+    // Before the evening, half of what people do is go to class. After it, friends meet.
+    const evening = at >= 19 && meetups.length > 0 && rng() < 0.2;
+    const study = at < 16.6 && lessons.length > 0 && rng() < 0.45;
+    const choice = evening ? meetups : study ? lessons : local;
     const [venue, activity] = choice.length > 0 ? pick(choice) : (['green', 'relaxing'] as const);
     // Friends agree on a time.
     if (venue === 'huddle') return { at: Math.round(at / 1.5) * 1.5 - 0.6, venue, activity };

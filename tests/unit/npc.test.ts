@@ -22,7 +22,7 @@ import { buildRoster, waysBetween } from '../../shared/npc/walks';
 import { eventVenue } from '../../shared/npc/roster';
 import { getLeg, npcPose } from '../../shared/npc/routine';
 import { campusOf, getCampus, isOutdoors } from '../../shared/world/campus';
-import { getInterior } from '../../shared/world/interiors';
+import { getInterior, riserHeight } from '../../shared/world/interiors';
 import type { CollisionWorld } from '../../shared/core/collision';
 import type { ZoneId } from '../../shared/world/types';
 import { createCollision, getZone } from '../../shared/world/zones';
@@ -68,7 +68,10 @@ describe('NPC routines', () => {
             for (let s = 0; s <= steps; s += 1) {
               const x = ax + ((bx - ax) * s) / steps;
               const z = az + ((bz - az) * s) / steps;
-              const y = floorY ?? getCampus(campusOf(part.zone)).height(x, z);
+              const y =
+                floorY === null
+                  ? getCampus(campusOf(part.zone)).height(x, z)
+                  : floorY + riserHeight(getInterior(part.zone), part.floor, x, z);
               if (collision.overlaps(x, y, z, 0.15, MOVEMENT.height))
                 expect.fail(`${npc.id} clips something in ${part.zone} at ${x},${z}`);
             }

@@ -7,6 +7,7 @@ import type { Vec3 } from '../shared/core/movement';
 import { VEHICLES } from '../shared/traffic/kinds';
 import { getNavGrid } from '../shared/nav/graph';
 import { getCampus } from '../shared/world/campus';
+import type { FurnitureKind } from '../shared/world/furniture';
 import { getInterior } from '../shared/world/interiors';
 import type { RoomKind } from '../shared/world/interiors/types';
 import type { CampusId, ZoneId } from '../shared/world/types';
@@ -118,11 +119,30 @@ const ride = (name: string, kind: string, at: Vec3, side = 1, hour = 11): Scene 
   },
 });
 /** Looks across the largest room of a kind from one corner. */
-const inside = (name: string, zone: ZoneId, kind: RoomKind, hour = 12): Scene => {
-  const { rooms, floorHeight } = getInterior(zone);
+const inside = (
+  name: string,
+  zone: ZoneId,
+  kind: RoomKind,
+  hour = 12,
+  /** Only a room that has one of these. */
+  having?: FurnitureKind,
+): Scene => {
+  const { rooms, furniture, floorHeight } = getInterior(zone);
   const size = ({ rect }: (typeof rooms)[number]): number =>
     (rect.maxX - rect.minX) * (rect.maxZ - rect.minZ);
-  const room = rooms.filter((each) => each.kind === kind).sort((a, b) => size(b) - size(a))[0];
+  const has = ({ rect, floor }: (typeof rooms)[number]): boolean =>
+    furniture.some(
+      (it) =>
+        it.kind === having &&
+        it.floor === floor &&
+        it.x > rect.minX &&
+        it.x < rect.maxX &&
+        it.z > rect.minZ &&
+        it.z < rect.maxZ,
+    );
+  const room = rooms
+    .filter((each) => each.kind === kind && (!having || has(each)))
+    .sort((a, b) => size(b) - size(a))[0];
   if (!room) throw new Error(`No ${kind} in ${zone}.`);
   const { rect } = room;
   const y = room.floor * floorHeight;
@@ -223,6 +243,12 @@ const SCENES: Scene[] = [
   inside('library-reading', 'marietta/johnson-library', 'reading'),
   inside('classroom', 'kennesaw/burruss-building', 'classroom', 10.5),
   inside('lecture-hall', 'kennesaw/willingham-hall', 'lecture', 10.5),
+  inside('food-hall', 'kennesaw/the-commons', 'servery', 12.5),
+  inside('cafe', 'marietta/johnson-library', 'cafe', 10.5),
+  inside('health-lab', 'kennesaw/prillaman-health-sciences', 'science-lab', 10.5, 'exam-bed'),
+  inside('science-lab', 'kennesaw/science-building', 'science-lab', 10.5),
+  inside('maker-space', 'marietta/engineering-technology-center', 'workshop', 10.5),
+  inside('architecture-studio', 'marietta/architecture-building', 'studio', 10.5),
   inside('computer-lab', 'kennesaw/math-statistics-building', 'computer-lab', 10.5),
   inside('dining-hall', 'kennesaw/the-commons', 'dining', 12.5),
   inside('gym', 'marietta/recreation-wellness-center', 'fitness', 17),

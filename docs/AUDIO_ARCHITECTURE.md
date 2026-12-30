@@ -4,7 +4,7 @@ Everything heard is made in the browser as it plays. There are no recordings, so
 
 ## Where sounds are
 
-`acoustics.ts` places a sound around the listener's head. A `Spot` is one point in space: a panner that filters sound the way ears do, and a low-pass filter in front of it. Distance and walls decide two things in `pathOf`: how loud the sound stays and how much of the high notes is left. Voices, vehicles, footsteps, and room sounds all use it, so a voice behind you sounds behind you.
+`acoustics.ts` places a sound around the listener's head. A `Spot` is one point in space: a panner that filters sound the way ears do, some plain left and right so that two speakers are enough to tell a side, and a low-pass filter in front. Distance and walls decide two things in `pathOf`: how loud the sound stays and how much of the high notes is left. Voices, vehicles, footsteps, and room sounds all use it, so a voice behind you sounds behind you.
 
 A wall is tested with the same ray against the same collision shapes that the game uses for sight.
 

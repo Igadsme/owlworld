@@ -2,7 +2,7 @@ import type { BoxCollider, SegmentCollider, Surface } from '../../core/collision
 import { boxAt } from '../../core/collision';
 import type { Bounds } from '../../core/movement';
 import { buildingOf, campusOf, CAMPUS_IDS, getCampus } from '../campus';
-import { furnitureSpec, type FurnitureKind } from '../furniture';
+import { furnitureSpec, useRadius, type FurnitureKind } from '../furniture';
 import type { Interactable, Zone, ZoneId } from '../types';
 import { furnish, turnOffset } from './furnish';
 import { DOOR_WIDTH, layOut, WALL_THICKNESS } from './layout';
@@ -181,7 +181,7 @@ export function buildInteriorZone(id: ZoneId): Zone {
         x: piece.x,
         y: piece.y,
         z: piece.z,
-        radius: Math.min(1.5, Math.max(spec.width, spec.depth) / 2) + 1.4,
+        radius: useRadius(piece.kind),
         ...piece.interact,
       });
     spec.seats?.forEach((seat, seatIndex) => {

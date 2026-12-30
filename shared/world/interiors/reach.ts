@@ -1,11 +1,12 @@
 import type { Bounds } from '../../core/movement';
-import { furnitureSpec } from '../furniture';
+import { furnitureSpec, useRadius } from '../furniture';
 import { insideRing } from '../polygon';
 import type { Layout } from './layout';
 import type { Furniture } from './types';
 
 const CELL = 0.4;
-const RADIUS = 0.55;
+/** A little more than in the navigation grid. Much wider, and a doorway can fall between two cells. */
+const RADIUS = 0.46;
 
 /** Closes any room that furniture or an awkward corner has cut off, so no open door leads nowhere. */
 export function sealUnreachable(layout: Layout, furniture: Furniture[]): Furniture[] {
@@ -45,6 +46,14 @@ export function sealUnreachable(layout: Layout, furniture: Furniture[]): Furnitu
           minZ: Math.min(z1, z2) - (z1 === z2 ? 0.1 : 0),
           maxZ: Math.max(z1, z2) + (z1 === z2 ? 0.1 : 0),
         });
+    for (const { x, z, axis, locked, floor: at } of layout.doors)
+      if (at === floor && locked)
+        fill(grid, {
+          minX: x - (axis === 'x' ? 0.7 : 0.1),
+          maxX: x + (axis === 'x' ? 0.7 : 0.1),
+          minZ: z - (axis === 'x' ? 0.1 : 0.7),
+          maxZ: z + (axis === 'x' ? 0.1 : 0.7),
+        });
     if (core) {
       fill(grid, core.stairs);
       if (core.lift) fill(grid, core.lift);
@@ -77,6 +86,29 @@ export function sealUnreachable(layout: Layout, furniture: Furniture[]): Furnitu
           grid[next] = 2;
           queue.push(next);
         }
+    // Something behind a row of machines is there to see, not to use.
+    for (const piece of furniture)
+      if (piece.floor === floor && piece.interact) {
+        const reach = useRadius(piece.kind) - CELL;
+        const [px, pz] = [
+          (piece.x - bounds.minX) / CELL - 0.5,
+          (piece.z - bounds.minZ) / CELL - 0.5,
+        ];
+        const cells = reach / CELL;
+        let near = false;
+        for (
+          let r = Math.max(0, Math.ceil(pz - cells));
+          r <= Math.min(rows - 1, pz + cells);
+          r += 1
+        )
+          for (
+            let c = Math.max(0, Math.ceil(px - cells));
+            c <= Math.min(columns - 1, px + cells);
+            c += 1
+          )
+            near ||= grid[r * columns + c] === 2 && Math.hypot(c - px, r - pz) < cells;
+        if (!near) delete piece.interact;
+      }
     layout.rooms.forEach((room, index) => {
       if (room.floor !== floor || room.locked || room.open) return;
       const { rect } = room;

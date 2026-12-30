@@ -440,7 +440,7 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
     );
     main
       .sphere(0.035, '#fffdf5', { x: -0.65, y: 0.885 }, 10)
-      .cylinder(0.008, 0.014, 1.3, WOOD_LIGHT, { x: -0.72, y: 0.89, z: 0.12, rz: 1.45 }, 6);
+      .cylinder(0.008, 0.014, 1.3, WOOD_LIGHT, { x: 0.35, y: 0.868, z: 0.36, rz: Math.PI / 2 }, 6);
   },
   arcade: ({ main, bright }) => {
     main
@@ -821,6 +821,568 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
     for (let i = 0; i <= 44; i += 1)
       main.box(0.008, 0.94, 0.006, '#2b2d30', { x: -4.4 + i * 0.2, y: 1.43 });
     for (let i = 0; i < 6; i += 1) main.box(8.8, 0.008, 0.006, '#2b2d30', { y: 1.55 + i * 0.14 });
+  },
+  'pizza-oven': ({ main, bright }) => {
+    // A tiled dome over an arched mouth with the fire behind it, on a steel counter.
+    main
+      .soft(2.6, 0.95, 1.1, '#b9bfc1', { shade: 0.85 }, 0.02)
+      .soft(2.66, 0.05, 1.14, '#8d9599', { y: 0.95 }, 0.01)
+      .dome(0.98, '#a5432f', { y: 1, z: -0.06, sz: 0.5, sy: 0.86 }, 24)
+      .cylinder(0.15, 0.17, 0.62, '#6d7377', { y: 1.72, z: -0.1 }, 16)
+      .soft(1.02, 0.5, 0.14, '#d8cfbf', { y: 1, z: 0.42 }, 0.05)
+      .soft(0.78, 0.38, 0.05, '#17110d', { y: 1.02, z: 0.475 }, 0.02);
+    bright
+      .soft(0.62, 0.09, 0.02, '#ff8a2a', { y: 1.04, z: 0.5 }, 0.01)
+      .soft(0.34, 0.16, 0.02, '#ffc25a', { x: -0.05, y: 1.06, z: 0.505 }, 0.01);
+    for (const x of [-0.98, 0.98]) {
+      main
+        .cylinder(0.21, 0.21, 0.02, '#e3e5e4', { x, y: 1, z: 0.2 }, 24)
+        .cylinder(0.185, 0.185, 0.022, '#dba04c', { x, y: 1.012, z: 0.2 }, 24)
+        .cylinder(0.155, 0.155, 0.014, '#c8492c', { x, y: 1.03, z: 0.2 }, 24);
+      for (let i = 0; i < 6; i += 1)
+        main.cylinder(
+          0.028,
+          0.028,
+          0.008,
+          i % 2 ? '#f1dda6' : '#7e2419',
+          { x: x + Math.cos(i * 1.05) * 0.095, y: 1.044, z: 0.2 + Math.sin(i * 1.05) * 0.095 },
+          10,
+        );
+    }
+  },
+  grill: ({ main, bright }) => {
+    main
+      .soft(3.2, 0.9, 0.96, '#b9bfc1', { shade: 0.85 }, 0.02)
+      .soft(3.24, 0.04, 1, '#8d9599', { y: 0.9 }, 0.01)
+      .box(1.3, 0.05, 0.62, '#26292b', { x: -0.72, y: 0.93, z: -0.05 })
+      .box(3.1, 0.34, 0.8, '#c6cbcc', { y: 2.05, z: -0.05 })
+      .box(3.1, 0.06, 0.86, '#8d9599', { y: 2, z: -0.05 })
+      .box(3.2, 1.15, 0.04, '#cfd4d5', { y: 0.92, z: -0.46 });
+    bright.box(2.6, 0.02, 0.14, '#ffe7b8', { y: 1.985, z: 0.05 });
+    for (let i = 0; i < 12; i += 1)
+      main.box(0.018, 0.02, 0.6, '#4a4f52', { x: -1.31 + i * 0.107, y: 0.975, z: -0.05 });
+    for (let i = 0; i < 6; i += 1)
+      main.cylinder(
+        0.075,
+        0.08,
+        0.03,
+        i % 3 ? '#5b3424' : '#d39a4c',
+        { x: -1.12 + (i % 3) * 0.4, y: 0.995, z: i < 3 ? -0.18 : 0.12 },
+        16,
+      );
+    // Fryer baskets beside it, and plates under the glass in front.
+    for (const x of [0.35, 0.8])
+      main
+        .box(0.34, 0.06, 0.4, '#3a3f42', { x, y: 0.93, z: -0.1 })
+        .box(0.28, 0.05, 0.3, '#e0ab45', { x, y: 0.96, z: -0.1 })
+        .box(0.03, 0.03, 0.26, DARK, { x, y: 1.06, z: 0.2 });
+    for (let i = 0; i < 5; i += 1)
+      main.cylinder(0.12, 0.09, 0.014, '#f3f3ef', { x: 1.3, y: 0.94 + i * 0.016 }, 20);
+    main.box(3.1, 0.34, 0.012, '#c3d3d6', { y: 0.95, z: 0.46, rx: -0.12 });
+    for (const x of [-1.5, -0.5, 0.5, 1.5])
+      main.box(0.02, 0.36, 0.02, METAL, { x, y: 0.94, z: 0.47 });
+  },
+  'salad-bar': ({ main, bright, accent }) => {
+    main
+      .soft(2.9, 0.78, 1, WOOD, { shade: 0.85 }, 0.03)
+      .soft(3, 0.06, 1.3, STONE, { y: 0.78 }, 0.02)
+      .box(2.7, 0.04, 0.86, '#dfe5e6', { y: 0.84 })
+      .box(2.9, 0.06, 0.02, accent, { y: 0.68, z: 0.505 })
+      .box(2.9, 0.06, 0.02, accent, { y: 0.68, z: -0.505 });
+    const bowls = ['#5f9a3d', '#c8372d', '#e9a13b', '#8c4a78', '#e8dfae', '#3f7d3a', '#d8c257'];
+    for (let i = 0; i < 7; i += 1)
+      for (const z of [-0.2, 0.2]) {
+        const x = -1.14 + i * 0.38;
+        const tint = bowls[(i + (z > 0 ? 3 : 0)) % bowls.length];
+        main.box(0.34, 0.03, 0.34, '#aeb6b8', { x, y: 0.865, z });
+        for (let j = 0; j < 9; j += 1)
+          main.sphere(
+            0.055,
+            tint,
+            {
+              x: x + ((j % 3) - 1) * 0.09,
+              y: 0.9 + ((j * 5) % 3) * 0.012,
+              z: z + (Math.floor(j / 3) - 1) * 0.09,
+              sy: 0.6,
+              jitter: 0.2,
+            },
+            6,
+          );
+      }
+    // Glass on both sides, because people serve themselves from both.
+    for (const x of [-1.35, 0, 1.35]) main.box(0.035, 0.6, 0.035, METAL, { x, y: 0.84 });
+    for (const side of [-1, 1])
+      main.box(2.8, 0.012, 0.42, '#c5d6d9', { y: 1.38, z: side * 0.26, rx: side * 0.42 });
+    main.box(2.8, 0.05, 0.16, METAL, { y: 1.44 });
+    bright.box(2.7, 0.012, 0.1, '#fff1cd', { y: 1.43 });
+  },
+  'drink-station': ({ main, bright }) => {
+    main
+      .soft(2.4, 0.88, 0.72, WOOD_DARK, { shade: 0.85 }, 0.02)
+      .soft(2.44, 0.04, 0.75, STONE, { y: 0.88 }, 0.01)
+      .soft(1.24, 0.92, 0.5, '#2a2d31', { x: -0.5, y: 0.92, z: -0.08 }, 0.03)
+      .box(1.16, 0.03, 0.2, '#8d9599', { x: -0.5, y: 0.93, z: 0.22 })
+      .soft(0.62, 0.72, 0.46, '#c9ced0', { x: 0.62, y: 0.92, z: -0.1 }, 0.03)
+      .box(0.24, 0.1, 0.05, DARK, { x: 0.62, y: 1.2, z: 0.14 });
+    ['#c8372d', '#e9a13b', '#5f9a3d', '#3c6fb0', '#7a3f7c', '#d9dfe0'].forEach((tint, i) => {
+      const x = -0.98 + i * 0.192;
+      bright.box(0.165, 0.2, 0.01, tint, { x, y: 1.5, z: 0.178 });
+      main
+        .box(0.05, 0.1, 0.06, METAL, { x, y: 1.32, z: 0.19 })
+        .box(0.1, 0.05, 0.02, DARK, { x, y: 1.28, z: 0.215 });
+    });
+    for (let c = 0; c < 2; c += 1)
+      for (let i = 0; i < 7; i += 1)
+        main.cylinder(
+          0.045,
+          0.035,
+          0.05,
+          c ? '#e9e8e3' : '#b8402f',
+          { x: 0.98 + c * 0.13, y: 0.92 + i * 0.022, z: 0.08 },
+          12,
+        );
+  },
+  'tray-return': ({ main }) => {
+    main.box(2.2, 2.1, 0.7, '#c7cccd', { z: -0.05, shade: 0.9 });
+    for (const y of [0.55, 1.15]) {
+      main
+        .box(1.9, 0.44, 0.06, '#1d2023', { y, z: 0.28 })
+        .box(1.96, 0.04, 0.34, METAL, { y: y - 0.03, z: 0.24 });
+      for (const x of [-0.6, 0.1])
+        main
+          .soft(0.46, 0.02, 0.32, '#7a4334', { x, y: y + 0.012, z: 0.24 }, 0.008)
+          .cylinder(0.11, 0.08, 0.02, '#f3f3ef', { x: x - 0.05, y: y + 0.032, z: 0.24 }, 18)
+          .cylinder(0.035, 0.03, 0.1, '#cfdadd', { x: x + 0.15, y: y + 0.032, z: 0.2 }, 10);
+    }
+  },
+  till: ({ main, bright, accent }) => {
+    main
+      .soft(1.46, 0.95, 0.72, WOOD_DARK, { shade: 0.85 }, 0.02)
+      .soft(1.5, 0.05, 0.8, STONE, { y: 0.95 }, 0.012)
+      .box(1.4, 0.1, 0.015, accent, { y: 0.8, z: 0.365 })
+      .cylinder(0.03, 0.05, 0.16, DARK, { x: -0.3, y: 1 }, 12)
+      .soft(0.4, 0.28, 0.03, DARK, { x: -0.3, y: 1.08, z: 0, rx: -0.3 }, 0.01)
+      .soft(0.09, 0.03, 0.16, DARK, { x: 0.12, y: 1, z: 0.2, rx: 0.3 }, 0.008)
+      .cylinder(0.05, 0.05, 0.13, '#cfdadd', { x: 0.5, y: 1, z: 0.1 }, 14);
+    bright.box(0.35, 0.23, 0.005, '#bfe0d2', { x: -0.3, y: 1.105, z: -0.03, rx: -0.3 });
+  },
+  'espresso-bar': ({ main, bright, accent }) => {
+    main
+      .soft(3.4, 1, 0.74, WOOD_DARK, { shade: 0.82 }, 0.02)
+      .soft(3.46, 0.06, 0.88, STONE, { y: 1 }, 0.014)
+      .soft(0.95, 0.42, 0.46, '#c9ced0', { x: -0.8, y: 1.06, z: -0.12 }, 0.03)
+      .soft(0.97, 0.05, 0.48, accent, { x: -0.8, y: 1.44, z: -0.12 }, 0.015)
+      .box(0.86, 0.02, 0.2, DARK, { x: -0.8, y: 1.08, z: 0.16 });
+    for (let i = 0; i < 34; i += 1)
+      main.box(0.05, 0.86, 0.022, WOOD, { x: -1.62 + i * 0.098, y: 0.08, z: 0.375 });
+    for (const x of [-1.02, -0.58])
+      main
+        .cylinder(0.035, 0.035, 0.05, METAL, { x, y: 1.24, z: 0.16 }, 14)
+        .cylinder(0.012, 0.012, 0.16, DARK, { x, y: 1.26, z: 0.2, rx: Math.PI / 2 }, 8)
+        .cylinder(0.035, 0.026, 0.055, '#f6f4ee', { x, y: 1.1, z: 0.16 }, 14);
+    // Two grinders with beans, a row of cups on the machine, and jars.
+    for (const x of [-0.12, 0.1])
+      main
+        .soft(0.15, 0.26, 0.2, DARK, { x, y: 1.06, z: -0.14 }, 0.02)
+        .cylinder(0.075, 0.05, 0.16, '#5b3a26', { x, y: 1.32, z: -0.14 }, 14);
+    for (let i = 0; i < 7; i += 1)
+      main.cylinder(0.036, 0.027, 0.055, '#f6f4ee', { x: -1.16 + i * 0.12, y: 1.49, z: -0.12 }, 12);
+    for (let i = 0; i < 4; i += 1)
+      main
+        .cylinder(
+          0.055,
+          0.055,
+          0.15,
+          ['#c79b62', '#7b4a2e', '#d9c08c', '#93603b'][i],
+          {
+            x: 0.5 + i * 0.15,
+            y: 1.06,
+            z: -0.2,
+          },
+          14,
+        )
+        .cylinder(0.05, 0.05, 0.02, METAL, { x: 0.5 + i * 0.15, y: 1.21, z: -0.2 }, 14);
+    main.soft(0.36, 0.26, 0.03, DARK, { x: 1.32, y: 1.1, rx: -0.25 }, 0.01);
+    bright.box(0.31, 0.21, 0.005, '#f3dfb6', { x: 1.32, y: 1.125, z: -0.026, rx: -0.25 });
+  },
+  'pastry-case': ({ main, bright }) => {
+    main
+      .soft(1.6, 0.5, 0.78, WOOD_DARK, { shade: 0.85 }, 0.02)
+      .box(1.56, 0.8, 0.03, '#d7dcdc', { y: 0.5, z: -0.36 })
+      .box(1.6, 0.04, 0.62, METAL, { y: 1.3, z: -0.06 });
+    for (const x of [-0.78, 0.78]) main.box(0.03, 0.82, 0.72, METAL, { x, y: 0.5, z: -0.02 });
+    for (const [y, z, d] of [
+      [0.52, 0, 0.7],
+      [0.78, -0.06, 0.56],
+      [1.03, -0.1, 0.46],
+    ]) {
+      main.box(1.5, 0.014, d, '#e8ecec', { y, z });
+      for (let i = 0; i < 8; i += 1) {
+        const x = -0.63 + i * 0.18;
+        if ((i + Math.round(y * 10)) % 3 === 0)
+          main.torus(
+            0.045,
+            0.024,
+            '#b86f36',
+            { x, y: y + 0.04, z, rx: Math.PI / 2 },
+            undefined,
+            14,
+          );
+        else if ((i + Math.round(y * 10)) % 3 === 1)
+          main.capsule(0.035, 0.1, '#d59a4c', { x, y: y + 0.045, z, rx: Math.PI / 2 });
+        else
+          main
+            .cylinder(0.05, 0.036, 0.055, '#f1e7d6', { x, y: y + 0.014, z }, 12)
+            .sphere(0.055, '#7a4527', { x, y: y + 0.075, z, sy: 0.7 }, 10);
+      }
+    }
+    bright.box(1.48, 0.012, 0.04, '#fff0c9', { y: 1.288, z: 0.2 });
+  },
+  'menu-board': ({ main, bright, accent, rng }) => {
+    main.soft(3, 0.72, 0.06, '#1c1f22', { y: 2.15 }, 0.012);
+    for (const x of [-1.3, 1.3]) main.box(0.02, 1, 0.02, DARK, { x, y: 2.86 });
+    for (let c = 0; c < 3; c += 1) {
+      const x = -0.98 + c * 0.98;
+      bright.box(0.5, 0.05, 0.006, '#f6c76a', { x: x - 0.16, y: 2.76, z: 0.034 });
+      for (let i = 0; i < 6; i += 1) {
+        const w = 0.3 + rng() * 0.24;
+        bright
+          .box(w, 0.022, 0.006, '#f1efe8', { x: x - 0.41 + w / 2, y: 2.66 - i * 0.076, z: 0.034 })
+          .box(0.09, 0.022, 0.006, '#b9d6c4', { x: x + 0.34, y: 2.66 - i * 0.076, z: 0.034 });
+      }
+    }
+    main.box(3, 0.05, 0.065, accent, { y: 2.12 });
+  },
+  'projector-screen': ({ main, bright, rng }) => {
+    main
+      .soft(3.4, 0.1, 0.12, '#e6e8e8', { y: 2.78 }, 0.03)
+      .box(3.2, 0.03, 0.03, '#3a3e42', { y: 0.97 });
+    bright
+      .box(3.2, 1.8, 0.008, '#1f2d3f', { y: 0.99 })
+      .box(1.5, 0.11, 0.01, '#f4f1e8', { x: -0.62, y: 2.45, z: 0.002 })
+      .box(0.9, 0.02, 0.01, '#e9b44c', { x: -0.92, y: 2.38, z: 0.002 });
+    for (let i = 0; i < 5; i += 1) {
+      const w = 0.9 + rng() * 0.45;
+      bright
+        .box(0.03, 0.03, 0.01, '#e9b44c', { x: -1.36, y: 2.13 - i * 0.22, z: 0.002 })
+        .box(w, 0.045, 0.01, '#c9d3dc', { x: -1.26 + w / 2, y: 2.12 - i * 0.22, z: 0.002 });
+    }
+    if (rng() < 0.5)
+      for (let i = 0; i < 6; i += 1) {
+        const h = 0.2 + rng() * 0.75;
+        bright.box(0.12, h, 0.01, i === 4 ? '#e9b44c' : '#6fa7c9', {
+          x: 0.45 + i * 0.18,
+          y: 1.25,
+          z: 0.002,
+        });
+      }
+    else
+      for (let i = 0; i < 3; i += 1)
+        bright.torus(
+          0.16 + i * 0.13,
+          0.016,
+          ['#e9b44c', '#6fa7c9', '#c9d3dc'][i],
+          { x: 0.9, y: 1.78, z: 0.004 },
+          undefined,
+          36,
+        );
+  },
+  'water-fountain': ({ main, bright }) => {
+    // One basin at standing height, one lower for wheelchair users, and a bottle filler above.
+    for (const [x, y] of [
+      [-0.25, 0.86],
+      [0.25, 0.7],
+    ])
+      main
+        .soft(0.46, 0.16, 0.4, '#b7bec1', { x, y }, 0.04)
+        .cylinder(0.15, 0.12, 0.01, '#8b9498', { x, y: y + 0.157, z: 0.03 }, 20)
+        .cylinder(0.012, 0.014, 0.05, '#dfe4e5', { x: x - 0.12, y: y + 0.16, z: -0.06 }, 8)
+        .box(0.12, 0.05, 0.015, '#6f777b', { x, y: y + 0.06, z: 0.2 });
+    main
+      .soft(0.44, 0.52, 0.14, '#c6cccf', { x: -0.25, y: 1.06, z: -0.12 }, 0.02)
+      .box(0.24, 0.3, 0.02, '#4a5154', { x: -0.25, y: 1.1, z: -0.052 })
+      .cylinder(0.014, 0.014, 0.04, METAL, { x: -0.25, y: 1.36, z: -0.03 }, 8);
+    bright.box(0.09, 0.03, 0.006, '#8ff0b2', { x: -0.25, y: 1.48, z: -0.046 });
+  },
+  recycling: ({ main }) => {
+    main
+      .soft(1.5, 1, 0.48, '#4a4f53', { shade: 0.85 }, 0.02)
+      .soft(1.54, 0.05, 0.52, WOOD_DARK, { y: 1 }, 0.012);
+    ['#2f6cb5', '#3f7d3a', '#33373a'].forEach((tint, i) => {
+      const x = -0.49 + i * 0.49;
+      main
+        .box(0.44, 0.86, 0.02, tint, { x, y: 0.06, z: 0.24 })
+        .box(0.26, i === 1 ? 0.13 : 0.08, 0.03, '#101214', { x, y: 0.74, z: 0.24 })
+        .box(0.18, 0.12, 0.024, '#eef0ec', { x, y: 0.48, z: 0.242 });
+    });
+  },
+  'squat-rack': ({ main, accent }) => {
+    for (const x of [-0.6, 0.6]) {
+      for (const z of [-0.6, 0.35]) main.box(0.08, 2.35, 0.08, accent, { x, z });
+      main
+        .box(0.08, 0.08, 1.03, accent, { x, y: 2.27, z: -0.125 })
+        .box(0.08, 0.06, 1.4, accent, { x, z: 0 })
+        .box(0.05, 0.05, 0.6, DARK, { x, y: 0.8, z: 0.6 })
+        .box(0.07, 0.11, 0.1, DARK, { x, y: 1.36, z: 0.42 });
+      for (let i = 0; i < 12; i += 1)
+        main.box(0.084, 0.022, 0.022, '#15181a', { x, y: 0.5 + i * 0.13, z: 0.35 });
+    }
+    main
+      .cylinder(0.02, 0.02, 1.2, METAL, { x: 0.6, y: 2.3, z: 0.35, rz: Math.PI / 2 }, 10)
+      .box(1.2, 0.08, 0.08, accent, { y: 2.27, z: -0.6 })
+      .cylinder(0.014, 0.014, 2.1, '#c6cdce', { x: 1.05, y: 1.45, z: 0.43, rz: Math.PI / 2 }, 10);
+    for (const side of [-1, 1])
+      for (const [offset, r, tint] of [
+        [0.8, 0.225, '#24272a'],
+        [0.86, 0.225, '#8d2f26'],
+        [0.915, 0.16, '#24272a'],
+      ] as const)
+        main.cylinder(
+          r,
+          r,
+          0.045,
+          tint,
+          { x: side * offset + 0.0225, y: 1.45, z: 0.43, rz: Math.PI / 2 },
+          26,
+        );
+    for (const y of [0.45, 0.95])
+      for (const x of [-0.7, 0.7])
+        main.cylinder(0.2, 0.2, 0.06, '#24272a', { x: x + 0.03, y, z: -0.6, rz: Math.PI / 2 }, 22);
+  },
+  'cable-machine': ({ main, accent }) => {
+    for (const x of [-1.35, 1.35]) {
+      main
+        .box(0.12, 2.2, 0.12, DARK, { x, z: 0.1 })
+        .box(0.42, 2.0, 0.34, '#3a3f43', { x: x * 1.02, z: -0.24, shade: 0.8 })
+        .box(0.5, 0.07, 0.95, DARK, { x })
+        .box(0.12, 0.14, 0.12, accent, { x, y: 1.3, z: 0.18 })
+        .cylinder(0.05, 0.05, 0.03, METAL, { x: x + 0.015, y: 1.37, z: 0.27, rz: Math.PI / 2 }, 16)
+        .cylinder(0.005, 0.005, 0.3, '#15181a', { x, y: 1.06, z: 0.3 }, 6)
+        .cylinder(0.016, 0.016, 0.14, DARK, { x: x + 0.07, y: 1.05, z: 0.3, rz: Math.PI / 2 }, 8);
+      for (let i = 0; i < 14; i += 1)
+        main.box(0.28, 0.045, 0.02, i % 2 ? '#5a6166' : '#6b7378', {
+          x: x * 1.02,
+          y: 0.2 + i * 0.055,
+          z: -0.066,
+        });
+    }
+    main
+      .box(2.82, 0.12, 0.12, DARK, { y: 2.14, z: 0.1 })
+      .cylinder(0.02, 0.02, 1, METAL, { x: 0.5, y: 2.05, z: 0.16, rz: Math.PI / 2 }, 10);
+  },
+  rower: ({ main, bright }) => {
+    main
+      .box(0.09, 0.09, 1.7, '#b6bcbf', { y: 0.32, z: 0.3 })
+      .box(0.5, 0.05, 0.08, DARK, { y: 0.02, z: 1.08 })
+      .box(0.07, 0.34, 0.07, DARK, { z: 1.08 })
+      .cylinder(0.27, 0.27, 0.14, DARK, { x: 0.07, y: 0.34, z: -0.78, rz: Math.PI / 2 }, 28)
+      .box(0.5, 0.05, 0.3, DARK, { z: -0.78 })
+      .soft(0.34, 0.07, 0.26, '#24272a', { y: 0.44, z: 0.55 }, 0.03)
+      .box(0.05, 0.6, 0.05, METAL, { y: 0.42, z: -0.62, rx: 0.1 })
+      .cylinder(0.016, 0.016, 0.46, DARK, { x: 0.23, y: 0.52, z: -0.42, rz: Math.PI / 2 }, 8)
+      .soft(0.22, 0.17, 0.04, DARK, { y: 0.95, z: -0.55, rx: -0.2 }, 0.012);
+    for (const x of [-0.14, 0.14])
+      main.box(0.11, 0.3, 0.02, '#4a5154', { x, y: 0.24, z: -0.4, rx: -0.7 });
+    bright.box(0.17, 0.11, 0.006, '#b7dccb', { y: 0.985, z: -0.532, rx: -0.2 });
+  },
+  'gym-mirror': ({ main }) => {
+    main
+      .box(3.6, 2.04, 0.03, '#8d9599', { y: 0.26 })
+      .box(1.78, 2, 0.036, '#c3d0d5', { x: -0.9, y: 0.28 })
+      .box(1.78, 2, 0.036, '#bccad0', { x: 0.9, y: 0.28 });
+  },
+  'ball-rack': ({ main }) => {
+    for (const x of [-0.7, 0.7]) main.box(0.05, 1.15, 0.44, DARK, { x });
+    const balls = ['#c4622d', '#c4622d', '#e7e4da', '#c4622d', '#3c6fb0', '#e7e4da'];
+    for (const y of [0.18, 0.55, 0.92]) {
+      for (const z of [-0.12, 0.12]) main.box(1.4, 0.03, 0.03, METAL, { y, z });
+      for (let i = 0; i < 5; i += 1)
+        main.sphere(
+          0.118,
+          balls[(i + Math.round(y * 10)) % 6],
+          { x: -0.52 + i * 0.26, y: y + 0.13 },
+          16,
+        );
+    }
+  },
+  'microscope-bench': (k) => {
+    DRAW['lab-bench']?.(k);
+    for (const x of [-1.15, -0.25, 0.55])
+      k.main
+        .soft(0.17, 0.03, 0.22, '#2a2d31', { x, y: 0.92, z: 0.3 }, 0.01)
+        .soft(0.05, 0.26, 0.06, '#e9ebea', { x, y: 0.94, z: 0.21 }, 0.015)
+        .box(0.13, 0.012, 0.13, DARK, { x, y: 1.03, z: 0.31 })
+        .cylinder(0.026, 0.02, 0.1, '#e9ebea', { x, y: 1.09, z: 0.3 }, 12)
+        .cylinder(0.02, 0.02, 0.12, DARK, { x, y: 1.18, z: 0.32, rx: 0.7 }, 12)
+        .cylinder(
+          0.028,
+          0.028,
+          0.11,
+          METAL,
+          { x: x + 0.055, y: 1.0, z: 0.21, rz: Math.PI / 2 },
+          12,
+        );
+  },
+  skeleton: ({ main }) => {
+    const bone = '#ece4d0';
+    main
+      .cylinder(0.26, 0.28, 0.04, DARK, {}, 18)
+      .cylinder(0.014, 0.014, 1.75, METAL, { z: -0.12 }, 8)
+      .sphere(0.085, bone, { y: 1.66, sy: 1.2, sz: 1.15 }, 16)
+      .soft(0.09, 0.05, 0.08, bone, { y: 1.54, z: 0.03 }, 0.02)
+      .soft(0.26, 0.09, 0.1, bone, { y: 0.93 }, 0.04)
+      .box(0.34, 0.02, 0.03, bone, { y: 1.41, z: 0.02 })
+      .box(0.03, 0.18, 0.015, bone, { y: 1.18, z: 0.1 });
+    for (const x of [-0.034, 0.034]) main.sphere(0.021, '#2a2622', { x, y: 1.655, z: 0.082 }, 8);
+    for (let i = 0; i < 12; i += 1)
+      main.cylinder(0.02, 0.02, 0.032, bone, { y: 0.98 + i * 0.042 }, 8);
+    for (let i = 0; i < 7; i += 1)
+      main.torus(
+        0.125 - Math.abs(i - 3.4) * 0.007,
+        0.008,
+        bone,
+        { y: 1.13 + i * 0.038, rx: Math.PI / 2, sy: 0.75 },
+        undefined,
+        20,
+      );
+    for (const side of [-1, 1]) {
+      const x = side * 0.19;
+      main
+        .cylinder(0.012, 0.014, 0.28, bone, { x, y: 1.12 }, 8)
+        .cylinder(0.01, 0.011, 0.25, bone, { x: x - 0.008, y: 0.86 }, 8)
+        .cylinder(0.008, 0.008, 0.25, bone, { x: x + 0.014, y: 0.86 }, 8)
+        .soft(0.05, 0.14, 0.015, bone, { x, y: 0.71 }, 0.006)
+        .cylinder(0.017, 0.019, 0.4, bone, { x: side * 0.09, y: 0.53 }, 8)
+        .cylinder(0.014, 0.017, 0.38, bone, { x: side * 0.09, y: 0.14 }, 8)
+        .soft(0.06, 0.03, 0.18, bone, { x: side * 0.09, y: 0.1, z: 0.05 }, 0.01);
+    }
+  },
+  'exam-bed': ({ main, bright }) => {
+    main
+      .soft(0.9, 0.12, 1.5, '#5b87a3', { y: 0.62, z: 0.28 }, 0.05)
+      .soft(0.9, 0.12, 0.68, '#5b87a3', { y: 0.74, z: -0.7, rx: 0.42 }, 0.05)
+      .soft(0.56, 0.1, 0.3, '#f4f5f2', { y: 0.92, z: -0.78, rx: 0.42 }, 0.045)
+      .soft(0.94, 0.05, 1.1, '#eef0ec', { y: 0.72, z: 0.48 }, 0.02)
+      .box(0.7, 0.08, 1.8, '#cfd4d5', { y: 0.5 })
+      .box(0.5, 0.36, 0.9, '#b9bfc1', { y: 0.12, shade: 0.8 })
+      .cylinder(0.014, 0.014, 1.75, METAL, { x: 0.44, z: -0.95 }, 8)
+      .box(0.22, 0.012, 0.012, METAL, { x: 0.44, y: 1.74, z: -0.95 })
+      .soft(0.1, 0.17, 0.03, '#d9e6ea', { x: 0.36, y: 1.55, z: -0.95 }, 0.012)
+      .soft(0.34, 0.27, 0.06, '#e3e6e5', { x: -0.42, y: 1.2, z: -0.95 }, 0.015)
+      .cylinder(0.014, 0.014, 1.2, METAL, { x: -0.42, z: -0.97 }, 8);
+    for (const x of [-0.46, 0.46]) main.box(0.02, 0.2, 0.8, '#d9dddd', { x, y: 0.7, z: 0.1 });
+    for (const x of [-0.36, 0.36])
+      for (const z of [-0.8, 0.85])
+        main.cylinder(0.055, 0.055, 0.03, DARK, { x: x + 0.015, y: 0.055, z, rz: Math.PI / 2 }, 12);
+    bright.box(0.29, 0.21, 0.006, '#10202a', { x: -0.42, y: 1.225, z: -0.918 });
+    for (const [y, tint] of [
+      [1.37, '#8ff0b2'],
+      [1.31, '#7fc7ee'],
+      [1.25, '#f6c76a'],
+    ] as const)
+      for (let i = 0; i < 9; i += 1)
+        bright.box(0.022, 0.006, 0.004, tint, {
+          x: -0.53 + i * 0.022,
+          y: y + (i % 4 === 2 ? 0.03 : 0),
+          z: -0.914,
+        });
+  },
+  'robot-cell': ({ main, bright, accent }) => {
+    // An arm behind a low fence, with a lamp that shows it is safe.
+    main
+      .soft(2.4, 0.05, 2.2, '#3a3f43', {}, 0.01)
+      .box(1, 0.7, 0.7, '#a7aeb1', { x: 0.55, z: -0.45, shade: 0.85 })
+      .soft(1.06, 0.05, 0.76, WOOD_LIGHT, { x: 0.55, y: 0.7, z: -0.45 }, 0.01)
+      .cylinder(0.24, 0.3, 0.42, DARK, { x: -0.55, y: 0.05, z: -0.3 }, 22)
+      .cylinder(0.2, 0.2, 0.2, '#e08a2c', { x: -0.55, y: 0.47, z: -0.3 }, 22)
+      .capsule(0.115, 0.62, '#e08a2c', { x: -0.42, y: 1.05, z: -0.3, rz: -0.36 })
+      .sphere(0.15, DARK, { x: -0.28, y: 1.42, z: -0.3 }, 18)
+      .capsule(0.085, 0.56, '#e08a2c', { x: 0.03, y: 1.38, z: -0.33, rz: 1.75 })
+      .cylinder(0.05, 0.05, 0.22, METAL, { x: 0.37, y: 1.1, z: -0.36 }, 14);
+    for (const z of [-0.04, 0.04])
+      main.box(0.02, 0.12, 0.02, DARK, { x: 0.37, y: 0.99, z: -0.36 + z });
+    main.soft(0.1, 0.1, 0.1, accent, { x: 0.37, y: 0.9, z: -0.36 }, 0.01);
+    for (let i = 0; i < 3; i += 1)
+      main.soft(
+        0.1,
+        0.1,
+        0.1,
+        ['#b8392c', '#e0ab27', '#2f6cb5'][i],
+        { x: 0.65 + i * 0.14, y: 0.75, z: -0.3 },
+        0.01,
+      );
+    for (const x of [-1.16, 1.16])
+      for (const z of [-1.04, 1.04]) main.box(0.05, 1.1, 0.05, '#e0ab27', { x, z });
+    for (const y of [0.55, 1.05]) {
+      for (const z of [-1.04, 1.04]) main.box(2.36, 0.04, 0.03, '#e0ab27', { y, z });
+      for (const x of [-1.16, 1.16]) main.box(0.03, 0.04, 2.1, '#e0ab27', { x, y });
+    }
+    main.cylinder(0.03, 0.03, 0.9, METAL, { x: 1.16, y: 1.1, z: -1.04 }, 10);
+    ['#5fe08a', '#f2c14b', '#8c2f25'].forEach((tint, i) =>
+      (i === 0 ? bright : main).cylinder(
+        0.045,
+        0.045,
+        0.08,
+        tint,
+        { x: 1.16, y: 1.78 - i * 0.09, z: -1.04 },
+        14,
+      ),
+    );
+  },
+  'drafting-table': ({ main, rng }) => {
+    for (const x of [-0.58, 0.58])
+      main
+        .box(0.05, 0.9, 0.05, DARK, { x, z: 0.02 })
+        .box(0.05, 0.04, 0.7, DARK, { x })
+        .box(0.04, 0.04, 0.5, DARK, { x, y: 0.82, z: 0 });
+    // Tilts towards the seat, which is on the +Z side.
+    main
+      .soft(1.4, 0.035, 0.86, WOOD_LIGHT, { y: 0.88, rx: 0.24 }, 0.01)
+      .box(1.05, 0.004, 0.66, '#f5f3ec', { y: 0.918, rx: 0.24 })
+      .box(1.3, 0.012, 0.045, '#c5a25c', { y: 0.88, z: 0.18, rx: 0.24 });
+    for (let i = 0; i < 9; i += 1) {
+      const wide = i % 2 === 0;
+      const z = -0.24 + rng() * 0.36;
+      main.box(
+        wide ? 0.2 + rng() * 0.35 : 0.008,
+        0.004,
+        wide ? 0.008 : 0.1 + rng() * 0.16,
+        '#3c5a86',
+        {
+          x: -0.3 + rng() * 0.6,
+          y: 0.922 - z * 0.245,
+          z,
+          rx: 0.24,
+        },
+      );
+    }
+    main
+      .cylinder(0.012, 0.012, 0.42, DARK, { x: 0.62, y: 0.95, z: -0.34, rz: 0.3 }, 8)
+      .cylinder(0.012, 0.012, 0.36, DARK, { x: 0.5, y: 1.33, z: -0.34, rz: 1.1 }, 8)
+      .cylinder(0.03, 0.08, 0.1, DARK, { x: 0.32, y: 1.38, z: -0.3 }, 14);
+  },
+  'model-table': ({ main, rng }) => {
+    main
+      .soft(2.2, 0.06, 1.2, WOOD_LIGHT, { y: 0.8 }, 0.012)
+      .box(2, 0.03, 1.04, '#e4ddcb', { y: 0.86 });
+    legs(main, 2.1, 1.1, 0.8, METAL, 0.06);
+    // A white-card campus with a few trees.
+    for (let i = 0; i < 14; i += 1) {
+      const x = -0.84 + (i % 5) * 0.42;
+      const z = -0.34 + Math.floor(i / 5) * 0.34;
+      const h = 0.05 + rng() * 0.24;
+      if (i % 4 === 3) {
+        for (let j = 0; j < 3; j += 1)
+          main
+            .cylinder(0.004, 0.004, 0.05, WOOD_DARK, { x: x - 0.09 + j * 0.09, y: 0.89, z }, 5)
+            .sphere(0.034, '#8fa777', { x: x - 0.09 + j * 0.09, y: 0.955, z }, 8);
+        continue;
+      }
+      const w = 0.16 + rng() * 0.16;
+      main.box(w, h, 0.16 + rng() * 0.1, '#f7f6f1', { x, y: 0.89, z });
+      for (let y = 0.03; y < h - 0.02; y += 0.045)
+        main.box(w * 1.004, 0.012, 0.16, '#cfd6d8', { x, y: 0.89 + y, z });
+    }
   },
 };
 

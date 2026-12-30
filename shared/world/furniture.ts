@@ -100,7 +100,36 @@ export const FURNITURE = {
   easel: solid(0.7, 0.6, 1.7),
   plinth: solid(0.7, 0.7, 1.1),
   'net-posts': solid(9, 0.1, 2.4),
+  'pizza-oven': solid(2.6, 1.1, 2.3),
+  grill: solid(3.2, 1, 2.4),
+  'salad-bar': solid(3, 1.3, 1.5),
+  'drink-station': solid(2.4, 0.75, 1.9),
+  'tray-return': solid(2.2, 0.8, 2.1),
+  till: solid(1.5, 0.8, 1.35),
+  'espresso-bar': solid(3.4, 0.9, 1.5),
+  'pastry-case': solid(1.6, 0.8, 1.35),
+  'menu-board': flat(3, 0.1, 2.9),
+  'projector-screen': flat(3.4, 0.14, 2.9),
+  'water-fountain': flat(1, 0.42, 1.5),
+  recycling: solid(1.5, 0.5, 1.1),
+  'squat-rack': solid(1.9, 1.5, 2.4),
+  'cable-machine': solid(3.2, 1, 2.3),
+  rower: solid(0.6, 2.3, 0.9),
+  'gym-mirror': flat(3.6, 0.06, 2.3),
+  'ball-rack': solid(1.5, 0.5, 1.2),
+  'microscope-bench': solid(3, 1.1, 0.92),
+  skeleton: solid(0.6, 0.6, 1.8),
+  'exam-bed': solid(1, 2.1, 0.8),
+  'robot-cell': solid(2.4, 2.2, 2),
+  'drafting-table': solid(1.4, 0.9, 1.05),
+  'model-table': solid(2.2, 1.2, 1.2),
 } satisfies Record<string, FurnitureSpec>;
 
 export type FurnitureKind = keyof typeof FURNITURE;
 export const furnitureSpec = (kind: FurnitureKind): FurnitureSpec => FURNITURE[kind];
+
+/** How close somebody has to be to use a piece. */
+export function useRadius(kind: FurnitureKind): number {
+  const { width, depth } = furnitureSpec(kind);
+  return Math.min(1.5, Math.max(width, depth) / 2) + 1.4;
+}
