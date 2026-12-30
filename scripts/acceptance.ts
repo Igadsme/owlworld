@@ -4,6 +4,7 @@ import { chromium, type Page } from '@playwright/test';
 import config from '../playwright.config';
 import type { Vec3 } from '../shared/core/movement';
 import { getNavGrid } from '../shared/nav/graph';
+import { getCampus } from '../shared/world/campus';
 import { getInterior } from '../shared/world/interiors';
 import type { RoomKind } from '../shared/world/interiors/types';
 import type { CampusId, ZoneId } from '../shared/world/types';
@@ -81,7 +82,50 @@ const inside = (name: string, zone: ZoneId, kind: RoomKind, hour = 12): Scene =>
   };
 };
 
+/** One building seen by somebody standing outside it. `up` is how far above the eyes to look. */
+const front = (
+  name: string,
+  zone: CampusId,
+  [x, z]: [number, number],
+  [tx, tz]: [number, number],
+  up = 4,
+  hour = 11,
+): Scene => {
+  // The player waits behind the viewer, wherever there is room to stand.
+  const back = 3 / Math.hypot(tx - x, tz - z);
+  const at: Vec3 = [x - (tx - x) * back, 0, z - (tz - z) * back];
+  return {
+    name,
+    zone,
+    at,
+    hour,
+    before: async (page) => {
+      const standing = await page.evaluate(() => {
+        const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
+        return [Number(probe.dataset.playerX), Number(probe.dataset.playerZ)] as const;
+      });
+      // Eye heights are measured from the ground at the player.
+      const { height } = getCampus(zone);
+      const y = height(x, z) - height(...standing) + 1.75;
+      await page.evaluate(([from, to]) => window.__owlworld!.eye({ from, to }), [
+        [x, y, z],
+        [tx, y + up, tz],
+      ] as [Vec3, Vec3]);
+    },
+  };
+};
+
 const SCENES: Scene[] = [
+  front('carmichael', 'kennesaw', [30, -28], [-6, -37], 5, 10),
+  front('burruss', 'kennesaw', [96, -72], [91, -108], 7, 13),
+  front('social-sciences', 'kennesaw', [-213, -118], [-242, -86], 8, 9),
+  front('academic-learning-center', 'kennesaw', [42, -122], [8, -138], 7, 10),
+  front('siegel', 'kennesaw', [8, 90], [45, 125], 4, 15),
+  front('university-village', 'kennesaw', [-22, -566], [5, -582], 8, 15),
+  front('zuckerman', 'kennesaw', [-20, -345], [-52, -315], 4, 9),
+  front('stingers', 'marietta', [-122, 74], [-150, 50], 3, 14),
+  front('wilson-student-center', 'marietta', [-40, -372], [-14, -335], 4, 10),
+  front('engineering-technology-center', 'marietta', [-140, -138], [-165, -105], 6, 9),
   aerial('kennesaw-aerial', 'kennesaw', [60, 0, 0], [150, 210, 330], [20, 0, -40]),
   aerial('marietta-aerial', 'marietta', [47, 0, -236], [230, 200, 60], [30, 0, -150]),
   { name: 'campus-green', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 12 },

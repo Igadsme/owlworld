@@ -5,6 +5,8 @@ export const settingsSchema = z.object({
   graphicsQuality: z.enum(['low', 'medium', 'high', 'ultra']),
   shadows: z.enum(['off', 'low', 'high']),
   textures: z.enum(['low', 'high']),
+  /** Corner shading, glow, haze, and film colours. */
+  effects: z.enum(['off', 'low', 'high']),
   dynamicResolution: z.boolean(),
   resolutionScale: z.number().min(0.5).max(1),
   frameLimit: z.union([z.literal(30), z.literal(60), z.literal(0)]),
@@ -37,11 +39,15 @@ export type GraphicsQuality = Settings['graphicsQuality'];
 
 export const QUALITY_PRESETS: Record<
   GraphicsQuality,
-  Pick<Settings, 'shadows' | 'textures' | 'resolutionScale' | 'crowdDensity' | 'dynamicResolution'>
+  Pick<
+    Settings,
+    'shadows' | 'textures' | 'effects' | 'resolutionScale' | 'crowdDensity' | 'dynamicResolution'
+  >
 > = {
   low: {
     shadows: 'off',
     textures: 'low',
+    effects: 'off',
     resolutionScale: 0.75,
     crowdDensity: 'low',
     dynamicResolution: true,
@@ -49,6 +55,7 @@ export const QUALITY_PRESETS: Record<
   medium: {
     shadows: 'low',
     textures: 'high',
+    effects: 'low',
     resolutionScale: 1,
     crowdDensity: 'medium',
     dynamicResolution: true,
@@ -56,6 +63,7 @@ export const QUALITY_PRESETS: Record<
   high: {
     shadows: 'high',
     textures: 'high',
+    effects: 'high',
     resolutionScale: 1,
     crowdDensity: 'high',
     dynamicResolution: true,
@@ -63,6 +71,7 @@ export const QUALITY_PRESETS: Record<
   ultra: {
     shadows: 'high',
     textures: 'high',
+    effects: 'high',
     resolutionScale: 1,
     crowdDensity: 'high',
     dynamicResolution: false,

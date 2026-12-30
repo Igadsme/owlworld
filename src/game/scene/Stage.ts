@@ -17,6 +17,7 @@ import {
   worldUniforms,
   type WorldMaterials,
 } from '../render/materials';
+import type { Finish } from '../render/pipeline';
 import { CampusScene, pause, type SceneAssets } from '../world/campusScene';
 import {
   disposeMeshes,
@@ -71,6 +72,8 @@ export class Stage {
   private readonly frustum = new THREE.Frustum();
   private readonly projection = new THREE.Matrix4();
   private readonly focus = new THREE.Vector3();
+  /** The player's face, which photo mode keeps sharp. */
+  private readonly subject = new THREE.Vector3();
   private assets: SceneAssets | null = null;
   private furniture: PropMeshes = new Map();
   private campus: CampusScene | null = null;
@@ -388,6 +391,7 @@ export class Stage {
       this.lookOutside(client, hour, now);
     }
     this.focus.set(x, y, z);
+    this.subject.set(x, y + 1.5, z);
     const weather = weatherAt(now, weatherOverride.value);
     this.sky.update(hour, weather, this.focus, this.camera.position, interior !== null);
     if (!interior && this.renderer) this.sky.light(this.renderer, this.scene, hour, weather.cloud);
@@ -436,6 +440,21 @@ export class Stage {
       }
     }
     return true;
+  }
+
+  /** How the picture should be developed right now. */
+  finish(): Finish {
+    const { photo } = useGameStore.getState();
+    const outdoors = this.interior === null;
+    return {
+      sun: this.sky.toSun,
+      sunColor: this.sky.sun.color,
+      air: outdoors ? this.sky.glow : 0,
+      exposure: 2 ** (photo?.exposure ?? 0),
+      look: photo?.look ?? 'natural',
+      focus: photo ? this.camera.position.distanceTo(this.subject) : 5,
+      aperture: photo?.aperture ?? 0,
+    };
   }
 
   get stats(): { npcs: number; props: number } {

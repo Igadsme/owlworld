@@ -111,7 +111,12 @@ def rgb(text):
     return np.array([int(text[i : i + 2], 16) / 255 for i in (1, 3, 5)])
 
 
-def brick():
+RED = ("#8a4a38", "#7d4032", "#964f3b", "#84483a", "#6f3a30", "#a05a45")
+# The rose-buff brick most of the Kennesaw campus is built in, matched by eye to photographs.
+TAN = ("#b0927b", "#a68671", "#ba9d87", "#ab8c77", "#997966", "#c1a691")
+
+
+def brick(name="brick", palette=RED, joint="#a89c8d", relief=True):
     size, across, courses = 1024, 12, 36
     rng = np.random.default_rng(4)
     v, u = np.mgrid[0:size, 0:size] / size
@@ -124,17 +129,55 @@ def brick():
     dx = np.minimum(column % 1, 1 - column % 1) * 203
     dy = np.minimum(row % 1, 1 - row % 1) * 67.7
     face = np.clip((np.minimum(dx, dy) - 3.6) / 2.6, 0, 1)
-    tones = np.array([rgb(c) for c in ("#8a4a38", "#7d4032", "#964f3b", "#84483a", "#6f3a30", "#a05a45")])
+    tones = np.array([rgb(c) for c in palette])
     pick = rng.choice(len(tones), (courses, across), p=[0.28, 0.24, 0.2, 0.14, 0.08, 0.06])
     shade = rng.normal(1, 0.055, (courses, across))[course, unit]
     grain = noise(size, 60, 400, 2)
     cloud = noise(size, 3, 14, 3)
     colour = tones[pick[course, unit]] * shade[..., None]
     colour = colour * (0.86 + grain * 0.26)[..., None] * (0.93 + cloud * 0.12)[..., None]
-    mortar = rgb("#a89c8d") * (0.84 + noise(size, 80, 420, 5) * 0.26)[..., None]
+    mortar = rgb(joint) * (0.84 + noise(size, 80, 420, 5) * 0.26)[..., None]
     colour = mortar + (colour - mortar) * face[..., None]
     height = face + grain * 0.16
-    save("brick", colour, normals(blur(height, 0.7), 2.4))
+    # Every colour of brick is laid the same way, so they share one relief picture.
+    save(name, colour, normals(blur(height, 0.7), 2.4) if relief else None)
+
+
+def tan():
+    brick("brick-tan", TAN, "#cbbdac", relief=False)
+
+
+def blocks(size, across, courses, seed, joint_mm, unit_mm, bond=0.5):
+    """Which block each pixel belongs to, and how far it is from a joint, 0 in the joint to 1."""
+    v, u = np.mgrid[0:size, 0:size] / size
+    row = v * courses
+    course = np.floor(row).astype(int) % courses
+    column = u * across + (course % 2) * bond
+    unit = np.floor(column).astype(int) % across
+    dx = np.minimum(column % 1, 1 - column % 1) * unit_mm[0]
+    dy = np.minimum(row % 1, 1 - row % 1) * unit_mm[1]
+    face = np.clip((np.minimum(dx, dy) - joint_mm) / (joint_mm * 0.7), 0, 1)
+    pick = np.random.default_rng(seed).normal(0, 1, (courses, across))[course, unit]
+    return face, pick
+
+
+def stone():
+    """Sawn limestone in running bond, 0.8 by 0.4 metres."""
+    size = 512
+    face, pick = blocks(size, 3, 6, 55, 4, (800, 400))
+    fine, cloud = noise(size, 50, 240, 56), noise(size, 3, 18, 57)
+    colour = rgb("#cdbfa6") * (1 + pick * 0.035 + (fine - 0.5) * 0.07 + (cloud - 0.5) * 0.09)[..., None]
+    colour = colour * (0.72 + face * 0.28)[..., None]
+    save("stone", colour, normals(blur(face * 1.4 + fine * 0.25, 0.6), 1.5))
+
+
+def panel():
+    """Flat metal panels with dark open joints, 1.5 by 0.75 metres. Tinted where used."""
+    size = 512
+    face, pick = blocks(size, 2, 4, 58, 7, (1500, 750), 0)
+    streak = noise(size, 2, 60, 59, (1, 0.05))
+    shade = (0.9 + pick * 0.018 + (streak - 0.5) * 0.04) * (0.4 + face * 0.6)
+    save("panel", np.dstack([shade] * 3), normals(blur(face * 2, 0.8), 1.2))
 
 
 def asphalt():
@@ -288,7 +331,7 @@ def plants():
 
 
 BUILD = {f.__name__: f for f in (
-    brick, asphalt, concrete, grass, mulch, precast, siding, seams, shingle, ceiling, vinyl,
+    brick, tan, stone, panel, asphalt, concrete, grass, mulch, precast, siding, seams, shingle, ceiling, vinyl,
     water, photographed, plants,
 )}  # fmt: skip
 

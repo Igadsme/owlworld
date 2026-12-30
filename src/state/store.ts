@@ -80,6 +80,17 @@ export interface Waypoint {
   source: 'pin' | 'quest' | 'friend';
 }
 
+export type PhotoLook = 'natural' | 'warm' | 'cool' | 'faded' | 'mono';
+export interface PhotoSettings {
+  drift: boolean;
+  fov: number;
+  look?: PhotoLook;
+  /** Stops brighter or darker. */
+  exposure?: number;
+  /** How far the lens is open: 0 keeps everything sharp, 1 blurs all but the subject. */
+  aperture?: number;
+}
+
 export type VoiceStatus = 'off' | 'starting' | 'on' | 'unsupported' | 'error';
 export type SettingsTab = 'graphics' | 'controls' | 'sound' | 'voice' | 'comfort';
 
@@ -176,8 +187,8 @@ export interface GameStore {
   waypoint: Waypoint | null;
   followQuest: boolean;
   seated: boolean;
-  /** Set while taking a photo: the lens, and whether the camera drifts by itself. */
-  photo: { drift: boolean; fov: number } | null;
+  /** Set while taking a photo: the lens, the film, and whether the camera drifts by itself. */
+  photo: PhotoSettings | null;
 
   chat: ChatMessage[];
   chatOpen: boolean;

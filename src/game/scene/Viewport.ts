@@ -6,6 +6,7 @@ import { useGameStore } from '../../state/store';
 import { getAudio } from '../audio/AudioEngine';
 import { getClient } from '../client/GameClient';
 import { Controller, PAD_BACK, PAD_CONFIRM, PAD_START } from '../input/Controller';
+import { Pipeline } from '../render/pipeline';
 import { DISTANCE, EYE_PITCH, PITCH } from './CameraRig';
 import { FrameLimiter, ResolutionGovernor } from './governor';
 import { Stage } from './Stage';
@@ -61,6 +62,8 @@ export class Viewport {
     scale: 1,
   };
   private readonly renderer: THREE.WebGLRenderer;
+  /** Null when light effects are off: the scene then goes straight to the screen. */
+  private readonly pipeline: Pipeline | null;
   private readonly governor = new ResolutionGovernor();
   private readonly limiter = new FrameLimiter();
   private readonly observer: ResizeObserver;
@@ -86,14 +89,18 @@ export class Viewport {
     this.quality = settings.graphicsQuality;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: this.quality !== 'low',
+      // With light effects on, edges are smoothed in the buffer those work on.
+      antialias: this.quality !== 'low' && settings.effects === 'off',
       powerPreference: 'high-performance',
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
+    this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = settings.shadows !== 'off';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor('#1d2233');
+    this.pipeline =
+      settings.effects === 'off' ? null : new Pipeline(this.quality, settings.effects);
     this.stage = new Stage(settings, labels, this.renderer);
     this.observer = new ResizeObserver(() => this.measure());
     this.observer.observe(canvas.parentElement ?? canvas);
@@ -239,6 +246,10 @@ export class Viewport {
     this.stats.scale = scale;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width, this.height, false);
+    this.pipeline?.resize(
+      Math.max(1, Math.floor(this.width * ratio)),
+      Math.max(1, Math.floor(this.height * ratio)),
+    );
   }
 
   private readonly frame = (now: number): void => {
@@ -274,13 +285,14 @@ export class Viewport {
     );
     if (this.lost || document.hidden) return;
     try {
+      this.renderer.info.reset();
       this.applyResolution();
       if (client && store.self) {
         if (!this.stage.update(client, dt, { width: this.width, height: this.height })) return;
       } else if (store.phase !== 'LOADING')
         this.stage.updateMenu(dt, store.settings.reducedMotion, store.campus ?? undefined);
       else return;
-      this.renderer.render(this.stage.scene, this.stage.camera);
+      this.draw();
     } catch (error) {
       this.stop();
       console.error(error);
@@ -306,9 +318,15 @@ export class Viewport {
       store.setPhase('PLAYING');
   };
 
+  private draw(): void {
+    const { renderer, stage, pipeline } = this;
+    if (pipeline) pipeline.render(renderer, stage.scene, stage.camera, stage.finish());
+    else renderer.render(stage.scene, stage.camera);
+  }
+
   /** Draws one frame and hands it over as a picture. */
   photograph(): Promise<Blob | null> {
-    this.renderer.render(this.stage.scene, this.stage.camera);
+    this.draw();
     return new Promise((done) => this.canvas.toBlob(done, 'image/png'));
   }
 
@@ -331,6 +349,7 @@ export class Viewport {
     this.observer.disconnect();
     this.cleanups.forEach((run) => run());
     this.stage.dispose();
+    this.pipeline?.dispose();
     this.renderer.dispose();
     useGameStore.setState({ graphicsReady: true });
   }

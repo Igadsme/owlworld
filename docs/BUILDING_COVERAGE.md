@@ -36,7 +36,7 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | Bailey Performance Center | Complete | 1 | 8 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Burruss Building | Complete | 4 | 139 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Campus Services | Complete | 1 | 19 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Carmichael Student Center | Complete | 3 | 174 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Carmichael Student Center | Complete | 3 | 183 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Catholic Center at KSU | Exterior visually reviewed |  |  | Seen from the ground 2026-12-30 |  |
 | Center for Excellence in Teaching & Learning (CETL) | Complete | 2 | 37 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Central Parking Deck | Exterior visually reviewed |  |  | Seen from the ground 2026-12-30 |  |
@@ -69,7 +69,7 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | Leo Delle and Lex Jolley Lodge | Complete | 2 | 24 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Mathematics & Statistics Building | Complete | 3 | 46 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Mickey Dunn Stadium Grandstand | Exterior visually reviewed |  |  | Seen from the ground 2026-12-30 |  |
-| Morgan and Bailey Academic Learning Center | Complete | 4 | 167 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Morgan and Bailey Academic Learning Center | Complete | 5 | 209 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Music Building | Complete | 1 | 11 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | North Parking Deck | Exterior visually reviewed |  |  | Seen from the ground 2026-12-30 |  |
 | Office of Alumni Affairs and Alumni Association | Complete | 2 | 39 | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |

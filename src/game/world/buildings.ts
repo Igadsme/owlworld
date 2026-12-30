@@ -4,129 +4,18 @@ import { insideRing, ringDistance } from '../../../shared/world/polygon';
 import type { Building, Point } from '../../../shared/world/types';
 import { MesherSet, type V3 } from '../render/mesher';
 import type { SurfaceName } from '../render/textures';
+import { designOf, lookOf, wallMode, type Look, type WallMode } from './designs';
+import { addMonuments } from './monuments';
 import { fillRing, growRing, orientedBox, signedArea } from './shape';
 
-export type BuildingChannel = SurfaceName | 'main' | 'glass' | 'lit' | 'glow';
+export type BuildingChannel = SurfaceName | 'main' | 'glass' | 'pane' | 'glow';
 export type BuildingParts = MesherSet<BuildingChannel>;
 
-/**
- * Exteriors drawn from the mapped footprint, height, and floor count of every building. Openings,
- * materials, and roofs follow the style given to each building in the map data. They are an
- * approximation of the real facades, not a survey of them.
- */
-interface Look {
-  wall: SurfaceName;
-  tints: string[];
-  /** A second material above this floor. */
-  upper?: { from: number; wall: SurfaceName; tints: string[] };
-  trim: string;
-  frame: string;
-  bay: number;
-  window: { width: number; height: number; sill: number };
-  /** Share of long walls given over to glass from floor to roof. */
-  curtain: number;
-  bands: boolean;
-  roof: 'flat' | 'pitched';
-  roofTint: string;
-}
-
-const BRICK_TINTS = ['#ffffff', '#f4e4da', '#e9d6cc', '#fbeee4', '#ddc9be'];
-const look = (overrides: Partial<Look>): Look => ({
-  wall: 'brick',
-  tints: BRICK_TINTS,
-  trim: '#e6dfd1',
-  frame: '#3a3f42',
-  bay: 3.7,
-  window: { width: 1.7, height: 1.95, sill: 0.95 },
-  curtain: 0,
-  bands: true,
-  roof: 'flat',
-  roofTint: '#c9c8c4',
-  ...overrides,
-});
-
-const LOOKS: Record<string, Look> = {
-  brick: look({}),
-  'brick-glass': look({ curtain: 0.42, window: { width: 2.1, height: 2.2, sill: 0.85 } }),
-  glass: look({
-    wall: 'precast',
-    tints: ['#f4f2ec', '#dcdad4'],
-    curtain: 0.86,
-    trim: '#d5d6d4',
-    frame: '#a4abaf',
-  }),
-  concrete: look({
-    wall: 'precast',
-    tints: ['#cfcbc3', '#c3bfb7'],
-    trim: '#a9a69f',
-    window: { width: 2.6, height: 1.8, sill: 1 },
-    curtain: 0.2,
-  }),
-  metal: look({
-    wall: 'metal',
-    tints: ['#c9cbc8', '#b6bcbd', '#c8bda8'],
-    bay: 6,
-    window: { width: 1.4, height: 1, sill: 1.6 },
-    bands: false,
-    roof: 'pitched',
-    roofTint: '#8c9294',
-  }),
-  residence: look({
-    upper: { from: 2, wall: 'siding', tints: ['#c9bb9c', '#bdb196', '#cbc0a6'] },
-    trim: '#efeae0',
-    frame: '#efece4',
-    bay: 3.1,
-    window: { width: 1.25, height: 1.55, sill: 0.9 },
-    roof: 'pitched',
-    roofTint: '#6d665f',
-  }),
-  siding: look({
-    wall: 'siding',
-    tints: ['#c6b894', '#b3b5a4', '#c9bfa6', '#a9aca6'],
-    trim: '#f0ece3',
-    frame: '#f0ece3',
-    bay: 3.1,
-    window: { width: 1.2, height: 1.5, sill: 0.9 },
-    bands: false,
-    roof: 'pitched',
-    roofTint: '#5f5a55',
-  }),
-  house: look({
-    wall: 'siding',
-    tints: ['#d9d0b8', '#b8bbae', '#c9b794', '#b3b3ac', '#dcd5c2'],
-    trim: '#f4f1ea',
-    frame: '#f4f1ea',
-    bay: 3,
-    window: { width: 1.05, height: 1.45, sill: 0.85 },
-    bands: false,
-    roof: 'pitched',
-    roofTint: '#6a6560',
-  }),
-  commercial: look({
-    wall: 'precast',
-    tints: ['#d9cdb8', '#cfc8bb', '#c9b9a2'],
-    bay: 5,
-    window: { width: 3.4, height: 2.1, sill: 0.6 },
-  }),
-  shed: look({
-    wall: 'siding',
-    tints: ['#c7bfae', '#aeb0a8'],
-    bay: 5,
-    window: { width: 0.9, height: 0.8, sill: 1.4 },
-    bands: false,
-    roof: 'pitched',
-    roofTint: '#5f5a55',
-  }),
-};
-
-const GLASS = new THREE.Color('#1d2a31');
-const LIT = new THREE.Color('#26323a');
-const SPANDREL = new THREE.Color('#3b4a52');
 const DARK = new THREE.Color('#131516');
 const FOUNDATION = new THREE.Color('#b9b2a5');
 
 export const DOOR_WIDTH = 3.6;
-const REVEAL = 0.17;
+const REVEAL = 0.2;
 
 /** A stretch of wall: `at(u, y, out)` gives points along it, up it, and out from it. */
 interface Face {
@@ -147,6 +36,10 @@ function faceOf(a: Point, b: Point, sign: number): Face {
   };
 }
 
+/**
+ * Exteriors drawn from the mapped footprint, height, and floor count of every building. Openings,
+ * materials, and roofs follow its design in `designs.ts`, which says what each one is based on.
+ */
 class Exterior {
   readonly parts: BuildingParts = new MesherSet<BuildingChannel>();
   private readonly rng: () => number;
@@ -155,6 +48,11 @@ class Exterior {
   private readonly upper: THREE.Color;
   private readonly trim: THREE.Color;
   private readonly frame: THREE.Color;
+  private readonly lower: THREE.Color;
+  private readonly glazing: THREE.Color;
+  private readonly spandrel: THREE.Color;
+  /** Moves the rooms behind the windows, so no two buildings show the same ones. */
+  private readonly shift: number;
   private readonly ring: Point[];
   private readonly sign: number;
   private readonly top: number;
@@ -165,13 +63,17 @@ class Exterior {
     private readonly ground: (x: number, z: number) => number,
     private readonly detailed: boolean,
   ) {
-    const { style, base, height, floors } = building;
+    const { base, height, floors } = building;
     this.rng = createRng(hashString(`exterior:${building.id}`));
-    this.look = LOOKS[style] ?? LOOKS.brick;
+    this.look = lookOf(building);
     const pick = (from: string[]): THREE.Color =>
       new THREE.Color(from[Math.floor(this.rng() * from.length)]);
     this.wall = pick(this.look.tints);
     this.upper = this.look.upper ? pick(this.look.upper.tints) : this.wall;
+    this.lower = this.look.lower ? pick(this.look.lower.tints) : this.wall;
+    this.glazing = new THREE.Color(this.look.glazing);
+    this.spandrel = this.glazing.clone().multiplyScalar(0.22);
+    this.shift = Math.floor(this.rng() * 400) * 3.6;
     this.trim = new THREE.Color(this.look.trim);
     this.frame = new THREE.Color(this.look.frame);
     this.ring = building.ring;
@@ -190,12 +92,24 @@ class Exterior {
     else {
       this.walls();
       this.roof();
+      if (designOf(this.building))
+        addMonuments(this.building, this.parts, this.ground, {
+          eaves: this.building.base + this.building.floors * this.storey,
+          top: this.top,
+          detailed: this.detailed,
+          wall: this.look.wall,
+          tint: this.wall,
+          trim: this.trim,
+          frame: this.frame,
+          glazing: this.glazing,
+        });
     }
     return this.parts;
   }
 
   private wallAt(floor: number): { surface: SurfaceName; tint: THREE.Color } {
-    const { upper, wall } = this.look;
+    const { lower, upper, wall } = this.look;
+    if (lower && floor < lower.floors) return { surface: lower.wall, tint: this.lower };
     return upper && floor >= upper.from && this.building.floors > upper.from
       ? { surface: upper.wall, tint: this.upper }
       : { surface: wall, tint: this.wall };
@@ -258,7 +172,7 @@ class Exterior {
     );
     let entrance: { face: Face; u: number } | null = null;
     let nearest = 1.2;
-    const faces: { face: Face; low: number }[] = [];
+    const faces: { face: Face; low: number; mode: WallMode }[] = [];
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % ring.length];
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) return;
@@ -267,7 +181,7 @@ class Exterior {
       let low = base;
       for (let k = 0; k <= steps; k += 1)
         low = Math.min(low, this.ground(...face.middle((face.length * k) / steps)));
-      faces.push({ face, low: low - 0.4 });
+      faces.push({ face, low: low - 0.4, mode: wallMode(building, i) });
       if (!hasDoor) return;
       const origin = face.middle(0);
       const end = face.middle(face.length);
@@ -285,7 +199,7 @@ class Exterior {
       }
     });
     const eaves = base + floors * this.storey;
-    for (const { face, low } of faces) {
+    for (const { face, low, mode } of faces) {
       const { length } = face;
       this.panel(face, 'concrete', FOUNDATION, 0, length, low, base + 0.12, 0.03);
       const isEntrance = entrance !== null && (entrance as { face: Face }).face === face;
@@ -300,24 +214,57 @@ class Exterior {
           [doorway[1], length],
         ];
       }
-      for (const [from, to] of sections) this.section(face, from, to, longest);
-      if (doorway) this.entrance(face, doorway[0], doorway[1], eaves);
-      if (look.bands && this.detailed && length > 1)
+      for (const [from, to] of sections) this.section(face, from, to, longest, mode);
+      if (doorway)
+        this.entrance(face, doorway[0], doorway[1], eaves, mode === 'curtain' || mode === 'bands');
+      if (!this.detailed || length < 1 || mode === 'curtain' || mode === 'bands') continue;
+      if (look.bands)
         for (let floor = 1; floor < floors; floor += 1) {
           if (floors > 3 && floor % 2 === 0 && floor !== floors - 1) continue;
           const y = base + floor * this.storey;
           this.bar(face, 'precast', this.trim, 0, length, y - 0.16, y + 0.1, 0, 0.05);
         }
+      // A ledge where one material gives way to another.
+      for (const change of [look.lower?.floors, look.upper?.from]) {
+        if (!change || change >= floors || look.bands) continue;
+        const y = base + change * this.storey;
+        this.bar(face, 'precast', this.trim, 0, length, y - 0.1, y + 0.08, 0, 0.07);
+      }
     }
   }
 
-  private section(face: Face, from: number, to: number, longest: number): void {
+  /** Glass with a room behind it. Texture coordinates count metres across and quarters of a storey up. */
+  private glass(face: Face, u0: number, u1: number, y0: number, y1: number, out: number): void {
+    if (u1 - u0 < 0.005 || y1 - y0 < 0.005) return;
+    const rise = 4 / this.storey;
+    this.parts
+      .on('pane')
+      .quad(
+        face.at(u0, y0, out),
+        face.at(u1, y0, out),
+        face.at(u1, y1, out),
+        face.at(u0, y1, out),
+        this.glazing,
+        [u0 + this.shift, (y0 - this.building.base) * rise],
+        [1, rise],
+      );
+  }
+
+  private section(face: Face, from: number, to: number, longest: number, mode: WallMode): void {
     const { building, look } = this;
     const { base, floors } = building;
     const width = to - from;
     if (width < 0.01) return;
-    const bays = width < 2.3 ? 0 : Math.max(1, Math.round(width / look.bay));
     const eaves = base + floors * this.storey;
+    if (mode === 'curtain') {
+      this.curtain(face, from, to, base, eaves);
+      return;
+    }
+    if (mode === 'bands') {
+      this.banded(face, from, to);
+      return;
+    }
+    const bays = width < 2.3 || mode === 'blank' ? 0 : Math.max(1, Math.round(width / look.bay));
     // Glass bays run the full height, in the middle of the longer walls.
     const share = width > 9 ? look.curtain : width > 4 && look.curtain > 0.6 ? 1 : 0;
     const glazed = Math.round(bays * share);
@@ -325,38 +272,66 @@ class Exterior {
     if (bays === 0) {
       for (let floor = 0; floor < floors; floor += 1) {
         const { surface, tint } = this.wallAt(floor);
-        this.panel(
-          face,
-          surface,
-          tint,
-          from,
-          to,
-          base + floor * this.storey,
-          base + (floor + 1) * this.storey,
-        );
+        const y = base + floor * this.storey;
+        this.panel(face, surface, tint, from, to, y, y + this.storey);
       }
       return;
     }
     const bay = width / bays;
-    for (let i = 0; i < bays; i += 1) {
-      const u0 = from + i * bay;
-      const u1 = u0 + bay;
-      const [x, z] = face.middle((u0 + u1) / 2);
-      const soil = this.ground(x, z);
-      if (i >= first && i < first + glazed && soil < base + 1) {
-        if (i === first) this.curtain(face, u0, u0 + glazed * bay, base, eaves);
-        continue;
-      }
-      for (let floor = 0; floor < floors; floor += 1) {
-        const y = base + floor * this.storey;
-        const { surface, tint } = this.wallAt(floor);
+    for (let floor = 0; floor < floors; floor += 1) {
+      const y = base + floor * this.storey;
+      const { surface, tint } = this.wallAt(floor);
+      const strip =
+        mode === 'ribbon' && !(floor === 0 && width > 14)
+          ? { sill: 0.95, height: Math.min(1.75, this.storey - 1.6) }
+          : look.clerestory && floor === floors - 1
+            ? { sill: 0.35, height: this.storey - 0.8 }
+            : mode === 'open-ground' && floor === 0
+              ? { sill: 0.12, height: Math.min(this.storey - 0.75, 3.1) }
+              : null;
+      for (let i = 0; i < bays; i += 1) {
+        const u0 = from + i * bay;
+        const u1 = u0 + bay;
+        const [x, z] = face.middle((u0 + u1) / 2);
+        const soil = this.ground(x, z);
+        if (i >= first && i < first + glazed && soil < base + 1) {
+          if (i === first && floor === 0) this.curtain(face, u0, u0 + glazed * bay, base, eaves);
+          continue;
+        }
         const plain =
-          soil > y + look.window.sill - 0.1 ||
+          soil > y + (strip?.sill ?? look.window.sill) - 0.1 ||
           (building.context && longest > 30 && this.rng() < 0.3) ||
           (building.style === 'shed' && this.rng() < 0.6);
         if (plain) this.panel(face, surface, tint, u0, u1, y, y + this.storey);
-        else this.window(face, surface, tint, u0, u1, y);
+        else if (strip) {
+          const [a, b] = [i === 0 ? u0 + 0.5 : u0, i === bays - 1 ? u1 - 0.5 : u1];
+          this.opening(face, surface, tint, [u0, u1], [a, b], y, strip.sill, strip.height);
+        } else this.window(face, surface, tint, u0, u1, y, i, floor);
       }
+    }
+    if (!look.piers || !this.detailed || width < 7) return;
+    const [low, high] = [base + 0.1, base + floors * this.storey - 0.25];
+    for (let i = 0; i <= bays; i += 1) {
+      if (glazed > 0 && i > first && i < first + glazed) continue;
+      const u = Math.min(to - 0.35, Math.max(from + 0.35, from + i * bay));
+      const [x, z] = face.middle(u);
+      if (this.ground(x, z) > base + this.storey) continue;
+      for (let floor = 0; floor < floors; floor += 1) {
+        const { surface, tint } = this.wallAt(floor);
+        const y = base + floor * this.storey;
+        this.bar(
+          face,
+          surface,
+          tint,
+          u - 0.35,
+          u + 0.35,
+          Math.max(low, y),
+          Math.min(high, y + this.storey),
+          0,
+          0.24,
+        );
+      }
+      this.bar(face, 'precast', this.trim, u - 0.4, u + 0.4, high, high + 0.16, 0, 0.29);
     }
   }
 
@@ -367,18 +342,35 @@ class Exterior {
     u0: number,
     u1: number,
     y: number,
+    bay: number,
+    floor: number,
   ): void {
-    const { width, height, sill } = this.look.window;
-    const w = Math.min(width, (u1 - u0) * 0.72);
+    const { width, height, sill, kind } = this.look.window;
     const h = Math.min(height, this.storey - sill - 0.35);
-    const [a, b] = [(u0 + u1 - w) / 2, (u0 + u1 + w) / 2];
+    // Small square windows come in pairs that shift from floor to floor.
+    const w = Math.min(width, (u1 - u0) * (width > 3 ? 0.86 : 0.72));
+    const slide = kind === 'square' ? (((bay + floor * 2) % 3) - 1) * (u1 - u0 - w) * 0.24 : 0;
+    const middle = (u0 + u1) / 2 + slide;
+    this.opening(face, surface, tint, [u0, u1], [middle - w / 2, middle + w / 2], y, sill, h);
+  }
+
+  /** One storey of one bay: wall around an opening, and the window set back in it. */
+  private opening(
+    face: Face,
+    surface: SurfaceName,
+    tint: THREE.Color,
+    [u0, u1]: readonly [number, number],
+    [a, b]: readonly [number, number],
+    y: number,
+    sill: number,
+    h: number,
+  ): void {
+    const w = b - a;
     const [low, high] = [y + sill, y + sill + h];
     const top = y + this.storey;
-    const pane: BuildingChannel = this.rng() < 0.34 ? 'lit' : 'glass';
-    const tone = pane === 'lit' ? LIT : GLASS;
     if (!this.detailed || h < 0.3) {
       this.panel(face, surface, tint, u0, u1, y, top);
-      if (h >= 0.3) this.panel(face, pane, tone, a, b, low, high, 0.03);
+      if (h >= 0.3) this.glass(face, a, b, low, high, 0.03);
       return;
     }
     this.panel(face, surface, tint, u0, u1, y, low);
@@ -387,37 +379,78 @@ class Exterior {
     this.panel(face, surface, tint, b, u1, low, high);
     const { at } = face;
     const side = this.parts.on(surface);
-    const shaded = tint.clone().multiplyScalar(0.72);
-    side.quad(at(a, low, 0), at(a, low, -REVEAL), at(a, high, -REVEAL), at(a, high, 0), shaded, [
-      0,
-      low,
-    ]);
-    side.quad(at(b, low, -REVEAL), at(b, low, 0), at(b, high, 0), at(b, high, -REVEAL), shaded, [
-      0,
-      low,
-    ]);
+    const shaded = tint.clone().multiplyScalar(0.8);
+    const [openLeft, openRight] = [a - u0 > 0.01, u1 - b > 0.01];
+    if (openLeft)
+      side.quad(at(a, low, 0), at(a, low, -REVEAL), at(a, high, -REVEAL), at(a, high, 0), shaded, [
+        0,
+        low,
+      ]);
+    if (openRight)
+      side.quad(at(b, low, -REVEAL), at(b, low, 0), at(b, high, 0), at(b, high, -REVEAL), shaded, [
+        0,
+        low,
+      ]);
     side.quad(at(a, high, -REVEAL), at(b, high, -REVEAL), at(b, high, 0), at(a, high, 0), shaded, [
       a,
       0,
     ]);
-    // A sill that throws rain clear of the wall, and a header over the opening.
-    this.bar(face, 'precast', this.trim, a - 0.08, b + 0.08, low - 0.13, low, -REVEAL, 0.07);
-    if (this.look.wall === 'brick')
-      this.panel(face, 'precast', this.trim, a - 0.12, b + 0.12, high, high + 0.2, 0.012);
-    else this.bar(face, 'main', this.trim, a - 0.1, b + 0.1, high, high + 0.12, 0, 0.03);
-    this.panel(face, pane, tone, a, b, low, high, -REVEAL);
+    // A sill that throws rain clear of the wall, and a course of upright bricks over the opening.
+    const lip = openLeft ? 0.08 : 0;
+    this.bar(
+      face,
+      'precast',
+      this.trim,
+      a - lip,
+      b + (openRight ? 0.08 : 0),
+      low - 0.12,
+      low,
+      -REVEAL,
+      0.07,
+    );
+    if (surface === 'brick' || surface === 'brick-tan')
+      this.soldiers(face, surface, tint, a, b, high);
+    else this.bar(face, 'main', this.trim, a - lip, b + lip, high, high + 0.1, 0, 0.03);
+    this.glass(face, a, b, low, high, -REVEAL);
     const bar = 0.055;
-    const depth = -REVEAL + 0.035;
-    const strip = (x0: number, x1: number, y0: number, y1: number): void =>
-      this.panel(face, 'main', this.frame, x0, x1, y0, y1, depth);
+    const back = -REVEAL + 0.005;
+    const strip = (x0: number, x1: number, y0: number, y1: number, deep = 0.06): void =>
+      this.bar(face, 'main', this.frame, x0, x1, y0, y1, back, back + deep);
     strip(a, a + bar, low, high);
     strip(b - bar, b, low, high);
     strip(a + bar, b - bar, high - bar, high);
     strip(a + bar, b - bar, low, low + bar);
-    if (w > 1.5) strip((a + b) / 2 - bar / 2, (a + b) / 2 + bar / 2, low, high);
+    const lights = Math.max(1, Math.round(w / 1.25));
+    for (let i = 1; i < lights; i += 1) {
+      const u = a + (w * i) / lights;
+      strip(u - bar / 2, u + bar / 2, low + bar, high - bar);
+    }
     if (this.look.roof === 'pitched')
-      strip(a, b, (low + high) / 2 - 0.025, (low + high) / 2 + 0.025);
-    else if (h > 1.7) strip(a, b, high - 0.55, high - 0.5);
+      strip(a + bar, b - bar, (low + high) / 2 - 0.03, (low + high) / 2 + 0.03, 0.08);
+    else if (h > 1.7) strip(a + bar, b - bar, high - 0.6, high - 0.55);
+  }
+
+  /** Bricks stood on end over an opening: the wall's own picture turned on its side. */
+  private soldiers(
+    face: Face,
+    surface: SurfaceName,
+    tint: THREE.Color,
+    a: number,
+    b: number,
+    y: number,
+  ): void {
+    const { at } = face;
+    const [low, high] = [y, y + 0.203];
+    this.parts
+      .on(surface)
+      .quad(
+        at(b, low, 0.012),
+        at(b, high, 0.012),
+        at(a, high, 0.012),
+        at(a, low, 0.012),
+        tint.clone().multiplyScalar(0.9),
+        [0.02, 0.01],
+      );
   }
 
   private curtain(face: Face, u0: number, u1: number, base: number, top: number): void {
@@ -428,55 +461,55 @@ class Exterior {
       const ceiling = floor === floors - 1 ? top : y + this.storey;
       const panes = Math.max(1, Math.round((u1 - u0) / 1.5));
       const step = (u1 - u0) / panes;
-      this.panel(face, 'glass', SPANDREL, u0, u1, ceiling - 0.95, ceiling, lift);
-      for (let i = 0; i < panes; i += this.detailed ? 1 : 3) {
-        const pane: BuildingChannel = this.rng() < 0.4 ? 'lit' : 'glass';
-        const end = Math.min(u1, u0 + (i + (this.detailed ? 1 : 3)) * step);
-        this.panel(
-          face,
-          pane,
-          pane === 'lit' ? LIT : GLASS,
-          u0 + i * step,
-          end,
-          y,
-          ceiling - 0.95,
-          lift,
-        );
-      }
+      this.panel(face, 'glass', this.spandrel, u0, u1, ceiling - 0.7, ceiling, lift);
+      this.glass(face, u0, u1, y, ceiling - 0.7, lift);
       if (!this.detailed) continue;
-      for (const line of [y + 0.08, y + 2.3, ceiling - 0.95, ceiling - 0.04])
-        this.panel(face, 'main', this.frame, u0, u1, line - 0.035, line + 0.035, lift + 0.03);
+      for (const line of [y + 0.05, y + 2.4, ceiling - 0.7, ceiling - 0.04])
+        this.bar(face, 'main', this.frame, u0, u1, line - 0.035, line + 0.035, lift, lift + 0.07);
       for (let i = 0; i <= panes; i += 1) {
         const u = Math.min(u1 - 0.04, Math.max(u0 + 0.04, u0 + i * step));
-        this.bar(face, 'main', this.frame, u - 0.032, u + 0.032, y, ceiling, lift, lift + 0.13);
+        this.bar(face, 'main', this.frame, u - 0.032, u + 0.032, y, ceiling, lift, lift + 0.15);
       }
     }
     if (!this.detailed) return;
     const { at } = face;
     const jamb = this.parts.on('main');
-    jamb.quad(
-      at(u0, base, 0.02),
-      at(u0, base, lift),
-      at(u0, top, lift),
-      at(u0, top, 0.02),
-      this.frame,
-    );
-    jamb.quad(
-      at(u1, base, lift),
-      at(u1, base, 0.02),
-      at(u1, top, 0.02),
-      at(u1, top, lift),
-      this.frame,
-    );
+    const { frame } = this;
+    jamb.quad(at(u0, base, 0.02), at(u0, base, lift), at(u0, top, lift), at(u0, top, 0.02), frame);
+    jamb.quad(at(u1, base, lift), at(u1, base, 0.02), at(u1, top, 0.02), at(u1, top, lift), frame);
   }
 
-  private entrance(face: Face, u0: number, u1: number, eaves: number): void {
+  /** Storeys of glass between metal bands, each shaded by a thin shelf. */
+  private banded(face: Face, u0: number, u1: number): void {
+    const { base, floors } = this.building;
+    const metal = new THREE.Color('#aeb4b6');
+    for (let floor = 0; floor < floors; floor += 1) {
+      const y = base + floor * this.storey;
+      const sill = floor === 0 ? 0.1 : 0.75;
+      const head = this.storey - 0.35;
+      this.panel(face, 'panel', metal, u0, u1, y, y + sill, 0.02);
+      this.panel(face, 'panel', metal, u0, u1, y + head, y + this.storey, 0.02);
+      this.glass(face, u0, u1, y + sill, y + head, this.detailed ? -0.1 : 0);
+      if (!this.detailed) continue;
+      this.bar(face, 'main', this.frame, u0, u1, y + sill - 0.03, y + sill + 0.04, -0.1, 0.05);
+      this.bar(face, 'main', this.frame, u0, u1, y + head - 0.04, y + head + 0.03, -0.1, 0.05);
+      if (floor > 0)
+        this.bar(face, 'main', this.trim, u0, u1, y + head + 0.03, y + head + 0.09, 0, 0.55);
+      const panes = Math.max(1, Math.round((u1 - u0) / 1.4));
+      for (let i = 0; i <= panes; i += 1) {
+        const u = Math.min(u1 - 0.03, Math.max(u0 + 0.03, u0 + ((u1 - u0) * i) / panes));
+        this.bar(face, 'main', this.frame, u - 0.03, u + 0.03, y + sill, y + head, -0.1, 0.06);
+      }
+    }
+  }
+
+  private entrance(face: Face, u0: number, u1: number, eaves: number, glazed: boolean): void {
     const { building, look } = this;
     const { base, floors } = building;
     const head = Math.min(this.storey - 0.35, 2.75);
     const home = building.style === 'house' || building.style === 'siding' || building.context;
     // Wall, or glass on the glassier buildings, above the doorway.
-    if (look.curtain > 0.3 && u1 - u0 > 3) {
+    if ((glazed || look.curtain > 0.3) && u1 - u0 > 3) {
       this.curtainAbove(face, u0, u1, base + head + 0.35, eaves);
       this.panel(face, 'main', this.frame, u0, u1, base + head, base + head + 0.35);
     } else
@@ -484,7 +517,7 @@ class Exterior {
         const { surface, tint } = this.wallAt(floor);
         const y = base + floor * this.storey;
         if (floor === 0) this.panel(face, surface, tint, u0, u1, y + head, y + this.storey);
-        else if (u1 - u0 > 2.3) this.window(face, surface, tint, u0, u1, y);
+        else if (u1 - u0 > 2.3) this.window(face, surface, tint, u0, u1, y, 0, floor);
         else this.panel(face, surface, tint, u0, u1, y, y + this.storey);
       }
     const inset = -0.32;
@@ -537,7 +570,7 @@ class Exterior {
         );
       return;
     }
-    this.panel(face, 'lit', LIT, u0, u1, low, high, inset);
+    this.glass(face, u0, u1, low, high, inset);
     const metal = this.frame;
     const frame = (x0: number, x1: number, y0: number, y1: number): void =>
       this.bar(face, 'main', metal, x0, x1, y0, y1, inset, inset + 0.06);
@@ -579,7 +612,7 @@ class Exterior {
   private curtainAbove(face: Face, u0: number, u1: number, low: number, top: number): void {
     const panes = Math.max(1, Math.round((u1 - u0) / 1.3));
     const step = (u1 - u0) / panes;
-    this.panel(face, 'glass', GLASS, u0, u1, low, top, -0.06);
+    this.glass(face, u0, u1, low, top, -0.06);
     if (!this.detailed) return;
     for (let i = 0; i <= panes; i += 1) {
       const u = Math.min(u1 - 0.035, Math.max(u0 + 0.035, u0 + i * step));
@@ -606,8 +639,10 @@ class Exterior {
     const eaves = base + floors * this.storey;
     const rim = this.look.roof === 'pitched' ? eaves + 0.5 : this.top;
     const { surface, tint } = this.wallAt(floors - 1);
+    const { crown } = this.look;
     const inner = growRing(this.ring, -0.34);
-    const outer = growRing(this.ring, 0.07);
+    const plate = crown === 'plate' && !this.building.context;
+    const outer = growRing(this.ring, plate ? 0.85 : crown === 'cornice' ? 0.32 : 0.07);
     const parapet = this.parts.on(surface);
     this.edges(this.ring, (a, b) =>
       parapet.quad(
@@ -625,11 +660,41 @@ class Exterior {
       return [x, y, z];
     };
     const count = this.ring.length;
+    // Deeper edges need an underside, and a cornice a second step below the first.
+    const step = growRing(this.ring, 0.16);
+    const depth = crown === 'cornice' ? 0.3 : 0.14;
     for (let i = 0; i < count; i += 1) {
       const [p, q] = this.sign > 0 ? [i + 1, i] : [i, i + 1];
+      if (crown !== 'cap') {
+        const y = rim - depth;
+        coping.quad(
+          at(this.ring, p, y),
+          at(this.ring, q, y),
+          at(outer, q, y),
+          at(outer, p, y),
+          this.trim,
+        );
+      }
+      if (crown === 'cornice' && this.detailed) {
+        const [low, high] = [rim - 0.62, rim - depth];
+        coping.quad(
+          at(step, p, low),
+          at(step, q, low),
+          at(step, q, high),
+          at(step, p, high),
+          this.trim,
+        );
+        coping.quad(
+          at(this.ring, p, low),
+          at(this.ring, q, low),
+          at(step, q, low),
+          at(step, p, low),
+          this.trim,
+        );
+      }
       coping.quad(
-        at(outer, p, rim - 0.14),
-        at(outer, q, rim - 0.14),
+        at(outer, p, rim - depth),
+        at(outer, q, rim - depth),
         at(outer, q, rim + 0.06),
         at(outer, p, rim + 0.06),
         this.trim,
