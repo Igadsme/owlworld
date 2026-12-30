@@ -546,7 +546,10 @@ export async function createApp(
       !request.url.startsWith('/api/') &&
       !/\.\w+$/.test(request.url.split('?')[0]);
     if (staticDir && page) return reply.sendFile('index.html');
-    return reply.status(404).send({ error: 'not-found', message: 'Not found.' });
+    // `npm run dev:server` has no page of its own; say where the game is.
+    const message =
+      page && config.env === 'development' ? `The game is at ${config.publicUrl}.` : 'Not found.';
+    return reply.status(404).send({ error: 'not-found', message });
   });
 
   http.server.on('upgrade', (request, socket, head) => {

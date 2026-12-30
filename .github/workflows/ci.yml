@@ -35,6 +35,8 @@ jobs:
       # Unit and database tests with coverage thresholds. Starts a throwaway PostgreSQL by itself.
       - run: npm run test:coverage
       - run: npm run build
+      # The steps in the README, as a player would run them.
+      - run: npm run verify:start
       - uses: actions/upload-artifact@v4
         if: always()
         with:
