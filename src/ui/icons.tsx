@@ -95,7 +95,7 @@ export function OwlMark({ size = 44 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
       <path
         d="M7 7c4 1 7 3 9 5a18 18 0 0 1 16 0c2-2 5-4 9-5-1 5-1 8 0 12 2 13-6 23-17 23S5 32 7 19c1-4 1-7 0-12Z"
-        fill="#232a45"
+        fill="#5b7bb0"
       />
       <circle cx="16.5" cy="22" r="7.6" fill="#fbf6ea" />
       <circle cx="31.5" cy="22" r="7.6" fill="#fbf6ea" />

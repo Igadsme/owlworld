@@ -1,0 +1,256 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { chromium, type Page } from '@playwright/test';
+import config from '../playwright.config';
+import type { Vec3 } from '../shared/core/movement';
+import { getNavGrid } from '../shared/nav/graph';
+import { getInterior } from '../shared/world/interiors';
+import type { RoomKind } from '../shared/world/interiors/types';
+import type { CampusId, ZoneId } from '../shared/world/types';
+import {
+  createPlayer,
+  enterSolo,
+  enterWorld,
+  onCampus,
+  ORIGIN,
+  place,
+} from '../tests/e2e/support/game';
+
+/**
+ * Takes the pictures that a person looks at before a release, always from the same spots.
+ * `npm run acceptance [part/of] [name...]`, for example `1/3` for the first third.
+ */
+const OUT = process.env.SCREENSHOT_DIR ?? 'docs/images/acceptance';
+const [part, of] = (process.argv.find((arg) => /^\d+\/\d+$/.test(arg)) ?? '1/1')
+  .split('/')
+  .map(Number);
+const wanted = process.argv.slice(2).filter((arg) => !arg.includes('/'));
+fs.mkdirSync(OUT, { recursive: true });
+
+interface Scene {
+  name: string;
+  zone: ZoneId;
+  /** Where the player stands. */
+  at: Vec3;
+  yaw?: number;
+  pitch?: number;
+  hour?: number;
+  weather?: 'clear' | 'rain';
+  /** Camera and target, when it is not the player's own camera. */
+  eye?: [Vec3, Vec3];
+  /** Leave the interface on. */
+  ui?: boolean;
+  before?: (page: Page) => Promise<void>;
+}
+
+const open =
+  (panel: string, more = {}) =>
+  (page: Page) =>
+    page.evaluate(
+      ([name, patch]) =>
+        window.__owlworld!.store().set({ panel: name, ...(patch as object) } as never),
+      [panel, more] as const,
+    );
+const aerial = (name: string, zone: CampusId, at: Vec3, from: Vec3, to: Vec3): Scene => ({
+  name,
+  zone,
+  at,
+  eye: [from, to],
+  hour: 11,
+});
+/** Looks across the largest room of a kind from one corner. */
+const inside = (name: string, zone: ZoneId, kind: RoomKind, hour = 12): Scene => {
+  const { rooms, floorHeight } = getInterior(zone);
+  const size = ({ rect }: (typeof rooms)[number]): number =>
+    (rect.maxX - rect.minX) * (rect.maxZ - rect.minZ);
+  const room = rooms.filter((each) => each.kind === kind).sort((a, b) => size(b) - size(a))[0];
+  if (!room) throw new Error(`No ${kind} in ${zone}.`);
+  const { rect } = room;
+  const y = room.floor * floorHeight;
+  const grid = getNavGrid(zone, room.floor);
+  const [x, z] = grid.center(grid.nearest(...room.center));
+  return {
+    name,
+    zone,
+    at: [x, y, z],
+    hour,
+    eye: [
+      [rect.minX + 0.6, y + 2.1, rect.maxZ - 0.6],
+      [rect.maxX - 1, y + 0.6, rect.minZ + 1],
+    ],
+  };
+};
+
+const SCENES: Scene[] = [
+  aerial('kennesaw-aerial', 'kennesaw', [60, 0, 0], [150, 210, 330], [20, 0, -40]),
+  aerial('marietta-aerial', 'marietta', [47, 0, -236], [230, 200, 60], [30, 0, -150]),
+  { name: 'campus-green', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 12 },
+  { name: 'kennesaw-hall', zone: 'kennesaw', at: [140, 0, 40], yaw: -1.1, pitch: -0.02, hour: 10 },
+  {
+    name: 'sturgis-library',
+    zone: 'kennesaw',
+    at: [-100, 0, 36],
+    yaw: 0.25,
+    pitch: -0.02,
+    hour: 14,
+  },
+  { name: 'the-commons', zone: 'kennesaw', at: [28, 0, -176], yaw: -1, pitch: -0.02, hour: 13 },
+  { name: 'marietta-library', zone: 'marietta', at: [64, 0, -174.5], yaw: 1.05, hour: 10 },
+  { name: 'marietta-atrium', zone: 'marietta', at: [84, 0, 26], yaw: 1.5, hour: 15 },
+  { name: 'road', zone: 'kennesaw', at: [32, 0, -160], yaw: 0.2, pitch: 0.05, hour: 9 },
+  { name: 'walking-path', zone: 'marietta', at: [47.5, 0, -236], yaw: 0.2, pitch: 0.1, hour: 18.6 },
+  {
+    name: 'character-close',
+    zone: 'kennesaw',
+    at: [31.6, 0, -1.5],
+    hour: 10,
+    before: async (page) => {
+      const { x, z } = await page.evaluate(() => {
+        const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
+        return { x: Number(probe.dataset.playerX), z: Number(probe.dataset.playerZ) };
+      });
+      await page.evaluate(
+        ([px, pz]) =>
+          window.__owlworld!.eye({ from: [px + 0.35, 1.72, pz - 1.05], to: [px, 1.56, pz] }),
+        [x, z] as const,
+      );
+    },
+  },
+  {
+    name: 'students',
+    zone: 'kennesaw',
+    at: [31.6, 0, -5.6],
+    hour: 12.1,
+    eye: [
+      [39, 1.8, -1],
+      [26, 1, -11],
+    ],
+  },
+  inside('library-reading', 'marietta/johnson-library', 'reading'),
+  inside('classroom', 'kennesaw/burruss-building', 'classroom', 10.5),
+  inside('lecture-hall', 'kennesaw/willingham-hall', 'lecture', 10.5),
+  inside('computer-lab', 'kennesaw/math-statistics-building', 'computer-lab', 10.5),
+  inside('dining-hall', 'kennesaw/the-commons', 'dining', 12.5),
+  inside('gym', 'marietta/recreation-wellness-center', 'fitness', 17),
+  inside('court', 'marietta/event-center', 'court', 17),
+  inside('residence-lounge', 'marietta/norton-hall', 'lounge', 19),
+  { name: 'night', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 21.5 },
+  { name: 'rain', zone: 'kennesaw', at: [44, 0, -4], yaw: 1.35, hour: 15, weather: 'rain' },
+  { name: 'map-kennesaw', zone: 'kennesaw', at: [57, 0, 16], ui: true, before: open('map') },
+  { name: 'map-marietta', zone: 'marietta', at: [47.5, 0, -236], ui: true, before: open('map') },
+  {
+    name: 'voice-settings',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    ui: true,
+    hour: 12,
+    before: open('settings', { settingsTab: 'voice' }),
+  },
+];
+
+const server = spawn(process.execPath, ['--import', 'tsx', 'tests/e2e/support/server.ts'], {
+  stdio: 'ignore',
+});
+const browser = await chromium.launch(config.projects?.[0].use?.launchOptions);
+const fresh = async (): Promise<Page> => {
+  const context = await browser.newContext({
+    baseURL: ORIGIN,
+    viewport: { width: 1280, height: 720 },
+  });
+  const page = await context.newPage();
+  await page.addInitScript('globalThis.__name = (fn) => fn');
+  page.setDefaultTimeout(60_000);
+  return page;
+};
+const shoot = async (page: Page, name: string): Promise<void> => {
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 68, timeout: 90_000 });
+  console.log(name);
+};
+const best = async (page: Page): Promise<void> => {
+  await page.evaluate(() => {
+    const store = window.__owlworld!.store();
+    store.applyPreset('high');
+    store.updateSettings({ dynamicResolution: false });
+  });
+  await onCampus(page);
+};
+
+try {
+  for (;;) {
+    const up = await fetch(`${ORIGIN}/healthz`).then(
+      (reply) => reply.ok,
+      () => false,
+    );
+    if (up) break;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  const mine = SCENES.filter(({ name }, i) =>
+    wanted.length > 0 ? wanted.includes(name) : i % of === part - 1,
+  );
+  if (mine.length > 0) {
+    const page = await fresh();
+    await enterSolo(page);
+    await best(page);
+    for (const scene of mine) {
+      await page.evaluate((sky) => {
+        window.__owlworld!.store().set({ panel: null });
+        window.__owlworld!.eye(undefined);
+        window.__owlworld!.weather(sky);
+      }, scene.weather ?? 'clear');
+      await page.evaluate((hour) => window.__owlworld!.hour(hour), scene.hour ?? 12);
+      await place(page, scene.zone, scene.at, scene.yaw ?? 0);
+      await onCampus(page);
+      await page.evaluate(([yaw, pitch]) => window.__owlworld!.look(yaw, pitch), [
+        scene.yaw ?? 0,
+        scene.pitch ?? 0.05,
+      ] as const);
+      if (scene.eye)
+        await page.evaluate(([from, to]) => window.__owlworld!.eye({ from, to }), scene.eye);
+      await scene.before?.(page);
+      await page.evaluate((ui) => {
+        const id = 'acceptance-hide';
+        document.getElementById(id)?.remove();
+        if (ui) return;
+        const style = document.createElement('style');
+        style.id = id;
+        style.textContent = '.play-layer, .labels, .toasts { display: none !important }';
+        document.head.append(style);
+      }, scene.ui ?? false);
+      await shoot(page, scene.name);
+    }
+    await page.context().close();
+  }
+  if (wanted.includes('outfits') || (wanted.length === 0 && part === of)) {
+    const page = await fresh();
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Play solo' }).click();
+    await page.getByLabel('Character name').fill('Marlow');
+    for (let i = 1; i <= 4; i += 1) {
+      await page.getByRole('button', { name: 'Surprise me' }).click();
+      await shoot(page, `outfit-${i}`);
+    }
+    await page.context().close();
+  }
+  if (wanted.includes('multiplayer') || (wanted.length === 0 && part === 1)) {
+    const [one, two] = [await fresh(), await fresh()];
+    await createPlayer(one, 'Marlow');
+    await enterWorld(one, 'Maple');
+    await createPlayer(two, 'Wren');
+    await enterWorld(two, 'Maple');
+    await place(one, 'kennesaw', [57, 0, 16], 0.6);
+    await place(two, 'kennesaw', [55.6, 0, 13], 3.6);
+    await one.evaluate(() => window.__owlworld!.look(0.6, 0.05));
+    await two.keyboard.press('Enter');
+    await two.getByRole('textbox', { name: 'Message' }).fill('Hi! Library or lunch first?');
+    await two.keyboard.press('Enter');
+    await one
+      .getByRole('list', { name: 'Recent messages' })
+      .getByText('Library or lunch')
+      .waitFor();
+    await shoot(one, 'multiplayer');
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}

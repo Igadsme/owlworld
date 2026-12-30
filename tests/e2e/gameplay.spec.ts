@@ -31,6 +31,13 @@ test.describe('movement and camera', () => {
     expect(await canvas.evaluate((node) => (node as HTMLCanvasElement).width)).toBeGreaterThan(0);
     const stats = await page.evaluate(() => window.__owlworld!.stats());
     expect(stats.triangles).toBeGreaterThan(10_000);
+    // What one frame may cost on the lowest quality, which has to run without a graphics card.
+    await expect
+      .poll(async () => (await page.evaluate(() => window.__owlworld!.stats())).drawCalls ?? 0)
+      .toBeGreaterThan(0);
+    const cost = await page.evaluate(() => window.__owlworld!.stats());
+    expect(cost.drawCalls).toBeLessThan(500);
+    expect(cost.triangles).toBeLessThan(800_000);
     expect(errors).toEqual([]);
   });
 
@@ -64,12 +71,15 @@ test.describe('movement and camera', () => {
       for (;;) {
         await new Promise(requestAnimationFrame);
         highest = Math.max(highest, Number(probe.dataset.playerY));
-        if (probe.dataset.grounded === 'false') left = true;
-        else if (left) return highest;
+        // Leaves a mark, because a stalled machine can miss the half second in the air.
+        if (probe.dataset.grounded === 'false') {
+          left = true;
+          document.body.dataset.jumped = 'yes';
+        } else if (left) return highest;
       }
     });
     await page.keyboard.down('Space');
-    await expect.poll(async () => (await state(page)).grounded, { intervals: [30] }).toBe(false);
+    await expect(page.locator('body')).toHaveAttribute('data-jumped', 'yes');
     await page.keyboard.up('Space');
     await page.keyboard.press('Space');
     await page.keyboard.press('Space');
@@ -142,12 +152,14 @@ test.describe('movement and camera', () => {
     expect(await outside()).toBeGreaterThan(0);
 
     const { bounds } = getCampus('kennesaw');
+    // Software rendering on a busy runner can take most of a minute over these few metres.
+    test.setTimeout(150_000);
     await place(page, 'kennesaw', [bounds.maxX - 12, 0, 0], -Math.PI / 2);
     // How long the last metres take depends on the computer, so run until there is no going on.
     await page.keyboard.down('ShiftLeft');
     await page.keyboard.down('KeyW');
     await expect
-      .poll(async () => (await state(page)).x, { timeout: 30_000 })
+      .poll(async () => (await state(page)).x, { timeout: 75_000 })
       .toBeGreaterThan(bounds.maxX - 6);
     let edge = (await state(page)).x;
     await expect
@@ -194,6 +206,47 @@ test.describe('movement and camera', () => {
     await page.getByRole('button', { name: 'Resume' }).click();
     await page.keyboard.press('KeyR');
     await expect.poll(() => fromSpawn(page)).toBeLessThan(3);
+  });
+
+  test('first person, photo mode, and a key of your own', async ({ page }) => {
+    await enterSolo(page);
+    const store = <T>(read: string): Promise<T> =>
+      page.evaluate(
+        (key) =>
+          (window.__owlworld!.store().settings as unknown as Record<string, unknown>)[key] as T,
+        read,
+      );
+    await page.keyboard.press('KeyO');
+    await expect.poll(() => store('cameraView')).toBe('first');
+    await page.keyboard.press('KeyO');
+    await expect.poll(() => store('cameraView')).toBe('third');
+
+    await page.evaluate(() => window.__owlworld!.store().set({ photo: { drift: false, fov: 40 } }));
+    await expect(page.getByTestId('photo-mode')).toBeVisible();
+    await expect(page.getByTestId('hud')).toHaveCount(0);
+    const saved = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Take picture' }).click();
+    expect((await saved).suggestedFilename()).toMatch(/^owlworld-.*\.png$/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('photo-mode')).toHaveCount(0);
+    await expect(page.getByTestId('hud')).toBeAttached();
+
+    await page.evaluate(() =>
+      window.__owlworld!.store().set({ panel: 'settings', settingsTab: 'controls' }),
+    );
+    await page.getByRole('button', { name: /^Walk forward/ }).click();
+    await page.keyboard.press('KeyI');
+    await expect(page.getByRole('button', { name: /^Walk forward/ })).toContainText('I');
+    await page.keyboard.press('Escape');
+    const start = await state(page);
+    await page.keyboard.down('KeyI');
+    await expect
+      .poll(async () => {
+        const now = await state(page);
+        return Math.hypot(now.x - start.x, now.z - start.z);
+      })
+      .toBeGreaterThan(0.5);
+    await page.keyboard.up('KeyI');
   });
 
   test('settings apply, persist, and resizing keeps the page usable', async ({ page }) => {

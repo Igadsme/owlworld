@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { keysFor, type Action } from '../../shared/core/bindings';
 import { getClient } from '../game/client/GameClient';
 import { leaveCampus, returnToGate, retryAfterError } from '../game/session';
 import { setViewport, Viewport } from '../game/scene/Viewport';
@@ -189,6 +190,7 @@ function useEscape(): void {
       if (store.panel) store.openPanel(null);
       else if (store.phase === 'PAUSED') store.setPhase('PLAYING');
       else if (store.phase !== 'PLAYING') return;
+      else if (store.photo) store.set({ photo: null });
       else if (store.notice) store.set({ notice: null });
       else if (store.minigameResult) store.set({ minigameResult: null });
       else if (store.minigame)
@@ -203,19 +205,21 @@ function useEscape(): void {
 }
 
 /** The same key that opens a panel closes it. */
-const PANEL_KEYS: Record<string, Panel> = {
-  KeyM: 'map',
-  KeyJ: 'journal',
-  KeyB: 'backpack',
-  KeyI: 'backpack',
-  KeyP: 'social',
-  KeyG: 'emotes',
-};
+const PANEL_ACTIONS: [Action, Panel][] = [
+  ['map', 'map'],
+  ['journal', 'journal'],
+  ['backpack', 'backpack'],
+  ['people', 'social'],
+  ['emotes', 'emotes'],
+];
 function usePanelKeys(): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      const panel = PANEL_KEYS[event.code];
       const store = useGameStore.getState();
+      const { keys } = store.settings;
+      const panel = PANEL_ACTIONS.find(([action]) =>
+        keysFor(keys, action).includes(event.code),
+      )?.[1];
       const { target } = event;
       const typing =
         target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
@@ -242,13 +246,13 @@ function usePanelKeys(): void {
 export function Game() {
   useEscape();
   usePanelKeys();
-  const { phase, dialogue, notice, minigame, minigameResult, panel } = useGameStore();
+  const { phase, dialogue, notice, minigame, minigameResult, panel, photo } = useGameStore();
   if (phase === 'LOADING') return <Loading />;
   return (
     <>
       <div className="play-layer" inert={phase === 'PAUSED' || undefined}>
         <Hud />
-        <Chat />
+        {!photo && <Chat />}
         {dialogue && !panel && <DialogueBox />}
         {notice && !panel && <Notice />}
         {(minigame || minigameResult) && !panel && <Minigame />}

@@ -1,7 +1,7 @@
 {
   "name": "owlworld",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -46,6 +46,8 @@
     "test:security": "npm audit --audit-level=high && vitest run --project integration tests/integration/auth.test.ts tests/integration/admin.test.ts tests/integration/security.test.ts",
     "verify:voice": "tsx scripts/verify-voice.ts",
     "verify:infra": "node scripts/verify-infra.mjs",
+    "performance": "npm run build:e2e && tsx scripts/performance.ts",
+    "acceptance": "npm run build:e2e && tsx scripts/acceptance.ts",
     "screenshots": "npm run build:e2e && tsx scripts/screenshots.ts"
   },
   "dependencies": {

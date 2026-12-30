@@ -12,6 +12,7 @@ import { ANIMATIONS } from '../../../shared/protocol/binary';
 import { CharacterView, characterModels } from '../../../src/game/scene/CharacterView';
 import { openPeople, type PeopleKit } from '../../../src/game/character/material';
 import { npcClip, questBadge } from '../../../src/game/scene/People';
+import { PHOTO_REACH } from '../../../src/game/scene/PhotoRig';
 import { Stage, weatherOverride } from '../../../src/game/scene/Stage';
 import { createMaterials } from '../../../src/game/render/materials';
 import { ceilingAt, InteriorScene } from '../../../src/game/world/interior';
@@ -20,6 +21,8 @@ import { COMMONS, LIBRARY, onGround, UNION } from '../../support/places';
 import { place, serveAssets, startSolo, stubCanvas, type SoloGame } from './support';
 
 /** Everything the renderer would draw, minus the drawing: geometry, transforms, and lifetimes. */
+const store = () => useGameStore.getState();
+
 describe('Stage', () => {
   let game: SoloGame;
   let stage: Stage;
@@ -98,6 +101,49 @@ describe('Stage', () => {
     });
     frames(60);
     expect(game.client.route?.points.length).toBeGreaterThan(1);
+  });
+
+  it('looks past a shoulder, through the eyes, and flies for a photo', () => {
+    const { client } = game;
+    const set = store().updateSettings;
+    client.camera.pitch = 0.1;
+    const spot = (): THREE.Vector3 => stage.camera.position.clone();
+    frames(30);
+    const behind = spot();
+    set({ cameraSide: 'right' });
+    frames(60);
+    expect(spot().distanceTo(behind)).toBeGreaterThan(0.2);
+    set({ cameraSide: 'centre', cameraView: 'first', fieldOfView: 70 });
+    frames(60);
+    const [x, y, z] = client.position;
+    expect(Math.hypot(spot().x - x, spot().z - z)).toBeLessThan(0.05);
+    expect(spot().y - y).toBeGreaterThan(1.3);
+    expect(stage.camera.fov).toBeCloseTo(70, 0);
+    set({ cameraView: 'third', fieldOfView: 55 });
+    frames(30);
+
+    store().set({ photo: { drift: false, fov: 30 } });
+    expect(client.canMove).toBe(false);
+    const from = spot();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    frames(60);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    expect(spot().y).toBeGreaterThan(from.y + 1);
+    expect(stage.camera.fov).toBe(30);
+    // The character stays where it was, and the camera stays near it.
+    expect(Math.hypot(client.position[0] - x, client.position[2] - z)).toBeLessThan(0.1);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }));
+    frames(900);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyS' }));
+    expect(spot().distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(PHOTO_REACH + 2);
+    store().set({ photo: { drift: true, fov: 30 } });
+    const still = spot();
+    frames(60);
+    expect(spot().distanceTo(still)).toBeGreaterThan(0.1);
+    store().set({ photo: null });
+    frames(5);
+    expect(client.canMove).toBe(true);
+    expect(spot().distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(8);
   });
 
   it('keeps only the interior that is in use, with the camera under its ceiling', () => {
@@ -218,7 +264,17 @@ describe('CharacterView', () => {
 
   it('animates every clip with finite poses', () => {
     const view = new CharacterView(DEFAULT_APPEARANCE, kit, false);
-    for (const clip of ANIMATIONS) {
+    const local = [
+      'landing',
+      'sit-work',
+      'sit-talk',
+      'talk',
+      'stretch',
+      'browse',
+      'jacks',
+    ] as const;
+    const more = ['perform', 'phone', 'sit-phone', 'sleep'] as const;
+    for (const clip of [...ANIMATIONS, ...local, ...more]) {
       for (let i = 0; i < 20; i += 1)
         view.update({ x: 0, y: 0, z: 0, facing: 0, clip, speed: 3 }, 0.05, i % 3 === 0);
       view.group.updateMatrixWorld(true);
@@ -243,6 +299,12 @@ describe('people', () => {
         pose('stand', a),
       ),
     ).toEqual(['talk', 'stretch', 'perform', 'browse', 'jacks', 'idle']);
+    const resting = (motion: string) =>
+      [0, 1, 2, 3, 4].map((seed) =>
+        npcClip({ motion, activity: 'relaxing' } as Parameters<typeof npcClip>[0], seed),
+      );
+    expect(resting('stand').filter((clip) => clip === 'phone')).toHaveLength(2);
+    expect(resting('sit').filter((clip) => clip === 'sit-phone')).toHaveLength(2);
   });
 
   it('marks people who have something new to say', () => {

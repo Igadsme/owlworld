@@ -5,6 +5,9 @@ import { getCampus } from '../../../shared/world/campus';
 import type { CampusId } from '../../../shared/world/types';
 
 export const PITCH = { min: -0.35, max: 1.25 } as const;
+/** Through the character's own eyes you can look nearly straight up and down. */
+export const EYE_PITCH = { min: -1.35, max: 1.35 } as const;
+const SHOULDER = 0.62;
 export const DISTANCE = { min: 2.5, max: 11 } as const;
 
 export interface CameraInput {
@@ -38,6 +41,8 @@ export class CameraRig {
   private distance = 5;
   private started = false;
   private fov = 55;
+  /** Metres to the right of the character, eased so changing shoulder is a glide. */
+  private side = 0;
   yaw = 0;
   pitch = 0.24;
 
@@ -57,10 +62,14 @@ export class CameraRig {
       sprinting: boolean;
       reducedMotion: boolean;
       ceiling: number | null;
+      view: 'third' | 'first';
+      side: 'centre' | 'right' | 'left';
+      fov: number;
     },
   ): void {
-    const { dt, reducedMotion } = options;
-    const height = options.seated ? 1.05 : 1.42;
+    const { dt } = options;
+    const first = options.view === 'first';
+    const height = first ? (options.seated ? 1.18 : 1.64) : options.seated ? 1.05 : 1.42;
     const snap =
       !this.started || Math.hypot(target[0] - this.focus.x, target[2] - this.focus.z) > 7;
     if (snap) {
@@ -82,7 +91,30 @@ export class CameraRig {
       Math.sin(this.pitch),
       Math.cos(this.yaw) * cos,
     ];
-    const focus = this.focus.toArray() as [number, number, number];
+    if (first) {
+      this.distance = 0;
+      camera.position.set(target[0], this.focus.y, target[2]);
+      camera.lookAt(
+        target[0] - direction[0],
+        this.focus.y - direction[1],
+        target[2] - direction[2],
+      );
+      this.zoom(camera, options, dt);
+      return;
+    }
+    const offset = { centre: 0, right: SHOULDER, left: -SHOULDER }[options.side];
+    this.side = snap ? offset : lerp(this.side, offset, damp(9, dt));
+    const middle = this.focus.toArray() as [number, number, number];
+    let focus = middle;
+    if (Math.abs(this.side) > 0.01) {
+      const beside: [number, number, number] = [
+        middle[0] + Math.cos(this.yaw) * this.side,
+        middle[1],
+        middle[2] - Math.sin(this.yaw) * this.side,
+      ];
+      const free = world.raycast(middle, beside, 0.24);
+      focus = [lerp(middle[0], beside[0], free), middle[1], lerp(middle[2], beside[2], free)];
+    }
     let wanted = clamp(input.distance, DISTANCE.min, DISTANCE.max);
     if (options.ceiling !== null && direction[1] > 0.01)
       wanted = Math.min(wanted, Math.max(1.2, (options.ceiling - 0.25 - focus[1]) / direction[1]));
@@ -96,10 +128,20 @@ export class CameraRig {
       focus[1] + direction[1] * this.distance,
       focus[2] + direction[2] * this.distance,
     );
-    camera.lookAt(this.focus);
-    const fov = options.sprinting && !reducedMotion ? 60 : 55;
+    camera.lookAt(focus[0], focus[1], focus[2]);
+    this.zoom(camera, options, dt);
+  }
+
+  /** Eases the lens towards its setting, a little wider while running. */
+  private zoom(
+    camera: THREE.PerspectiveCamera,
+    options: { fov: number; sprinting: boolean; reducedMotion: boolean },
+    dt: number,
+  ): void {
+    const { reducedMotion } = options;
+    const fov = options.fov + (options.sprinting && !reducedMotion ? 5 : 0);
     const nextFov = reducedMotion ? fov : lerp(this.fov, fov, damp(5, dt));
-    if (Math.abs(nextFov - this.fov) > 0.005) {
+    if (Math.abs(nextFov - camera.fov) > 0.005) {
       this.fov = nextFov;
       camera.fov = this.fov;
       camera.updateProjectionMatrix();

@@ -44,8 +44,8 @@ Each campus has its own flat frame in metres: x points east, z points south, y u
 ## Known differences from the real place
 
 - The map data has few single trees. Most trees are placed by rule along walks, on lawns, and in the mapped woods.
-- Building colours, window patterns, and entrances are inferred from the building's type. They have not been compared with photographs building by building.
-- 88 Kennesaw and 37 Marietta outlines were trimmed slightly to keep walks and roads passable.
+- Building colours, window patterns, and entrances are inferred from the building's type. 160 of 162 have been looked at in the game, none against photographs.
+- 52 Kennesaw and 28 Marietta named buildings have a height worked out from their floors, because the source had none or one too low for that many floors. Outlines were trimmed by no more than 2% of their area to keep walks and roads passable. The [inventory](CAMPUS_INVENTORY.md#how-close-it-is-to-the-map-data) measures both.
 - Lamps, benches, bins, and planters are placed by rule. Signs are plain and carry no university marks.
 - The shuttle joins the campuses with a short ride. The road between them is not modelled.
 - Road names come from the map data. Bus routes are not modelled; only one shuttle stop per campus is.

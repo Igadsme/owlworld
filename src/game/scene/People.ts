@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { QUESTS } from '../../../shared/activities/quests';
-import { damp, lerp, lerpAngle } from '../../../shared/core/math';
+import { damp, hashString, lerp, lerpAngle } from '../../../shared/core/math';
 import type { Settings } from '../../../shared/core/settings';
 import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import type { NpcPose } from '../../../shared/npc/routine';
@@ -18,8 +18,11 @@ import type { BlobShadows } from './Markers';
 const CROWD: Record<Settings['crowdDensity'], number> = { off: 0, low: 12, medium: 24, high: 44 };
 const CROWD_RANGE = 70;
 
+/** With nothing else to do, two people in five look at a phone. */
+const bored = (seed: number): boolean => seed % 5 > 2;
+
 /** What an NPC's body does while they are busy with something. */
-export function npcClip(pose: NpcPose): ClipName {
+export function npcClip(pose: NpcPose, seed = 0): ClipName {
   if (pose.motion === 'walk') return 'walking';
   if (pose.motion === 'sit')
     switch (pose.activity) {
@@ -33,6 +36,8 @@ export function npcClip(pose: NpcPose): ClipName {
         return 'sit-talk';
       case 'sleeping':
         return 'sleep';
+      case 'relaxing':
+        return bored(seed) ? 'sit-phone' : 'sitting';
       default:
         return 'sitting';
     }
@@ -48,6 +53,8 @@ export function npcClip(pose: NpcPose): ClipName {
       return 'browse';
     case 'working out':
       return 'jacks';
+    case 'relaxing':
+      return bored(seed) ? 'phone' : 'idle';
     default:
       return 'idle';
   }
@@ -83,6 +90,7 @@ interface NpcEntry {
   facing: number;
   speed: number;
   dodge: number;
+  seed: number;
 }
 
 /** Every body in the current zone: the player, other players, and NPCs. */
@@ -306,7 +314,15 @@ export class People {
       if (!entry) {
         const view = this.meet(npc.appearance, (this.npcs.size * 0.73) % 5);
         if (!view) continue;
-        entry = { view, x: pose.x, z: pose.z, facing: pose.facing, speed: npc.walkSpeed, dodge: 0 };
+        entry = {
+          view,
+          x: pose.x,
+          z: pose.z,
+          facing: pose.facing,
+          speed: npc.walkSpeed,
+          dodge: 0,
+          seed: hashString(npc.id),
+        };
         this.npcs.set(npc.id, entry);
       }
       const moved = Math.hypot(pose.x - entry.x, pose.z - entry.z);
@@ -330,7 +346,11 @@ export class People {
       sphere.center.set(x, pose.y + 0.95, z);
       const offscreen = !frustum.intersectsSphere(sphere);
       const skip = this.lod(entry.view, distance) || offscreen;
-      const clip = talking ? (pose.motion === 'sit' ? 'sit-talk' : 'talk') : npcClip(pose);
+      const clip = talking
+        ? pose.motion === 'sit'
+          ? 'sit-talk'
+          : 'talk'
+        : npcClip(pose, entry.seed);
       entry.view.update(
         {
           x,

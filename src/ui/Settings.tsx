@@ -1,8 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import {
+  ACTION_IDS,
+  ACTIONS,
+  keyName,
+  mainKey,
+  rebind,
+  type Action,
+} from '../../shared/core/bindings';
 import { PASSWORD_MIN, type ActivityEntry, type Privacy } from '../../shared/protocol/api';
 import { ACHIEVEMENTS, getQuest } from '../../shared/activities/quests';
 import { ITEMS } from '../../shared/activities/items';
 import { get, post, put } from '../net/api';
+import { PAD_HELP } from '../game/input/Controller';
 import { leaveCampus, refreshSession } from '../game/session';
 import { useGameStore } from '../state/store';
 import { VoiceSettings } from './Voice';
@@ -41,7 +50,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         onChange={(settingsTab) => patch({ settingsTab })}
         tabs={[
           { id: 'graphics', label: 'Graphics' },
-          { id: 'controls', label: 'Camera' },
+          { id: 'controls', label: 'Controls' },
           { id: 'sound', label: 'Sound' },
           { id: 'voice', label: 'Voice' },
           { id: 'comfort', label: 'Comfort' },
@@ -149,8 +158,55 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               checked={settings.invertY}
               onChange={(invertY) => set({ invertY })}
             />
+            <Slider
+              label="Field of view"
+              min={45}
+              max={90}
+              step={1}
+              value={settings.fieldOfView}
+              format={(value) => `${value}°`}
+              onChange={(fieldOfView) => set({ fieldOfView })}
+            />
+            <Select
+              label="View"
+              value={settings.cameraView}
+              options={[
+                { value: 'third', label: 'Behind your character' },
+                { value: 'first', label: 'Through their eyes' },
+              ]}
+              onChange={(cameraView) => set({ cameraView })}
+            />
+            <Select
+              label="Camera position"
+              value={settings.cameraSide}
+              options={[
+                { value: 'centre', label: 'Straight behind' },
+                { value: 'right', label: 'Over the right shoulder' },
+                { value: 'left', label: 'Over the left shoulder' },
+              ]}
+              onChange={(cameraSide) => set({ cameraSide })}
+            />
             <h3>Keys</h3>
             <ControlsList />
+            <h3>Game controller</h3>
+            <Toggle
+              label="Use a controller"
+              hint="Plug it in or pair it, then press any button on it."
+              checked={settings.controller}
+              onChange={(controller) => set({ controller })}
+            />
+            {settings.controller && (
+              <Slider
+                label="Stick speed"
+                min={0.25}
+                max={2}
+                step={0.05}
+                value={settings.controllerSpeed}
+                format={percent}
+                onChange={(controllerSpeed) => set({ controllerSpeed })}
+              />
+            )}
+            <ControllerHelp />
           </>
         )}
         {tab === 'sound' && (
@@ -231,36 +287,69 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-const CONTROLS: [string[], string][] = [
-  [['W', 'A', 'S', 'D'], 'Walk, or use the arrow keys'],
-  [['Shift'], 'Run'],
-  [['Space'], 'Jump'],
-  [['Drag'], 'Look around'],
-  [['Q', 'C'], 'Turn the camera'],
-  [['Z', 'X'], 'Tilt the camera'],
-  [['Scroll'], 'Zoom'],
-  [['E'], 'Do what the prompt says'],
-  [['Enter'], 'Chat'],
-  [['V'], 'Talk, while voice is on'],
-  [['1', '7'], 'Emotes'],
-  [['M'], 'Map'],
-  [['J'], 'Journal'],
-  [['B'], 'Backpack'],
-  [['P'], 'People'],
-  [['R'], 'Go back to the plaza'],
-  [['Esc'], 'Close or pause'],
-];
-
+/** Every action with its key. Pressing one waits for the next key and puts the action on it. */
 export function ControlsList() {
+  const { settings, updateSettings, toast } = useGameStore();
+  const { keys } = settings;
+  const [waiting, setWaiting] = useState<Action | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const onKey = (event: KeyboardEvent): void => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setWaiting(null);
+      if (event.code === 'Escape') return;
+      const next = rebind(keys, waiting, event.code);
+      if (next) updateSettings({ keys: next });
+      else toast('info', 'That key is taken', 'It belongs to the browser or to an emote.');
+    };
+    // First in line, so neither the window nor the game reacts to the chosen key.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [waiting, keys, updateSettings, toast]);
+  return (
+    <>
+      <p className="field-hint">Choose a key to change it, then press the new one.</p>
+      <ul className="keys-list">
+        {ACTION_IDS.map((action) => {
+          const name = keyName(mainKey(keys, action));
+          return (
+            <li key={action}>
+              <span>{ACTIONS[action].label}</span>
+              <button
+                type="button"
+                className="key-button"
+                aria-label={
+                  waiting === action
+                    ? `Press a key for ${ACTIONS[action].label}`
+                    : `${ACTIONS[action].label}: ${name}. Change`
+                }
+                aria-pressed={waiting === action}
+                onClick={() => setWaiting(waiting === action ? null : action)}
+                onBlur={() => setWaiting(null)}
+              >
+                {waiting === action ? 'Press a key' : name}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {Object.keys(keys).length > 0 && (
+        <Button onClick={() => updateSettings({ keys: {} })}>Put the usual keys back</Button>
+      )}
+      <p className="field-hint">
+        Emotes are on <Key>1</Key> to <Key>7</Key>. <Key>Esc</Key> closes a window or pauses.
+      </p>
+    </>
+  );
+}
+
+function ControllerHelp() {
   return (
     <dl className="controls-list">
-      {CONTROLS.map(([keys, action]) => (
-        <div key={action}>
-          <dt>
-            {keys.map((key) => (
-              <Key key={key}>{key}</Key>
-            ))}
-          </dt>
+      {PAD_HELP.map(([button, action]) => (
+        <div key={button}>
+          <dt>{button}</dt>
           <dd>{action}</dd>
         </div>
       ))}

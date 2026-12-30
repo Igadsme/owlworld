@@ -34,6 +34,8 @@ MakeHuman data was released by Data Collection AB, Joel Palmius, and Jonas Hauqu
 | `public/assets/props.glb`                                           | `npm run assets`, from `assets/props.ts`        |
 | Brick, precast, siding, shingle, asphalt, grass, and water pictures | `scripts/assets/textures.py`                    |
 | All sounds and music                                                | Synthesised in `src/game/audio/AudioEngine.ts`  |
+| `public/assets/menu.webp`, pictures in `docs/images`                | Taken in the game                               |
+| Paintings on walls                                                  | Drawn in `src/game/world`                       |
 | Icons, owl mark, map drawing                                        | `src/ui`                                        |
 
 ## Fonts and libraries

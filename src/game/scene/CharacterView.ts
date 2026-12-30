@@ -37,6 +37,16 @@ class ModelCache {
   }
 }
 
+const DOWN = new THREE.Vector3(0, -1, 0);
+const PHONE = new THREE.BoxGeometry(0.074, 0.152, 0.009);
+const PHONE_BODY = new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.35 });
+const PHONE_SCREEN = new THREE.MeshStandardMaterial({
+  color: '#20242c',
+  emissive: '#a9c4e8',
+  emissiveIntensity: 0.75,
+  roughness: 0.2,
+});
+
 export const characterModels = new ModelCache();
 
 export interface CharacterFrame {
@@ -67,6 +77,7 @@ export class CharacterView {
   private model: PersonModel;
   private build: Build;
   private key: string;
+  private phone: THREE.Mesh | null = null;
   private detail: Detail = 0;
   private owed = 0;
 
@@ -126,6 +137,7 @@ export class CharacterView {
     if (skip) return;
     const { animator, model } = this;
     animator.play(frame.clip);
+    this.hold(frame.clip === 'phone' || frame.clip === 'sit-phone');
     animator.voice = frame.speaking ? 1 : 0;
     animator.attention = this.watching(frame);
     const pose = animator.update(this.owed, frame.speed);
@@ -136,6 +148,23 @@ export class CharacterView {
       this.bones[i].rotation.set(pose[i * 3], pose[i * 3 + 1], pose[i * 3 + 2]);
     const { joints } = model;
     this.bones[0].position.set(joints[0] + pose[HIP], hips, joints[2] + pose[HIP + 2]);
+  }
+
+  /** A phone in the right hand, made the first time it is needed. */
+  private hold(phone: boolean): void {
+    if (this.phone) this.phone.visible = phone && this.detail < 2;
+    if (this.phone || !phone) return;
+    const side = [PHONE_BODY, PHONE_BODY, PHONE_BODY, PHONE_BODY, PHONE_SCREEN, PHONE_BODY];
+    this.phone = new THREE.Mesh(PHONE, side);
+    const { joints } = this.model;
+    const [hand, knuckle] = [BONE.handR, BONE.knuckleR];
+    const reach = new THREE.Vector3().fromArray(joints, knuckle * 3);
+    reach.sub(new THREE.Vector3().fromArray(joints, hand * 3));
+    this.phone.quaternion.setFromUnitVectors(DOWN, reach.clone().normalize());
+    this.phone.rotateY(Math.PI / 2);
+    this.phone.position.copy(reach).multiplyScalar(0.95);
+    this.phone.position.x += 0.024;
+    this.bones[hand].add(this.phone);
   }
 
   /** Reads the ground under each foot, so that steps and slopes bend the right knee. */

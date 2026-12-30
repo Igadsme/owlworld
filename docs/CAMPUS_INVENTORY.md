@@ -4,6 +4,15 @@ Written by `npm run geo:report` from `shared/world/data`. Do not edit by hand.
 
 Positions are metres east (x) and south (z) of each campus origin. How the data is made, and what was corrected by hand, is in [GEOSPATIAL_PIPELINE.md](GEOSPATIAL_PIPELINE.md). What is finished is in [BUILDING_COVERAGE.md](BUILDING_COVERAGE.md).
 
+## How close it is to the map data
+
+Differences between the game and its sources over the named buildings, as median, 95th percentile, and largest. They do not include the sources' own errors: nobody has surveyed the campuses for this.
+
+| Campus | Building centre moved | Footprint area changed | Building heights | Ground height off |
+| --- | --- | --- | --- | --- |
+| Kennesaw Campus | 0.02 m, 0.04 m, 0.09 m | 0.1%, 0.3%, 0.4% | 34 of 86 as in the source, 44 corrected, 8 estimated from floors | 0.00 m, 0.00 m, 0.00 m |
+| Marietta Campus | 0.02 m, 0.04 m, 0.09 m | 0.1%, 0.4%, 1.9% | 28 of 56 as in the source, 25 corrected, 3 estimated from floors | 0.00 m, 0.00 m, 0.00 m |
+
 ## Kennesaw Campus
 
 86 named buildings, 11 unnamed campus structures, and 94 neighbouring buildings drawn for context. 368 road segments, 539 walks, 23 car parks, 53 lawns, pitches, woods, and ponds.

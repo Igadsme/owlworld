@@ -287,6 +287,15 @@ export class VoiceChat {
   };
 
   /** Push-to-talk key state. */
+  private padDown = false;
+
+  /** The controller reports every frame, so only a change counts. */
+  holdPad(down: boolean): void {
+    if (down === this.padDown) return;
+    this.padDown = down;
+    this.hold(down);
+  }
+
   hold(down: boolean): void {
     this.holding = down;
     if (this.active) this.updateMicrophone();

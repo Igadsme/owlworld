@@ -41,6 +41,7 @@ export type GameSound =
         | 'jump'
         | 'land'
         | 'door'
+        | 'shuttle'
         | 'pickup'
         | 'quest'
         | 'achievement'
@@ -94,6 +95,8 @@ export class GameClient {
   onVoice: (message: Extract<ServerMessage, { t: 'voice-peers' | 'rtc' }>) => void = () =>
     undefined;
   onSocial: (what: string) => void = () => undefined;
+  /** The talk button of a controller, reported every frame. */
+  onPadTalk: (down: boolean) => void = () => undefined;
   frames = 0;
 
   private accumulator = 0;
@@ -121,7 +124,14 @@ export class GameClient {
   start(): void {
     this.input.attach();
     // Waiting for the next frame would lose a key pressed right after a panel closes on a slow machine.
-    this.stopWatching = useGameStore.subscribe(() => this.input.setEnabled(this.canMove));
+    let { keys } = useGameStore.getState().settings;
+    this.input.bind(keys);
+    this.stopWatching = useGameStore.subscribe(({ settings }) => {
+      this.input.setEnabled(this.hasKeyboard);
+      if (settings.keys === keys) return;
+      ({ keys } = settings);
+      this.input.bind(keys);
+    });
     this.transport.start({
       message: (message) => this.receive(message),
       snapshot: (snapshot) => this.onSnapshot(snapshot),
@@ -219,8 +229,10 @@ export class GameClient {
         return;
       }
       case 'zone':
+        this.onSound({
+          type: campusOf(message.zone) === campusOf(this.zone) ? 'door' : 'shuttle',
+        });
         this.enterZone(message.zone, message.openDoors);
-        this.onSound({ type: 'door' });
         set({
           zone: message.zone,
           transitioning: true,
@@ -434,6 +446,11 @@ export class GameClient {
     }
   }
 
+  /** Photo mode borrows the keys to fly the camera while the character stands still. */
+  private get hasKeyboard(): boolean {
+    return this.canMove || (useGameStore.getState().photo !== null && this.sceneReady);
+  }
+
   /** Whether the player may walk: no panel, menu, dialogue, or typing in the way. */
   get canMove(): boolean {
     const s = useGameStore.getState();
@@ -446,6 +463,7 @@ export class GameClient {
       !s.minigame &&
       !s.minigameResult &&
       !s.notice &&
+      !s.photo &&
       !s.chatOpen
     );
   }
@@ -456,7 +474,7 @@ export class GameClient {
     this.frames += 1;
     const clamped = Math.min(dt, 0.25);
     const canMove = this.canMove;
-    this.input.setEnabled(canMove);
+    this.input.setEnabled(this.hasKeyboard);
     if (canMove) this.handleKeys();
     this.accumulator += clamped;
     let ticks = 0;
@@ -526,7 +544,7 @@ export class GameClient {
       z: move.z,
       sprint: canMove && this.input.sprint,
       jump,
-      yaw: quantizeYaw(this.camera.yaw),
+      yaw: quantizeYaw(this.camera.yaw + (canMove ? this.input.turn : 0)),
     };
     const { state } = this.predictor;
     const settled =
@@ -557,15 +575,24 @@ export class GameClient {
   private handleKeys(): void {
     const { input } = this;
     const store = useGameStore.getState();
-    if (input.consume('KeyE') || input.consume('KeyF')) this.interact();
-    if (input.consume('KeyR')) this.respawn();
-    if (input.consume('KeyM')) store.openPanel('map');
-    if (input.consume('KeyJ')) store.openPanel('journal');
-    if (input.consume('KeyI') || input.consume('KeyB')) store.openPanel('backpack');
-    if (input.consume('KeyP')) store.openPanel('social');
-    if (input.consume('KeyG')) store.openPanel('emotes');
-    if (input.consume('Enter') || input.consume('Slash') || input.consume('KeyT'))
-      store.set({ chatOpen: true });
+    if (input.take('interact')) this.interact();
+    if (input.take('plaza')) this.respawn();
+    if (input.take('map')) store.openPanel('map');
+    if (input.take('journal')) store.openPanel('journal');
+    if (input.take('backpack')) store.openPanel('backpack');
+    if (input.take('people')) store.openPanel('social');
+    if (input.take('emotes')) store.openPanel('emotes');
+    if (input.take('chat')) store.set({ chatOpen: true });
+    if (input.take('photo'))
+      store.set({ photo: { drift: false, fov: store.settings.fieldOfView } });
+    if (input.take('view'))
+      store.updateSettings({
+        cameraView: store.settings.cameraView === 'first' ? 'third' : 'first',
+      });
+    if (input.take('shoulder'))
+      store.updateSettings({
+        cameraSide: store.settings.cameraSide === 'right' ? 'left' : 'right',
+      });
     const quick: Emote[] = ['wave', 'dance', 'cheer', 'clap', 'laugh', 'point', 'shrug'];
     quick.forEach((emote, i) => {
       if (input.consume(`Digit${i + 1}`)) this.emote(emote);
@@ -604,6 +631,8 @@ export class GameClient {
   private refreshPrompt(canMove: boolean): void {
     const store = useGameStore.getState();
     const [x, y, z] = this.position;
+    // Through their own eyes, a player means whatever they are looking at.
+    const ahead = store.settings.cameraView === 'first' ? this.camera.yaw : this.facing;
     const place = isOutdoors(this.zone)
       ? (placeAt(this.zone, x, z)?.name ?? null)
       : getZone(this.zone).name;
@@ -622,7 +651,7 @@ export class GameClient {
       const distance = distance2d(x, z, ix, iz);
       if (distance > radius) return;
       const angle =
-        distance < 0.4 ? 0 : Math.abs(wrapAngle(Math.atan2(-(ix - x), -(iz - z)) - this.facing));
+        distance < 0.4 ? 0 : Math.abs(wrapAngle(Math.atan2(-(ix - x), -(iz - z)) - ahead));
       const score = distance + angle * 0.75 + bias;
       if (score < bestScore) {
         bestScore = score;

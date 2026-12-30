@@ -8,18 +8,18 @@ const PALETTE = {
   zenith: {
     day: color('#2f66a8'),
     dusk: color('#4a5a86'),
-    night: color('#070b18'),
-    storm: color('#77818a'),
+    night: color('#0c1428'),
+    storm: color('#616a73'),
   },
   horizon: {
     day: color('#b9cfdd'),
     dusk: color('#e2a878'),
-    night: color('#161d30'),
-    storm: color('#a3a9ac'),
+    night: color('#26304a'),
+    storm: color('#8b9296'),
   },
   sun: { day: color('#fff3e0'), dusk: color('#ffb27a'), night: color('#93a6d2') },
-  fill: { day: color('#c4d6e6'), dusk: color('#b9a9b8'), night: color('#48587f') },
-  bounce: { day: color('#75715c'), dusk: color('#775f4d'), night: color('#1d2130') },
+  fill: { day: color('#c4d6e6'), dusk: color('#b9a9b8'), night: color('#7f90bb') },
+  bounce: { day: color('#75715c'), dusk: color('#775f4d'), night: color('#3d4355') },
 };
 
 /** Sky dome, sun or moon, stars, clouds, and the light they cast. */
@@ -126,7 +126,7 @@ export class SkyRig {
       this.sun.shadow.intensity = 0.82;
     }
 
-    const drops = 1500;
+    const drops = 4200;
     const seeds = new Float32Array(drops * 6);
     for (let i = 0; i < drops; i += 1) {
       const x = ((i * 0.7548776) % 1) * 44 - 22;
@@ -150,14 +150,14 @@ export class SkyRig {
           uniform float uTime; varying float vFade;
           void main() {
             float tail = step(50.0, position.y);
-            float y = mod(position.y - tail * 100.0 - uTime * 17.0, 18.0) - 4.0 + tail * 0.55;
+            float y = mod(position.y - tail * 100.0 - uTime * 17.0, 18.0) - 4.0 + tail * 0.8;
             vec4 world = modelMatrix * vec4(position.x + tail * 0.05, y, position.z, 1.0);
             gl_Position = projectionMatrix * viewMatrix * world;
             vFade = 1.0 - tail * 0.7;
           }`,
         fragmentShader: `
           uniform float uRain; uniform vec3 uTint; varying float vFade;
-          void main() { gl_FragColor = vec4(uTint, 0.36 * uRain * vFade); }`,
+          void main() { gl_FragColor = vec4(uTint, 0.62 * uRain * vFade); }`,
       }),
     );
     this.rain.frustumCulled = false;
@@ -252,9 +252,9 @@ export class SkyRig {
     } else {
       const { rich } = this.options;
       this.sun.intensity =
-        lerp(rich ? 0.35 : 0.8, rich ? 4.2 : 3.1, day) * (1 - weather.cloud * 0.78);
+        lerp(rich ? 1.7 : 0.9, rich ? 4.2 : 3.1, day) * (1 - weather.cloud * 0.78);
       this.fill.intensity = rich
-        ? lerp(0.55, 0.35, day)
+        ? lerp(2.6, 0.35, day)
         : lerp(1.5, 1.8, day) + weather.cloud * 0.35 * day;
     }
     this.ground.copy(this.fill.groundColor).multiplyScalar(lerp(0.4, 0.75, day));

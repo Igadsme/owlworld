@@ -49,6 +49,8 @@ browser                                   server (one Node.js process)          
 
 Static geometry is merged per material with baked vertex shading, trees and props are instanced with distance levels, and characters are single skinned meshes shared between lookalikes.
 
+Actions, not keys, drive the game: `shared/core/bindings.ts` maps keys to actions, and a controller feeds the same ones. `CameraRig` follows the player or looks through their eyes. `PhotoRig` flies free within a short distance and never moves the player. More is in [GRAPHICS_ARCHITECTURE.md](docs/GRAPHICS_ARCHITECTURE.md), [CHARACTER_PIPELINE.md](docs/CHARACTER_PIPELINE.md), and [VOICE_CHAT.md](docs/VOICE_CHAT.md).
+
 ## Zones
 
 Everybody is in one zone: `kennesaw`, `marietta`, or a building such as `kennesaw/sturgis-library`. Movement, doors, chat, and voice reach only within a zone. Outdoors uses metres from the campus origin; inside, the front door is at the origin and storeys are 4 m apart. The shuttle and the lift are ordinary requests the server checks for reach. `findRoute` joins walking grids through doors, stairs, and lifts, so the map, the guide line, and the crowd agree about the way.

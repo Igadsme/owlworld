@@ -103,7 +103,7 @@ export function Journal({ onClose }: PanelProps) {
   );
   const level = levelFor(progress.xp);
   return (
-    <Dialog title="Journal" size="large" tone="planner" onClose={onClose}>
+    <Dialog title="Journal" size="large" onClose={onClose}>
       <dl className="stats">
         <div>
           <dt>Level</dt>
@@ -316,7 +316,7 @@ export function EventsBoard({ onClose }: PanelProps) {
   const now = getClient()?.now() ?? Date.now();
   const { hour } = worldTime(now);
   return (
-    <Dialog title="What's on today" tone="note" onClose={onClose}>
+    <Dialog title="What's on today" onClose={onClose}>
       <p className="lead">It is {formatHour(hour)}. One campus hour takes two minutes.</p>
       <ul className="event-list">
         {EVENTS.map((event) => {

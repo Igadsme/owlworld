@@ -3,7 +3,7 @@ import type { WeatherKind } from '../../shared/env/clock';
 import { getCampus, isOutdoors } from '../../shared/world/campus';
 import type { ZoneId } from '../../shared/world/types';
 import { clockShift, getClient } from '../game/client/GameClient';
-import { weatherOverride } from '../game/scene/Stage';
+import { eyeOverride, weatherOverride } from '../game/scene/Stage';
 import { getViewport } from '../game/scene/Viewport';
 import { getVoice } from '../game/session';
 import { OnlineTransport, SOLO_ID, SoloTransport } from '../net/transport';
@@ -51,6 +51,16 @@ const hooks = {
   },
   weather(kind: WeatherKind | undefined): void {
     weatherOverride.value = kind;
+  },
+  /** Takes the camera off its player. Heights count from the ground at the target. */
+  eye(view: { from: Vec3; to: Vec3 } | undefined): void {
+    const zone = getClient()?.zone;
+    const base =
+      view && zone && isOutdoors(zone) ? getCampus(zone).height(view.to[0], view.to[2]) : 0;
+    eyeOverride.value = view && {
+      from: [view.from[0], view.from[1] + base, view.from[2]],
+      to: [view.to[0], view.to[1] + base, view.to[2]],
+    };
   },
   loseContext: (restoreAfterMs: number): void => getViewport()?.loseContext(restoreAfterMs),
   dropConnection(): void {

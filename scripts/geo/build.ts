@@ -89,12 +89,15 @@ const slug = (text: string): string =>
 
 /** Facts the curation file can overrule: what kind of place an unlisted building is. */
 function classify(feature: Feature, size: number): { program: string; style: string } {
-  const { class: kind, name } = feature.properties;
+  const { class: kind, name, height, num_floors: storeys } = feature.properties;
   if (kind === 'dormitory' || kind === 'apartments')
     return { program: 'residence', style: 'residence' };
   if (kind === 'parking') return { program: 'none', style: 'deck' };
   if (kind === 'detached') return { program: name ? 'office' : 'none', style: 'house' };
   if (kind === 'roof' || kind === 'shelter') return { program: 'none', style: 'canopy' };
+  // Small but tall and without a name: a stair tower or a glazed entrance, not a hut.
+  if (size < 160 && ((height ?? 0) > 5.5 || (storeys ?? 1) > 1))
+    return { program: 'none', style: 'brick-glass' };
   if (size < 160) return { program: 'none', style: 'shed' };
   return { program: 'none', style: 'brick' };
 }
