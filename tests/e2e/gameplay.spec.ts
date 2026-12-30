@@ -66,7 +66,8 @@ test.describe('movement and camera', () => {
     // A second jump in the air would go far beyond a single jump's 1.6 m.
     expect(highest).toBeLessThan(ground + 1.8);
     await expect.poll(async () => (await state(page)).grounded).toBe(true);
-    expect((await state(page)).y).toBeCloseTo(ground, 1);
+    // The body is drawn easing onto the ground for the rest of the tick it landed in.
+    await expect.poll(async () => (await state(page)).y).toBeCloseTo(ground, 1);
   });
 
   test('supports lateral and normalized diagonal movement', async ({ page }) => {
