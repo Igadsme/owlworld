@@ -129,7 +129,7 @@ export type FurnitureKind = keyof typeof FURNITURE;
 export const furnitureSpec = (kind: FurnitureKind): FurnitureSpec => FURNITURE[kind];
 
 /** How close somebody has to be to use a piece. */
-export function useRadius(kind: FurnitureKind): number {
+export function usingRadius(kind: FurnitureKind): number {
   const { width, depth } = furnitureSpec(kind);
   return Math.min(1.5, Math.max(width, depth) / 2) + 1.4;
 }

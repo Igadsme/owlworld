@@ -606,7 +606,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
   studio: (p, layout) => {
     if (/architect|design/i.test(layout.name)) {
       p.hang('projector-screen', 0);
-      const model = p.depth > 8 && p.fit('model-table', 0, 2.2) !== null;
+      const model = p.depth > 7.4 && p.fit('model-table', 0, 2.2) !== null;
       for (let v = model ? 4.4 : 1.7; v < p.depth - 1.6; v += 2.1)
         for (const u of p.across(1.3, 2.1))
           if (p.put('drafting-table', u, v))

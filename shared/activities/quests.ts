@@ -25,6 +25,7 @@ export type GameEvent =
   | { type: 'gather'; kind: string; hosting: boolean }
   | { type: 'photo'; people: number }
   | { type: 'goal' }
+  | { type: 'basket' }
   | { type: 'company' }
   | { type: 'wave' };
 
@@ -570,6 +571,12 @@ export const ACHIEVEMENTS: Achievement[] = [
     name: 'Striker',
     blurb: 'Score three goals.',
     earned: (p) => stat(p, 'goal') >= 3,
+  },
+  {
+    id: 'nothing-but-net',
+    name: 'Nothing but Net',
+    blurb: 'Score five baskets.',
+    earned: (p) => stat(p, 'basket') >= 5,
   },
   {
     id: 'good-company',

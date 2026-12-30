@@ -8,7 +8,12 @@ import { getInterior } from '../../shared/world/interiors';
 import { emptyProgress } from '../../shared/activities/quests';
 import { getNpc, getNpcs } from '../../shared/npc/npcs';
 import { npcPose } from '../../shared/npc/routine';
-import { BALL_ENTITY, decodeSnapshot, type Snapshot } from '../../shared/protocol/binary';
+import {
+  BALL_ENTITY,
+  decodeSnapshot,
+  LOOSE_BALLS,
+  type Snapshot,
+} from '../../shared/protocol/binary';
 import type { ServerMessage } from '../../shared/protocol/messages';
 import { Ball } from '../../shared/sim/Ball';
 import { WorldSim, type JoinRequest } from '../../shared/sim/WorldSim';
@@ -172,11 +177,20 @@ describe('WorldSim interaction', () => {
     sim.place('ann', CLASSROOMS, [door.x, 0, door.z + 0.9]);
     sim.place('bob', CLASSROOMS, [0, 0, -4]);
     sim.handle('ann', { t: 'interact', id: door.id });
-    expect(messages('bob', 'door')).toEqual([{ t: 'door', id: door.id, open: true }]);
+    // People on campus go through other doors meanwhile.
+    const heard = () => messages('bob', 'door').filter(({ id }) => id === door.id);
+    expect(heard()).toEqual([{ t: 'door', id: door.id, open: true }]);
     drive('ann', { z: -1 }, 40);
     expect(sim.get('ann')!.state.position[2]).toBeLessThan(door.z - 1);
+    // It stays open for as long as somebody stands at it.
     tick(TICK_RATE * 14);
-    expect(messages('bob', 'door').pop()).toEqual({ t: 'door', id: door.id, open: false });
+    expect(heard()).toHaveLength(1);
+    sim.place('ann', CLASSROOMS, [0, 0, -4]);
+    tick(TICK_RATE * 4);
+    expect(heard()).toEqual([
+      { t: 'door', id: door.id, open: true },
+      { t: 'door', id: door.id, open: false },
+    ]);
   });
   it('gives a seat to one person at a time and stands them somewhere free', () => {
     sim.join(request('ann'));
@@ -358,7 +372,10 @@ describe('WorldSim visibility', () => {
     sim.place('eve', 'kennesaw', at(89, -6));
     hidden.add('ann|eve');
     tick(2);
-    const seen = snapshots.get('ann')!.entities.map((entity) => entity.id);
+    const seen = snapshots
+      .get('ann')!
+      .entities.map((entity) => entity.id)
+      .filter((entity) => entity < LOOSE_BALLS);
     expect(seen).toEqual([sim.get('bob')!.entity]);
     expect(sim.roster('ann').map((player) => player.id)).not.toContain('eve');
     expect(sim.distanceBetween('ann', 'bob')).toBeCloseTo(2, 1);

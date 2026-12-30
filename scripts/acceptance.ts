@@ -253,6 +253,20 @@ const SCENES: Scene[] = [
   inside('dining-hall', 'kennesaw/the-commons', 'dining', 12.5),
   inside('gym', 'marietta/recreation-wellness-center', 'fitness', 17),
   inside('court', 'marietta/event-center', 'court', 17),
+  {
+    name: 'basketball',
+    zone: 'marietta/event-center',
+    at: [2.6, 0, -24.4],
+    yaw: 0.9,
+    hour: 17,
+    before: async (page) => {
+      await page.keyboard.press('KeyE');
+      await page.waitForTimeout(1500);
+      await page.evaluate(() =>
+        window.__owlworld!.eye({ from: [0.4, 1.7, -24.9], to: [2.6, 1.15, -24.4] }),
+      );
+    },
+  },
   inside('residence-lounge', 'marietta/norton-hall', 'lounge', 19),
   { name: 'night', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 21.5 },
   front('night-hall', 'kennesaw', [150, 36], [185, 18], 6, 20.5),

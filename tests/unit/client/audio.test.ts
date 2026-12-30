@@ -194,6 +194,8 @@ describe('AudioEngine', () => {
       { type: 'chat' },
       { type: 'ui' },
       { type: 'warning' },
+      { type: 'bounce', kind: 'basketball', distance: 2 },
+      { type: 'bounce', kind: 'beach', distance: 9 },
       { type: 'horn', kind: 'cart', distance: 3 },
       { type: 'horn', kind: 'shuttle', distance: 30 },
       { type: 'horn', kind: 'bike', distance: 0 },

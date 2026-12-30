@@ -48,6 +48,7 @@ import { getNpc, getNpcs } from '../npc/npcs';
 import { npcPose, type NpcPose } from '../npc/routine';
 import {
   BALL_ENTITY,
+  LOOSE_BALLS,
   encodeSnapshot,
   type AnimationName,
   type Duet,
@@ -73,6 +74,7 @@ import { besideVehicles, stepDrive } from '../traffic/drive';
 import { Traffic, type Walker } from '../traffic/Traffic';
 import { VEHICLES } from '../traffic/kinds';
 import { Ball, BALL_CAMPUS } from './Ball';
+import { BALL_REACH, ballsIn, hoopsIn, LooseBall, targetHoop, type Body } from './LooseBalls';
 import { Gatherings } from './Gatherings';
 
 export const SNAPSHOT_EVERY = 2;
@@ -82,6 +84,18 @@ export const MAX_VISIBLE = 60;
 export const VEHICLE_VIEW = 240;
 const MAX_VEHICLES = 26;
 const HORN_TICKS = 0.8 * TICK_RATE;
+/** Between picking a ball up and throwing it, and the other way round. */
+const BALL_TICKS = 0.3 * TICK_RATE;
+
+const bodyOf = ({ id, state }: SimPlayer): Body => ({
+  id,
+  x: state.position[0],
+  y: state.position[1],
+  z: state.position[2],
+  vx: state.velocity[0],
+  vz: state.velocity[2],
+  facing: state.facing,
+});
 const MAX_QUEUED_INPUTS = 24;
 const INPUT_BURST = 10;
 const REACH_SLACK = 1.2;
@@ -169,6 +183,7 @@ interface PlayerRecord extends SimPlayer {
   waved: Map<string, number>;
   lastSpot: { x: number; z: number };
   hornAt: number;
+  ballAt: number;
   /** Until then they get off as soon as the vehicle is slow enough. */
   leavingUntil: number;
   /** A gesture this player is waiting for somebody to answer. */
@@ -205,6 +220,7 @@ export class WorldSim {
   private readonly doors = new Map<string, { zone: ZoneId; closeAt: number }>();
   private readonly seats = new Map<string, string>();
   private readonly ball = new Ball();
+  private readonly loose = new Map<ZoneId, LooseBall[]>();
   private readonly traffic = new Map<CampusId, Traffic>();
   /** Pedestrians who are not players, refreshed twice a second for the drivers to watch. */
   private readonly strollers = new Map<CampusId, Walker[]>();
@@ -285,6 +301,7 @@ export class WorldSim {
       waved: new Map(),
       lastSpot: { x: placed.state.position[0], z: placed.state.position[2] },
       hornAt: -Infinity,
+      ballAt: -Infinity,
       leavingUntil: -Infinity,
       offer: null,
       offeredAt: -Infinity,
@@ -299,7 +316,7 @@ export class WorldSim {
 
   private allocateEntity(): number {
     const used = new Set([...this.players.values()].map((player) => player.entity));
-    do this.nextEntity = (this.nextEntity % 0xfffe) + 1;
+    do this.nextEntity = (this.nextEntity % (LOOSE_BALLS - 1)) + 1;
     while (used.has(this.nextEntity));
     return this.nextEntity;
   }
@@ -356,6 +373,7 @@ export class WorldSim {
     if (!player) return null;
     this.releaseSeat(player);
     this.releaseRide(player);
+    this.dropBall(player);
     this.players.delete(id);
     for (const other of this.players.values()) this.hooks.send(other.id, { t: 'player-leave', id });
     if (this.gatherings.end(id, this.clock())) this.tellGatherings();
@@ -413,6 +431,7 @@ export class WorldSim {
     const now = this.clock();
     for (const player of this.players.values()) this.stepPlayer(player);
     this.stepBall();
+    this.stepLooseBalls();
     if (this.tick % SNAPSHOT_EVERY === 0) this.stepTraffic(now);
     if (this.tick % 15 === 0) this.stepDoors(now);
     if (this.tick % 15 === 0)
@@ -630,6 +649,85 @@ export class WorldSim {
       }
       this.lastTouch = null;
     }
+  }
+
+  /** Balls of a zone, made when somebody first comes there. */
+  private looseIn(zone: ZoneId): LooseBall[] {
+    let balls = this.loose.get(zone);
+    if (!balls) {
+      balls = ballsIn(zone).map((spec) => new LooseBall(spec));
+      this.loose.set(zone, balls);
+    }
+    return balls;
+  }
+
+  private stepLooseBalls(): void {
+    const bodies = new Map<ZoneId, Body[]>();
+    for (const player of this.players.values()) {
+      // Sitting down or driving off takes both hands.
+      if (player.ride || player.seat) {
+        this.dropBall(player);
+        continue;
+      }
+      const list = bodies.get(player.zone) ?? [];
+      list.push(bodyOf(player));
+      bodies.set(player.zone, list);
+    }
+    // Where nobody is, the balls stay as they are.
+    for (const [zone, people] of bodies)
+      for (const ball of this.looseIn(zone)) {
+        const scorer = ball.step(people, this.collision(zone), hoopsIn(zone), this.tick);
+        const player = scorer === null ? undefined : this.players.get(scorer);
+        if (!player) continue;
+        this.emit(player, { type: 'basket' });
+        for (const { id } of people)
+          this.hooks.send(id, {
+            t: 'basket',
+            by: player.name,
+            metres: Math.round(ball.shotFrom),
+          });
+      }
+  }
+
+  private heldBy(player: PlayerRecord): LooseBall | undefined {
+    return this.loose.get(player.zone)?.find(({ holder }) => holder === player.id);
+  }
+
+  private dropBall(player: PlayerRecord): void {
+    const held = this.heldBy(player);
+    if (!held) return;
+    held.drop(bodyOf(player), this.collision(player.zone));
+    this.hooks.send(player.id, { t: 'holding', ball: null });
+  }
+
+  private playBall(player: PlayerRecord): void {
+    if (player.ride || player.seat || this.tick - player.ballAt < BALL_TICKS) return;
+    const [x, y, z] = player.state.position;
+    const held = this.heldBy(player);
+    if (held) {
+      player.ballAt = this.tick;
+      held.throwBy(
+        bodyOf(player),
+        targetHoop(player.zone, x, z, player.state.facing),
+        this.tick,
+        this.collision(player.zone),
+      );
+      this.hooks.send(player.id, { t: 'holding', ball: null });
+      return;
+    }
+    let nearest: LooseBall | null = null;
+    let least = BALL_REACH;
+    for (const ball of this.looseIn(player.zone)) {
+      const distance = distance2d(x, z, ball.x, ball.z);
+      if (ball.holder !== null || distance >= least || ball.y < y - 0.6 || ball.y > y + 2.2)
+        continue;
+      least = distance;
+      nearest = ball;
+    }
+    if (!nearest) return;
+    player.ballAt = this.tick;
+    nearest.take(player.id, this.tick);
+    this.hooks.send(player.id, { t: 'holding', ball: nearest.spec.index });
   }
 
   private stepDoors(now: number): void {
@@ -1018,6 +1116,16 @@ export class WorldSim {
         facing: 0,
         animation: 'idle',
       });
+    for (const ball of this.loose.get(player.zone) ?? [])
+      if (distance2d(x, z, ball.x, ball.z) < VIEW_DISTANCE)
+        entities.push({
+          id: LOOSE_BALLS + ball.spec.index,
+          x: ball.x,
+          y: ball.y,
+          z: ball.z,
+          facing: 0,
+          animation: 'idle',
+        });
     const { state, ride } = player;
     const vehicles: VehicleSnapshot[] = [];
     if (isOutdoors(player.zone)) {
@@ -1073,6 +1181,8 @@ export class WorldSim {
         return this.board(player, message.vehicle);
       case 'horn':
         return this.horn(player);
+      case 'ball':
+        return this.playBall(player);
       case 'shuttles': {
         const campus = campusOf(player.zone);
         const traffic = this.trafficOf(campus);
@@ -1173,6 +1283,7 @@ export class WorldSim {
 
   private changeZone(player: PlayerRecord, item: Interactable): void {
     if (!item.zone) return;
+    this.dropBall(player);
     const from = player.zone;
     const target = getZone(item.zone);
     const arrival =
@@ -1709,6 +1820,7 @@ export class WorldSim {
     this.releaseSeat(player);
     this.releaseRide(player);
     const changed = player.zone !== zone;
+    if (changed) this.dropBall(player);
     player.zone = zone;
     this.teleport(player, position, facing);
     if (changed) this.hooks.send(id, { t: 'zone', zone, openDoors: this.openDoors(zone) });

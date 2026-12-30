@@ -17,6 +17,9 @@
 - **Faces.** Smiles, frowns, raised brows, and squints. Mouths follow the sound of a voice in voice chat; nothing is recorded.
 - **Gestures for two.** Offer a handshake, a high five, a fist bump, or a hug to somebody close by. It only happens when they accept.
 - People on campus make calls, drink coffee, read, and write. See [ANIMATION_SYSTEM.md](docs/ANIMATION_SYSTEM.md).
+- **Balls to play with.** Pick up a basketball in a gym, or the beach ball on either campus, and throw it. Facing a basket, you shoot. The server works out where it goes and who scored.
+- **Rooms with something in them.** Food halls have serving stations, cafés a counter with a menu board, and labs, studios, workshops, and gyms the equipment for their subject. Water fountains, vending machines, and recycling stand where you expect them, and lifts show their floor.
+- About 950 rooms that should have been open were locked by mistake since 2.0. They are open now.
 - **A phone.** Press `Y` for maps, messages, a camera with a gallery, friends, a calendar with reminders, shuttle times, the forecast, and settings. Pictures stay in the browser and are never uploaded.
 - **Selfies and group pictures.** Hold the camera at arm's length, or call everyone close by together with a countdown.
 - **Classes and clubs.** Sign up for one of six invented courses and take a seat while it is on, or join a club for double feathers at its meetings.

@@ -7,9 +7,11 @@ import { getNpc, getNpcs, type Npc } from '../../../shared/npc/npcs';
 import { npcPose, type NpcPose } from '../../../shared/npc/routine';
 import {
   BALL_ENTITY,
+  LOOSE_BALLS,
   encodeInputs,
   quantizeYaw,
   type Emote,
+  type EntitySnapshot,
   type Snapshot,
   isDuet,
   type Duet,
@@ -21,6 +23,13 @@ import type {
   ServerMessage,
 } from '../../../shared/protocol/messages';
 import { floorAt } from '../../../shared/nav/route';
+import {
+  BALL_REACH,
+  BALLS,
+  ballsIn,
+  targetHoop,
+  type BallKind,
+} from '../../../shared/sim/LooseBalls';
 import { campusOf, isOutdoors, placeAt } from '../../../shared/world/campus';
 import type { ZoneId } from '../../../shared/world/types';
 import { createCollision, getZone } from '../../../shared/world/zones';
@@ -62,6 +71,7 @@ export type GameSound =
         | 'goal'
         | 'warning';
     }
+  | { type: 'bounce'; kind: BallKind; distance: number }
   | { type: 'horn'; kind: VehicleKind; distance: number }
   | { type: 'step'; run: boolean }
   | { type: 'emote'; emote: string }
@@ -86,6 +96,11 @@ export class GameClient {
   readonly clock = new ServerClock();
   readonly remotes = new Map<string, RemotePlayer>();
   readonly ball = new Interpolator();
+  /** Balls to pick up and throw, by their number in the zone. */
+  readonly loose = new Map<number, Interpolator>();
+  /** The one the player carries. */
+  holding: number | null = null;
+  private readonly falling = new Map<number, { y: number; down: boolean }>();
   /** Everything on wheels nearby, by its number in the fleet of this campus. */
   readonly vehicles = new Map<number, VehicleTrack>();
   ride: Snapshot['self']['ride'] = null;
@@ -368,6 +383,18 @@ export class GameClient {
         set({ minigame: null, minigameResult: message });
         this.onSound({ type: message.score >= 50 ? 'achievement' : 'ui' });
         return;
+      case 'holding':
+        this.holding = message.ball;
+        this.promptTimer = 0;
+        return;
+      case 'basket':
+        store.toast(
+          'event',
+          message.metres >= 6 ? 'From downtown!' : 'Basket!',
+          `${message.by} scored from ${message.metres} m.`,
+        );
+        this.onSound({ type: 'goal' });
+        return;
       case 'goal':
         store.toast('event', 'Goal!', `${message.by} found the back of the net.`);
         this.onSound({ type: 'goal' });
@@ -470,6 +497,9 @@ export class GameClient {
     this.route = null;
     this.routeKey = '';
     this.vehicles.clear();
+    this.loose.clear();
+    this.falling.clear();
+    this.holding = null;
     this.predictor.bodies = [];
     if (changed) this.sceneReady = false;
   }
@@ -506,11 +536,58 @@ export class GameClient {
   private pushEntities(snapshot: Snapshot): void {
     for (const entity of snapshot.entities) {
       if (entity.id === BALL_ENTITY) this.ball.push(snapshot.serverTime, entity);
+      else if (entity.id >= LOOSE_BALLS) this.onLooseBall(snapshot.serverTime, entity);
       else {
         const id = this.byEntity.get(entity.id);
         if (id) this.remotes.get(id)?.motion.push(snapshot.serverTime, entity);
       }
     }
+  }
+
+  private onLooseBall(time: number, entity: EntitySnapshot): void {
+    const index = entity.id - LOOSE_BALLS;
+    const track = this.loose.get(index) ?? new Interpolator();
+    this.loose.set(index, track);
+    track.push(time, entity);
+    // It has just turned round in the air, so it hit something below.
+    const was = this.falling.get(index) ?? { y: entity.y, down: false };
+    const kind = ballsIn(this.zone)[index]?.kind;
+    if (was.down && entity.y > was.y + 0.02 && index !== this.holding && kind)
+      this.onSound({
+        type: 'bounce',
+        kind,
+        distance: distance2d(entity.x, entity.z, this.position[0], this.position[2]),
+      });
+    this.falling.set(index, { y: entity.y, down: entity.y < was.y - 0.02 });
+  }
+
+  /** The ball in the hands of somebody at this spot. A held one floats at the height of the belly. */
+  heldNear(x: number, y: number, z: number): number | null {
+    for (const index of this.loose.keys()) {
+      if (index === this.holding) continue;
+      const at = this.looseAt(index);
+      if (
+        at &&
+        Math.abs(at.y - y - 1.12) < 0.06 &&
+        Math.abs(distance2d(at.x, at.z, x, z) - 0.36) < 0.08
+      )
+        return index;
+    }
+    return null;
+  }
+
+  /** Where a loose ball is drawn. The player's own stays in their hands without any delay. */
+  looseAt(index: number): { x: number; y: number; z: number } | null {
+    if (index === this.holding) {
+      const [x, y, z] = this.position;
+      return {
+        x: x - Math.sin(this.facing) * 0.36,
+        y: y + 1.12,
+        z: z - Math.cos(this.facing) * 0.36,
+      };
+    }
+    const track = this.loose.get(index);
+    return track && this.clock.now() - track.latest < 1500 ? track.sample(this.remoteTime) : null;
   }
 
   kindOf(vehicle: number): VehicleKind | undefined {
@@ -849,6 +926,11 @@ export class GameClient {
     return best;
   }
 
+  private ballName(index: number): string {
+    const kind = ballsIn(this.zone)[index]?.kind;
+    return kind ? BALLS[kind].name : 'Ball';
+  }
+
   respawn(): void {
     this.send({ t: 'respawn' });
   }
@@ -859,6 +941,7 @@ export class GameClient {
     if (prompt.kind === 'gesture' && offer) this.gesture(offer.kind, offer.from);
     else if (prompt.kind === 'leave') this.send({ t: 'stand' });
     else if (prompt.kind === 'vehicle') this.send({ t: 'board', vehicle: Number(prompt.id) });
+    else if (prompt.kind === 'ball') this.send({ t: 'ball' });
     else if (prompt.kind === 'npc') this.send({ t: 'talk', npc: prompt.id });
     else if (prompt.kind === 'player') openPanel('profile', { id: prompt.id, name: prompt.label });
     else this.send({ t: 'interact', id: prompt.id });
@@ -894,6 +977,14 @@ export class GameClient {
       const { prompt } = store;
       if (prompt?.kind !== 'leave')
         store.set({ prompt: { id: 'leave', kind: 'leave', label, verb } });
+      return;
+    }
+    if (this.holding !== null) {
+      const verb = targetHoop(this.zone, x, z, this.facing) ? 'Shoot' : 'Throw';
+      if (store.prompt?.kind !== 'ball' || store.prompt.verb !== verb)
+        store.set({
+          prompt: { id: 'throw', kind: 'ball', label: this.ballName(this.holding), verb },
+        });
       return;
     }
     const { offer } = store;
@@ -981,6 +1072,18 @@ export class GameClient {
                 : 'Drive',
         }));
     }
+    if (!store.seated)
+      for (const index of this.loose.keys()) {
+        const at = this.looseAt(index);
+        // One in somebody's hands is theirs.
+        if (!at || at.y < y - 0.6 || at.y > y + 1) continue;
+        consider(at.x, at.z, BALL_REACH - 0.2, -0.4, () => ({
+          id: String(index),
+          kind: 'ball',
+          label: this.ballName(index),
+          verb: 'Pick up',
+        }));
+      }
     for (const pickup of this.visiblePickups())
       consider(pickup.x, pickup.z, 2.2, -1.5, () => ({
         id: pickup.id,

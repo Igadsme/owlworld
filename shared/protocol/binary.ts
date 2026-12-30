@@ -11,6 +11,8 @@ export const SNAPSHOT_FRAME = 2;
 export const MAX_INPUTS_PER_FRAME = 12;
 /** Reserved entity id for the soccer ball. */
 export const BALL_ENTITY = 0xffff;
+/** Loose balls follow from here, by their number in the zone. Players get ids below it. */
+export const LOOSE_BALLS = 0xff00;
 
 export const EMOTES = [
   'wave',

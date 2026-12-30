@@ -109,6 +109,8 @@ export interface CharacterFrame {
   feeling?: Partial<Expression>;
   /** They hold the camera they look into with their left hand. */
   selfie?: boolean;
+  /** A ball between their hands: its middle in the world, and its radius. */
+  ball?: readonly [x: number, y: number, z: number, radius: number] | null;
   /** Under an open umbrella; the number picks its colour. */
   umbrella?: number;
   /** Turns of the cranks, for somebody on a bicycle. */
@@ -125,6 +127,7 @@ export class CharacterView {
   private readonly skeleton: THREE.Skeleton;
   private readonly mesh: THREE.SkinnedMesh;
   private readonly steps: [number, number] = [0, 0];
+  private readonly at = new THREE.Vector3();
   private readonly attention = { yaw: 0, pitch: 0 };
   private model: PersonModel;
   private build: Build;
@@ -223,7 +226,8 @@ export class CharacterView {
     this.meet(frame.clip);
     this.steady(frame.clip);
     if (frame.selfie && frame.watch) this.film(frame.watch);
-    this.shelter(frame.umbrella);
+    if (frame.ball) this.cradle(frame.ball);
+    else this.shelter(frame.umbrella);
   }
 
   /** Momentum: from how the body really moved since the last time its bones were set. */
@@ -320,6 +324,20 @@ export class CharacterView {
   private film([x, y, z]: readonly [number, number, number]): void {
     this.group.updateWorldMatrix(true, true);
     reachFor(this.arm('L'), GOAL.set(x, y - 0.3, z), 1);
+  }
+
+  /** One hand on either side of a ball. */
+  private cradle([x, y, z, radius]: readonly [number, number, number, number]): void {
+    if (this.detail > 1) return;
+    this.group.updateWorldMatrix(true, true);
+    // The body is drawn turned round, so its own left is on +X.
+    for (const [side, out] of [
+      ['L', 1],
+      ['R', -1],
+    ] as const) {
+      GOAL.set(out * (radius + 0.03), 0, -0.05).applyQuaternion(this.group.quaternion);
+      reachFor(this.arm(side), GOAL.add(this.at.set(x, y - 0.02, z)), 1);
+    }
   }
 
   private arm(side: 'L' | 'R'): [THREE.Bone, THREE.Bone, THREE.Bone] {

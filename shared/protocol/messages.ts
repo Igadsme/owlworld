@@ -40,6 +40,8 @@ export const clientMessageSchema = z.discriminatedUnion('t', [
   /** Get into the vehicle with this number, if it is near and has a free seat. */
   z.strictObject({ t: z.literal('board'), vehicle: z.number().int().min(0).max(254) }),
   z.strictObject({ t: z.literal('horn') }),
+  /** Picks up the ball at the player's feet, or throws the one they hold. */
+  z.strictObject({ t: z.literal('ball') }),
   /** Asks when the next shuttle comes to each stop. */
   z.strictObject({ t: z.literal('shuttles') }),
   z.strictObject({ t: z.literal('respawn') }),
@@ -186,6 +188,9 @@ export type ServerMessage =
     }
   | { t: 'dialogue-end' }
   | { t: 'horn'; vehicle: number }
+  /** The ball the player carries now, by its number in the zone. */
+  | { t: 'holding'; ball: number | null }
+  | { t: 'basket'; by: string; metres: number }
   /** Somebody would like to do this with the player. */
   | { t: 'gesture-offer'; from: string; name: string; kind: Duet }
   /** It is happening now. `with` is a player or somebody of the campus. */

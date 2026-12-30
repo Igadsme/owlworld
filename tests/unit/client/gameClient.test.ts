@@ -12,11 +12,13 @@ import { readSolo, type Transport, type TransportEvents } from '../../../src/net
 import { freshSession, useGameStore } from '../../../src/state/store';
 import { getNpc, getNpcs } from '../../../shared/npc/npcs';
 import { npcPose } from '../../../shared/npc/routine';
+import { ballsIn } from '../../../shared/sim/LooseBalls';
 import { getCampus } from '../../../shared/world/campus';
 import { beside, COMMONS, find, LAB, onGround, UNION } from '../../support/places';
 import { place, startSolo, type SoloGame } from './support';
 
 const SPAWN = getCampus('kennesaw').anchors.spawn;
+const GYM = 'kennesaw/siegel-recreation-center';
 const GREEN = { x: 62, z: -8 };
 const store = () => useGameStore.getState();
 
@@ -106,6 +108,25 @@ describe('playing solo', () => {
     expect(store().chatOpen).toBe(true);
   });
 
+  it('picks up a ball, keeps it in hand, and throws it', () => {
+    const [{ x, y, z }] = ballsIn(GYM);
+    const sounds: string[] = [];
+    game.client.onSound = (sound) => sounds.push(sound.type);
+    place(game, GYM, [x, y, z + 0.8], 0);
+    game.run(0.5);
+    expect(store().prompt).toMatchObject({ kind: 'ball', label: 'Basketball', verb: 'Pick up' });
+    game.press('KeyE');
+    game.run(0.6);
+    expect(game.client.holding).toBe(0);
+    const at = game.client.looseAt(0)!;
+    expect(at.y).toBeCloseTo(game.client.position[1] + 1.12);
+    expect(store().prompt).toMatchObject({ kind: 'ball', id: 'throw' });
+    game.press('KeyE');
+    game.run(3);
+    expect(game.client.holding).toBeNull();
+    expect(sounds).toContain('bounce');
+  });
+
   it('talks to Rowan, takes the tour, and gets a route to the first stop', () => {
     const rowan = npcPose(getNpc('rowan')!, game.client.now())!;
     expect(rowan.zone).toBe('kennesaw');
@@ -164,7 +185,8 @@ describe('playing solo', () => {
     place(game, COMMONS, beside(COMMONS, door));
     game.press('KeyE');
     game.run(0.3);
-    expect(game.client.openDoors.size).toBe(1);
+    // Somebody else may be going through another one.
+    expect(game.client.openDoors.has(door.id)).toBe(true);
     expect(store().prompt?.verb).toBe('Close');
     // Chef Dez stands at the pasta bar and would rather talk.
     const food = find(COMMONS, (item) => item.kind === 'food' && item.item !== 'pasta');

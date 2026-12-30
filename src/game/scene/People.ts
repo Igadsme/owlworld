@@ -6,6 +6,7 @@ import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import type { NpcPose } from '../../../shared/npc/routine';
 import type { AnimationName } from '../../../shared/protocol/binary';
 import { campusOf } from '../../../shared/world/campus';
+import { BALLS, ballsIn } from '../../../shared/sim/LooseBalls';
 import type { Appearance } from '../../../shared/core/appearance';
 import { useGameStore, type GameStore } from '../../state/store';
 import { STEPS_HEARD, type Walker } from '../audio/AudioEngine';
@@ -247,6 +248,7 @@ export class People {
         ...(store.photo?.selfie
           ? { selfie: true, watch: [eye.x, eye.y, eye.z] as const, feeling: FRIENDLY }
           : {}),
+        ball: this.ballOf(client, client.holding),
         ...(client.ride
           ? { crank: this.crankAt(client, x, z) }
           : { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }),
@@ -269,6 +271,17 @@ export class People {
         bubble: client.bubble.text,
         opacity: 1,
       });
+  }
+
+  /** The ball somebody carries, as the arms need to know it. */
+  private ballOf(
+    client: GameClient,
+    index: number | null,
+  ): readonly [number, number, number, number] | null {
+    if (index === null) return null;
+    const kind = ballsIn(client.zone)[index]?.kind;
+    const at = client.looseAt(index);
+    return at && kind ? [at.x, at.y, at.z, BALLS[kind].radius] : null;
   }
 
   private updatePlayers(
@@ -308,6 +321,7 @@ export class People {
           ...at,
           clip: at.animation,
           mouth: store.speakers[id] ? client.mouthOf(id) : null,
+          ball: distance < 40 ? this.ballOf(client, client.heldNear(at.x, at.y, at.z)) : null,
           ...(this.wet && (at.animation === 'walking' || at.animation === 'idle')
             ? { umbrella: hashString(`umbrella:${id}`) }
             : {}),

@@ -76,7 +76,7 @@ export interface Toast {
 
 export interface Prompt {
   id: string;
-  kind: 'interactable' | 'pickup' | 'npc' | 'player' | 'vehicle' | 'leave' | 'gesture';
+  kind: 'interactable' | 'pickup' | 'npc' | 'player' | 'vehicle' | 'leave' | 'gesture' | 'ball';
   label: string;
   verb: string;
 }

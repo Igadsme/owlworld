@@ -44,7 +44,7 @@ import { SkyRig } from '../world/sky';
 import { CameraRig, flyover } from './CameraRig';
 import { PhotoRig } from './PhotoRig';
 import { Labels } from './Labels';
-import { BallView, Beacon, BlobShadows, PickupField, RouteRibbon } from './Markers';
+import { BallView, LooseBallField, Beacon, BlobShadows, PickupField, RouteRibbon } from './Markers';
 import { People } from './People';
 import { Vehicles } from './Vehicles';
 
@@ -109,6 +109,7 @@ export class Stage {
   private readonly beacon: Beacon;
   private readonly ribbon = new RouteRibbon();
   private readonly ball: BallView;
+  private readonly loose: LooseBallField;
   private readonly outside: OutsideView;
   private readonly rooms: THREE.WebGLRenderTarget | null = null;
   private readonly frustum = new THREE.Frustum();
@@ -157,6 +158,7 @@ export class Stage {
     this.pickups = new PickupField(this.materials.glow);
     this.beacon = new Beacon(this.materials.glow);
     this.ball = new BallView(this.materials.main);
+    this.loose = new LooseBallField(this.materials.main);
     this.outside = new OutsideView(renderer ? PANORAMA[quality] : 0);
     if (renderer && rich) {
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -173,6 +175,7 @@ export class Stage {
       this.beacon.group,
       this.ribbon.mesh,
       this.ball.mesh,
+      this.loose.group,
     );
     if (this.blobs) this.scene.add(this.blobs.mesh);
   }
@@ -371,6 +374,7 @@ export class Stage {
       for (const extra of [this.beacon.group, this.ribbon.mesh, this.ball.mesh])
         extra.visible = false;
       this.pickups.sync([], 0, () => 0);
+      this.loose.update(null, () => null);
       if (!this.ensure(id)) return;
     }
     flyover(this.camera, id, this.seconds);
@@ -506,6 +510,7 @@ export class Stage {
         ? client.ball.sample(client.remoteTime)
         : null,
     );
+    this.loose.update(client.zone, (index) => client.looseAt(index));
     if (!interior) {
       if (this.settle > 0) this.campus?.settle(this.camera, x, z);
       else this.campus?.update(this.camera, x, z);
@@ -613,6 +618,7 @@ export class Stage {
     this.beacon.dispose();
     this.ribbon.dispose();
     this.ball.dispose();
+    this.loose.dispose();
     this.blobs?.dispose();
     this.interior?.dispose();
     this.campus?.dispose();

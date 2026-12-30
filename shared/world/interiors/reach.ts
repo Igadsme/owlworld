@@ -1,5 +1,5 @@
 import type { Bounds } from '../../core/movement';
-import { furnitureSpec, useRadius } from '../furniture';
+import { furnitureSpec, usingRadius } from '../furniture';
 import { insideRing } from '../polygon';
 import type { Layout } from './layout';
 import type { Furniture } from './types';
@@ -89,7 +89,7 @@ export function sealUnreachable(layout: Layout, furniture: Furniture[]): Furnitu
     // Something behind a row of machines is there to see, not to use.
     for (const piece of furniture)
       if (piece.floor === floor && piece.interact) {
-        const reach = useRadius(piece.kind) - CELL;
+        const reach = usingRadius(piece.kind) - CELL;
         const [px, pz] = [
           (piece.x - bounds.minX) / CELL - 0.5,
           (piece.z - bounds.minZ) / CELL - 0.5,

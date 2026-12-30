@@ -114,6 +114,7 @@ describe('quests', () => {
       stats: {
         eat: 5,
         goal: 3,
+        basket: 5,
         talk: 10,
         attend: 3,
         'minigame-pass': 5,

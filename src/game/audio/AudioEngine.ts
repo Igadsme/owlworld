@@ -839,6 +839,23 @@ export class AudioEngine {
         this.tone(out, { from: 95, to: 52, at: 0.34, length: 0.2, gain: 0.32 });
         this.hit(out, { type: 'lowpass', frequency: 500, length: 0.13, gain: 0.32, at: 0.34 });
         return;
+      case 'bounce': {
+        const near = 1 / (1 + sound.distance / 5);
+        const hard = sound.kind === 'basketball';
+        this.tone(out, {
+          from: hard ? 145 : 210,
+          to: hard ? 72 : 120,
+          length: hard ? 0.13 : 0.09,
+          gain: (hard ? 0.42 : 0.16) * near,
+        });
+        this.hit(out, {
+          type: 'lowpass',
+          frequency: hard ? 900 : 1500,
+          length: 0.05,
+          gain: 0.2 * near,
+        });
+        return;
+      }
       case 'horn': {
         const near = 1 / (1 + sound.distance / 14);
         if (sound.kind === 'bike' || sound.kind === 'scooter')
