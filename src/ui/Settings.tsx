@@ -51,6 +51,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
                 { value: 'low', label: 'Low, for older laptops' },
                 { value: 'medium', label: 'Medium' },
                 { value: 'high', label: 'High' },
+                { value: 'ultra', label: 'Ultra, for a desktop graphics card' },
               ]}
               onChange={applyPreset}
             />

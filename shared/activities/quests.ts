@@ -459,7 +459,14 @@ export function readProgress(saved: Partial<Progress> | null | undefined): Progr
       const quest = getQuest(id);
       if (!quest) return [];
       const last = quest.steps.length - 1;
-      return [[id, state.status === 'active' && state.step > last ? { ...state, step: last, count: 0 } : state]];
+      return [
+        [
+          id,
+          state.status === 'active' && state.step > last
+            ? { ...state, step: last, count: 0 }
+            : state,
+        ],
+      ];
     }),
   );
   return { ...progress, quests, places: progress.places.filter((id) => id.includes(':')) };

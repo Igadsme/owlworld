@@ -109,6 +109,14 @@ function Cards({ view }: { view: Extract<MinigameView, { question: string }> }) 
   );
 }
 
+/** A sound for the player alone, from where they stand. */
+function chime(type: 'ui' | 'step'): void {
+  const { zone, position } = getClient() ?? {};
+  if (!zone || !position) return;
+  const [x, y, z] = position;
+  getAudio().play({ type, run: true }, { zone, x, y, z });
+}
+
 const PADS = ['North', 'East', 'South', 'West'];
 
 function Signals({ view }: { view: Extract<MinigameView, { game: 'debug' }> }) {
@@ -124,7 +132,7 @@ function Signals({ view }: { view: Extract<MinigameView, { game: 'debug' }> }) {
         window.setTimeout(
           () => {
             setLit(pad);
-            getAudio().play({ type: 'ui' }, { zone: 'innovation', x: 0, z: 0 });
+            chime('ui');
           },
           700 + i * 620,
         ),
@@ -141,7 +149,7 @@ function Signals({ view }: { view: Extract<MinigameView, { game: 'debug' }> }) {
       setEntered(next);
       setLit(pad);
       window.setTimeout(() => setLit(null), 180);
-      getAudio().play({ type: 'ui' }, { zone: 'innovation', x: 0, z: 0 });
+      chime('ui');
       if (next.length < view.sequence.length) return;
       setListening(false);
       getClient()?.send({ t: 'minigame', input: { kind: 'sequence', pads: next } });
@@ -207,7 +215,7 @@ function Tempo({ view }: { view: Extract<MinigameView, { game: 'workout' }> }) {
       0,
     );
     const good = Math.abs(view.beats[nearest] - at) <= view.window;
-    getAudio().play({ type: good ? 'step' : 'ui', run: true }, { zone: 'recreation', x: 0, z: 0 });
+    chime(good ? 'step' : 'ui');
     setHits((current) =>
       current[nearest] ? current : { ...current, [nearest]: good ? 'good' : 'miss' },
     );

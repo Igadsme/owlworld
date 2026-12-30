@@ -36,6 +36,49 @@ export async function loadPropMeshes(onProgress?: (fraction: number) => void): P
   return result;
 }
 
+/** Furniture keeps the photographed materials it was made with. */
+export async function loadFurniture(rich: boolean): Promise<PropMeshes> {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync('/assets/furniture.glb');
+  gltf.scene.updateMatrixWorld(true);
+  const plain = new Map<THREE.Material, THREE.Material>();
+  const result: PropMeshes = new Map();
+  for (const node of gltf.scene.children) {
+    const meshes: THREE.Mesh[] = [];
+    node.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const source = child.material as THREE.MeshStandardMaterial;
+      if (source.map) source.map.anisotropy = 4;
+      if (!rich) {
+        let simple = plain.get(source);
+        if (!simple) {
+          simple = new THREE.MeshLambertMaterial({
+            map: source.map,
+            color: source.color,
+            alphaTest: source.alphaTest,
+            side: source.side,
+          });
+          plain.set(source, simple);
+        }
+        child.material = simple;
+      }
+      meshes.push(child);
+    });
+    result.set(node.name, meshes);
+  }
+  return result;
+}
+
+export function disposeMeshes(library: PropMeshes): void {
+  for (const mesh of [...library.values()].flat()) {
+    mesh.geometry.dispose();
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    material.map?.dispose();
+    material.dispose();
+  }
+}
+
 /** Models that stand in for each kind of prop, picked per copy. */
 const MODELS: Partial<Record<PropKind, string[]>> = {
   'tree-oak': ['tree-oak-0', 'tree-oak-1'],
@@ -384,12 +427,14 @@ export class PropField {
     };
   }
 
-  update(camera: THREE.Camera, force = false): void {
+  /** `around` draws what lies in every direction, for a panorama. */
+  update(camera: THREE.Camera, force = false, around = false): void {
     const moved =
       this.lastPosition.distanceToSquared(camera.position) > 0.6 ||
       this.lastQuaternion.angleTo(camera.quaternion) > 0.03;
-    if (!moved && !force) return;
+    if (!moved && !force && !around) return;
     this.lastPosition.copy(camera.position);
+    if (around) this.lastPosition.x = Infinity;
     this.lastQuaternion.copy(camera.quaternion);
     this.frustum.setFromProjectionMatrix(
       this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
@@ -412,7 +457,7 @@ export class PropField {
         // Nearby objects behind the camera stay in: they may still cast a visible shadow.
         this.sphere.center.set(item.x, item.y, item.z);
         this.sphere.radius = item.radius + (this.options.shadows && distance < 45 ? 14 : 1.5);
-        if (!this.frustum.intersectsSphere(this.sphere)) continue;
+        if (!around && !this.frustum.intersectsSphere(this.sphere)) continue;
         if (set.tree && distance > middle) {
           if (!this.cards || !size || !this.photos) continue;
           this.cards.put(

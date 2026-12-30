@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp } from '../../../shared/core/math';
 import type { CollisionWorld } from '../../../shared/core/collision';
+import { getCampus } from '../../../shared/world/campus';
+import type { CampusId } from '../../../shared/world/types';
 
 export const PITCH = { min: -0.35, max: 1.25 } as const;
 export const DISTANCE = { min: 2.5, max: 11 } as const;
@@ -23,9 +25,10 @@ export function clearDistance(
     focus[1] + direction[1] * wanted,
     focus[2] + direction[2] * wanted,
   ];
-  // Only the ground stops the camera below; walls stop it on the way.
-  const floor = 0.25;
-  const ground = to[1] < floor ? (focus[1] - floor) / Math.max(1e-6, focus[1] - to[1]) : 1;
+  // The floor stops the camera below; terrain and walls stop it on the way.
+  const floor = world.groundHeight(focus[0], focus[2], focus[1]) + 0.25;
+  const ground =
+    world.terrain || to[1] >= floor ? 1 : (focus[1] - floor) / Math.max(1e-6, focus[1] - to[1]);
   return Math.max(0.7, wanted * Math.min(ground, world.raycast(focus, to, 0.22)));
 }
 
@@ -82,7 +85,7 @@ export class CameraRig {
     const focus = this.focus.toArray() as [number, number, number];
     let wanted = clamp(input.distance, DISTANCE.min, DISTANCE.max);
     if (options.ceiling !== null && direction[1] > 0.01)
-      wanted = Math.min(wanted, Math.max(1.2, (options.ceiling - 0.3 - focus[1]) / direction[1]));
+      wanted = Math.min(wanted, Math.max(1.2, (options.ceiling - 0.25 - focus[1]) / direction[1]));
     const clear = clearDistance(world, focus, direction, wanted);
     this.distance =
       snap || clear < this.distance
@@ -110,15 +113,24 @@ export class CameraRig {
   }
 }
 
-/** Slow orbit behind the main menu. */
-export function flyover(camera: THREE.PerspectiveCamera, seconds: number): void {
-  const angle = 0.35 + Math.sin(seconds * 0.045) * 0.55;
-  const radius = 58 + Math.sin(seconds * 0.06) * 8;
-  camera.position.set(
-    Math.sin(angle) * radius,
-    15 + Math.sin(seconds * 0.05) * 4,
-    8 + Math.cos(angle) * radius,
-  );
-  camera.lookAt(-6, 5, -12);
+/** What the menu looks at on each campus, from where, and how far the view swings. */
+const VISTAS: Record<
+  CampusId,
+  { eye: [number, number, number]; target: [number, number, number] }
+> = {
+  kennesaw: { eye: [66, 17, 40], target: [-8, 5, -20] },
+  marietta: { eye: [84, 15, -214], target: [34, 5, -268] },
+};
+
+/** Slow drift behind the main menu. */
+export function flyover(camera: THREE.PerspectiveCamera, id: CampusId, seconds: number): void {
+  const { eye, target } = VISTAS[id];
+  const { height } = getCampus(id);
+  const angle = Math.sin(seconds * 0.045) * 0.3;
+  const [dx, dz] = [eye[0] - target[0], eye[2] - target[2]];
+  const x = target[0] + dx * Math.cos(angle) - dz * Math.sin(angle);
+  const z = target[2] + dx * Math.sin(angle) + dz * Math.cos(angle);
+  camera.position.set(x, height(x, z) + eye[1] + Math.sin(seconds * 0.05) * 3, z);
+  camera.lookAt(target[0], height(target[0], target[2]) + target[1], target[2]);
   camera.updateMatrixWorld();
 }

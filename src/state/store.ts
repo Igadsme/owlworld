@@ -15,7 +15,7 @@ import type {
   ServerMessage,
   ToastKind,
 } from '../../shared/protocol/messages';
-import type { ZoneId } from '../../shared/world/types';
+import type { CampusId, ZoneId } from '../../shared/world/types';
 
 /**
  * Lifecycle: BOOTING -> MAIN_MENU -> LOADING -> PLAYING <-> PAUSED, with ERROR reachable from anywhere.
@@ -50,7 +50,8 @@ export type Panel =
   | 'wardrobe'
   | 'report'
   | 'voice'
-  | 'account';
+  | 'account'
+  | 'lift';
 
 export interface Toast {
   id: number;
@@ -70,6 +71,7 @@ export interface Waypoint {
   zone: ZoneId;
   x: number;
   z: number;
+  floor: number;
   label: string;
   /** Set by the player, or following the tracked quest or a friend. */
   source: 'pin' | 'quest' | 'friend';
@@ -114,6 +116,8 @@ export interface GameStore {
   panel: Panel | null;
   /** Who the profile or report panel is about. */
   subject: { id: string; name: string } | null;
+  /** Floors offered by the lift the player is standing at. */
+  lift: { floor: number; floors: number } | null;
   settings: Settings;
   loading: { fraction: number; label: string };
   sessionId: number;
@@ -125,6 +129,8 @@ export interface GameStore {
   guestsAllowed: boolean;
   /** Character being edited, `new` for a fresh one, or `solo` for the offline save. */
   editing: string | null;
+  /** Campus the next visit starts on, or null to carry on where the character was. */
+  campus: CampusId | null;
   /** Character the next visit uses. */
   characterId: string | null;
   /** Token from an emailed link. */
@@ -195,12 +201,13 @@ let toastId = 0;
 export const freshSession = () => ({
   panel: null,
   subject: null,
+  lift: null,
   connection: 'idle' as const,
   retry: null,
   self: null,
   world: null,
   roster: {},
-  zone: 'campus' as ZoneId,
+  zone: 'kennesaw' as ZoneId,
   transitioning: false,
   progress: emptyProgress(),
   inventory: {},
@@ -236,6 +243,7 @@ export const useGameStore = create<GameStore>((set) => ({
   me: null,
   guestsAllowed: true,
   editing: null,
+  campus: null,
   characterId: null,
   linkToken: null,
   pendingEmail: '',

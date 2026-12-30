@@ -83,7 +83,7 @@ export class CollisionWorld {
   private readonly cells = new Map<number, Cell>();
   private readonly found: Cell = { boxes: [], circles: [], surfaces: [], segments: [] };
   private readonly rings: readonly SolidRing[];
-  private readonly terrain: HeightGrid | undefined;
+  readonly terrain: HeightGrid | undefined;
   readonly openDoors = new Set<string>();
 
   constructor(

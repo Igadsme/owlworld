@@ -1,12 +1,12 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Settings } from '../../../shared/core/settings';
 import { weatherAt, worldTime, type WeatherKind } from '../../../shared/env/clock';
 import { activeEvents } from '../../../shared/env/events';
-import { getNpcs } from '../../../shared/npc/npcs';
+import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import { npcPose } from '../../../shared/npc/routine';
-import { BUILDINGS, FOUNTAIN } from '../../../shared/world/campus';
-import { INTERIORS, type InteriorId } from '../../../shared/world/interiors';
-import type { ZoneId } from '../../../shared/world/types';
+import { buildingOf, campusOf, getCampus, isOutdoors } from '../../../shared/world/campus';
+import type { CampusId, ZoneId } from '../../../shared/world/types';
 import { useGameStore } from '../../state/store';
 import { clockShift, type GameClient } from '../client/GameClient';
 import {
@@ -15,18 +15,16 @@ import {
   worldUniforms,
   type WorldMaterials,
 } from '../render/materials';
-import { buildBuilding, type BuildingParts } from '../world/buildings';
-import { EventDecor } from '../world/events';
-import { createGround, createMarkings, GrassField, paintGroundMask } from '../world/ground';
-import { loadPropMeshes, PropField } from '../world/instances';
-import { buildInterior, type InteriorScene } from '../world/interior';
+import { CampusScene, pause, type SceneAssets } from '../world/campusScene';
 import {
-  buildLandmarks,
-  createClockHands,
-  createFountainSpray,
-  createLampGlow,
-  createSigns,
-} from '../world/landmarks';
+  disposeMeshes,
+  loadFurniture,
+  loadPropMeshes,
+  photographTrees,
+  type PropMeshes,
+} from '../world/instances';
+import { ceilingAt, InteriorScene } from '../world/interior';
+import { fromInterior, OutsideView } from '../world/outside';
 import { SkyRig } from '../world/sky';
 import { CameraRig, flyover } from './CameraRig';
 import { Labels } from './Labels';
@@ -34,25 +32,27 @@ import { BallView, Beacon, BlobShadows, PickupField, RouteRibbon } from './Marke
 import { People } from './People';
 
 export type StageOptions = Pick<Settings, 'graphicsQuality' | 'shadows' | 'textures'>;
+type Progress = (fraction: number, label: string) => void;
 
 /** Lets test builds hold the weather still. Never set in production builds. */
 export const weatherOverride: { value: WeatherKind | undefined } = { value: undefined };
 
-const nextFrame = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const DRAW_DISTANCE = { low: 460, medium: 720, high: 1150, ultra: 1550 } as const;
+const PANORAMA = { low: 0, medium: 256, high: 512, ultra: 1024 } as const;
+/** The view through the windows is taken again after this many hours on campus. */
+const VIEW_AGE = 0.35;
 
 /**
- * Owns everything on screen. The campus is built once and kept; interiors are built when entered and
- * released when left, so only one of them is ever in memory.
+ * Owns everything on screen. One campus is in memory at a time, and stays there while the player
+ * is inside one of its buildings, so stepping back out is immediate and the windows have a view.
  */
 export class Stage {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(55, 1, 0.12, 900);
+  readonly camera = new THREE.PerspectiveCamera(55, 1, 0.12, 2000);
   readonly rig = new CameraRig();
   private readonly materials: WorldMaterials;
   private readonly noise = noiseTexture();
   private readonly sky: SkyRig;
-  private readonly campus = new THREE.Group();
-  private readonly disposers: (() => void)[] = [];
   private readonly people: People;
   private readonly blobs: BlobShadows | null;
   private readonly labels: Labels | null;
@@ -60,19 +60,23 @@ export class Stage {
   private readonly beacon: Beacon;
   private readonly ribbon = new RouteRibbon();
   private readonly ball: BallView;
-  private readonly decor: EventDecor;
+  private readonly outside: OutsideView;
+  private readonly rooms: THREE.WebGLRenderTarget | null = null;
   private readonly frustum = new THREE.Frustum();
   private readonly projection = new THREE.Matrix4();
   private readonly focus = new THREE.Vector3();
-  private props: PropField | null = null;
-  private grass: GrassField | null = null;
-  private clockHands: { set: (hour: number) => void } | null = null;
-  private interior: { id: InteriorId; scene: InteriorScene } | null = null;
+  private assets: SceneAssets | null = null;
+  private furniture: PropMeshes = new Map();
+  private campus: CampusScene | null = null;
+  private interior: InteriorScene | null = null;
+  /** Zone being built. Nothing is drawn until it is done. */
+  private building: ZoneId | null = null;
+  private zone: ZoneId | null = null;
+  private lastClient: GameClient | null = null;
+  private viewed: { hour: number; floor: number } | null = null;
   private seconds = 0;
   private slowTimer = 0;
   private warm = 0;
-  private lastZone: ZoneId | null = null;
-  private lastClient: GameClient | null = null;
   private settle = 0;
   private disposed = false;
   loaded = false;
@@ -80,25 +84,33 @@ export class Stage {
   constructor(
     private readonly options: StageOptions,
     labelLayer: HTMLElement | null,
+    private readonly renderer: THREE.WebGLRenderer | null = null,
   ) {
-    this.materials = createMaterials(options.textures);
-    this.sky = new SkyRig(this.noise, options.shadows);
-    this.scene.fog = this.sky.fog;
-    this.blobs = options.shadows === 'off' ? new BlobShadows() : null;
-    this.people = new People(
-      this.materials.main,
-      options.shadows,
-      this.blobs,
-      options.graphicsQuality === 'low' ? 9 : 16,
-    );
+    const { graphicsQuality: quality, shadows, textures } = options;
+    const rich = quality !== 'low';
+    this.materials = createMaterials({
+      rich,
+      detail: textures === 'high',
+      ...(renderer ? { anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) } : {}),
+    });
+    this.sky = new SkyRig(this.noise, shadows, { rich, ultra: quality === 'ultra' });
+    this.sky.reach = DRAW_DISTANCE[quality];
+    this.blobs = shadows === 'off' ? new BlobShadows() : null;
+    this.people = new People(this.materials.main, shadows, this.blobs, quality === 'low' ? 9 : 16);
     this.labels = labelLayer ? new Labels(labelLayer) : null;
     this.pickups = new PickupField(this.materials.glow);
     this.beacon = new Beacon(this.materials.glow);
     this.ball = new BallView(this.materials.main);
-    this.decor = new EventDecor(this.materials);
+    this.outside = new OutsideView(renderer ? PANORAMA[quality] : 0);
+    if (renderer && rich) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const room = new RoomEnvironment();
+      this.rooms = pmrem.fromScene(room, 0.04);
+      room.dispose();
+      pmrem.dispose();
+    }
     this.scene.add(
       this.sky.group,
-      this.campus,
       this.people.group,
       this.pickups.group,
       this.beacon.group,
@@ -106,106 +118,70 @@ export class Stage {
       this.ball.mesh,
     );
     if (this.blobs) this.scene.add(this.blobs.mesh);
-    this.campus.add(this.decor.group);
   }
 
-  private addParts(parts: BuildingParts, x = 0, z = 0): void {
-    for (const channel of ['main', 'brick', 'glass', 'lit', 'glow'] as const) {
-      if (parts[channel].empty) continue;
-      const geometry = parts[channel].build();
-      const mesh = new THREE.Mesh(geometry, this.materials[channel]);
-      mesh.position.set(x, 0, z);
-      mesh.castShadow = channel === 'main' || channel === 'brick';
-      mesh.receiveShadow = true;
-      mesh.matrixAutoUpdate = false;
-      mesh.updateMatrix();
-      this.campus.add(mesh);
-      this.disposers.push(() => geometry.dispose());
+  /** Fetches the shared models and pictures, then builds the campus to start on. */
+  async load(start: CampusId, onProgress: Progress): Promise<void> {
+    onProgress(0.03, 'Unlocking the gates');
+    const [library, furniture] = await Promise.all([
+      loadPropMeshes((fraction) => onProgress(0.03 + fraction * 0.27, 'Planting trees')),
+      loadFurniture(this.materials.rich),
+    ]);
+    this.furniture = furniture;
+    const { textures } = this.materials;
+    let photos = null;
+    if (this.renderer) {
+      for (const name of ['leaf-oak', 'leaf-ash', 'leaf-pine'] as const) textures.leaf(name);
+      for (const name of ['bark-oak', 'bark-pine'] as const) textures.colour(name);
+      await textures.ready();
+      if (!this.disposed) photos = photographTrees(this.renderer, library, this.materials);
     }
-  }
-
-  /** Builds the campus in slices so the progress bar moves and the page stays responsive. */
-  async load(onProgress: (fraction: number, label: string) => void): Promise<void> {
-    const { graphicsQuality: quality } = this.options;
-    onProgress(0.04, 'Mowing the lawns');
-    await nextFrame();
-    const mask = paintGroundMask();
-    const ground = createGround(mask.texture, this.noise, quality !== 'low');
-    const markings = createMarkings();
-    this.campus.add(ground, markings);
-    this.disposers.push(() => {
-      mask.texture.dispose();
-      for (const mesh of [ground, markings]) {
-        mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
-      }
-    });
-    if (quality !== 'low') {
-      this.grass = new GrassField(mask, quality);
-      this.campus.add(this.grass.mesh);
+    this.assets = { materials: this.materials, noise: this.noise, library, photos };
+    if (this.disposed) {
+      this.releaseAssets();
+      return;
     }
-    for (let i = 0; i < BUILDINGS.length; i += 1) {
-      if (this.disposed) return;
-      const building = BUILDINGS[i];
-      onProgress(0.1 + (i / BUILDINGS.length) * 0.4, `Opening ${building.name}`);
-      await nextFrame();
-      this.addParts(buildBuilding(building), building.x, building.z);
-    }
-    onProgress(0.52, 'Polishing the bronze owl');
-    await nextFrame();
-    this.addParts(buildLandmarks());
-    const hands = createClockHands(this.materials.main);
-    this.clockHands = hands;
-    const signs = createSigns();
-    const spray = createFountainSpray(worldUniforms.uTime);
-    spray.position.set(FOUNTAIN.x, 0, FOUNTAIN.z);
-    const lamps = createLampGlow(worldUniforms.uNight);
-    const lower = new THREE.CircleGeometry(3.95, 40).rotateX(-Math.PI / 2);
-    const upper = new THREE.CircleGeometry(1.65, 28).rotateX(-Math.PI / 2);
-    const pools = [
-      new THREE.Mesh(lower, this.materials.water),
-      new THREE.Mesh(upper, this.materials.water),
-    ];
-    pools[0].position.set(FOUNTAIN.x, 0.64, FOUNTAIN.z);
-    pools[1].position.set(FOUNTAIN.x, 2.12, FOUNTAIN.z);
-    this.campus.add(hands.group, signs.group, spray, lamps, ...pools);
-    this.disposers.push(hands.dispose, signs.dispose, () => {
-      lower.dispose();
-      upper.dispose();
-      spray.geometry.dispose();
-      (spray.material as THREE.Material).dispose();
-      lamps.traverse((child) => {
-        if (!(child instanceof THREE.Mesh) && !(child instanceof THREE.Points)) return;
-        (child.geometry as THREE.BufferGeometry).dispose();
-        (child.material as THREE.Material).dispose();
-      });
-    });
-    onProgress(0.58, 'Planting trees');
-    const library = await loadPropMeshes((fraction) =>
-      onProgress(0.58 + fraction * 0.2, 'Planting trees'),
-    );
+    await this.raise(start, (fraction, label) => onProgress(0.32 + fraction * 0.4, label));
     if (this.disposed) return;
-    const reach = quality === 'high' ? 1.4 : quality === 'medium' ? 1 : 0.6;
-    this.props = new PropField(library, this.materials, this.options.shadows !== 'off', reach);
-    this.campus.add(this.props.group);
-    this.disposers.push(() => {
-      for (const mesh of [...library.values()].flat()) {
-        mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
-      }
-    });
-    // Everyone's first walk of the day is planned here instead of during play.
-    const npcs = getNpcs();
+    await this.wakeNpcs(start, (fraction) =>
+      onProgress(0.73 + fraction * 0.22, 'Waking up the students'),
+    );
+    onProgress(0.96, 'Straightening your collar');
+    await textures.ready();
+    this.loaded = true;
+  }
+
+  /** Everyone's first walk of the day is planned here instead of during play. */
+  private async wakeNpcs(id: CampusId, onProgress: (fraction: number) => void): Promise<void> {
+    const npcs = this.locals(id);
     const now = Date.now() + clockShift.value;
+    let started = performance.now();
     for (let i = 0; i < npcs.length; i += 1) {
       if (this.disposed) return;
       npcPose(npcs[i], now);
-      if (i % 8 !== 0) continue;
-      onProgress(0.8 + (i / npcs.length) * 0.16, 'Waking up the students');
-      await nextFrame();
+      if (performance.now() - started < 40) continue;
+      onProgress(i / npcs.length);
+      await pause();
+      started = performance.now();
     }
-    onProgress(0.97, 'Straightening your collar');
-    this.loaded = true;
+  }
+
+  private locals(id: CampusId): Npc[] {
+    return getNpcs().filter((npc) => npc.campus === id);
+  }
+
+  private async raise(id: CampusId, onProgress: Progress): Promise<void> {
+    if (this.campus?.id === id || !this.assets) return;
+    this.campus?.dispose();
+    this.campus = null;
+    const next = new CampusScene(id, this.assets, this.options);
+    if (!(await next.build(onProgress)) || this.disposed) {
+      next.dispose();
+      return;
+    }
+    this.campus = next;
+    this.scene.add(next.group);
+    this.sky.forgetLight();
   }
 
   resize(width: number, height: number): void {
@@ -213,56 +189,141 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  private enterZone(zone: ZoneId): void {
-    this.lastZone = zone;
-    this.interior?.scene.group.removeFromParent();
-    this.interior?.scene.dispose();
+  /** Starts building a zone. Returns true once it stands. */
+  private ensure(zone: ZoneId): boolean {
+    if (this.zone === zone) return true;
+    if (this.building) return false;
+    const id = campusOf(zone);
+    if (this.campus?.id === id) {
+      this.open(zone);
+      return true;
+    }
+    this.building = zone;
+    const report: Progress = (fraction, label) =>
+      useGameStore.setState({ loading: { fraction: fraction * 0.8, label } });
+    this.people.clearZone();
+    void this.raise(id, report)
+      .then(() =>
+        this.wakeNpcs(id, (fraction) => report(1 + fraction * 0.25, 'Waking up the students')),
+      )
+      .then(() => this.materials.textures.ready())
+      .catch((error: unknown) => {
+        console.error(error);
+        useGameStore
+          .getState()
+          .failScene('The campus did not load', 'Your progress is saved. Please try again.');
+      })
+      .finally(() => {
+        this.building = null;
+        useGameStore.setState({ loading: { fraction: 1, label: 'Ready' } });
+      });
+    return false;
+  }
+
+  private open(zone: ZoneId): void {
+    this.zone = zone;
+    this.interior?.dispose();
     this.interior = null;
+    this.viewed = null;
     this.people.clearZone();
     this.rig.cut();
-    const indoors = zone !== 'campus';
-    this.campus.visible = !indoors;
-    this.scene.background = indoors ? new THREE.Color('#1d2233') : null;
+    const indoors = !isOutdoors(zone);
+    if (this.campus) this.campus.group.visible = !indoors;
+    this.scene.background = indoors ? new THREE.Color('#0d0f12') : null;
+    this.scene.fog = indoors ? null : this.sky.fog;
     if (indoors) {
-      const scene = buildInterior(zone, this.materials, this.options.textures === 'high');
-      this.interior = { id: zone, scene };
-      this.scene.add(scene.group);
-    }
+      this.interior = new InteriorScene(
+        zone,
+        { materials: this.materials, furniture: this.furniture, view: this.outside.material },
+        { graphicsQuality: this.options.graphicsQuality, shadows: this.options.shadows !== 'off' },
+      );
+      this.scene.add(this.interior.group);
+      this.scene.environment = this.rooms?.texture ?? null;
+      this.scene.environmentIntensity = 0.62;
+    } else this.sky.forgetLight();
+    const { interior } = this;
+    this.people.shows = interior ? (y) => interior.shows(y) : () => true;
     this.settle = 2;
   }
 
+  /** Photographs the campus around the building for its windows. */
+  private lookOutside(client: GameClient, hour: number, now: number): void {
+    const { campus, interior, renderer } = this;
+    const building = buildingOf(client.zone);
+    if (!campus || !interior || !building) return;
+    const [x, y, z] = client.position;
+    const floor = Math.floor(y / interior.interior.floorHeight + 0.1);
+    const age = this.viewed ? Math.abs(hour - this.viewed.hour) : Infinity;
+    if (this.viewed?.floor === floor && Math.min(age, 24 - age) < VIEW_AGE) return;
+    this.viewed = { hour, floor };
+    const weather = weatherAt(now, weatherOverride.value);
+    const eye = fromInterior(building, [x, y + 1.7, z]);
+    this.sky.update(hour, weather, eye, eye, false);
+    this.outside.tint(this.sky.skyColor, this.sky.fill.groundColor);
+    if (renderer && this.outside.panoramic) {
+      const hidden = this.scene.children.filter(
+        (child) => child !== this.sky.group && child !== campus.group && child.visible,
+      );
+      hidden.forEach((child) => (child.visible = false));
+      const { background, environment } = this.scene;
+      this.scene.background = null;
+      this.scene.fog = this.sky.fog;
+      campus.group.visible = true;
+      this.sky.forgetLight();
+      this.sky.light(renderer, this.scene, hour, weather.cloud);
+      const { position } = this.camera;
+      const back = position.clone();
+      position.copy(eye);
+      this.camera.updateMatrixWorld();
+      campus.surround(this.camera);
+      campus.hide(building);
+      this.outside.capture(renderer, this.scene, eye, building);
+      position.copy(back);
+      campus.group.visible = false;
+      this.scene.fog = null;
+      this.scene.background = background;
+      this.scene.environment = environment;
+      this.scene.environmentIntensity = 0.62;
+      hidden.forEach((child) => (child.visible = true));
+    }
+  }
+
   /** Menu background: the campus on its own, no player. */
-  updateMenu(dt: number, still: boolean): void {
+  updateMenu(dt: number, still: boolean, id: CampusId = 'kennesaw'): void {
     this.seconds += still ? 0 : dt;
     worldUniforms.uTime.value += still ? 0 : dt;
-    if (this.lastZone !== 'campus' || this.lastClient) {
+    if (this.zone !== id || this.lastClient) {
       this.lastClient = null;
-      this.enterZone('campus');
       this.people.dispose();
       this.labels?.clear();
       for (const extra of [this.beacon.group, this.ribbon.mesh, this.ball.mesh])
         extra.visible = false;
       this.pickups.sync([], 0, () => 0);
+      if (!this.ensure(id)) return;
     }
-    flyover(this.camera, this.seconds);
-    this.focus.set(0, 0, 10);
+    flyover(this.camera, id, this.seconds);
+    const { spawn } = getCampus(id).anchors;
+    this.focus.set(spawn[0], getCampus(id).height(spawn[0], spawn[1]), spawn[1]);
     // The menu always shows a friendly hour, whatever time it is on campus.
-    this.sky.update(17.6, weatherAt(0, 'clear'), this.focus, this.camera.position, false);
-    this.clockHands?.set(17.6);
-    this.props?.update(this.camera);
-    this.grass?.update(this.camera.position.x * 0.5, this.camera.position.z * 0.5);
+    const weather = weatherAt(0, 'clear');
+    this.sky.update(16.4, weather, this.focus, this.camera.position, false);
+    if (this.renderer) this.sky.light(this.renderer, this.scene, 16.4, weather.cloud);
+    this.campus?.update(this.camera, this.camera.position.x, this.camera.position.z);
   }
 
-  update(client: GameClient, dt: number, viewport: { width: number; height: number }): void {
+  /** Brings the picture up to date. Returns false while the zone is still being built. */
+  update(client: GameClient, dt: number, viewport: { width: number; height: number }): boolean {
     const store = useGameStore.getState();
     const { settings } = store;
-    if (client.zone !== this.lastZone || client !== this.lastClient) this.enterZone(client.zone);
+    if (client !== this.lastClient) this.zone = null;
+    if (!this.ensure(client.zone)) return false;
     this.lastClient = client;
     this.seconds += dt;
     worldUniforms.uTime.value += dt;
     const now = client.now();
     const { hour } = worldTime(now);
-    const indoor = this.interior !== null;
+    const { interior } = this;
+    const [x, y, z] = client.position;
     this.rig.update(
       this.camera,
       client.position,
@@ -273,7 +334,7 @@ export class Stage {
         seated: store.seated,
         sprinting: client.predictor.state.movement === 'running' && client.speed > 4,
         reducedMotion: settings.reducedMotion,
-        ceiling: this.interior ? INTERIORS[this.interior.id].height : null,
+        ceiling: interior ? ceilingAt(client.zone, x, y, z) : null,
       },
     );
     this.frustum.setFromProjectionMatrix(
@@ -282,54 +343,40 @@ export class Stage {
         this.camera.matrixWorldInverse,
       ),
     );
-    this.focus.set(client.position[0], client.position[1], client.position[2]);
-    this.sky.update(
-      hour,
-      weatherAt(now, weatherOverride.value),
-      this.focus,
-      this.camera.position,
-      indoor,
-    );
+    if (interior) {
+      interior.update(x, y, z, client.openDoors, dt);
+      this.lookOutside(client, hour, now);
+    }
+    this.focus.set(x, y, z);
+    const weather = weatherAt(now, weatherOverride.value);
+    this.sky.update(hour, weather, this.focus, this.camera.position, interior !== null);
+    if (!interior && this.renderer) this.sky.light(this.renderer, this.scene, hour, weather.cloud);
     this.people.update(client, dt, this.camera.position, this.rig.closeness, this.frustum);
     this.labels?.update(this.people.labels, this.camera, viewport.width, viewport.height);
 
-    const heightAt = (x: number, z: number): number =>
-      client.collision.groundHeight(x, z, client.position[1]);
+    const heightAt = (px: number, pz: number): number => client.collision.groundHeight(px, pz, y);
     this.pickups.sync(client.visiblePickups(), this.seconds, heightAt);
-    const target = client.target();
-    const here = target?.zone === client.zone ? target : null;
-    const goal = client.route?.goal;
+    const { route } = client;
     this.beacon.update(
-      here
-        ? { x: here.x, y: heightAt(here.x, here.z), z: here.z }
-        : goal
-          ? { x: goal[0], y: 0, z: goal[1] }
-          : null,
+      route ? { x: route.goal[0], y: route.goalY, z: route.goal[1] } : null,
       this.seconds,
     );
-    this.ribbon.update(client.route?.points ?? null, heightAt);
+    this.ribbon.update(route?.points ?? null, heightAt, route?.rise ?? null);
     this.ball.update(
-      client.zone === 'campus' && client.clock.now() - client.ball.latest < 1500
+      isOutdoors(client.zone) && client.clock.now() - client.ball.latest < 1500
         ? client.ball.sample(client.remoteTime)
         : null,
     );
-
-    if (this.interior)
-      for (const [id, hinge] of this.interior.scene.doors) {
-        const goalAngle = (hinge.userData.closed as number) + (client.openDoors.has(id) ? 1.65 : 0);
-        hinge.rotation.y += (goalAngle - hinge.rotation.y) * Math.min(1, dt * 9);
-      }
-    else {
-      this.props?.update(this.camera);
-      this.grass?.update(client.position[0], client.position[2]);
+    if (!interior) {
+      if (this.settle > 0) this.campus?.settle(this.camera, x, z);
+      else this.campus?.update(this.camera, x, z);
     }
     this.slowTimer -= dt;
     if (this.slowTimer <= 0) {
       this.slowTimer = 0.5;
-      this.clockHands?.set(hour);
-      this.decor.update(activeEvents(now).map((event) => event.id));
+      this.campus?.decor.update(activeEvents(now).map((event) => event.id));
       // Plan one person's next walk at a time, well before they set off.
-      const npcs = getNpcs();
+      const npcs = this.locals(campusOf(client.zone));
       this.warm = (this.warm + 1) % npcs.length;
       npcPose(npcs[this.warm], now + 60_000);
     }
@@ -341,14 +388,22 @@ export class Stage {
         if (store.transitioning) store.set({ transitioning: false });
       }
     }
+    return true;
   }
 
   get stats(): { npcs: number; props: number } {
-    return { npcs: this.people.visibleNpcs, props: this.props?.visible ?? 0 };
+    return { npcs: this.people.visibleNpcs, props: this.campus?.visibleProps ?? 0 };
   }
 
   clearLabels(): void {
     this.labels?.clear();
+  }
+
+  private releaseAssets(): void {
+    if (this.assets) disposeMeshes(this.assets.library);
+    this.assets?.photos?.dispose();
+    disposeMeshes(this.furniture);
+    this.assets = null;
   }
 
   dispose(): void {
@@ -360,12 +415,12 @@ export class Stage {
     this.beacon.dispose();
     this.ribbon.dispose();
     this.ball.dispose();
-    this.decor.dispose();
     this.blobs?.dispose();
-    this.interior?.scene.dispose();
-    this.props?.dispose();
-    this.grass?.dispose();
-    this.disposers.forEach((dispose) => dispose());
+    this.interior?.dispose();
+    this.campus?.dispose();
+    this.releaseAssets();
+    this.outside.dispose();
+    this.rooms?.dispose();
     this.sky.dispose();
     this.noise.dispose();
     this.materials.dispose();

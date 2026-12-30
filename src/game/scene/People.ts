@@ -5,6 +5,7 @@ import type { Settings } from '../../../shared/core/settings';
 import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import type { NpcPose } from '../../../shared/npc/routine';
 import type { AnimationName } from '../../../shared/protocol/binary';
+import { campusOf } from '../../../shared/world/campus';
 import { useGameStore, type GameStore } from '../../state/store';
 import type { ClipName } from '../character/poses';
 import type { GameClient } from '../client/GameClient';
@@ -99,6 +100,9 @@ export class People {
     private readonly blobs: BlobShadows | null,
     private readonly closeRange: number,
   ) {}
+
+  /** Tells whether a height is on a storey that is being drawn. */
+  shows: (y: number) => boolean = () => true;
 
   get visibleNpcs(): number {
     return this.npcs.size;
@@ -201,6 +205,8 @@ export class People {
         this.group.add(view.group);
       }
       view.setLook(remote.info.appearance);
+      view.group.visible = this.shows(at.y);
+      if (!view.group.visible) continue;
       const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
       const skip = this.lod(view, distance);
       view.update({ ...at, clip: at.animation }, dt, skip);
@@ -225,9 +231,11 @@ export class People {
   private pickCrowd(client: GameClient, limit: number): Npc[] {
     const [x, , z] = client.position;
     const near: { npc: Npc; distance: number }[] = [];
+    const campus = campusOf(client.zone);
     for (const npc of getNpcs()) {
+      if (npc.campus !== campus) continue;
       const pose = client.npcPoseNow(npc);
-      if (pose?.zone !== client.zone) continue;
+      if (pose?.zone !== client.zone || !this.shows(pose.y)) continue;
       const distance = Math.hypot(pose.x - x, pose.z - z);
       if (npc.named || distance < CROWD_RANGE)
         near.push({ npc, distance: npc.named ? -1 : distance });
@@ -254,7 +262,7 @@ export class People {
     const sphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
     for (const npc of this.crowd) {
       const pose = client.npcPoseNow(npc);
-      if (!pose || pose.zone !== client.zone) continue;
+      if (!pose || pose.zone !== client.zone || !this.shows(pose.y)) continue;
       keep.add(npc.id);
       let entry = this.npcs.get(npc.id);
       if (!entry) {
@@ -302,8 +310,7 @@ export class People {
         dt,
         skip,
       );
-      if (!offscreen)
-        this.blobs?.add(x, pose.y > 0.02 ? client.collision.groundHeight(x, z, pose.y) : 0, z);
+      if (!offscreen) this.blobs?.add(x, client.collision.groundHeight(x, z, pose.y), z);
       if (offscreen || !store.settings.showNameplates || store.phase !== 'PLAYING') continue;
       const badge = questBadge(npc, store.progress);
       const range = badge ? 34 : npc.named ? 16 : 5;

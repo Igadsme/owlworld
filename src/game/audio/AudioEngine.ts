@@ -1,10 +1,12 @@
 import { clamp, lerp } from '../../../shared/core/math';
 import { daylight, weatherAt, worldTime } from '../../../shared/env/clock';
 import { activeEvents } from '../../../shared/env/events';
-import { AMPHITHEATER, CLOCK_TOWER, FOUNTAIN, onPath, onRoad } from '../../../shared/world/campus';
-import { INTERIORS } from '../../../shared/world/interiors';
+import { floorAt } from '../../../shared/nav/route';
+import { campusOf, getCampus, isOutdoors, onPath, onRoad } from '../../../shared/world/campus';
+import { getInterior } from '../../../shared/world/interiors';
 import type { ZoneId } from '../../../shared/world/types';
 import type { GameSound } from '../client/GameClient';
+import { roomAt } from '../world/interior';
 
 export interface AudioLevels {
   master: number;
@@ -15,6 +17,7 @@ export interface AudioLevels {
 export interface AudioScene {
   zone: ZoneId;
   x: number;
+  y: number;
   z: number;
   now: number;
   /** People nearby, for the background murmur. */
@@ -23,10 +26,19 @@ export interface AudioScene {
 
 export type StepSurface = 'stone' | 'grass' | 'asphalt' | 'wood' | 'tile' | 'carpet' | 'rubber';
 
-export function surfaceAt(zone: ZoneId, x: number, z: number): StepSurface {
-  if (zone !== 'campus') return INTERIORS[zone].floor;
-  if (onPath(x, z)) return 'stone';
-  return onRoad(x, z) ? 'asphalt' : 'grass';
+export function surfaceAt({
+  zone,
+  x,
+  y,
+  z,
+}: Pick<AudioScene, 'zone' | 'x' | 'y' | 'z'>): StepSurface {
+  if (!isOutdoors(zone)) {
+    const finish = roomAt(getInterior(zone), floorAt(zone, y), x, z)?.finish ?? 'concrete';
+    if (finish === 'court') return 'wood';
+    return finish === 'concrete' ? 'stone' : finish;
+  }
+  if (onPath(zone, x, z)) return 'stone';
+  return onRoad(zone, x, z) ? 'asphalt' : 'grass';
 }
 
 /** Loudness of each ambience layer for a place and time. Pure, so it can be checked without audio. */
@@ -34,20 +46,28 @@ export function ambienceMix(scene: AudioScene): Record<Layer, number> {
   const { hour } = worldTime(scene.now);
   const day = daylight(hour);
   const weather = weatherAt(scene.now);
-  const outside = scene.zone === 'campus' ? 1 : 0;
+  const outside = isOutdoors(scene.zone) ? 1 : 0;
+  const { landmarks, anchors } = getCampus(campusOf(scene.zone));
   const muffled = outside ? 1 : 0.16;
   const falloff = (x: number, z: number, reach: number): number =>
     outside * clamp(1 - Math.hypot(scene.x - x, scene.z - z) / reach, 0, 1) ** 2;
   const show = activeEvents(scene.now).some((event) => event.id === 'sunset-sessions');
+  const stage = anchors.terrace?.stage;
   return {
     wind: (0.12 + weather.cloud * 0.16) * muffled,
     rain: weather.rain * (outside ? 0.5 : 0.14),
     birds: day * (1 - weather.rain) * outside,
     crickets: (1 - day) * (1 - weather.rain * 0.8) * outside * 0.5,
-    water: falloff(FOUNTAIN.x, FOUNTAIN.z, 34) * 0.5,
+    water:
+      Math.max(
+        0,
+        ...landmarks
+          .filter((landmark) => landmark.kind === 'fountain')
+          .map((fountain) => falloff(fountain.x, fountain.z, 34)),
+      ) * 0.5,
     murmur: (outside ? 0.05 : 0.22) * clamp(scene.crowd / 14, 0, 1),
     room: outside ? 0 : 0.1,
-    music: show ? falloff(AMPHITHEATER.stage.x, AMPHITHEATER.z, 62) * 0.5 : 0,
+    music: show && stage ? falloff(stage[0], stage[1], 62) * 0.5 : 0,
   };
 }
 
@@ -79,7 +99,7 @@ export class AudioEngine {
   private timers = { birds: 1, crickets: 0, music: 0 };
   private beat = 0;
   private lastHour = -1;
-  private zone: ZoneId = 'campus';
+  private zone: ZoneId = 'kennesaw';
   private foot = false;
   private disposed = false;
 
@@ -235,8 +255,8 @@ export class AudioEngine {
       this.mix[layer] = value;
       node.gain.setTargetAtTime(value, context.currentTime, 0.5);
     }
-    this.zone = scene?.zone ?? 'campus';
-    this.echoSend?.gain.setTargetAtTime(this.zone === 'campus' ? 0 : 0.3, context.currentTime, 0.2);
+    this.zone = scene?.zone ?? 'kennesaw';
+    this.echoSend?.gain.setTargetAtTime(isOutdoors(this.zone) ? 0 : 0.3, context.currentTime, 0.2);
     this.timers.birds -= dt;
     if (this.timers.birds <= 0) {
       this.timers.birds = lerp(0.8, 4.2, Math.random());
@@ -370,8 +390,11 @@ export class AudioEngine {
   }
 
   private bell(count: number, scene: AudioScene): void {
-    const distance =
-      scene.zone === 'campus' ? Math.hypot(scene.x - CLOCK_TOWER.x, scene.z - CLOCK_TOWER.z) : 160;
+    // The hour strikes over the plaza where people arrive.
+    const { plaza } = getCampus(campusOf(scene.zone)).anchors;
+    const distance = isOutdoors(scene.zone)
+      ? Math.hypot(scene.x - plaza.x, scene.z - plaza.z)
+      : 160;
     const loud = 0.24 / (1 + distance / 45);
     for (let i = 0; i < Math.min(count, 4); i += 1)
       for (const [ratio, gain, length] of [
@@ -387,13 +410,13 @@ export class AudioEngine {
         });
   }
 
-  play(sound: GameSound, scene: Pick<AudioScene, 'zone' | 'x' | 'z'>): void {
+  play(sound: GameSound, scene: Pick<AudioScene, 'zone' | 'x' | 'y' | 'z'>): void {
     const out = this.effects;
     if (!out || !this.context || this.context.state !== 'running') return;
     switch (sound.type) {
       case 'step': {
         this.foot = !this.foot;
-        const surface = surfaceAt(scene.zone, scene.x, scene.z);
+        const surface = surfaceAt(scene);
         const [frequency, length, gain] = {
           stone: [1250, 0.06, 0.2],
           asphalt: [900, 0.06, 0.18],

@@ -3,6 +3,7 @@ import type { Inventory } from '../activities/items';
 import type { Progress } from '../activities/quests';
 import { appearanceSchema, type Appearance } from '../core/appearance';
 import { settingsSchema, type Settings } from '../core/settings';
+import type { CampusId } from '../world/types';
 import type { ChatMessage } from './messages';
 
 /** Request shapes for the HTTP API. The server parses with these; the client imports the types. */
@@ -97,6 +98,8 @@ export interface CharacterSummary {
   id: string;
   name: string;
   appearance: Appearance;
+  /** Where they were last seen; null before their first visit. */
+  campus: CampusId | null;
 }
 
 export interface Me {

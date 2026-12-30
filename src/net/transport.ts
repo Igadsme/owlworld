@@ -1,6 +1,6 @@
 import type { Appearance } from '../../shared/core/appearance';
 import { appearanceSchema, DEFAULT_APPEARANCE } from '../../shared/core/appearance';
-import { emptyProgress, readProgress, type Progress } from '../../shared/activities/quests';
+import { readProgress, type Progress } from '../../shared/activities/quests';
 import type { Inventory } from '../../shared/activities/items';
 import type { CampusId } from '../../shared/world/types';
 import { STEP_MS } from '../../shared/sim/WorldSim';

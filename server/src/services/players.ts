@@ -12,6 +12,8 @@ import {
   type Me,
   type Privacy,
 } from '../../../shared/protocol/api';
+import { campusOf } from '../../../shared/world/campus';
+import { isZoneId } from '../../../shared/world/zones';
 import type { PlayerSave } from '../../../shared/sim/WorldSim';
 import { cleanText, nameKey, nameProblem } from '../../../shared/social/text';
 import type { Database } from '../db/client';
@@ -29,6 +31,13 @@ import type { Bus } from './bus';
 export const privacyOf = (user: Pick<User, 'privacy'>): Privacy => ({
   ...DEFAULT_PRIVACY,
   ...user.privacy,
+});
+
+const summary = (row: typeof characters.$inferSelect): CharacterSummary => ({
+  id: row.id,
+  name: row.name,
+  appearance: row.appearance,
+  campus: row.x !== null && isZoneId(row.zone) ? campusOf(row.zone) : null,
 });
 
 export class PlayerService {
@@ -60,11 +69,12 @@ export class PlayerService {
   }
 
   async characters(userId: string): Promise<CharacterSummary[]> {
-    return this.db
-      .select({ id: characters.id, name: characters.name, appearance: characters.appearance })
+    const rows = await this.db
+      .select()
       .from(characters)
       .where(eq(characters.userId, userId))
       .orderBy(characters.createdAt);
+    return rows.map(summary);
   }
 
   async character(userId: string, id: string) {
@@ -103,7 +113,7 @@ export class PlayerService {
           .insert(characters)
           .values({ userId: user.id, name: clean, nameKey: nameKey(clean), appearance })
           .returning();
-        return { id: row.id, name: row.name, appearance: row.appearance };
+        return summary(row);
       });
     } catch (error) {
       if (isUniqueViolation(error))
@@ -130,7 +140,7 @@ export class PlayerService {
         .returning();
       if (!row) throw notFound('That character does not exist.');
       this.bus.emit('character', { userId: user.id, characterId: id, appearance });
-      return { id: row.id, name: row.name, appearance: row.appearance };
+      return summary(row);
     } catch (error) {
       if (isUniqueViolation(error))
         throw conflict('That name is taken.', { name: 'That name is taken.' });

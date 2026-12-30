@@ -206,6 +206,21 @@ export class CampusScene {
     }
   }
 
+  /** Takes one building away, so that its own windows can look out. */
+  hide(building: Building): void {
+    for (const block of this.blocks)
+      if (block.building === building) {
+        block.far.visible = false;
+        if (block.near) block.near.visible = false;
+      }
+  }
+
+  /** Puts back everything around the viewer for a picture taken in all directions. */
+  surround(camera: THREE.Camera): void {
+    this.settle(camera, camera.position.x, camera.position.z);
+    this.props?.update(camera, true, true);
+  }
+
   get visibleProps(): number {
     return this.props?.visible ?? 0;
   }

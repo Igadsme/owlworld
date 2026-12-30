@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '../../../shared/core/math';
+import { campusOf } from '../../../shared/world/campus';
+import type { CampusId } from '../../../shared/world/types';
 import { useGameStore } from '../../state/store';
 import { getAudio } from '../audio/AudioEngine';
 import { getClient } from '../client/GameClient';
@@ -7,7 +9,7 @@ import { DISTANCE, PITCH } from './CameraRig';
 import { FrameLimiter, ResolutionGovernor } from './governor';
 import { Stage } from './Stage';
 
-const PIXEL_CAP = { low: 1, medium: 1.5, high: 2 } as const;
+const PIXEL_CAP = { low: 1, medium: 1.5, high: 2, ultra: 2 } as const;
 const MENU_FPS = 30;
 const PAUSED_FPS = 12;
 
@@ -33,6 +35,13 @@ export function isSoftwareRenderer(): boolean {
   } catch {
     return true;
   }
+}
+
+/** The campus the visit is on, or the one picked in the menu. */
+function startingCampus(): CampusId {
+  const client = getClient();
+  const { campus, self } = useGameStore.getState();
+  return client && self ? campusOf(client.zone) : (campus ?? 'kennesaw');
 }
 
 /**
@@ -78,12 +87,12 @@ export class Viewport {
       antialias: this.quality !== 'low',
       powerPreference: 'high-performance',
     });
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = settings.shadows !== 'off';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor('#1d2233');
-    this.stage = new Stage(settings, labels);
+    this.stage = new Stage(settings, labels, this.renderer);
     this.observer = new ResizeObserver(() => this.measure());
     this.observer.observe(canvas.parentElement ?? canvas);
     this.measure();
@@ -93,7 +102,7 @@ export class Viewport {
   async load(): Promise<void> {
     if (useGameStore.getState().phase === 'PLAYING')
       useGameStore.setState({ graphicsReady: false });
-    await this.stage.load((fraction, label) => {
+    await this.stage.load(startingCampus(), (fraction, label) => {
       if (!this.disposed) useGameStore.setState({ loading: { fraction, label } });
     });
     if (this.disposed) return;
@@ -225,6 +234,7 @@ export class Viewport {
         ? {
             zone: client.zone,
             x: client.position[0],
+            y: client.position[1],
             z: client.position[2],
             now: client.now(),
             crowd: this.stage.stats.npcs + client.remotes.size,
@@ -235,9 +245,10 @@ export class Viewport {
     if (this.lost || document.hidden) return;
     try {
       this.applyResolution();
-      if (client && store.self)
-        this.stage.update(client, dt, { width: this.width, height: this.height });
-      else if (store.phase !== 'LOADING') this.stage.updateMenu(dt, store.settings.reducedMotion);
+      if (client && store.self) {
+        if (!this.stage.update(client, dt, { width: this.width, height: this.height })) return;
+      } else if (store.phase !== 'LOADING')
+        this.stage.updateMenu(dt, store.settings.reducedMotion, store.campus ?? undefined);
       else return;
       this.renderer.render(this.stage.scene, this.stage.camera);
     } catch (error) {

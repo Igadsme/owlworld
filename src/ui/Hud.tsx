@@ -3,7 +3,9 @@ import { levelFor, xpForLevel } from '../../shared/activities/quests';
 import { distance2d } from '../../shared/core/math';
 import { formatHour, weatherAt, worldTime } from '../../shared/env/clock';
 import { getZone } from '../../shared/world/zones';
-import { CAMPUS_BOUNDS } from '../../shared/world/campus';
+import { floorAt } from '../../shared/nav/route';
+import { getCampus, isOutdoors } from '../../shared/world/campus';
+import type { CampusId } from '../../shared/world/types';
 import { getClient } from '../game/client/GameClient';
 import { campusPoint, trackedStep } from '../game/client/navigation';
 import { getVoice, turnOnVoice } from '../game/session';
@@ -64,22 +66,13 @@ function QuestNote() {
   const client = getClient();
   const tracked = trackedStep(progress);
   const target = client?.target();
-  const here: [number, number] = client
-    ? client.zone === 'campus'
-      ? [client.position[0], client.position[2]]
-      : campusPoint({ zone: client.zone, x: 0, z: 0 })
-    : [0, 0];
   let metres: number | null = null;
   if (client && target) {
-    if (client.route) metres = client.route.length;
+    const { route, zone, position } = client;
+    if (route) metres = route.length + route.beyond;
     else {
-      const [x, z] = target.zone === client.zone ? [target.x, target.z] : campusPoint(target);
-      metres = distance2d(
-        client.zone === target.zone ? client.position[0] : here[0],
-        client.zone === target.zone ? client.position[2] : here[1],
-        x,
-        z,
-      );
+      const [x, z] = campusPoint({ zone, x: position[0], z: position[2] });
+      metres = distance2d(x, z, ...campusPoint(target));
     }
   }
   return (
@@ -111,7 +104,7 @@ function QuestNote() {
           <span className="quest-note-name">First day</span>
           <span className="quest-note-step">
             Walk with <Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key>, drag to look around, and
-            talk to Rowan by the gate with <Key>E</Key>.
+            talk to Rowan on the plaza with <Key>E</Key>.
           </span>
         </div>
       )}
@@ -150,20 +143,26 @@ function Minimap() {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     node.width = MINI * ratio;
     node.height = MINI * ratio;
-    const { minX, maxX, minZ, maxZ } = CAMPUS_BOUNDS;
+    // The paper is painted once around the player and again when they near its edge.
     const sheet = document.createElement('canvas');
-    const res = 3;
-    sheet.width = (maxX - minX + 40) * res;
-    sheet.height = (maxZ - minZ + 40) * res;
+    const reach = 130;
+    const res = PX_PER_M * ratio;
+    sheet.width = sheet.height = Math.round(reach * 2 * res);
     const paper = sheet.getContext('2d');
-    if (!paper) return;
-    paper.setTransform(res, 0, 0, res, (20 - minX) * res, (20 - minZ) * res);
-    paintCampusMap(paper);
+    let drawn: { id: CampusId; x: number; z: number } | null = null;
+    const spread = (id: CampusId, x: number, z: number): void => {
+      if (!paper) return;
+      if (drawn?.id === id && Math.max(Math.abs(drawn.x - x), Math.abs(drawn.z - z)) < 80) return;
+      drawn = { id, x, z };
+      paper.setTransform(res, 0, 0, res, (reach - x) * res, (reach - z) * res);
+      paintCampusMap(paper, id, PX_PER_M);
+    };
     const draw = (): void => {
       const client = getClient();
       if (!client) return;
-      const [x, , z] = client.position;
-      const indoor = client.zone !== 'campus';
+      const { zone } = client;
+      const [x, y, z] = client.position;
+      const indoor = !isOutdoors(zone);
       const scale = indoor ? 5.2 : PX_PER_M;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.fillStyle = indoor ? '#d9cfb6' : MAP.ground;
@@ -172,9 +171,10 @@ function Minimap() {
       ctx.translate(MINI / 2, MINI / 2);
       ctx.scale(scale, scale);
       ctx.translate(-x, -z);
-      if (client.zone === 'campus')
-        ctx.drawImage(sheet, minX - 20, minZ - 20, sheet.width / res, sheet.height / res);
-      else paintInteriorMap(ctx, client.zone, client.openDoors);
+      if (isOutdoors(zone)) {
+        spread(zone, x, z);
+        if (drawn) ctx.drawImage(sheet, drawn.x - reach, drawn.z - reach, reach * 2, reach * 2);
+      } else paintInteriorMap(ctx, zone, floorAt(zone, y), client.openDoors);
       const { route } = client;
       if (route) {
         ctx.strokeStyle = '#d08a12';
@@ -266,7 +266,7 @@ function ClockChip() {
         <time data-testid="world-time">{formatHour(hour)}</time>
       </span>
       <strong data-testid="place">
-        {place ?? (zone === 'campus' ? 'Campus paths' : getZone(zone).name)}
+        {place ?? (isOutdoors(zone) ? getCampus(zone).name : getZone(zone).name)}
       </strong>
       {world && <span className="clock-world">{world.name}</span>}
     </div>
@@ -433,6 +433,25 @@ function Reconnecting() {
   );
 }
 
+/** Covers a change of zone; a change of campus takes long enough to say what is happening. */
+function Arrival() {
+  const { transitioning, loading, zone } = useGameStore();
+  const riding = transitioning && isOutdoors(zone) && loading.fraction < 1;
+  return (
+    <div className={`fade ${transitioning ? 'is-on' : ''}`} aria-hidden={!riding}>
+      {riding && (
+        <div className="ride" role="status" data-testid="shuttle-ride">
+          <strong>{`On the way to the ${getCampus(zone).name}`}</strong>
+          <span>{loading.label}</span>
+          <span className="progress">
+            <span style={{ transform: `scaleX(${loading.fraction})` }} />
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DebugPanel() {
   useTicker(250);
   const view = getViewport();
@@ -483,7 +502,6 @@ function Debug() {
 export function Hud() {
   const showMinimap = useGameStore((state) => state.settings.showMinimap);
   const online = useGameStore((state) => state.online);
-  const transitioning = useGameStore((state) => state.transitioning);
   const graphicsReady = useGameStore((state) => state.graphicsReady);
   return (
     // Clicking the HUD with a mouse leaves the keyboard with the campus, so walking never stops.
@@ -502,7 +520,7 @@ export function Hud() {
       </div>
       {online && <VoiceButton />}
       <Reconnecting />
-      <div className={`fade ${transitioning ? 'is-on' : ''}`} aria-hidden="true" />
+      <Arrival />
       {!graphicsReady && (
         <div className="reconnecting" role="alert">
           <strong>One moment</strong>

@@ -198,6 +198,15 @@ export class SkyRig {
     scene.environmentIntensity = 1.55;
   }
 
+  /** Makes the next call to `light` start over, after something else lit the scene. */
+  forgetLight(): void {
+    this.lastLight = Infinity;
+  }
+
+  get skyColor(): THREE.Color {
+    return this.horizon;
+  }
+
   /** Blends every light and colour for the current hour, weather, and viewpoint. */
   update(
     hour: number,
@@ -232,12 +241,14 @@ export class SkyRig {
 
     this.direction.fromArray(lightDirection(hour));
     if (indoor) {
-      this.sun.intensity = 1.5;
-      this.sun.color.set('#fff0d8');
-      this.direction.set(0.35, 0.9, 0.42).normalize();
-      this.fill.intensity = 3;
-      this.fill.color.set('#fff3e0');
-      this.fill.groundColor.set('#b59c7c');
+      // Ceiling lights: soft, from straight above, and the same at any hour.
+      const { rich } = this.options;
+      this.sun.intensity = rich ? 1.15 : 1.1;
+      this.sun.color.set('#fff6ea');
+      this.direction.set(0.16, 0.98, 0.12).normalize();
+      this.fill.intensity = rich ? 0.75 : 2.4;
+      this.fill.color.set('#fbfaf6');
+      this.fill.groundColor.set(rich ? '#8d877c' : '#a9a297');
     } else {
       const { rich } = this.options;
       this.sun.intensity =

@@ -39,6 +39,7 @@ const PATHS = {
   rain: (
     <path d="M7 14.5h9.8a3.4 3.4 0 0 0 .4-6.8A5.3 5.3 0 0 0 7 6.8a3.9 3.9 0 0 0 0 7.7ZM8.5 17.5 7.5 20M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5" />
   ),
+  turn: <path d="M19 12a7 7 0 1 1-2.2-5.1M19 3.5v4h-4" />,
   turnLeft: <path d="M4 9h10a5 5 0 0 1 0 10h-3M4 9l4-4M4 9l4 4" />,
   turnRight: <path d="M20 9H10a5 5 0 0 0 0 10h3M20 9l-4-4M20 9l-4 4" />,
   shuffle: (
