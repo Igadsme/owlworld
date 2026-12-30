@@ -34,14 +34,15 @@ npm run server -- grant you@example.com admin
 - `CLOCK_OFFSET_MS` moves campus time. A campus day is 48 minutes, so one campus hour is 120000.
 - `npm run build:e2e` makes the test build with `window.__owlworld` controls. It goes to `dist-e2e` and is never deployed.
 - Props are described in `assets/props.ts`. After editing, run `npm run assets`.
-- To look at the production build locally: `npm run build`, then `STATIC_DIR=dist PUBLIC_URL=http://localhost:8787 npm run server`.
+- To look at the production build locally: `npm run build`, then `npm run server`, and open http://localhost:8787. `npm run verify:start` checks that this works.
 
 ## When something is wrong
 
-| You see                              | Do this                                                                           |
-| ------------------------------------ | --------------------------------------------------------------------------------- |
-| "No multiplayer server answered"     | Start `npm run dev:server`                                                        |
-| "Unexpected origin"                  | Open the exact address in `PUBLIC_URL`; `localhost` and `127.0.0.1` are different |
-| "PostgreSQL was not found" in tests  | Install it, or set `PG_BIN` or `TEST_DATABASE_URL`                                |
-| Low frame rate                       | Check that the browser uses the graphics card; Settings says when it does not     |
-| Voice says the microphone is blocked | Allow it in the browser. Outside `localhost`, browsers require HTTPS              |
+| You see                              | Do this                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| "No multiplayer server answered"     | Start `npm run dev:server`                                                               |
+| "OwlWorld needs Node.js 22.12.0"     | Install the current version from nodejs.org, open a new terminal, and run `npm ci` again |
+| "Unexpected origin"                  | Open the exact address in `PUBLIC_URL`; `localhost` and `127.0.0.1` are different        |
+| "PostgreSQL was not found" in tests  | Install it, or set `PG_BIN` or `TEST_DATABASE_URL`                                       |
+| Low frame rate                       | Check that the browser uses the graphics card; Settings says when it does not            |
+| Voice says the microphone is blocked | Allow it in the browser. Outside `localhost`, browsers require HTTPS                     |

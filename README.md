@@ -12,9 +12,11 @@ You need [Node.js](https://nodejs.org) 22.12 or newer. Nothing else: the server 
 
 ```sh
 npm ci
-npm run dev:server   # in one terminal
-npm run dev          # in another, then open http://localhost:5173
+npm run build
+npm run server
 ```
+
+Then open http://localhost:8787. To change the code and see it at once, use the [development setup](docs/DEVELOPMENT_SETUP.md) instead.
 
 `npm run seed` adds four ready-made accounts, one of each role. Open a second browser or a private window to be two people at once. Without the server the game still runs as solo play.
 
@@ -46,6 +48,7 @@ Every key is listed in the game under Settings.
 | Command                    | What it does                                                               |
 | -------------------------- | -------------------------------------------------------------------------- |
 | `npm run check`            | Formatting, lint, types, unit tests, and the production build              |
+| `npm run verify:start`     | Starts the built game as described above and checks that it answers        |
 | `npm test`                 | Unit tests                                                                 |
 | `npm run test:integration` | Server tests on a throwaway PostgreSQL                                     |
 | `npm run test:coverage`    | Both of the above with coverage thresholds                                 |
