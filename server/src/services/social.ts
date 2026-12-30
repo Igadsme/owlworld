@@ -33,7 +33,9 @@ const MAX_GROUP = 12;
 
 /** Lets the social service ask about live connections without depending on the gateway. */
 export interface Presence {
-  locate: (userId: string) => { world: string; zone: string; x: number; z: number } | null;
+  locate: (
+    userId: string,
+  ) => { world: string; zone: string; x: number; y: number; z: number } | null;
 }
 
 const pair = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a]);
@@ -148,7 +150,7 @@ export class SocialService {
             online: at !== null,
             ...(at ? { world: at.world } : {}),
             ...(at && privacy.shareLocation && mine?.world === at.world
-              ? { location: { zone: at.zone, x: at.x, z: at.z } }
+              ? { location: { zone: at.zone, x: at.x, y: at.y, z: at.z } }
               : {}),
           };
         }),

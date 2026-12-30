@@ -536,7 +536,7 @@ describe('panels', () => {
     expect(screen.queryByTestId('map-player')).toBeNull();
     type('Find a place', 'norton');
     click(/Norton Residence Hall/);
-    expect(screen.getByText(/The shuttle stop is \d+ m away/)).toBeInTheDocument();
+    expect(screen.getByText(/\d+ m on foot, .* with a shuttle ride/)).toBeInTheDocument();
     click('Take me there');
     expect(store().waypoint).toMatchObject({ zone: 'marietta' });
     openPanel('map');
@@ -594,7 +594,7 @@ describe('panels', () => {
       name,
       online: true,
       world: 'Maple',
-      location: { zone, x: 62, z: -8 },
+      location: { zone, x: 62, y: 5, z: -8 },
     });
     set({
       friends: {

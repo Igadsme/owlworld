@@ -3,6 +3,7 @@ import { levelFor, xpForLevel } from '../../shared/activities/quests';
 import { distance2d } from '../../shared/core/math';
 import { formatHour, weatherAt, worldTime } from '../../shared/env/clock';
 import { getZone } from '../../shared/world/zones';
+import { nextStep } from '../../shared/nav/directions';
 import { floorAt } from '../../shared/nav/route';
 import { getCampus, isOutdoors } from '../../shared/world/campus';
 import type { CampusId } from '../../shared/world/types';
@@ -67,10 +68,13 @@ function QuestNote() {
   const tracked = trackedStep(progress);
   const target = client?.target();
   let metres: number | null = null;
+  let turn: string | null = null;
   if (client && target) {
     const { route, zone, position } = client;
-    if (route) metres = route.length + route.beyond;
-    else {
+    if (route) {
+      metres = route.length;
+      turn = nextStep(zone, route.points, route.rise, route.beyond > 0);
+    } else {
       const [x, z] = campusPoint({ zone, x: position[0], z: position[2] });
       metres = distance2d(x, z, ...campusPoint(target));
     }
@@ -94,6 +98,7 @@ function QuestNote() {
               </b>
             )}
           </span>
+          {turn && !waypoint && followQuest && <span className="quest-note-turn">{turn}</span>}
           {metres !== null && !waypoint && followQuest && (
             <span className="quest-note-distance">{Math.max(1, Math.round(metres))} m</span>
           )}
@@ -114,6 +119,11 @@ function QuestNote() {
             <Icon name="pin" size={14} /> Heading to
           </span>
           <span className="quest-note-step">{waypoint.label}</span>
+          {turn && (
+            <span className="quest-note-turn" data-testid="next-turn">
+              {turn}
+            </span>
+          )}
           {metres !== null && (
             <span className="quest-note-distance">{Math.max(1, Math.round(metres))} m</span>
           )}

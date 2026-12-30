@@ -108,6 +108,7 @@ export class Gateway {
       world: world.name,
       zone: player.zone,
       x: player.state.position[0],
+      y: player.state.position[1],
       z: player.state.position[2],
     };
   }
