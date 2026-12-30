@@ -58,7 +58,7 @@ export function Notice() {
   const { notice, set } = useGameStore();
   if (!notice) return null;
   return (
-    <Dialog title={notice.title} size="small" tone="note" onClose={() => set({ notice: null })}>
+    <Dialog title={notice.title} size="small" onClose={() => set({ notice: null })}>
       <p className="notice-text">{notice.text}</p>
       <Button kind="primary" data-autofocus onClick={() => set({ notice: null })}>
         Done

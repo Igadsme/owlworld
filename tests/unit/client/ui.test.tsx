@@ -299,7 +299,7 @@ describe('panels', () => {
     expect(store().settings.frameLimit).toBe(30);
     const graphics = screen.getByRole('tab', { name: 'Graphics' });
     fireEvent.keyDown(graphics, { key: 'ArrowRight' });
-    expect(screen.getByRole('tab', { name: 'Camera' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Controls' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.change(screen.getByLabelText('Camera distance'), { target: { value: '9' } });
     expect(store().settings.cameraDistance).toBe(9);
     for (const tab of ['Sound', 'Voice', 'Comfort'])
@@ -315,6 +315,24 @@ describe('panels', () => {
     expect(store().settings.reducedMotion).toBe(false);
     click('Close settings');
     expect(store().panel).toBeNull();
+  });
+
+  it('puts an action on another key and back', () => {
+    openPanel('settings');
+    fireEvent.click(screen.getByRole('tab', { name: 'Controls' }));
+    const choose = (name: string, code: string): void => {
+      fireEvent.click(screen.getByRole('button', { name }));
+      fireEvent.keyDown(window, { code });
+    };
+    choose('Map: M. Change', 'KeyN');
+    expect(store().settings.keys).toEqual({ map: 'KeyN' });
+    choose('Map: N. Change', 'F5');
+    expect(store().toasts.at(-1)?.title).toBe('That key is taken');
+    choose('Map: N. Change', 'Escape');
+    expect(store().settings.keys).toEqual({ map: 'KeyN' });
+    expect(store().panel).toBe('settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Put the usual keys back' }));
+    expect(store().settings.keys).toEqual({});
   });
 
   it('gives every setting a control that changes it', () => {
@@ -350,9 +368,20 @@ describe('panels', () => {
     pick('Crowd', 'high');
     pick('Resolution', '0.75');
     flips('Adjust resolution automatically', 'dynamicResolution');
-    fireEvent.click(screen.getByRole('tab', { name: 'Camera' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Controls' }));
     pick('Mouse sensitivity', '1.5');
     flips('Invert vertical look', 'invertY');
+    pick('Field of view', '70');
+    pick('View', 'first');
+    pick('Camera position', 'left');
+    pick('Stick speed', '1.5');
+    flips('Use a controller', 'controller');
+    expect(store().settings).toMatchObject({
+      fieldOfView: 70,
+      cameraView: 'first',
+      cameraSide: 'left',
+      controllerSpeed: 1.5,
+    });
     fireEvent.click(screen.getByRole('tab', { name: 'Sound' }));
     pick('Everything', '0.1');
     pick('Campus ambience', '0.2');

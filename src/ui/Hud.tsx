@@ -12,6 +12,8 @@ import { campusPoint, trackedStep } from '../game/client/navigation';
 import { weatherOverride } from '../game/scene/Stage';
 import { getViewport } from '../game/scene/Viewport';
 import { useGameStore, type Panel } from '../state/store';
+import { keyName, mainKey, type Action } from '../../shared/core/bindings';
+import { PhotoMode } from './Photo';
 import { Icon, type IconName } from './icons';
 import { Key } from './kit';
 import { VoiceButton } from './Voice';
@@ -108,8 +110,9 @@ function QuestNote() {
         <div className="quest-note" data-testid="first-steps">
           <span className="quest-note-name">First day</span>
           <span className="quest-note-step">
-            Walk with <Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key>, drag to look around, and
-            talk to Rowan on the plaza with <Key>E</Key>.
+            Walk with <Bound action="forward" /> <Bound action="left" /> <Bound action="back" />{' '}
+            <Bound action="right" />, drag to look around, and talk to Rowan on the plaza with{' '}
+            <Bound action="interact" />.
           </span>
         </div>
       )}
@@ -139,6 +142,12 @@ function QuestNote() {
       )}
     </div>
   );
+}
+
+/** The key an action is on right now. */
+function Bound({ action }: { action: Action }) {
+  const keys = useGameStore((state) => state.settings.keys);
+  return <Key>{keyName(mainKey(keys, action))}</Key>;
 }
 
 const MINI = 172;
@@ -283,12 +292,12 @@ function ClockChip() {
   );
 }
 
-const DOCK: { panel: Panel; icon: IconName; label: string; key: string }[] = [
-  { panel: 'map', icon: 'map', label: 'Map', key: 'M' },
-  { panel: 'journal', icon: 'journal', label: 'Journal', key: 'J' },
-  { panel: 'backpack', icon: 'backpack', label: 'Backpack', key: 'B' },
-  { panel: 'social', icon: 'people', label: 'People', key: 'P' },
-  { panel: 'emotes', icon: 'smile', label: 'Emotes', key: 'G' },
+const DOCK: { panel: Panel; icon: IconName; label: string; action: Action }[] = [
+  { panel: 'map', icon: 'map', label: 'Map', action: 'map' },
+  { panel: 'journal', icon: 'journal', label: 'Journal', action: 'journal' },
+  { panel: 'backpack', icon: 'backpack', label: 'Backpack', action: 'backpack' },
+  { panel: 'social', icon: 'people', label: 'People', action: 'people' },
+  { panel: 'emotes', icon: 'smile', label: 'Emotes', action: 'emotes' },
 ];
 
 function Dock() {
@@ -307,7 +316,7 @@ function Dock() {
         >
           <Icon name={item.icon} />
           <span>{item.label}</span>
-          <Key>{item.key}</Key>
+          <Bound action={item.action} />
           {item.panel === 'social' && online && waiting > 0 && (
             <span className="badge">{waiting}</span>
           )}
@@ -328,7 +337,7 @@ function PromptCard() {
   if (!prompt)
     return seated ? (
       <div className="prompt is-quiet">
-        <Key>W</Key>
+        <Bound action="forward" />
         <span>Move to stand up</span>
       </div>
     ) : null;
@@ -339,7 +348,7 @@ function PromptCard() {
       onClick={() => getClient()?.interact()}
       data-testid="prompt"
     >
-      <Key>E</Key>
+      <Bound action="interact" />
       <span className="prompt-verb">{prompt.verb}</span>
       <span className="prompt-label">{prompt.label}</span>
     </button>
@@ -429,7 +438,9 @@ function Debug() {
 export function Hud() {
   const showMinimap = useGameStore((state) => state.settings.showMinimap);
   const online = useGameStore((state) => state.online);
+  const photo = useGameStore((state) => state.photo);
   const graphicsReady = useGameStore((state) => state.graphicsReady);
+  if (photo) return <PhotoMode />;
   return (
     // Clicking the HUD with a mouse leaves the keyboard with the campus, so walking never stops.
     <div className="hud" data-testid="hud" onMouseDown={(event) => event.preventDefault()}>

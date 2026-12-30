@@ -58,14 +58,12 @@ export function Dialog({
   children,
   onClose,
   size = 'medium',
-  tone = 'paper',
   aside,
 }: {
   title: string;
   children: ReactNode;
   onClose?: () => void;
   size?: 'small' | 'medium' | 'large';
-  tone?: 'paper' | 'planner' | 'map' | 'note';
   aside?: ReactNode;
 }) {
   const ref = useFocusTrap<HTMLDivElement>();
@@ -74,7 +72,7 @@ export function Dialog({
     <div className="scrim">
       <div
         ref={ref}
-        className={`sheet sheet-${size} sheet-${tone}`}
+        className={`sheet sheet-${size}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}

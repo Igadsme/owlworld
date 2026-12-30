@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bindingsSchema } from './bindings';
 
 export const settingsSchema = z.object({
   graphicsQuality: z.enum(['low', 'medium', 'high', 'ultra']),
@@ -11,6 +12,13 @@ export const settingsSchema = z.object({
   mouseSensitivity: z.number().min(0.25).max(2),
   invertY: z.boolean(),
   cameraDistance: z.number().min(2.5).max(11),
+  cameraView: z.enum(['third', 'first']),
+  /** Which side of the character the camera looks past. */
+  cameraSide: z.enum(['centre', 'right', 'left']),
+  fieldOfView: z.number().min(45).max(90),
+  controller: z.boolean(),
+  controllerSpeed: z.number().min(0.25).max(2),
+  keys: bindingsSchema,
   volumeMaster: z.number().min(0).max(1),
   volumeAmbience: z.number().min(0).max(1),
   volumeEffects: z.number().min(0).max(1),
@@ -68,6 +76,12 @@ export const DEFAULT_SETTINGS: Settings = {
   mouseSensitivity: 0.85,
   invertY: false,
   cameraDistance: 5.5,
+  cameraView: 'third',
+  cameraSide: 'centre',
+  fieldOfView: 55,
+  controller: true,
+  controllerSpeed: 1,
+  keys: {},
   volumeMaster: 0.8,
   volumeAmbience: 0.6,
   volumeEffects: 0.8,

@@ -130,6 +130,7 @@ function launch(transport: Transport): void {
   voice?.stop();
   voice = transport.online ? createVoice(client) : null;
   client.onVoice = (message) => voice?.receive(message);
+  client.onPadTalk = (down) => voice?.holdPad(down);
   client.onRejoin = () => voice?.rejoin();
   client.onEnded = () => voice?.stop();
   client.start();

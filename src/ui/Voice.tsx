@@ -3,6 +3,7 @@ import { getVoice, iceSettings, turnOnVoice } from '../game/session';
 import { micFailure, micProblem, type MicState } from '../net/microphone';
 import { voiceSupported, type LinkReport } from '../net/voice';
 import { checkRoutes, MicrophoneTest, playTestSound, type Routes } from '../net/voiceCheck';
+import { keyName, keysFor, mainKey } from '../../shared/core/bindings';
 import { useGameStore } from '../state/store';
 import { Icon } from './icons';
 import { Button, Dialog, Empty, Select, Toggle } from './kit';
@@ -15,12 +16,18 @@ const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLTextAreaElement ||
   target instanceof HTMLSelectElement;
 
-/** Hold V to talk, for as long as voice is on. */
+/** Hold the talk key, for as long as voice is on. */
 function usePushToTalk(on: boolean): void {
   useEffect(() => {
     if (!on) return;
     const key = (down: boolean) => (event: KeyboardEvent) => {
-      if (event.code !== 'KeyV' || event.repeat || (down && isTyping(event.target))) return;
+      const { keys } = useGameStore.getState().settings;
+      if (
+        !keysFor(keys, 'talk').includes(event.code) ||
+        event.repeat ||
+        (down && isTyping(event.target))
+      )
+        return;
       getVoice()?.hold(down);
     };
     const down = key(true);
@@ -65,7 +72,7 @@ export function VoiceButton() {
     : talking
       ? 'You are talking'
       : settings.pushToTalk
-        ? 'Hold V to talk'
+        ? `Hold ${keyName(mainKey(settings.keys, 'talk'))} to talk`
         : 'Open microphone';
   const status = {
     off: 'Voice is off',
@@ -231,7 +238,7 @@ export function VoiceSettings() {
       )}
       <Toggle
         label="Push to talk"
-        hint="Hold V while speaking. Turn off for an open microphone."
+        hint={`Hold ${keyName(mainKey(settings.keys, 'talk'))} while speaking. Turn off for an open microphone.`}
         checked={settings.pushToTalk}
         onChange={(pushToTalk) => set({ pushToTalk })}
       />

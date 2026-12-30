@@ -5,7 +5,8 @@ import type { CampusId } from '../../../shared/world/types';
 import { useGameStore } from '../../state/store';
 import { getAudio } from '../audio/AudioEngine';
 import { getClient } from '../client/GameClient';
-import { DISTANCE, PITCH } from './CameraRig';
+import { Controller, PAD_BACK, PAD_CONFIRM, PAD_START } from '../input/Controller';
+import { DISTANCE, EYE_PITCH, PITCH } from './CameraRig';
 import { FrameLimiter, ResolutionGovernor } from './governor';
 import { Stage } from './Stage';
 
@@ -74,6 +75,7 @@ export class Viewport {
   private appliedRatio = 0;
   private drag: { id: number; x: number; y: number } | null = null;
   private framesDrawn = 0;
+  private readonly controller = new Controller();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -162,6 +164,11 @@ export class Viewport {
         event.preventDefault();
         const store = useGameStore.getState();
         if (store.phase !== 'PLAYING') return;
+        if (store.photo) {
+          const fov = clamp(store.photo.fov + clamp(event.deltaY, -120, 120) * 0.03, 15, 90);
+          store.set({ photo: { ...store.photo, fov } });
+          return;
+        }
         const step = clamp(event.deltaY, -120, 120) * 0.005;
         store.updateSettings({
           cameraDistance: clamp(store.settings.cameraDistance + step, DISTANCE.min, DISTANCE.max),
@@ -177,10 +184,12 @@ export class Viewport {
     if (!client || phase !== 'PLAYING') return;
     const speed = settings.mouseSensitivity * 0.0052;
     client.camera.yaw -= dx * speed;
+    const free = settings.cameraView === 'first' || useGameStore.getState().photo !== null;
+    const limit = free ? EYE_PITCH : PITCH;
     client.camera.pitch = clamp(
       client.camera.pitch + dy * speed * (settings.invertY ? -1 : 1),
-      PITCH.min,
-      PITCH.max,
+      limit.min,
+      limit.max,
     );
   }
 
@@ -188,9 +197,29 @@ export class Viewport {
   private keyboardLook(dt: number): void {
     const input = getClient()?.input;
     if (!input?.enabled) return;
-    const turn = Number(input.pressed('KeyQ')) - Number(input.pressed('KeyC'));
-    const tilt = Number(input.pressed('KeyX')) - Number(input.pressed('KeyZ'));
+    const turn = Number(input.held('turnLeft')) - Number(input.held('turnRight'));
+    const tilt = Number(input.held('tiltUp')) - Number(input.held('tiltDown'));
     if (turn || tilt) this.look(-turn * dt * 430, tilt * dt * 200);
+  }
+
+  /** Sticks and buttons. In a window they move the focus and press things, like Tab and Enter. */
+  private useController(dt: number): void {
+    const { settings } = useGameStore.getState();
+    const input = getClient()?.input;
+    if (!input || !settings.controller) return;
+    const { look, pressed } = this.controller.update(input, input.enabled);
+    if (look[0] || look[1]) {
+      // Squared, so small pushes aim finely and full pushes turn fast.
+      const speed = settings.controllerSpeed * dt * 620;
+      this.look(look[0] * Math.abs(look[0]) * speed, look[1] * Math.abs(look[1]) * speed * 0.6);
+    }
+    getClient()?.onPadTalk(input.pad.held.has('talk'));
+    if (pressed.has(PAD_START) || pressed.has(PAD_BACK)) {
+      if (pressed.has(PAD_START) || !input.enabled || useGameStore.getState().photo)
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', cancelable: true }),
+        );
+    } else if (!input.enabled) driveInterface(pressed);
   }
 
   private measure(): void {
@@ -227,6 +256,7 @@ export class Viewport {
     this.last = now;
     const dt = Math.min(elapsed / 1000, 0.25);
     const client = getClient();
+    this.useController(dt);
     if (client && playing) this.keyboardLook(dt);
     client?.update(dt);
     getAudio().update(
@@ -276,6 +306,12 @@ export class Viewport {
       store.setPhase('PLAYING');
   };
 
+  /** Draws one frame and hands it over as a picture. */
+  photograph(): Promise<Blob | null> {
+    this.renderer.render(this.stage.scene, this.stage.camera);
+    return new Promise((done) => this.canvas.toBlob(done, 'image/png'));
+  }
+
   private stop(): void {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
@@ -298,6 +334,27 @@ export class Viewport {
     this.renderer.dispose();
     useGameStore.setState({ graphicsReady: true });
   }
+}
+
+const FOCUSABLE =
+  'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea, a[href], [tabindex="0"]';
+
+/** Lets a controller work the window on top: the direction pad moves, A presses. */
+export function driveInterface(pressed: ReadonlySet<number>): void {
+  if (pressed.size === 0) return;
+  const top =
+    [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) ??
+    document.querySelector<HTMLElement>('.dialogue');
+  if (!top) return;
+  const items = [...top.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (item) => item.offsetParent !== null || item === document.activeElement,
+  );
+  if (items.length === 0) return;
+  const at = items.findIndex((item) => item === document.activeElement);
+  const step =
+    Number(pressed.has(13) || pressed.has(15)) - Number(pressed.has(12) || pressed.has(14));
+  if (step) items[(at + step + items.length) % items.length].focus();
+  else if (pressed.has(PAD_CONFIRM)) (at < 0 ? items[0] : items[at]).click();
 }
 
 let current: Viewport | null = null;

@@ -176,6 +176,8 @@ export interface GameStore {
   waypoint: Waypoint | null;
   followQuest: boolean;
   seated: boolean;
+  /** Set while taking a photo: the lens, and whether the camera drifts by itself. */
+  photo: { drift: boolean; fov: number } | null;
 
   chat: ChatMessage[];
   chatOpen: boolean;
@@ -240,6 +242,7 @@ export const freshSession = () => ({
   waypoint: null,
   followQuest: true,
   seated: false,
+  photo: null,
   chat: [],
   chatOpen: false,
   chatChannel: { kind: 'local' as const },

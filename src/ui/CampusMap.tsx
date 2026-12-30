@@ -425,7 +425,7 @@ export function CampusMap({ onClose }: { onClose: () => void }) {
   const insideName = plan ? (buildingOf(plan.zone)?.name ?? 'Building') : null;
 
   return (
-    <Dialog title="Campus map" size="large" tone="map" onClose={onClose}>
+    <Dialog title="Campus map" size="large" onClose={onClose}>
       <div className="map-layout">
         <div className="map-view">
           <div className="map-tabs" role="group" aria-label="Which map">

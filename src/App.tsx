@@ -69,49 +69,7 @@ function Unsupported() {
 
 /** Still picture behind the menu when a live one would be too much work. */
 function Backdrop() {
-  return (
-    <svg
-      className="backdrop"
-      viewBox="0 0 1200 800"
-      preserveAspectRatio="xMidYMax slice"
-      aria-hidden="true"
-    >
-      <rect width="1200" height="800" fill="#f3c98f" />
-      <rect width="1200" height="420" fill="#efb27a" />
-      <rect width="1200" height="250" fill="#e2a184" />
-      <circle cx="830" cy="380" r="74" fill="#fff0c9" />
-      <path d="M0 470c160-70 300-60 470-20s330-60 730-10v360H0Z" fill="#8d9f73" />
-      <g fill="#6d7f63">
-        {[60, 130, 250, 1010, 1090, 1160].map((x, i) => (
-          <path key={x} d={`M${x} ${360 + (i % 3) * 16}l44 130h-88z`} />
-        ))}
-      </g>
-      <g>
-        <path d="M560 210h70l-35-66z" fill="#3f4a63" />
-        <rect x="566" y="210" width="58" height="260" fill="#b4694c" />
-        <circle cx="595" cy="250" r="21" fill="#fbf6ea" />
-        <path d="M595 236v15l9 6" stroke="#232a45" strokeWidth="3" fill="none" />
-        <rect x="660" y="340" width="270" height="140" fill="#c07a58" />
-        <path d="M648 340h294l-40-46H688z" fill="#4a5470" />
-        <rect x="330" y="372" width="210" height="106" fill="#e8d9b8" />
-        <rect x="320" y="360" width="230" height="14" fill="#3f4a63" />
-        {[682, 726, 770, 814, 858, 896].map((x) => (
-          <rect key={x} x={x} y="368" width="22" height="42" fill="#ffe3a1" />
-        ))}
-        {[350, 398, 446, 494].map((x) => (
-          <rect key={x} x={x} y="396" width="30" height="40" fill="#8fb4b8" />
-        ))}
-      </g>
-      <path d="M0 520c210-52 420-30 620-16s380-34 580-6v302H0Z" fill="#6f8f55" />
-      <path d="M640 800c-10-120-60-190-46-296h28c10 96 90 180 170 296z" fill="#efe2c4" />
-      <g fill="#4f7043">
-        <circle cx="1010" cy="520" r="62" />
-        <circle cx="1070" cy="550" r="52" />
-        <circle cx="950" cy="556" r="44" />
-      </g>
-      <path d="M1000 560h20v90h-20z" fill="#74513a" />
-    </svg>
-  );
+  return <img className="backdrop" src="/assets/menu.webp" alt="" aria-hidden="true" />;
 }
 
 export function App() {

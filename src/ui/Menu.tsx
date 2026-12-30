@@ -76,7 +76,6 @@ function StudentCard() {
   const character = me.characters.find((candidate) => candidate.id === characterId);
   return (
     <div className="student-card">
-      <span className="student-card-hole" />
       <div>
         <strong>{character?.name ?? me.username}</strong>
         <span>
