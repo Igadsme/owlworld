@@ -3,9 +3,9 @@ import { keyName, mainKey } from '../../shared/core/bindings';
 import type { Emote } from '../../shared/protocol/binary';
 import { getClient } from '../game/client/GameClient';
 import { getViewport } from '../game/scene/Viewport';
-import { useGameStore } from '../state/store';
+import { useGameStore, type PhotoLook } from '../state/store';
 import { Icon } from './icons';
-import { Button, Key, Slider, Toggle } from './kit';
+import { Button, Key, Select, Slider, Toggle } from './kit';
 
 const POSES: { emote: Emote; label: string }[] = [
   { emote: 'wave', label: 'Wave' },
@@ -14,10 +14,20 @@ const POSES: { emote: Emote; label: string }[] = [
   { emote: 'point', label: 'Point' },
 ];
 
+const FILMS: { value: PhotoLook; label: string }[] = [
+  { value: 'natural', label: 'Natural' },
+  { value: 'warm', label: 'Warm' },
+  { value: 'cool', label: 'Cool' },
+  { value: 'faded', label: 'Faded' },
+  { value: 'mono', label: 'Black and white' },
+];
+const stops = (value: number): string =>
+  value === 0 ? 'As seen' : `${value > 0 ? '+' : ''}${value}`;
+
 /** Replaces the HUD: a free camera, a few poses, and a button that saves the picture. */
 export function PhotoMode() {
   const photo = useGameStore((state) => state.photo);
-  const keys = useGameStore((state) => state.settings.keys);
+  const { keys, effects } = useGameStore((state) => state.settings);
   const set = useGameStore((state) => state.set);
   const toast = useGameStore((state) => state.toast);
   const [tools, setTools] = useState(true);
@@ -65,6 +75,38 @@ export function PhotoMode() {
             format={(value) => `${value}°`}
             onChange={(fov) => set({ photo: { ...photo, fov } })}
           />
+          {effects === 'off' ? (
+            <p className="field-hint">
+              Blur, brightness, and film need light effects. Turn them on under Settings, Graphics.
+            </p>
+          ) : (
+            <>
+              <Slider
+                label="Background blur"
+                min={0}
+                max={1}
+                step={0.05}
+                value={photo.aperture ?? 0}
+                format={(value) => `${Math.round(value * 100)}%`}
+                onChange={(aperture) => set({ photo: { ...photo, aperture } })}
+              />
+              <Slider
+                label="Brightness"
+                min={-2}
+                max={2}
+                step={0.25}
+                value={photo.exposure ?? 0}
+                format={stops}
+                onChange={(exposure) => set({ photo: { ...photo, exposure } })}
+              />
+              <Select
+                label="Film"
+                value={photo.look ?? 'natural'}
+                options={FILMS}
+                onChange={(look) => set({ photo: { ...photo, look } })}
+              />
+            </>
+          )}
           <Toggle
             label="Moving camera"
             hint="Circles you slowly, with film bars."

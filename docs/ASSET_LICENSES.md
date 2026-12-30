@@ -27,16 +27,20 @@ MakeHuman data was released by Data Collection AB, Joel Palmius, and Jonas Hauqu
 
 ## Made for this project
 
-| Asset                                                               | Where                                           |
-| ------------------------------------------------------------------- | ----------------------------------------------- |
-| Buildings, rooms, ground, sky                                       | Built in `src/game/world` and `src/game/render` |
-| Movement, hats, glasses, bags, and other accessories                | `src/game/character`                            |
-| `public/assets/props.glb`                                           | `npm run assets`, from `assets/props.ts`        |
-| Brick, precast, siding, shingle, asphalt, grass, and water pictures | `scripts/assets/textures.py`                    |
-| All sounds and music                                                | Synthesised in `src/game/audio/AudioEngine.ts`  |
-| `public/assets/menu.webp`, pictures in `docs/images`                | Taken in the game                               |
-| Paintings on walls                                                  | Drawn in `src/game/world`                       |
-| Icons, owl mark, map drawing                                        | `src/ui`                                        |
+| Asset                                                                                              | Where                                           |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Buildings, rooms, ground, sky                                                                      | Built in `src/game/world` and `src/game/render` |
+| Movement, hats, glasses, bags, and other accessories                                               | `src/game/character`                            |
+| `public/assets/props.glb`                                                                          | `npm run assets`, from `assets/props.ts`        |
+| Brick, tan brick, stone, metal panel, precast, siding, shingle, asphalt, grass, and water pictures | `scripts/assets/textures.py`                    |
+| All sounds and music                                                                               | Synthesised in `src/game/audio/AudioEngine.ts`  |
+| `public/assets/menu.webp`, pictures in `docs/images`                                               | Taken in the game                               |
+| Paintings on walls                                                                                 | Drawn in `src/game/world`                       |
+| Icons, owl mark, map drawing                                                                       | `src/ui`                                        |
+
+`assets/registry.json` lists every file with its checksum, licence, size, and detail levels. `npm run assets:registry` writes it, and `npm run assets:check` compares it with the files.
+
+Photographs on Wikimedia Commons (CC BY 3.0 by Thejerm, CC BY-SA 4.0 by Larry Felton Johnson of the Cobb County Courier, and one in the public domain) were looked at to design building fronts. None is copied, traced, or shipped.
 
 ## Fonts and libraries
 

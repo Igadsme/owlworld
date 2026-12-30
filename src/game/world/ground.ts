@@ -415,7 +415,10 @@ function groundMaterial(
           vec3 grass = texture2D(u_grass, ${metres('grass')}).rgb;
           vec3 grassFar = texture2D(u_grass, p * 0.071 + 0.37).rgb;
           grass = mix(grass, grassFar, 0.42);
-          grass *= mix(vec3(0.58, 0.68, 0.46), vec3(0.96, 0.96, 0.74), broad.r * 0.75 + mid.g * 0.35);
+          grass *= mix(vec3(0.56, 0.6, 0.46), vec3(0.94, 0.88, 0.74), broad.r * 0.75 + mid.g * 0.35);
+          // Feet wear the lawn thin beside paths, and here and there it is dry.
+          float worn = smoothstep(0.02, 0.4, raw.r + raw.g) * smoothstep(0.35, 0.7, fine.g + mid.r * 0.3);
+          grass = mix(grass, vec3(0.2, 0.15, 0.095) * (0.7 + fine.r * 0.7), worn * 0.75);
           grass = mix(grass, grass * vec3(1.32, 1.12, 0.78), smoothstep(0.55, 0.85, mid.r) * 0.45);
           vec3 slab = texture2D(u_concrete, ${metres('concrete')}).rgb * (0.86 + broad.g * 0.2);
           vec2 joint = abs(fract(p / 1.52) - 0.5);
@@ -730,18 +733,18 @@ export class GrassField {
     private readonly mask: GroundMask,
     density: 'medium' | 'high' | 'ultra',
   ) {
-    this.side = { medium: 64, high: 110, ultra: 170 }[density];
-    this.cell = density === 'medium' ? 0.4 : 0.32;
+    this.side = { medium: 72, high: 132, ultra: 190 }[density];
+    this.cell = density === 'medium' ? 0.38 : 0.25;
     const blade = new THREE.BufferGeometry();
     const vertices: number[] = [];
     const shades: number[] = [];
     const index: number[] = [];
-    for (let i = 0; i < 9; i += 1) {
-      const a = (i / 9) * Math.PI * 2 + i * 1.7;
-      const spread = 0.04 + ((i * 7) % 5) * 0.028;
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2 + i * 1.7;
+      const spread = 0.03 + ((i * 7) % 5) * 0.026;
       const [cx, cz] = [Math.sin(a) * spread, Math.cos(a) * spread];
       const lean = 0.03 + (i % 3) * 0.02;
-      const h = 0.055 + ((i * 5) % 4) * 0.014;
+      const h = 0.045 + ((i * 5) % 4) * 0.016;
       const [wx, wz] = [Math.cos(a) * 0.006, -Math.sin(a) * 0.006];
       const base = vertices.length / 3;
       vertices.push(cx - wx, 0, cz - wz, cx + wx, 0, cz + wz);
@@ -786,6 +789,11 @@ export class GrassField {
           '#include <normal_fragment_begin>',
           'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
         );
+        // The lawn below also gets light from the sky picture, which this simpler material lacks.
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <lights_fragment_end>',
+          '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 2.4;',
+        );
       },
     );
     this.mesh = new THREE.InstancedMesh(blade, material, this.side * this.side);
@@ -824,7 +832,11 @@ export class GrassField {
         const c = Math.cos(r2 * 6.28) * size;
         const s = Math.sin(r2 * 6.28) * size;
         matrix.set([c, 0, -s, 0, 0, size, 0, 0, s, 0, c, 0, px, height(px, pz), pz, 1], count * 16);
-        tint.set([0.115 + r2 * 0.05, 0.165 + r1 * 0.05, 0.04 + r2 * 0.02], count * 3);
+        // Bermuda grass with paler fescue tufts and a little dry straw in it.
+        const [r, g, b] =
+          r1 > 0.93 ? [0.24, 0.2, 0.1] : r2 > 0.8 ? [0.15, 0.2, 0.075] : [0.1, 0.145, 0.045];
+        const lift = 0.85 + r2 * 0.4;
+        tint.set([r * lift, g * lift, b * lift], count * 3);
         count += 1;
       }
     this.mesh.count = count;

@@ -6,11 +6,11 @@
     "Styles, programs and corrected heights: our own judgement, not surveyed."
   ],
   "kennesaw": {
-    "289d472b": {"id": "carmichael-student-center", "program": "student-center", "style": "brick-glass", "floors": 3, "height": 13.2, "name": "Carmichael Student Center", "number": 395, "code": "ST"},
+    "289d472b": {"id": "carmichael-student-center", "door": [2, -36], "program": "student-center", "style": "brick-glass", "floors": 3, "height": 13.2, "name": "Carmichael Student Center", "number": 395, "code": "ST"},
     "d9e773ad": {"id": "sturgis-library", "program": "library", "style": "brick", "floors": 3, "number": 385, "code": "LB"},
     "84a84cd0": {"id": "the-commons", "door": [52, -196], "program": "dining", "style": "brick-glass", "name": "The Commons Dining Hall", "number": 540},
     "2d71e1cb": {"id": "kennesaw-hall", "door": [172, 24], "program": "academic", "style": "brick-glass", "floors": 5, "height": 22.6, "number": 585, "code": "KH"},
-    "619130af": {"id": "academic-learning-center", "program": "computing", "style": "brick-glass", "floors": 4, "name": "Morgan and Bailey Academic Learning Center", "number": 480},
+    "619130af": {"id": "academic-learning-center", "program": "computing", "style": "brick-glass", "floors": 5, "height": 22, "name": "Morgan and Bailey Academic Learning Center", "number": 480},
     "ddcd711f": {"id": "burruss-building", "program": "academic", "style": "brick", "height": 17.6, "number": 560, "code": "BB"},
     "bdf3a6ab": {"id": "social-sciences-building", "program": "academic", "style": "brick-glass", "floors": 5, "height": 20, "number": 402, "code": "SO"},
     "6ab9ee0b": {"id": "bagwell-education-building", "program": "academic", "style": "brick-glass", "floors": 3, "height": 12.6, "number": 580, "code": "BEB"},

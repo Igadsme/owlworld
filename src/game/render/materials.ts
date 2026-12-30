@@ -125,8 +125,8 @@ export interface WorldMaterials {
   main: Solid;
   /** Dark reflective window glass. */
   glass: Glossy;
-  /** Windows with somebody still inside after dark. */
-  lit: Glossy;
+  /** Windows of a building, with a room behind each: `u` in metres, one storey is four units of `v`. */
+  pane: Glossy;
   glow: Solid;
   /** Car paint: multiplied by a colour for each instance. */
   tint: Glossy;
@@ -147,6 +147,144 @@ const nightGlow =
     );
   };
 
+/** Rooms drawn behind flat glass: the view ray is followed to the walls, floor, or ceiling. */
+const ROOMS = `
+  float paneHash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+  vec3 roomBehind(vec2 at, vec3 ray) {
+    const vec3 SIZE = vec3(5.4, 3.35, 6.5);
+    vec2 cell = floor(at / vec2(5.4, 4.0));
+    vec3 p = vec3(at - cell * vec2(5.4, 4.0), 0.0);
+    p.y = min(p.y, SIZE.y - 0.01);
+    float seed = paneHash(cell + 7.0);
+    float other = paneHash(cell + 41.0);
+    vec3 safe = sign(ray) * max(abs(ray), vec3(1e-4));
+    vec3 far3 = (step(0.0, safe) * SIZE - p) / safe;
+    float reach = min(far3.x, min(far3.y, far3.z));
+    vec3 hit = p + safe * reach;
+    vec3 wall = mix(vec3(0.62, 0.58, 0.5), vec3(0.5, 0.55, 0.57), seed);
+    vec3 seen;
+    float lamp = 0.0;
+    if (reach == far3.y) {
+      if (safe.y > 0.0) {
+        vec2 tile = fract(hit.xz / vec2(1.8, 2.2)) - 0.5;
+        lamp = step(abs(tile.x), 0.16) * step(abs(tile.y), 0.36);
+        seen = vec3(0.7);
+      } else seen = mix(vec3(0.24, 0.2, 0.16), vec3(0.2, 0.22, 0.25), other);
+    } else if (reach == far3.z) {
+      seen = wall;
+      vec2 board = abs(hit.xy - vec2(1.4 + 2.4 * other, 1.6));
+      if (board.x < 1.1 && board.y < 0.6) seen = seed > 0.5 ? vec3(0.85) : vec3(0.1, 0.16, 0.15);
+      float door = abs(hit.x - 4.6);
+      if (door < 0.45 && hit.y < 2.15) seen = vec3(0.3, 0.19, 0.11);
+    } else seen = wall * 0.82;
+    // Furniture and people stand a few steps in, as dark shapes on one upright plane.
+    float plane = (1.3 + 1.9 * other) / safe.z;
+    if (plane < reach) {
+      vec3 near = p + safe * plane;
+      float slot = floor(near.x / 0.9);
+      float kind = paneHash(vec2(slot, cell.x * 3.1 + cell.y));
+      float x = abs(fract(near.x / 0.9) - 0.5) * 0.9;
+      float height = kind < 0.45 ? 0.76 : kind < 0.62 ? 1.95 : 0.0;
+      float width = kind < 0.45 ? 0.45 : 0.4;
+      bool body = kind > 0.9 && x < 0.23 && near.y < 1.42;
+      bool head = kind > 0.9 && length(vec2(x, near.y - 1.6)) < 0.12;
+      if ((x < width && near.y < height && near.y > 0.0) || body || head) {
+        seen = kind < 0.62 ? vec3(0.2, 0.15, 0.1) : vec3(0.13 + kind * 0.1, 0.14, 0.2);
+        lamp = 0.0;
+        reach = plane;
+        hit = near;
+      }
+    }
+    float deep = exp(-hit.z * 0.28);
+    float day = 1.0 - uNight;
+    float used = step(paneHash(cell + 91.0), mix(0.55, 0.62, uNight));
+    vec3 bulb = mix(vec3(1.0, 0.78, 0.52), vec3(0.92, 0.97, 1.0), step(0.45, seed));
+    vec3 light = vec3(0.5, 0.54, 0.58) * day * (0.1 + 0.55 * deep) + bulb * used * mix(0.16, 1.35, uNight);
+    vec3 room = seen * light + bulb * lamp * used * mix(0.7, 3.0, uNight);
+    // Blinds hang in some of the windows, each pulled down to its own height.
+    vec2 bay = vec2(floor(at.x / 1.8), cell.y);
+    float drop = paneHash(bay + 17.0);
+    float edge = drop < 0.6 ? 9.0 : 3.1 - 2.3 * fract(drop * 7.3);
+    if (p.y > edge) {
+      float slat = 0.8 + 0.2 * sin(at.y * 90.0) * clamp(1.0 - fwidth(at.y) * 25.0, 0.0, 1.0);
+      room = vec3(0.6, 0.57, 0.5) * slat * (0.42 * day + 0.03 + bulb * used * uNight * 0.7);
+    }
+    return room;
+  }`;
+
+const paneVaryings = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      '#include <common>\nvarying vec2 vPane;\nvarying vec3 vPaneAt;\nvarying vec3 vPaneOut;',
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      vPane = uv;
+      vPaneAt = (modelMatrix * vec4(position, 1.0)).xyz;
+      vPaneOut = normalize(mat3(modelMatrix) * normal);`,
+    );
+};
+
+function rooms(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  paneVaryings(shader);
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+      uniform float uNight;
+      varying vec2 vPane;
+      varying vec3 vPaneAt;
+      varying vec3 vPaneOut;
+      ${ROOMS}`,
+    )
+    .replace('#include <color_fragment>', 'vec3 through = vColor;\ndiffuseColor.rgb = vec3(0.012);')
+    .replace(
+      '#include <normal_fragment_maps>',
+      `// No two sheets of glass hang quite true, so each mirrors the sky at its own angle.
+      vec2 sheet = floor(vPane / vec2(1.25, 2.0));
+      vec3 lean = vec3(paneHash(sheet) - 0.5, paneHash(sheet + 5.0) - 0.5, paneHash(sheet + 9.0) - 0.5);
+      normal = normalize(normal + (viewMatrix * vec4(lean, 0.0)).xyz * 0.035);`,
+    )
+    .replace(
+      '#include <emissivemap_fragment>',
+      `vec3 outward = normalize(vPaneOut);
+      vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), outward) + vec3(1e-5, 0.0, 0.0));
+      vec3 look = normalize(vPaneAt - cameraPosition);
+      vec3 ray = vec3(dot(look, across), look.y, max(0.02, -dot(look, outward)));
+      float facing = clamp(ray.z, 0.0, 1.0);
+      totalEmissiveRadiance = roomBehind(vPane, ray) * through * (1.0 - 0.9 * pow(1.0 - facing, 4.0));`,
+    )
+    .replace(
+      '#include <lights_fragment_maps>',
+      `#include <lights_fragment_maps>
+      // The sky map has no trees or neighbours in it, so the horizon it mirrors is darkened here.
+      vec3 bounce = reflect(look, outward);
+      float bearing = atan(bounce.x, bounce.z) * 9.0 + vPaneAt.x * 0.02 + vPaneAt.z * 0.02;
+      float crowns = 0.12 + 0.05 * sin(bearing) + 0.035 * sin(bearing * 2.7 + 1.0) + 0.02 * sin(bearing * 7.1);
+      radiance *= mix(vec3(0.16, 0.2, 0.13), vec3(1.0), smoothstep(crowns - 0.015, crowns + 0.03, bounce.y));`,
+    );
+}
+
+/** Low quality: a dark pane by day, and whole rooms that glow or do not after dark. */
+function simpleRooms(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  paneVaryings(shader);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec2 vPane;')
+    .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor * 0.16;')
+    .replace(
+      '#include <emissivemap_fragment>',
+      `vec2 cell = floor(vPane / vec2(5.4, 4.0));
+      float used = step(fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), 0.42);
+      totalEmissiveRadiance = vec3(1.0, 0.78, 0.5) * used * uNight * 0.8;`,
+    );
+}
+
 /** Leaves and branches lean with the wind, further the higher they are. */
 export const SWAY = `#include <begin_vertex>
   #ifdef USE_INSTANCING
@@ -158,7 +296,10 @@ export const SWAY = `#include <begin_vertex>
 
 const ROUGHNESS: Partial<Record<SurfaceName, number>> = {
   brick: 0.9,
+  'brick-tan': 0.9,
   precast: 0.85,
+  stone: 0.86,
+  panel: 0.42,
   metal: 0.45,
   vinyl: 0.42,
   terrazzo: 0.3,
@@ -204,10 +345,14 @@ export function createMaterials(options: {
   const pane = { roughness: 0.07, metalness: 0, envMapIntensity: 2 };
   const sheen = { shininess: 90, specular: '#6f8791' };
   const glass = glossy({ vertexColors: true }, pane, sheen);
-  const lit = patch(
-    glossy({ vertexColors: true, emissive: '#ffffff' }, pane, sheen),
-    `lit-${rich}`,
-    nightGlow('vec3(1.0, 0.74, 0.42)', '0.85'),
+  const window = patch(
+    glossy(
+      { vertexColors: true, emissive: '#ffffff' },
+      { roughness: 0.04, metalness: 0, envMapIntensity: 1.5 },
+      sheen,
+    ),
+    `pane-${rich}`,
+    rich ? rooms : simpleRooms,
   );
   const glow = patch(
     solid({ vertexColors: true, emissive: '#ffffff' }),
@@ -261,7 +406,7 @@ export function createMaterials(options: {
         { vertexColors: true, map: textures.colour(name) },
         {
           roughness: ROUGHNESS[name] ?? 0.88,
-          metalness: name === 'metal' ? 0.35 : 0,
+          metalness: name === 'metal' ? 0.35 : name === 'panel' ? 0.15 : 0,
           ...(relief ? { normalMap: relief } : {}),
         },
       );
@@ -299,8 +444,11 @@ export function createMaterials(options: {
               '#include <lights_fragment_end>',
               `#include <lights_fragment_end>
               #if NUM_DIR_LIGHTS > 0
-              float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
-              reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * through * 0.2;
+              // Leaves pass on yellow-green light: a little from anywhere, much more towards the sun.
+              float towards = max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction));
+              vec3 passed = diffuseColor.rgb * vec3(1.15, 1.2, 0.55) * directionalLights[0].color;
+              reflectedLight.directDiffuse += passed * (0.045 + 0.3 * pow(towards, 3.0));
+              reflectedLight.indirectDiffuse *= 1.35;
               #endif`,
             );
         },
@@ -328,7 +476,7 @@ export function createMaterials(options: {
     rich,
     main: solid({ vertexColors: true }, { roughness: 0.78 }),
     glass,
-    lit,
+    pane: window,
     glow,
     tint,
     water,

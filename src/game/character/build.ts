@@ -274,6 +274,25 @@ function part(library: PeopleLibrary, name: string): PartData {
   return found;
 }
 
+const rims = new WeakMap<object, Set<number>>();
+/** Points on the open edge of a mesh: the ends of any side that only one triangle has. */
+function rimOf(data: { lods: ArrayLike<number>[]; vert: ArrayLike<number> }): Set<number> {
+  const known = rims.get(data);
+  if (known) return known;
+  const uses = new Map<number, number>();
+  const [list] = data.lods;
+  const key = (a: number, b: number): number => Math.min(a, b) * 65536 + Math.max(a, b);
+  for (let i = 0; i < list.length; i += 3) {
+    const [a, b, c] = [data.vert[list[i]], data.vert[list[i + 1]], data.vert[list[i + 2]]];
+    for (const side of [key(a, b), key(b, c), key(c, a)]) uses.set(side, (uses.get(side) ?? 0) + 1);
+  }
+  const rim = new Set<number>();
+  for (const [side, count] of uses)
+    if (count === 1) rim.add(Math.floor(side / 65536)).add(side % 65536);
+  rims.set(data, rim);
+  return rim;
+}
+
 /** Fits a garment or hair to a morphed body, in source units. */
 function fit(data: PartData, body: Float32Array): Float32Array {
   const refs = data.refs!;
@@ -760,12 +779,13 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
     const rough = look.hair === 'afro' || look.hair === 'curly' ? 0.85 : 0.55;
     const coils = lift > 0 ? 0.9 : 0;
     const centre = [0, eyeY + 0.03 * k, headZ];
-    put(data, data.tile, points, normals, bones, weights, (_v, x, y, z) => {
+    const rim = lift > 0 ? rimOf(data) : null;
+    put(data, data.tile, points, normals, bones, weights, (v, x, y, z) => {
       // Roots and inner layers sit in shadow.
       const deep = Math.hypot(x - centre[0], y - centre[1], z - centre[2]) / (0.12 * k);
       return {
         tint: scaleRgb(tint, clamp(0.35 + deep * 0.6, 0.45, 1)),
-        surface: [rough, coils, 0.5, 0],
+        surface: [rough, coils, 0.5, rim?.has(v) ? 1 : 0],
       };
     });
   }

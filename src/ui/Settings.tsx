@@ -90,6 +90,17 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               onChange={(textures) => set({ textures })}
             />
             <Select
+              label="Light effects"
+              hint="Shading in corners, glow around bright things, haze, and film colours."
+              value={settings.effects}
+              options={[
+                { value: 'off', label: 'Off' },
+                { value: 'low', label: 'On' },
+                { value: 'high', label: 'On, with sunbeams' },
+              ]}
+              onChange={(effects) => set({ effects })}
+            />
+            <Select
               label="Crowd"
               hint="How many students are drawn around you."
               value={settings.crowdDensity}
@@ -128,7 +139,8 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             />
             {phase !== 'MAIN_MENU' && (
               <p className="field-hint">
-                Quality, shadow, and texture changes redraw the campus, which takes a few seconds.
+                Quality, shadow, texture, and light changes redraw the campus, which takes a few
+                seconds.
               </p>
             )}
           </>

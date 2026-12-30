@@ -3,7 +3,7 @@ import { distance2d } from '../core/math';
 import { getCampus, onPath, onRoad } from '../world/campus';
 import type { CampusId, Point, ZoneId } from '../world/types';
 import { createCollision, getZone } from '../world/zones';
-import { getInterior } from '../world/interiors';
+import { getInterior, riserHeight, TIER } from '../world/interiors';
 import { MinHeap, NavGrid } from './grid';
 
 /** Wide enough that a line crossing a walkable one-metre cell at its corner still clears posts. */
@@ -14,10 +14,17 @@ const MAX_RISE = 0.75;
 
 const grids = new Map<string, NavGrid>();
 
-function open(collision: CollisionWorld, x: number, y: number, z: number, radius: number): boolean {
+function open(
+  collision: CollisionWorld,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  slack = 0.05,
+): boolean {
   return (
     !collision.overlaps(x, y, z, radius, AGENT_HEIGHT) &&
-    Math.abs(collision.groundHeight(x, z, y, radius * 0.5) - y) < 0.05
+    Math.abs(collision.groundHeight(x, z, y, radius * 0.5) - y) < slack
   );
 }
 
@@ -33,12 +40,24 @@ export function getNavGrid(zoneId: ZoneId, floor = 0): NavGrid {
   const { bounds } = zone;
   let grid: NavGrid;
   if (zone.indoor) {
-    const { core, floorHeight, ring } = getInterior(zoneId);
+    const interior = getInterior(zoneId);
+    const { core, floorHeight, ring, risers } = interior;
     const y = floor * floorHeight;
     // The outline is a wall, not a solid, so the search must be told which side is inside.
     const inside = createInside(ring);
     grid = new NavGrid(bounds, 0.4, (x, z) => {
-      if (!inside(x, z) || !open(collision, x, y, z, 0.42)) return 0;
+      const up = riserHeight(interior, floor, x, z);
+      // One step up between rows of seats is part of the way through.
+      const near = risers.some(
+        (riser) =>
+          riser.floor === floor &&
+          x > riser.minX - 0.5 &&
+          x < riser.maxX + 0.5 &&
+          z > riser.minZ - 0.5 &&
+          z < riser.maxZ + 0.5,
+      );
+      if (!inside(x, z) || !open(collision, x, y + up, z, 0.42, near ? TIER + 0.05 : 0.05))
+        return 0;
       const stairs = core?.stairs;
       const onStairs =
         stairs &&

@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0-alpha.1
+
+- **Landmark buildings.** 26 buildings have their own front: Kennesaw Hall's glass drum, the gate and round tower of the Carmichael Student Center, Burruss's stepped tower, and more. [BUILDING_COVERAGE.md](docs/BUILDING_COVERAGE.md) says for each whether it follows a photograph, a published text, or only its type. Kennesaw is tan brick, as in the photographs, and Marietta red.
+- **Rooms behind every window**, with ceiling lights, furniture, and blinds, lit after dark.
+- **Light effects.** Shaded corners, glow around bright spots, haze, sunbeams, and lens blur, with their own setting. Photo mode has background blur, brightness, and five films.
+- **Fuller trees and lawns.** More than twice the leaves, light through the crowns, three kinds of grass, and worn edges along paths.
+- **People up close.** Pores, strands, coils, natural hairlines, weave, and folds.
+- **Raised lecture halls** in 57 rooms. Dining halls are split into areas.
+- The Carmichael Student Center opens onto Campus Green, and the Academic Learning Center has five floors.
+- **Asset registry.** `assets/registry.json` lists every shipped picture and model with its source, licence, size, and detail levels. `npm run assets:check` fails when a file is missing, changed, unlicensed, or too big.
+
 ## 2.0.0
 
 - **Two real campuses.** The invented campus is gone. Kennesaw and Marietta follow the real footprints, heights, streets, walks, and ground, from OpenStreetMap, Overture Maps, and USGS data. Choose one when you start and take the shuttle to the other.

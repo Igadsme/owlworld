@@ -4,6 +4,7 @@ import { chromium, type Page } from '@playwright/test';
 import config from '../playwright.config';
 import type { Vec3 } from '../shared/core/movement';
 import { getNavGrid } from '../shared/nav/graph';
+import { getCampus } from '../shared/world/campus';
 import { getInterior } from '../shared/world/interiors';
 import type { RoomKind } from '../shared/world/interiors/types';
 import type { CampusId, ZoneId } from '../shared/world/types';
@@ -81,7 +82,42 @@ const inside = (name: string, zone: ZoneId, kind: RoomKind, hour = 12): Scene =>
   };
 };
 
+/** One building seen by somebody standing outside it. `up` is how far above the eyes to look. */
+const front = (
+  name: string,
+  zone: CampusId,
+  [x, z]: [number, number],
+  [tx, tz]: [number, number],
+  up = 4,
+  hour = 11,
+): Scene => {
+  // The player waits behind the viewer. Eye heights are measured from the ground at the target.
+  const back = 3 / Math.hypot(tx - x, tz - z);
+  const { height } = getCampus(zone);
+  const y = height(x, z) - height(tx, tz) + 1.75;
+  return {
+    name,
+    zone,
+    at: [x - (tx - x) * back, 0, z - (tz - z) * back],
+    hour,
+    eye: [
+      [x, y, z],
+      [tx, y + up, tz],
+    ],
+  };
+};
+
 const SCENES: Scene[] = [
+  front('carmichael', 'kennesaw', [22, -46], [-6, -36], 4, 10),
+  front('burruss', 'kennesaw', [96, -72], [91, -108], 7, 13),
+  front('social-sciences', 'kennesaw', [-213, -118], [-242, -86], 8, 9),
+  front('academic-learning-center', 'kennesaw', [42, -122], [8, -138], 7, 10),
+  front('siegel', 'kennesaw', [8, 90], [45, 125], 4, 15),
+  front('university-village', 'kennesaw', [-22, -566], [5, -582], 8, 15),
+  front('zuckerman', 'kennesaw', [-20, -345], [-52, -315], 4, 9),
+  front('stingers', 'marietta', [-122, 74], [-150, 50], 3, 14),
+  front('wilson-student-center', 'marietta', [-40, -372], [-14, -335], 4, 10),
+  front('engineering-technology-center', 'marietta', [-140, -138], [-165, -105], 6, 9),
   aerial('kennesaw-aerial', 'kennesaw', [60, 0, 0], [150, 210, 330], [20, 0, -40]),
   aerial('marietta-aerial', 'marietta', [47, 0, -236], [230, 200, 60], [30, 0, -150]),
   { name: 'campus-green', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 12 },
@@ -95,8 +131,8 @@ const SCENES: Scene[] = [
     hour: 14,
   },
   { name: 'the-commons', zone: 'kennesaw', at: [28, 0, -176], yaw: -1, pitch: -0.02, hour: 13 },
-  { name: 'marietta-library', zone: 'marietta', at: [64, 0, -174.5], yaw: 1.05, hour: 10 },
-  { name: 'marietta-atrium', zone: 'marietta', at: [84, 0, 26], yaw: 1.5, hour: 15 },
+  front('marietta-library', 'marietta', [40, -100], [22, -135], 3, 10),
+  front('marietta-atrium', 'marietta', [88, 34], [44, 14], 4, 10),
   { name: 'road', zone: 'kennesaw', at: [32, 0, -160], yaw: 0.2, pitch: 0.05, hour: 9 },
   { name: 'walking-path', zone: 'marietta', at: [47.5, 0, -236], yaw: 0.2, pitch: 0.1, hour: 18.6 },
   {
@@ -111,7 +147,7 @@ const SCENES: Scene[] = [
       });
       await page.evaluate(
         ([px, pz]) =>
-          window.__owlworld!.eye({ from: [px + 0.35, 1.72, pz - 1.05], to: [px, 1.56, pz] }),
+          window.__owlworld!.eye({ from: [px + 0.28, 1.68, pz - 0.72], to: [px, 1.56, pz] }),
         [x, z] as const,
       );
     },
@@ -135,6 +171,7 @@ const SCENES: Scene[] = [
   inside('court', 'marietta/event-center', 'court', 17),
   inside('residence-lounge', 'marietta/norton-hall', 'lounge', 19),
   { name: 'night', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 21.5 },
+  front('night-hall', 'kennesaw', [150, 36], [185, 18], 6, 20.5),
   { name: 'rain', zone: 'kennesaw', at: [44, 0, -4], yaw: 1.35, hour: 15, weather: 'rain' },
   { name: 'map-kennesaw', zone: 'kennesaw', at: [57, 0, 16], ui: true, before: open('map') },
   { name: 'map-marietta', zone: 'marietta', at: [47.5, 0, -236], ui: true, before: open('map') },

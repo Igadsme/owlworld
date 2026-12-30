@@ -10,7 +10,7 @@ Differences between the game and its sources over the named buildings, as median
 
 | Campus | Building centre moved | Footprint area changed | Building heights | Ground height off |
 | --- | --- | --- | --- | --- |
-| Kennesaw Campus | 0.02 m, 0.04 m, 0.09 m | 0.1%, 0.3%, 0.4% | 34 of 86 as in the source, 44 corrected, 8 estimated from floors | 0.00 m, 0.00 m, 0.00 m |
+| Kennesaw Campus | 0.02 m, 0.04 m, 0.09 m | 0.1%, 0.3%, 0.4% | 33 of 86 as in the source, 45 corrected, 8 estimated from floors | 0.00 m, 0.00 m, 0.00 m |
 | Marietta Campus | 0.02 m, 0.04 m, 0.09 m | 0.1%, 0.4%, 1.9% | 28 of 56 as in the source, 25 corrected, 3 estimated from floors | 0.00 m, 0.00 m, 0.00 m |
 
 ## Kennesaw Campus
@@ -73,7 +73,7 @@ Differences between the game and its sources over the named buildings, as median
 | Leo Delle and Lex Jolley Lodge | 1055 | services | 2 | 8.0 m | -196, -403 | Yes |
 | Mathematics & Statistics Building | 365 | academic | 3 | 11.1 m | -126, 53 | Yes |
 | Mickey Dunn Stadium Grandstand | 208 | services | 1 | 6.0 m | 77, 551 | Open air |
-| Morgan and Bailey Academic Learning Center | 480 | academic | 4 | 19.5 m | -21, -149 | Yes |
+| Morgan and Bailey Academic Learning Center | 480 | academic | 5 | 22.0 m | -21, -149 | Yes |
 | Music Building | 491 | academic | 1 | 6.0 m | -8, -239 | Yes |
 | North Parking Deck |  | parking | 5 | 15.0 m | -180, -621 | Parking |
 | Office of Alumni Affairs and Alumni Association |  | services | 2 | 8.0 m | -222, 684 | Yes |

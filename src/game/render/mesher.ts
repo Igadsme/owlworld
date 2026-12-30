@@ -29,6 +29,7 @@ export class Mesher {
     d: V3,
     tint: THREE.Color,
     uv: readonly [number, number] = [0, 0],
+    stretch: readonly [number, number] = [1, 1],
   ): void {
     const base = this.position.length / 3;
     const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -42,8 +43,8 @@ export class Mesher {
     nx /= length;
     ny /= length;
     nz /= length;
-    const across = Math.hypot(ux, uy, uz);
-    const up = Math.hypot(vx, vy, vz);
+    const across = Math.hypot(ux, uy, uz) * stretch[0];
+    const up = Math.hypot(vx, vy, vz) * stretch[1];
     this.position.push(...a, ...b, ...c, ...d);
     for (let i = 0; i < 4; i += 1) {
       this.normal.push(nx, ny, nz);

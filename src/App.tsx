@@ -79,7 +79,7 @@ export function App() {
   const sessionId = useGameStore((state) => state.sessionId);
   const software = useGameStore((state) => state.softwareRenderer);
   const still = useGameStore((state) => state.stillMenu);
-  const { graphicsQuality, shadows, textures } = useGameStore((state) => state.settings);
+  const { graphicsQuality, shadows, textures, effects } = useGameStore((state) => state.settings);
   useEffect(() => {
     if (!supported) return;
     const stop = watchSettings();
@@ -96,7 +96,7 @@ export function App() {
     <div className="app" data-testid="game-phase" data-phase={phase}>
       {phase !== 'ERROR' && !inGame && <Backdrop />}
       {(inGame || liveMenu) && (
-        <World key={`${sessionId}:${graphicsQuality}:${shadows}:${textures}`} />
+        <World key={`${sessionId}:${graphicsQuality}:${shadows}:${textures}:${effects}`} />
       )}
       {phase === 'BOOTING' && (
         <div className="loading" role="status">

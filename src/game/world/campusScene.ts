@@ -149,13 +149,13 @@ export class CampusScene {
     const { height } = getCampus(this.id);
     const group = new THREE.Group();
     const material = (channel: BuildingChannel): THREE.Material =>
-      channel === 'main' || channel === 'glass' || channel === 'lit' || channel === 'glow'
+      channel === 'main' || channel === 'glass' || channel === 'pane' || channel === 'glow'
         ? materials[channel]
         : materials.surface(channel);
     for (const [channel, part] of buildExterior(building, height, detailed).parts) {
       if (part.empty) continue;
       const mesh = new THREE.Mesh(part.build(), material(channel));
-      mesh.castShadow = channel !== 'glass' && channel !== 'lit' && channel !== 'glow';
+      mesh.castShadow = channel !== 'glass' && channel !== 'pane' && channel !== 'glow';
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       group.add(mesh);

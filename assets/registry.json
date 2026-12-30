@@ -1,0 +1,1815 @@
+{
+ "$comment": "Written by npm run assets:registry.",
+ "files": [
+  {
+   "id": "furniture",
+   "file": "furniture.glb",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 421172,
+   "sha256": "155aa5edb07f3fe70fae61de54357decce4f518b78e0dd061d9da149653ea2a0",
+   "models": [
+    {
+     "id": "armchair",
+     "size": [
+      0.86,
+      0.94,
+      0.92
+     ],
+     "triangles": [
+      2599,
+      418
+     ],
+     "materials": [
+      "armchair-0",
+      "armchair-1"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "chair",
+     "size": [
+      0.5,
+      0.86,
+      0.56
+     ],
+     "triangles": [
+      1500,
+      238
+     ],
+     "materials": [
+      "chair-0"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "coffee-table",
+     "size": [
+      1.2,
+      0.4,
+      0.66
+     ],
+     "triangles": [
+      1200,
+      176
+     ],
+     "materials": [
+      "coffee-table-0"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "low-shelf",
+     "size": [
+      2,
+      0.8,
+      0.45
+     ],
+     "triangles": [
+      2212,
+      292
+     ],
+     "materials": [
+      "low-shelf-0",
+      "low-shelf-1",
+      "low-shelf-2"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "painting-0",
+     "size": [
+      1.5,
+      1,
+      0.05
+     ],
+     "triangles": [
+      695,
+      74
+     ],
+     "materials": [
+      "painting-0-0",
+      "painting-0-1"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "painting-1",
+     "size": [
+      0.86,
+      1.2,
+      0.05
+     ],
+     "triangles": [
+      700,
+      75
+     ],
+     "materials": [
+      "painting-1-0",
+      "painting-1-1"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "plant",
+     "size": [
+      0.66,
+      1.5,
+      0.7
+     ],
+     "triangles": [
+      8981,
+      2280
+     ],
+     "materials": [
+      "plant-0",
+      "plant-1",
+      "plant-2",
+      "plant-3"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "round-table",
+     "size": [
+      1.16,
+      0.75,
+      1.16
+     ],
+     "triangles": [
+      1599,
+      156
+     ],
+     "materials": [
+      "round-table-0"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "sofa",
+     "size": [
+      2.3,
+      0.78,
+      0.92
+     ],
+     "triangles": [
+      2698,
+      499
+     ],
+     "materials": [
+      "sofa-0",
+      "sofa-1"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "stool",
+     "size": [
+      0.42,
+      0.9,
+      0.44
+     ],
+     "triangles": [
+      1500,
+      150
+     ],
+     "materials": [
+      "stool-0"
+     ],
+     "collision": "box"
+    }
+   ],
+   "dependencies": [
+    "furniture/armchair-0-n.webp",
+    "furniture/armchair-0.webp",
+    "furniture/armchair-1-n.webp",
+    "furniture/armchair-1.webp",
+    "furniture/chair-0-n.webp",
+    "furniture/chair-0.webp",
+    "furniture/coffee-table-0-n.webp",
+    "furniture/coffee-table-0.webp",
+    "furniture/low-shelf-0-n.webp",
+    "furniture/low-shelf-0.webp",
+    "furniture/painting-0-0-n.webp",
+    "furniture/painting-0-0.webp",
+    "furniture/painting-0-1-n.webp",
+    "furniture/painting-0-1.webp",
+    "furniture/painting-1-0.webp",
+    "furniture/painting-1-1-n.webp",
+    "furniture/painting-1-1.webp",
+    "furniture/plant-0-n.webp",
+    "furniture/plant-0.webp",
+    "furniture/plant-3-n.webp",
+    "furniture/plant-3.webp",
+    "furniture/round-table-0-n.webp",
+    "furniture/round-table-0.webp",
+    "furniture/sofa-0-n.webp",
+    "furniture/sofa-0.webp",
+    "furniture/stool-0-n.webp",
+    "furniture/stool-0.webp"
+   ]
+  },
+  {
+   "id": "furniture/armchair-0-n",
+   "file": "furniture/armchair-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 5470,
+   "sha256": "37541bd6998bfc818f12a62f17425baf04fe7e7219fdd5d79d42f95ccc3af22a",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/armchair-0",
+   "file": "furniture/armchair-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 6214,
+   "sha256": "e9169a7ea3195e74f89b91ed39493a14d3a175630b7a51701b801632c8c493f6",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/armchair-1-n",
+   "file": "furniture/armchair-1-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 4204,
+   "sha256": "b11f810c8c891c1a28151548f0bdc4355db44a87e9c62acfed718201315efaec",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/armchair-1",
+   "file": "furniture/armchair-1.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 972,
+   "sha256": "113c6eb0b395c169a97d4af998ee15d65c8f32c4aa287c2f193f7155c3cb9765",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/chair-0-n",
+   "file": "furniture/chair-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 8650,
+   "sha256": "e73dffeb02985f17b0529a37dc6cc3a5806ddeac3fe1ee8abab0352f3a542153",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/chair-0",
+   "file": "furniture/chair-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 2398,
+   "sha256": "7cb7302c4635505b5c48d35dc3c0eed3273f7b6fea9e0b256afe295ddc0ca4bf",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/coffee-table-0-n",
+   "file": "furniture/coffee-table-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 798,
+   "sha256": "e4995a0fed6fe5ef00b44762cbd036e5f7846e732a96eb645322978c43ea7727",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/coffee-table-0",
+   "file": "furniture/coffee-table-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 2980,
+   "sha256": "ee06986341d98e0777123abfd7ff40b4f3224bafdf191860c4d8bf9a9c3c76b5",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/low-shelf-0-n",
+   "file": "furniture/low-shelf-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 1072,
+   "sha256": "75e7397b9a83976fd59e4b5ab47dc22a8cffc3e378c01daa0291f42d7c3b2ce4",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/low-shelf-0",
+   "file": "furniture/low-shelf-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 6930,
+   "sha256": "698fa2558ca5d6ba05306ad16c4c518f766d67ca55268cb731d3d487b96696db",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/painting-0-0-n",
+   "file": "furniture/painting-0-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 308,
+   "sha256": "648409bc0ae03c4107ddd1df01897c6f6e44b05ab030e23546219ed6c51ef690",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/painting-0-0",
+   "file": "furniture/painting-0-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 7662,
+   "sha256": "a27935f211db5fa358cdbfde983fdb95c99e2e8414a2bfbabd3a0312b18bba00",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/painting-0-1-n",
+   "file": "furniture/painting-0-1-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 1056,
+   "sha256": "f74b00ae0e2d404a0bc225932323cfddec268256ea5d456c44aebbe07f27d146",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/painting-0-1",
+   "file": "furniture/painting-0-1.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 5466,
+   "sha256": "b7f00d55ec0daf8c8bea4e09b24191c1dad0cbf191dae22cc38f11f03dc6362d",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/painting-1-0",
+   "file": "furniture/painting-1-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 1862,
+   "sha256": "19bd777cca81a645eb6f464ad90ceed749c50ea1f054b24cfb134972fe11f67a",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/painting-1-1-n",
+   "file": "furniture/painting-1-1-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 802,
+   "sha256": "c38ca1d452aa99b38b81d00a0fc5d2c08d9e695c5099434f83405d2d7c0a3081",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/painting-1-1",
+   "file": "furniture/painting-1-1.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 3212,
+   "sha256": "5a9ec12c0bf917ad05ccc40534950abd0335435f73065c9a206fb142be5aa2c1",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/plant-0-n",
+   "file": "furniture/plant-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 8400,
+   "sha256": "e82ef50d6a27dc3bd4ec877f0c175608cd99cdad393e0f278dcb2cb6a242b354",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/plant-0",
+   "file": "furniture/plant-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 10100,
+   "sha256": "61a6270601d683d8c6cee179c2db367f909613f853eb6adbc2736bbc10bc2f8e",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/plant-3-n",
+   "file": "furniture/plant-3-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 10840,
+   "sha256": "2f2be9abc61d3c933c55325df3a896f5bd452ae0a2ff1a66a315c97642b502eb",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/plant-3",
+   "file": "furniture/plant-3.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 8420,
+   "sha256": "39bb7e1607dc0abe63612505f125b8f81b4c7b01b94e98dee0fb8cb62ddc0a6b",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/round-table-0-n",
+   "file": "furniture/round-table-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 8698,
+   "sha256": "b54fef20d633e6b7891507edec9e3a30ccc3b5fd014412cddd0624744aac59b4",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/round-table-0",
+   "file": "furniture/round-table-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 4286,
+   "sha256": "063c1aa9614c2aa4cad43b9d9f3ef7a6b61f9bee5e778a82393465bd25326274",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/sofa-0-n",
+   "file": "furniture/sofa-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 10404,
+   "sha256": "f82fc948235b830b4ea6a3fd5d20851aceb26049aaaf3b9483c1e26d24f01f87",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/sofa-0",
+   "file": "furniture/sofa-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 3616,
+   "sha256": "2af76b45fe71b4e881269efdb0e69de18a85b53030fd45fb75a68a752a6c2c41",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/stool-0-n",
+   "file": "furniture/stool-0-n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 3292,
+   "sha256": "4719a36a985567b2241add5ccc25fd38cf1475f4e8bb518389c2711d001b193c",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "furniture/stool-0",
+   "file": "furniture/stool-0.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "furniture.ts",
+   "bytes": 9076,
+   "sha256": "a5bc641d84194c95b992d45973f35b9466c84171194a6e2ab9f9da141de4aa9a",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "manifest",
+   "file": "manifest.json",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "../build-assets.ts",
+   "bytes": 1622,
+   "sha256": "75b9b1c441a147c390cbc6cab41e2be7ebd00c5789c928b41c7122f13330006d"
+  },
+  {
+   "id": "menu",
+   "file": "menu.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "../acceptance.ts",
+   "bytes": 290670,
+   "sha256": "8f7d98ae0bb7bb22f90c8df68b796e2583eb7e580fa5eb35adb041ecf64bcb93",
+   "texture": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "id": "people",
+   "file": "people.bin",
+   "source": "npm:ara3d-data",
+   "version": "1.4.0",
+   "licence": "CC0-1.0",
+   "script": "people.py",
+   "bytes": 2520469,
+   "sha256": "65ab3aaef5bf37f3af716a31d0369d7548b105248f2473ee7cc0290ff85f3f45"
+  },
+  {
+   "id": "people",
+   "file": "people.webp",
+   "source": "npm:ara3d-data",
+   "version": "1.4.0",
+   "licence": "CC0-1.0",
+   "script": "people.py",
+   "bytes": 1062550,
+   "sha256": "cfb26630f692357db847ebce72a79e38c85012fbc32c3aea929179eb52efb15d",
+   "texture": [
+    4096,
+    4096
+   ]
+  },
+  {
+   "id": "props",
+   "file": "props.glb",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "../build-assets.ts",
+   "bytes": 225480,
+   "sha256": "a59d798c71eb913c790e61f338a30f8a8eed6bde922574837a2ec6cd96ed84a0",
+   "models": [
+    {
+     "id": "ball",
+     "size": [
+      0.44,
+      0.44,
+      0.44
+     ],
+     "triangles": [
+      1280,
+      643
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "banner",
+     "size": [
+      0.89,
+      4.85,
+      0.18
+     ],
+     "triangles": [
+      332,
+      86
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "bench",
+     "size": [
+      1.8,
+      0.89,
+      0.59
+     ],
+     "triangles": [
+      2268,
+      660
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "bike-rack",
+     "size": [
+      1.67,
+      0.92,
+      2.46
+     ],
+     "triangles": [
+      1800,
+      426
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "bleacher",
+     "size": [
+      12,
+      0.93,
+      1.14
+     ],
+     "triangles": [
+      612,
+      144
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "board",
+     "size": [
+      2.3,
+      2.34,
+      0.5
+     ],
+     "triangles": [
+      416,
+      84
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "bus-shelter",
+     "size": [
+      5.4,
+      2.8,
+      2.14
+     ],
+     "triangles": [
+      1508,
+      426
+     ],
+     "materials": [
+      "glass",
+      "glow",
+      "main"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-sedan",
+     "size": [
+      1.92,
+      1.52,
+      4.82
+     ],
+     "triangles": [
+      2754,
+      719
+     ],
+     "materials": [
+      "glass",
+      "glow",
+      "main",
+      "tint"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv",
+     "size": [
+      1.98,
+      1.8,
+      4.74
+     ],
+     "triangles": [
+      2754,
+      734
+     ],
+     "materials": [
+      "glass",
+      "glow",
+      "main",
+      "tint"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "feather",
+     "size": [
+      0.17,
+      0.6,
+      0.03
+     ],
+     "triangles": [
+      580,
+      149
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "food-cart",
+     "size": [
+      2.61,
+      2.66,
+      1.71
+     ],
+     "triangles": [
+      1374,
+      374
+     ],
+     "materials": [
+      "glow",
+      "main"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "goal",
+     "size": [
+      7.52,
+      2.58,
+      2.29
+     ],
+     "triangles": [
+      396,
+      118
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "hammock",
+     "size": [
+      3.92,
+      1.91,
+      0.85
+     ],
+     "triangles": [
+      232,
+      52
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "hoop",
+     "size": [
+      1.8,
+      4,
+      1.74
+     ],
+     "triangles": [
+      440,
+      120
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "lamp",
+     "size": [
+      0.39,
+      4.54,
+      0.4
+     ],
+     "triangles": [
+      352,
+      164
+     ],
+     "materials": [
+      "glow",
+      "main"
+     ],
+     "collision": "circle"
+    },
+    {
+     "id": "picnic-table",
+     "size": [
+      1.9,
+      0.77,
+      1.98
+     ],
+     "triangles": [
+      1296,
+      324
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "planter",
+     "size": [
+      1.32,
+      0.63,
+      1.32
+     ],
+     "triangles": [
+      224,
+      120
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "circle"
+    },
+    {
+     "id": "sign",
+     "size": [
+      1.53,
+      1.55,
+      0.09
+     ],
+     "triangles": [
+      492,
+      136
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "trash",
+     "size": [
+      0.6,
+      0.93,
+      0.6
+     ],
+     "triangles": [
+      240,
+      98
+     ],
+     "materials": [
+      "main"
+     ],
+     "collision": "box"
+    }
+   ]
+  },
+  {
+   "id": "textures/asphalt",
+   "file": "textures/asphalt.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 132382,
+   "sha256": "2cd6b39c1b670a7e590b95e1e974481faef90e27720a4599e3a5c4e93abbca0f",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/asphalt_n",
+   "file": "textures/asphalt_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 439504,
+   "sha256": "759c88f112fbecbc1e46f4323ac20944e78ea2444ced93d520327c0d967d02d5",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/bark-oak",
+   "file": "textures/bark-oak.webp",
+   "source": "npm:@dgreenheck/ez-tree",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "script": "textures.py",
+   "bytes": 88164,
+   "sha256": "fe16336e87a6026f2e299be28b8910d302f72b41c5a261120fcff20f963e9214",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/bark-oak_n",
+   "file": "textures/bark-oak_n.webp",
+   "source": "npm:@dgreenheck/ez-tree",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "script": "textures.py",
+   "bytes": 64744,
+   "sha256": "dc411dfc01cb8b361bd7c211aa75e7c1d520191ada9d4631f2624a3bfb21f36c",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/bark-pine",
+   "file": "textures/bark-pine.webp",
+   "source": "npm:@dgreenheck/ez-tree",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "script": "textures.py",
+   "bytes": 58868,
+   "sha256": "ecf76b3e3d74c4a7b2b060d8f11e113c37437b014bad04caa6f347658ded9312",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/bark-pine_n",
+   "file": "textures/bark-pine_n.webp",
+   "source": "npm:@dgreenheck/ez-tree",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "script": "textures.py",
+   "bytes": 57884,
+   "sha256": "eadfc496e10db69ffc3022e45c38dcf3febfedf7527bfdffc53b41bc19596f18",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/brick-tan",
+   "file": "textures/brick-tan.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 201494,
+   "sha256": "3d01660e6f5a8bdd2d465183d187486799e47984b7544ce320e08bbc06392e07",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/brick",
+   "file": "textures/brick.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 148490,
+   "sha256": "369f839ee8e8732535fe4c02a285c5a51f62236db025b5a0d0755adc46726f66",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/brick_n",
+   "file": "textures/brick_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 187358,
+   "sha256": "a30b475a6e8a655ceaf69dd2176aef5b0a769fd401f148fefa71f623a2b600d0",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/carpet",
+   "file": "textures/carpet.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 80622,
+   "sha256": "f4d28c13fb0779885b3d25d5dd243151726ea28074279b8fc8f4845b19689f2f",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/carpet_n",
+   "file": "textures/carpet_n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 33256,
+   "sha256": "78defabf3633e252ce0076052f7aa73a20db7e88bace805ae00c9786aa114c0c",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/ceiling",
+   "file": "textures/ceiling.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 26612,
+   "sha256": "d102da1f6165f084150792b8648417363ea7f86de4f525e6c23d6edcaa1dcb74",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/ceiling_n",
+   "file": "textures/ceiling_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 50850,
+   "sha256": "f18f7883207054172da746329ec11f687c533d5b1024e1016432632c95243679",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/concrete",
+   "file": "textures/concrete.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 50940,
+   "sha256": "e1bef7344944cb210d8d9e37b2c1914a3718c578c465a4b3a28a51dbaf2fc8df",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/concrete_n",
+   "file": "textures/concrete_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 262594,
+   "sha256": "ee6b4756ddffcedb116a4d5ce589ebea2fb8b6ba39ff681dd46720ab98e60711",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/fabric",
+   "file": "textures/fabric.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 14596,
+   "sha256": "2d058609fb78cdaeb48537fb9761ad6673ee4d92c37fe32f8ccd60aeef366b45",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/fabric_n",
+   "file": "textures/fabric_n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 12740,
+   "sha256": "968ab774f5cbfc4a332b6c0b77782e17c9c0a074f1cfe07eb5d8be1e238e301f",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/floor-concrete",
+   "file": "textures/floor-concrete.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 29510,
+   "sha256": "3ed7e6a052b9ed8cbeb184d365db012b392dd7dfd39ebaa5b0442834cb82532e",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/floor-concrete_n",
+   "file": "textures/floor-concrete_n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 1704,
+   "sha256": "e9836d4ffdc571988b745401c9017342ac2efa4dec6d62cc3b2b18418f85815f",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/grass",
+   "file": "textures/grass.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 297812,
+   "sha256": "fde924eac01f61df52662ba89c9da85704acc30bc99f5467b7cf8df8594ae7e0",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/grass_n",
+   "file": "textures/grass_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 494798,
+   "sha256": "ff673b912e6b57c17b17dfddfe9c9e439ce962e47d3a67a48ba99330c7e16c35",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/leaf-ash",
+   "file": "textures/leaf-ash.webp",
+   "source": "npm:@dgreenheck/ez-tree",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "script": "textures.py",
+   "bytes": 39450,
+   "sha256": "9074d245d92e7292b92a870bac73acb11875a5c6827c810de6ea566afe11e3ff",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/leaf-oak",
+   "file": "textures/leaf-oak.webp",
+   "source": "npm:@dgreenheck/ez-tree",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "script": "textures.py",
+   "bytes": 55974,
+   "sha256": "c9bbaf0aa690eb6cce64c1b2022fbec4d82e9d44fa9c3b6a71dff90d7a8f5fb9",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/leaf-pine",
+   "file": "textures/leaf-pine.webp",
+   "source": "npm:@dgreenheck/ez-tree",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "script": "textures.py",
+   "bytes": 82160,
+   "sha256": "feecd7d6ec9cd048e7f7e158fa84df8d7a0b99198b47897054aa8eb2f71902b4",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/leather",
+   "file": "textures/leather.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 44608,
+   "sha256": "5959b1357a8c90cf6e7ed414ec9a6b9d8c7abcb77371e0c64eae0631c71d5b97",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/leather_n",
+   "file": "textures/leather_n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 35030,
+   "sha256": "f4563b0a7890d7fe54d5f8ff2ec8aefb7674a8be955c47fde53b84c7452c6fe5",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/metal",
+   "file": "textures/metal.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 18186,
+   "sha256": "3abe5fa5f7cea2acfb86d3c9a55a07900eb92b81f1293c487a11778052d5268d",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/metal_n",
+   "file": "textures/metal_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 1438,
+   "sha256": "a6cab659388238a312df804556577ae51c21f05ad06e76f2c13c2304c6d9f68e",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/mulch",
+   "file": "textures/mulch.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 312980,
+   "sha256": "d1a9bf46e68e9454067172867aee4dc9b9904ddd9c97b683ab42320953a5c1ab",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/mulch_n",
+   "file": "textures/mulch_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 322690,
+   "sha256": "76e89dddf488c3c19d2f13de81d55870b93033b354512aab3895244889c10446",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/oak",
+   "file": "textures/oak.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 23070,
+   "sha256": "24b9781013e6b9e93364a2e1943c5e2895e662e4826d0d4a798994d97a79d9ae",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/oak_n",
+   "file": "textures/oak_n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 824,
+   "sha256": "deaec7b16e6936201789105d7f909c2d7a65e969359b60842b9101eec4bd01b0",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/panel",
+   "file": "textures/panel.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 6910,
+   "sha256": "3a05805cd2ff9866de7e92a196b930c1c60c1b3f0c97f17ee570ca422c413f86",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/panel_n",
+   "file": "textures/panel_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 2036,
+   "sha256": "2e3bb738d622819394843e760079cf63c5a12a034c62fe4f2e10b917dfbaf7e8",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/plaster",
+   "file": "textures/plaster.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 1200,
+   "sha256": "9f1f753aeb4af9df96e3275f9f3a40500f46796569879b9899832094c45cda67",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/plaster_n",
+   "file": "textures/plaster_n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 9496,
+   "sha256": "459c2ad7fe5ea39dc0ad599528bd4438cb2e299a222ac94980e35a833ce5a034",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/precast",
+   "file": "textures/precast.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 19086,
+   "sha256": "98cf09efc3448dd26646f13bd2419ab28c6e474a6f9b79fbd00070f85a7c03ac",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/precast_n",
+   "file": "textures/precast_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 92628,
+   "sha256": "df170f1c158b859a937737f1377fef30ed75d63466de306f15d73462b2a01f4b",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/shingle",
+   "file": "textures/shingle.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 73646,
+   "sha256": "dce8a601d691ee38ca60e83efa9b9862913001c500d741ca6f70486d525219d8",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/shingle_n",
+   "file": "textures/shingle_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 56804,
+   "sha256": "e8ac8f86ba02193eef5b2cdb6a809dca725751a7f691f8b69b18629148587fba",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/siding",
+   "file": "textures/siding.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 8210,
+   "sha256": "1307d58afae2c45f137e0af8b4e2f765871bb879db4f9ef14accc3e941f972df",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/siding_n",
+   "file": "textures/siding_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 19452,
+   "sha256": "8e155d3ff4f3436c2af11f4487fbb7f6301e5b2851c4acf0e9cb69fa231884ac",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/stone",
+   "file": "textures/stone.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 9616,
+   "sha256": "34fc0cb97850f6dc569fb66adea74ad78221542b1e9a6d142968a40cf931d471",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/stone_n",
+   "file": "textures/stone_n.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 38734,
+   "sha256": "a4e869452c7aa3f0488e8f1006f57cb0ad035f00df772ea2cb84259c7c8cabc3",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/terrazzo",
+   "file": "textures/terrazzo.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 86050,
+   "sha256": "67058ec453fc551c6a6edf5253058e68f0da48d8f13cb2ef863dcd3a877ccaea",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/terrazzo_n",
+   "file": "textures/terrazzo_n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 546,
+   "sha256": "80fe65bbf42d4d2c5478ca9fefeb7f793a7e3d451843ad72a52085f60bc67d48",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/vinyl",
+   "file": "textures/vinyl.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 13574,
+   "sha256": "d845fe507a8d9f794ccc524a2c233d1d1ea137f78cd297ef653bde5d5b49f1c0",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/walnut",
+   "file": "textures/walnut.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 9496,
+   "sha256": "4fb017eb0207fc950631a2e43f28d95dde8bfae1bf677e4003408be4e69bb2dc",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/walnut_n",
+   "file": "textures/walnut_n.webp",
+   "source": "npm:fitout-assets",
+   "version": "1.2.0",
+   "licence": "CC0-1.0",
+   "script": "textures.py",
+   "bytes": 2110,
+   "sha256": "d35b1afcd802698086ccda084b7f38cac840e1889b6c5423d982b71b379aab55",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/water",
+   "file": "textures/water.webp",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 62032,
+   "sha256": "473cc22e032170157a57de5fa1225436bf3b8f86ac8b661de514576d3e1dd3bc",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "trees",
+   "file": "trees.glb",
+   "source": "npm:@dgreenheck/ez-tree",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "script": "trees.ts",
+   "bytes": 1900416,
+   "sha256": "f8b0aae8bd686108e2771bde2847c1ac19addec99f3d35ad3e5971414106b7fe",
+   "models": [
+    {
+     "id": "bush-0",
+     "size": [
+      1.66,
+      1.57,
+      1.54
+     ],
+     "triangles": [
+      3191,
+      618
+     ],
+     "materials": [
+      "bark-oak",
+      "leaf-ash"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "tree-maple-0",
+     "size": [
+      9.29,
+      9.48,
+      10.5
+     ],
+     "triangles": [
+      8580,
+      2058
+     ],
+     "materials": [
+      "bark-oak",
+      "leaf-oak"
+     ],
+     "collision": "circle"
+    },
+    {
+     "id": "tree-maple-1",
+     "size": [
+      7.99,
+      9.47,
+      8.9
+     ],
+     "triangles": [
+      8525,
+      2060
+     ],
+     "materials": [
+      "bark-oak",
+      "leaf-oak"
+     ],
+     "collision": "circle"
+    },
+    {
+     "id": "tree-myrtle-0",
+     "size": [
+      4.16,
+      4.62,
+      5.52
+     ],
+     "triangles": [
+      6838,
+      1276
+     ],
+     "materials": [
+      "bark-oak",
+      "leaf-ash"
+     ],
+     "collision": "circle"
+    },
+    {
+     "id": "tree-oak-0",
+     "size": [
+      10.76,
+      12.09,
+      11.77
+     ],
+     "triangles": [
+      13612,
+      2354
+     ],
+     "materials": [
+      "bark-oak",
+      "leaf-oak"
+     ],
+     "collision": "circle"
+    },
+    {
+     "id": "tree-oak-1",
+     "size": [
+      11.52,
+      12.12,
+      10.17
+     ],
+     "triangles": [
+      13625,
+      2330
+     ],
+     "materials": [
+      "bark-oak",
+      "leaf-oak"
+     ],
+     "collision": "circle"
+    },
+    {
+     "id": "tree-pine-0",
+     "size": [
+      8.43,
+      18.94,
+      7.17
+     ],
+     "triangles": [
+      8228,
+      2002
+     ],
+     "materials": [
+      "bark-pine",
+      "leaf-pine"
+     ],
+     "collision": "circle"
+    },
+    {
+     "id": "tree-pine-1",
+     "size": [
+      7,
+      18.94,
+      7.09
+     ],
+     "triangles": [
+      8246,
+      2008
+     ],
+     "materials": [
+      "bark-pine",
+      "leaf-pine"
+     ],
+     "collision": "circle"
+    }
+   ]
+  }
+ ]
+}

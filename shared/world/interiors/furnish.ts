@@ -23,6 +23,8 @@ export function turnOffset(x: number, z: number, turn: number): [number, number]
 /** Pieces that hang on a wall and need one behind them. */
 const HUNG: ReadonlySet<FurnitureKind> = new Set(['whiteboard', 'tv', 'notice-board', 'painting']);
 const LANE = 0.8;
+/** How far each row of a lecture hall stands above the one in front. */
+export const TIER = 0.24;
 
 const overlaps = (a: Bounds, b: Bounds, slack: number): boolean =>
   a.minX < b.maxX - slack &&
@@ -160,6 +162,48 @@ class Placer {
     this.indoors = false;
   }
 
+  /** Lifts the floor from `v0` to `v1`, right across the room. False where a door is in the way. */
+  raise(v0: number, v1: number, height: number): boolean {
+    const { room, layout } = this;
+    const corners = [
+      [this.left - 0.1, v0],
+      [-this.left + 0.1, v1],
+    ].map(([u, v]) => {
+      const [ox, oz] = turnOffset(u, v - this.depth / 2, room.front);
+      return [room.center[0] + ox, room.center[1] + oz];
+    });
+    const area = {
+      minX: Math.min(corners[0][0], corners[1][0]),
+      maxX: Math.max(corners[0][0], corners[1][0]),
+      minZ: Math.min(corners[0][1], corners[1][1]),
+      maxZ: Math.max(corners[0][1], corners[1][1]),
+    };
+    const blocked = layout.doors.some(
+      (door) =>
+        door.floor === room.floor &&
+        door.x > area.minX - 1 &&
+        door.x < area.maxX + 1 &&
+        door.z > area.minZ - 1 &&
+        door.z < area.maxZ + 1,
+    );
+    if (blocked) return false;
+    layout.risers.push({ ...area, floor: room.floor, height });
+    return true;
+  }
+
+  /** Height of the raised floor under a point. */
+  private lift(x: number, z: number): number {
+    const riser = this.layout.risers.find(
+      (each) =>
+        each.floor === this.room.floor &&
+        x >= each.minX &&
+        x <= each.maxX &&
+        z >= each.minZ &&
+        z <= each.maxZ,
+    );
+    return riser?.height ?? 0;
+  }
+
   get left(): number {
     return -this.width / 2;
   }
@@ -224,7 +268,7 @@ class Placer {
       x,
       z,
       turn: facing,
-      y: room.floor * FLOOR_HEIGHT,
+      y: room.floor * FLOOR_HEIGHT + this.lift(x, z),
       floor: room.floor,
       ...extra,
     });
@@ -351,6 +395,44 @@ const teachingRoom =
           p.put('chair', u, v + 0.55, 2, { seatTag: 'classroom' });
   };
 
+/**
+ * A lecture hall is entered beside the board, and the rows climb away from it. Rooms with a door
+ * where the rows would be keep a flat floor.
+ */
+const lectureHall: Furnisher = (p, layout) => {
+  const ROW = 1.75;
+  const rows = Math.min(6, Math.floor((p.depth - 3.7) / ROW));
+  if (p.room.through || rows < 2 || p.width < 7) return teachingRoom(true)(p, layout);
+  const foot = rows * ROW;
+  const before = layout.risers.length;
+  for (let row = 1; row < rows; row += 1) {
+    // Rows count from the back wall, so the last one is the lowest. It stays on the flat.
+    const v = foot - row * ROW;
+    if (p.raise(row === rows - 1 ? -0.1 : v - ROW, v, row * TIER)) continue;
+    layout.risers.length = before;
+    return teachingRoom(true)(p, layout);
+  }
+  const wall = p.depth - 0.08;
+  for (let step = 0; step < p.width; step += 0.5)
+    if ((step ? [1, -1] : [0]).some((side) => p.put('whiteboard', side * step, wall, 2))) break;
+  const quiz = {
+    kind: 'station',
+    label: 'Quiz lectern',
+    prompt: 'Take the quiz',
+    minigame: 'quiz',
+    tag: 'quiz',
+  } as const;
+  for (const u of [2.6, -2.6, 0, 3.6, -3.6])
+    if (p.put('lectern', u, p.depth - 2.1, 2, { interact: quiz })) break;
+  for (let row = 0; row < rows; row += 1) {
+    const v = foot - row * ROW - 0.52;
+    for (const u of p.across(2.8, 3.24)) {
+      if (!p.put('long-table', u, v)) continue;
+      for (const x of [-1.1, 0, 1.1]) p.put('chair', u + x, v - 0.72, 0, { seatTag: 'classroom' });
+    }
+  }
+};
+
 const lounge: Furnisher = (p) => {
   for (let v = 1.9; v < p.depth - 1.4; v += 4.4)
     for (const u of p.across(2.4, 5.2)) {
@@ -371,10 +453,26 @@ const lounge: Furnisher = (p) => {
 
 const tables: Furnisher = (p) => {
   const middle = p.depth / 2;
+  // Big dining rooms break up into areas: long tables, round ones, sofas, and rows of plants.
+  const area = (u: number, v: number): number =>
+    p.width < 16
+      ? (p.room.index + p.room.floor) % 3
+      : (Math.floor((u - p.left) / 11) * 2 + Math.floor(v / 9)) % 4;
   for (let v = 1.7; v < p.depth - 2.2; v += 2.9)
-    for (const u of p.across(1.9, 4.2))
-      if (Math.abs(v - middle) < 1.5) p.tableSet(u, v, 'dining');
+    for (const u of p.across(1.9, 4.2)) {
+      const kind = area(u, v);
+      if (kind === 3) {
+        if (!p.put('sofa', u, v - 0.95, 0, { seatTag: 'dining' })) continue;
+        p.put('rug-long', u, v);
+        p.put('coffee-table', u, v + 0.15);
+        p.put('armchair', u - 1.65, v + 0.3, 1, { seatTag: 'dining' });
+      } else if (kind === 1 || (kind === 0 && Math.abs(v - middle) < 1.5))
+        p.tableSet(u, v, 'dining');
       else p.longTable(u, v, 'dining');
+    }
+  if (p.width >= 16)
+    for (let u = p.left + 11; u < -p.left - 3; u += 11)
+      for (let v = 3.1; v < p.depth - 3; v += 2.9) p.put('plant', u, v);
   p.put('trash', p.left + 0.3, p.depth - 0.3);
 };
 
@@ -407,7 +505,7 @@ const FURNISHERS: Partial<Record<Room['kind'], Furnisher>> = {
     p.put('trash', p.left + 0.3, 0.4);
   },
   classroom: teachingRoom(false),
-  lecture: teachingRoom(true),
+  lecture: lectureHall,
   'computer-lab': (p, layout) => {
     const library = layout.program === 'library';
     p.hang('whiteboard', 0);

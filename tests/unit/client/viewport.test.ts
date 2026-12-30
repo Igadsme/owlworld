@@ -38,6 +38,8 @@ vi.mock('three', async (original) => {
     info = {
       render: { calls: 12, triangles: 3400 },
       memory: { geometries: 5, textures: 6 },
+      autoReset: true,
+      reset: () => undefined,
     };
     setClearColor(): void {}
     setPixelRatio(ratio: number): void {
@@ -400,8 +402,8 @@ describe('materials', () => {
     expect(high.surface('brick').map).toBeInstanceOf(THREE.Texture);
     expect(high.surface('brick')).toBe(high.surface('brick'));
     const patched = [
-      [high.lit, 'physical', 'uNight'],
-      [low.lit, 'phong', 'uNight'],
+      [high.pane, 'physical', 'uNight'],
+      [low.pane, 'phong', 'uNight'],
       [high.glow, 'physical', 'uNight'],
       [low.glow, 'lambert', 'uNight'],
       [high.leaf('leaf-oak'), 'physical', 'uWind'],

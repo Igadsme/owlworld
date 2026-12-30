@@ -410,7 +410,7 @@ const SQUARE: Partial<Record<PropKind, [number, number, number]>> = {
   board: [2.2, 0.4, 2.2],
 };
 
-function propColliders(props: readonly Prop[]): {
+export function propColliders(props: readonly Prop[]): {
   circles: CircleCollider[];
   rings: SolidRing[];
 } {
@@ -669,6 +669,15 @@ function describe(building: Building): string {
   return `${text}${number}`;
 }
 
+/** Columns that stand clear of a building's outline. The gate of the student centre has two. */
+export const GATE_COLUMNS: Record<CampusId, readonly Point[]> = {
+  kennesaw: [
+    [-5.2, -42.2],
+    [-5.2, -29.7],
+  ],
+  marietta: [],
+};
+
 export function buildCampusZone(id: CampusId): Zone {
   const campus = getCampus(id);
   const { circles, rings } = propColliders(campus.props);
@@ -691,6 +700,9 @@ export function buildCampusZone(id: CampusId): Zone {
       maxY: building.base + building.height + 0.5,
     });
   }
+  for (const [x, z] of GATE_COLUMNS[id])
+    for (const side of [-0.6, 0.6])
+      circles.push({ x: x + side, z, radius: 0.8, maxY: campus.height(x, z) + 14 });
   for (const mark of campus.landmarks)
     circles.push({
       x: mark.x,

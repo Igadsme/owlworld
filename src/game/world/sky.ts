@@ -76,13 +76,21 @@ export class SkyRig {
           uniform float uCloud; uniform float uNight; uniform float uTime; uniform sampler2D uNoise;
           varying vec3 vDirection;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.98, 78.23, 37.71))) * 43758.5); }
+          float billow(vec2 p) {
+            vec2 drift = vec2(uTime * 0.0011, uTime * 0.0004);
+            float big = texture2D(uNoise, p * 0.62 + drift).r;
+            float mid = texture2D(uNoise, p * 1.9 + drift * 1.6 + big * 0.05).r;
+            float small = texture2D(uNoise, p * 1.35 + drift * 2.2 + mid * 0.03).g;
+            float wisp = texture2D(uNoise, p * 4.7 - drift * 2.0).g;
+            return big * 0.5 + mid * 0.27 + small * 0.15 + wisp * 0.08;
+          }
           void main() {
             vec3 d = normalize(vDirection);
             float up = max(d.y, 0.0);
             vec3 sky = mix(uHorizon, uZenith, 1.0 - pow(1.0 - up, 3.2));
             float facing = max(dot(d, uSun), 0.0);
             float clear = 1.0 - uCloud * 0.85;
-            sky += uSunColor * (pow(facing, 900.0) * 3.0 + smoothstep(0.9993, 0.9996, facing) * 2.0 + pow(facing, 9.0) * 0.16) * clear;
+            sky += uSunColor * (pow(facing, 900.0) * 3.0 + smoothstep(0.9993, 0.9997, facing) * mix(14.0, 2.0, uNight) + pow(facing, 60.0) * 0.12 + pow(facing, 8.0) * 0.13) * clear;
             if (uNight > 0.05) {
               vec3 cell = floor(d * 105.0);
               vec3 local = fract(d * 105.0) - 0.5;
@@ -92,13 +100,24 @@ export class SkyRig {
             }
             if (d.y > 0.015) {
               vec2 p = d.xz / (d.y + 0.16) * 0.12;
-              float n = texture2D(uNoise, p + uTime * 0.0011).r * 0.62 + texture2D(uNoise, p * 2.7 - uTime * 0.0016).g * 0.38;
-              float cover = mix(0.6, 0.3, uCloud);
-              float cloud = smoothstep(cover, cover + 0.2, n) * smoothstep(0.015, 0.16, d.y);
-              vec3 bright = mix(vec3(1.0, 0.985, 0.95), vec3(0.6, 0.64, 0.68), uCloud * 0.75);
-              vec3 lit = mix(bright, uHorizon * 1.1, 0.34) * mix(1.0, 0.16, uNight);
-              lit += uSunColor * pow(facing, 5.0) * 0.18 * clear;
-              sky = mix(sky, lit, cloud * mix(0.72, 0.95, uCloud));
+              float n = billow(p);
+              float cover = mix(0.56, 0.3, uCloud);
+              float cloud = smoothstep(cover, cover + 0.16, n) * smoothstep(0.015, 0.2, d.y);
+              if (cloud > 0.0) {
+                // The side facing the sun is bright, and thick parts shade themselves.
+                vec2 way = uSun.xz / (uSun.y + 0.3) * 0.02;
+                float thick = smoothstep(cover, cover + 0.34, n);
+                float ahead = smoothstep(cover - 0.04, cover + 0.3, billow(p + way));
+                float shade = clamp(1.0 - ahead * 0.55 - thick * 0.22, 0.0, 1.0);
+                vec3 dark = mix(vec3(0.56, 0.63, 0.74), vec3(0.42, 0.45, 0.49), uCloud);
+                vec3 bright = mix(vec3(1.5, 1.46, 1.38), vec3(0.74, 0.78, 0.82), uCloud * 0.85);
+                vec3 lit = mix(dark, bright, shade) * mix(1.0, 0.13, uNight);
+                lit *= mix(vec3(1.0), uSunColor, 0.6 * clear);
+                // Thin edges near the sun light up.
+                lit += uSunColor * pow(facing, 10.0) * (1.0 - thick) * 0.9 * clear;
+                lit = mix(uHorizon, lit, smoothstep(0.02, 0.3, d.y));
+                sky = mix(sky, lit, cloud * mix(0.86, 0.96, uCloud));
+              }
             }
             sky = mix(sky, uGround, smoothstep(0.0, -0.08, d.y) * uBounce);
             gl_FragColor = vec4(sky, 1.0);
@@ -203,6 +222,13 @@ export class SkyRig {
     this.lastLight = Infinity;
   }
 
+  get toSun(): THREE.Vector3 {
+    return this.direction;
+  }
+
+  /** How strongly the air lights up towards the sun: most at the ends of a clear day. */
+  glow = 0;
+
   get skyColor(): THREE.Color {
     return this.horizon;
   }
@@ -219,6 +245,7 @@ export class SkyRig {
     const gold = goldenHour(hour) * (1 - weather.cloud * 0.6);
     const night = 1 - day;
     worldUniforms.uNight.value = Math.max(night, weather.cloud > 0.9 ? 0.35 : 0);
+    this.glow = indoor ? 0 : day * (0.3 + gold * 0.9) * (1 - weather.cloud * 0.8);
     worldUniforms.uWetness.value = weather.wetness;
     worldUniforms.uWind.value = 0.7 + weather.cloud * 0.9;
 

@@ -10,6 +10,7 @@ import {
   type FloorFinish,
   type Furniture,
   type Interior,
+  type Riser,
   type Room,
   type RoomKind,
 } from '../../../shared/world/interiors';
@@ -439,6 +440,32 @@ function sheet(
   );
 }
 
+/** One raised row of a lecture hall: carpet on top, oak in front, and a light strip on the edge. */
+function tier(
+  parts: MesherSet<Channel>,
+  { rooms }: Interior,
+  { minX, maxX, minZ, maxZ, height, floor }: Riser,
+  y0: number,
+): void {
+  const [x, z] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+  const room = rooms.find(
+    ({ rect, floor: on }) =>
+      on === floor && x > rect.minX && x < rect.maxX && z > rect.minZ && z < rect.maxZ,
+  );
+  const { surface, tint } = FLOORS[room?.finish ?? 'carpet'];
+  sheet(parts, surface, { minX, maxX, minZ, maxZ }, y0 + height, true, tone(tint));
+  const size = [maxX - minX, maxZ - minZ] as const;
+  parts.on('oak').box([x, y0, z], [size[0], height - 0.004, size[1]], 0, tone('#c9b79c'));
+  parts
+    .on('bright')
+    .box(
+      [x, y0 + height - 0.045, z],
+      [size[0] + 0.012, 0.014, size[1] + 0.012],
+      0,
+      tone('#ffd9a0'),
+    );
+}
+
 function drawFloors(
   interior: Interior,
   floor: number,
@@ -470,6 +497,7 @@ function drawFloors(
     if (hall) trusses(parts, room, top);
     if (room.kind === 'court' || room.kind === 'arena') courtLines(parts, room, y0);
   }
+  for (const riser of interior.risers) if (riser.floor === floor) tier(parts, interior, riser, y0);
   const hole = core?.stairs;
   if (!hole) return;
   // The thickness of the floor shows around the stairwell.
