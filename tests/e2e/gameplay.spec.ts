@@ -147,10 +147,11 @@ test.describe('movement and camera', () => {
       .poll(
         async () => {
           const before = edge;
+          await page.waitForTimeout(1000);
           edge = (await state(page)).x;
           return edge - before;
         },
-        { timeout: 30_000, intervals: [1000] },
+        { timeout: 30_000 },
       )
       .toBeLessThan(0.05);
     await page.waitForTimeout(1000);
