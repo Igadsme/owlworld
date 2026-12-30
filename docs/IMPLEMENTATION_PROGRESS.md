@@ -7,16 +7,20 @@
 | Audit, baseline pictures     | Done                                                                                                                |
 | Rendering                    | HDR pipeline done. No screen-space reflections, motion blur, or temporal smoothing                                  |
 | Asset registry               | Done                                                                                                                |
-| Landmark exteriors           | 26 designed. Marietta fronts are invented for want of references. The rest follow campus and type                   |
+| Landmark exteriors           | 26 designed. Marietta fronts are invented for want of references                                                    |
+| Other exteriors              | Done by type: roofs, porches, balconies, entrances, parking decks. None follows a reference                         |
+| Streets                      | Done: kerbs, drains, crossings, kept bays. Kerbs are drawn, not raised                                              |
 | Trees, lawns                 | Done, with four seasons                                                                                             |
 | People: skin, hair, cloth    | Done, with faces, gestures for two, and planted feet                                                                |
-| Interiors                    | Raised lecture halls, varied dining. Gyms, labs, and serving areas not started                                      |
+| Interiors                    | Done: raised lecture halls, food halls, cafés, labs by subject, studios, workshops, gyms. Every layout is invented  |
 | Vehicles                     | Done: shuttles, traffic, lights, and five things to drive. [How it works](VEHICLE_SYSTEM.md)                        |
 | Weather                      | Done: storms, fog, snow, puddles, umbrellas, day length                                                             |
 | Campus life                  | Done: weekly events, classes, clubs, gatherings, and people who remember. [How it works](NPC_SIMULATION.md)         |
 | Phone                        | Done: eight working apps                                                                                            |
 | Sound                        | Done: placed in space, echoes by room, engines, footsteps. [How it works](AUDIO_ARCHITECTURE.md). Not judged by ear |
 | Camera, interface            | Done: conversation camera, camera paths, 4K pictures, compass, clear view, pause menu                               |
+| Balls                        | Done: basketballs and beach balls, decided by the server                                                            |
+| Facts about buildings        | Done: map data and inventions are shown apart. No live data from the university                                     |
 | Performance on real hardware | UNVERIFIED: `npm run performance` on a computer with a graphics card                                                |
 
 Everything below describes 2.0.

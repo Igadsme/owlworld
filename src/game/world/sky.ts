@@ -383,6 +383,10 @@ export class SkyRig {
     this.fog.far = lerp(this.reach, Math.min(this.reach, 420), weather.rain);
     this.fog.near = lerp(this.fog.near, 3, weather.fog);
     this.fog.far = lerp(this.fog.far, 95, Math.sqrt(weather.fog));
+    // Haze lies low: whoever looks down from high up sees further.
+    const above = 1 + Math.min(3, Math.max(0, eye.y - this.sun.target.position.y - 10) / 45);
+    this.fog.near *= above;
+    this.fog.far *= above;
     this.dome.position.copy(eye);
     this.dome.visible = !indoor;
     this.rain.position.set(eye.x, eye.y - 4, eye.z);

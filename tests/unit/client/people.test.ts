@@ -7,6 +7,7 @@ import {
   DEFAULT_APPEARANCE,
   HAIR_STYLES,
   HEADWEAR,
+  WRISTWEAR,
   randomAppearance,
   SHOE_STYLES,
   TOP_STYLES,
@@ -87,6 +88,7 @@ describe('buildPerson', () => {
     for (const bottom of BOTTOM_STYLES) check(dressed({ bottom, frame: 'masculine' }));
     for (const shoes of SHOE_STYLES) check(dressed({ shoes, age: 'older' }));
     for (const head of HEADWEAR) check(dressed({ head }));
+    for (const wrist of WRISTWEAR) check(dressed({ wrist, top: 'tee' }));
     for (let seed = 0; seed < 12; seed += 1) check(randomAppearance(seed));
   }, 60_000);
 

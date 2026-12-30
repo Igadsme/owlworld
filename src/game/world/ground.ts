@@ -917,7 +917,9 @@ export class GrassField {
           `uniform float uTime;\nuniform float uWind;\nuniform float uSnow;\n${shader.vertexShader}`.replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
-          transformed.y *= 1.0 - uSnow * 0.72;
+          // Snow buries most tufts; one in six still pokes through.
+          float tall = step(0.84, fract(sin(dot(floor(instanceMatrix[3].xz * 8.0), vec2(12.99, 78.23))) * 437.5));
+          transformed.y *= 1.0 - uSnow * mix(1.0, 0.66, tall);
           float phase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.4;
           transformed.x += sin(uTime * 1.9 + phase) * 0.18 * transformed.y * uWind;`,
           );
@@ -926,7 +928,7 @@ export class GrassField {
             '#include <color_fragment>',
             `#include <color_fragment>
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5, 1.24, 0.74) * dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), uDry * 0.9);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.43, 0.42), uSnow * 0.8);`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.5, 0.48), uSnow * 0.8);`,
           );
         // Blades are lit like the lawn beneath them, whichever side faces the camera.
         shader.fragmentShader = shader.fragmentShader.replace(

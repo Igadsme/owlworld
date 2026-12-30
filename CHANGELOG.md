@@ -19,6 +19,9 @@
 - People on campus make calls, drink coffee, read, and write. See [ANIMATION_SYSTEM.md](docs/ANIMATION_SYSTEM.md).
 - **Balls to play with.** Pick up a basketball in a gym, or the beach ball on either campus, and throw it. Facing a basket, you shoot. The server works out where it goes and who scored.
 - **Rooms with something in them.** Food halls have serving stations, cafés a counter with a menu board, and labs, studios, workshops, and gyms the equipment for their subject. Water fountains, vending machines, and recycling stand where you expect them, and lifts show their floor.
+- **Every other building.** Residences have sloped roofs, porches, and balconies. Halls have a tall glass entrance, a stone base, and rain pipes. Parking decks show the cars and lights inside.
+- **Streets.** Kerbs cast an edge, drains and manholes sit in the road, old asphalt is cracked, crossings end at the pavement, and the bays nearest a door are kept for people who need them. Parked cars have the same rounded bodies as moving ones.
+- **About the real building.** The map tells what public map data says about each building, and separately what the game made up.
 - About 950 rooms that should have been open were locked by mistake since 2.0. They are open now.
 - **A phone.** Press `Y` for maps, messages, a camera with a gallery, friends, a calendar with reminders, shuttle times, the forecast, and settings. Pictures stay in the browser and are never uploaded.
 - **Selfies and group pictures.** Hold the camera at arm's length, or call everyone close by together with a countdown.
@@ -33,6 +36,7 @@
 - Asking to get off a second too early, while the vehicle is still rolling, now works as soon as it is slow.
 - Two quests, First Class and Join In, and three achievements.
 - The server spent up to 60 ms every half second on doors while somebody was indoors. It now takes about 1 ms.
+- **More to wear.** A fade haircut, cargo trousers, short and long dresses, watches, and bracelets.
 - **Asset registry.** `assets/registry.json` lists every shipped picture and model with its source, licence, size, and detail levels. `npm run assets:check` fails when a file is missing, changed, unlicensed, or too big.
 
 ## 2.0.0

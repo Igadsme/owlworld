@@ -22,6 +22,7 @@ Accounts and email addresses, private and group messages, voice, progress, moder
 | Cheating                          | The server simulates movement and scores; messages carry intentions; reach, price, seat, and timing are checked                                                                | `world.test.ts`, `worldSim.test.ts`, `multiplayer.spec.ts` |
 | Hostile socket traffic            | 16 KB messages, schemas on every message, token buckets, 25 violations and you are out, 12 connections per address, slow readers dropped                                       | `world.test.ts`, `security.test.ts`                        |
 | Harassment                        | Block, mute, report with the reported person's recent public lines, privacy settings, moderator mute, suspend, ban, kick, chat rate limits and repeat detection, a word filter | `social.test.ts`, `admin.test.ts`                          |
+| Dishonest play with balls         | The message says only "take or throw". The server checks reach and timing, aims, and decides what went in                                                                      | `looseBalls.test.ts`                                       |
 | Farming rewards by standing about | Classes, events, and gatherings pay once a campus day, by the server's clock and position; the day is saved with the character, so leaving and returning gains nothing         | `studentLife.test.ts`                                      |
 | A hostile line service            | Off by default; HTTPS in production, no redirects, 1.2 seconds, 8 at a time, 240 characters, no links or markup, word filter, and no say over choices or rewards               | `lines.test.ts`                                            |
 | Eavesdropping on voice            | Server approves each pair; WebRTC encrypts end to end; the relay cannot decrypt; nothing is recorded                                                                           | `social.test.ts`, `voice.spec.ts`                          |
@@ -40,6 +41,16 @@ The whole server, protocol, voice, and deployment were reviewed against the tabl
 - A server restart left players on an error screen instead of reconnecting.
 
 This was a review by the author of the code, not an independent penetration test.
+
+## Review for 3.0
+
+Every change to the server, the protocol, and the simulation since 2.0 was read against the table above: vehicles, gestures for two, classes, clubs, calendars, remembered people, balls, and the optional line service. Each new message has a schema, a limit, a reach check, and a test that abuses it. Nothing was found that needed a fix.
+
+- A vehicle, a ball, and a seat are taken on the server, so two players cannot both have one.
+- The page counts nothing itself: distance driven, classes attended, and baskets come from the simulation.
+- The phone's camera and calendar notes never leave the browser.
+
+This too was a review by the author of the code. An independent test is still to do.
 
 ## Known and accepted
 

@@ -708,7 +708,12 @@ def add_body():
         skin = np.where(face_used[..., None], skin, fill(skin, ~face_used, 8))
         paint(f"skin-head:{name}", skin, head_box)
         torso = crop(image, body_box, body_size)
-        plain = torso[used & ~covered].mean(0)
+        seen = (used & ~covered)[..., None]
+        plain = torso[seen[..., 0]].mean(0)
+        # Photographed shins are darker than arms, which would draw a line at the knee where the
+        # plain skin above starts. Only slow changes go; pores, knuckles, and creases stay.
+        near = smooth(torso * seen, 24) / np.maximum(smooth(seen.astype(np.float32), 24), 1e-3)
+        torso = np.where(seen, np.clip(torso * (plain / np.maximum(near, 0.05)) ** 0.9, 0, 1), torso)
         wide = smooth(np.where((used & ~covered)[..., None], torso, plain), 40)
         torso = np.where((used & ~covered)[..., None], torso, wide)
         paint(f"skin-body:{name}", torso, body_box)

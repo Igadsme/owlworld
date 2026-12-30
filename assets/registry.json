@@ -630,8 +630,8 @@
    "version": "1.4.0",
    "licence": "CC0-1.0",
    "script": "people.py",
-   "bytes": 1062550,
-   "sha256": "cfb26630f692357db847ebce72a79e38c85012fbc32c3aea929179eb52efb15d",
+   "bytes": 1058324,
+   "sha256": "9836e9b45f7ea2aa08f36fb023ba751c14a0f82e246ecc0a3723aa95b3f47265",
    "texture": [
     4096,
     4096

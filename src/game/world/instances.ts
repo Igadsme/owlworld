@@ -153,12 +153,12 @@ const FOLIAGE: Record<Season, typeof SUMMER> = {
   spring: {
     ...SUMMER,
     'tree-oak': [
-      [0.55, 0.72, 0.24],
-      [0.86, 0.96, 0.34],
+      [0.5, 0.62, 0.27],
+      [0.74, 0.8, 0.38],
     ],
     'tree-maple': [
-      [0.62, 0.7, 0.22],
-      [0.98, 0.95, 0.36],
+      [0.58, 0.6, 0.27],
+      [0.86, 0.8, 0.4],
     ],
     // Crape myrtles stand in for the spring blossom of redbuds and cherries.
     'tree-myrtle': [

@@ -30,6 +30,7 @@ These happen every day. Others have days of their own: a career fair, a study ci
 - **The phone.** `Y` opens maps, messages, a camera, friends, a calendar, shuttle times, the forecast, and settings. Every app does something, and nothing needs the phone that the panels do not offer too.
 - **Classes and clubs.** Six invented courses and four clubs. A class counts when you sit in its building while it is on; three finish a course. Clubs double what their meetings give.
 - **Gatherings.** Call people together where you stand for ten minutes: study, a picnic, music, a game, a picture, a walk.
+- **Balls.** Take a basketball in a gym, or the beach ball outdoors, with `E`. Press `E` again to throw it. Facing a basket within ten metres is a shot: standing still and close by it nearly always goes in, far away or running it seldom does.
 - **Quests.** 18, from the tour to finding all 12 golden feathers. Steps react to what you do anywhere, so order is mostly yours.
 - **Minigames.** A pop quiz, a pattern to repeat at a lab computer, and a rhythm workout. All are playable with the keyboard, and the server scores them.
 - **Sitting, eating, emotes, the wardrobe, and lost property** are small on purpose.

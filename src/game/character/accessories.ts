@@ -15,6 +15,8 @@ export interface Figure {
   head: THREE.Vector3[];
   chest: THREE.Vector3[];
   hips: THREE.Vector3[];
+  /** Every point of the bare body, x y z after each other. */
+  skin: Float32Array;
   hairColor: [number, number, number];
   scalp: (x: number, y: number, z: number) => number;
 }
@@ -201,6 +203,7 @@ function sheet(
   rows: readonly (readonly Point[])[],
   closed = false,
   tiles = 4,
+  along = tiles,
 ): THREE.BufferGeometry {
   const height = rows.length;
   const width = rows[0].length;
@@ -210,7 +213,7 @@ function sheet(
   rows.forEach((row, r) =>
     row.forEach((p, c) => {
       position.push(...p);
-      uv.push((c / width) * tiles * 2, (r / height) * tiles);
+      uv.push((c / width) * tiles * 2, (r / height) * along);
     }),
   );
   const columns = closed ? width : width - 1;
@@ -276,14 +279,24 @@ function strap(
     ];
     return [corner(-0.5, 0), corner(-0.42, thick), corner(0.42, thick), corner(0.5, 0)];
   });
-  return sheet(rows, false, 1);
+  // Cloth is woven as finely along a strap as across it.
+  const long = path.reduce(
+    (sum, { at }, i) =>
+      sum + (i ? new THREE.Vector3(...at).distanceTo(new THREE.Vector3(...path[i - 1].at)) : 0),
+    0,
+  );
+  return sheet(rows, false, 0.5, Math.max(1, Math.round(long / width)));
 }
 
 const COVERS: readonly Appearance['head'][] = ['cap', 'beanie', 'bucket-hat', 'grad-cap'];
 
-/** Presses hair under a hat flat against the head, so none of it pokes through. */
+/**
+ * Presses hair under a hat flat against the head, so none of it pokes through, and tapers a fade
+ * into its shaved sides.
+ */
 export function hatLine(figure: Figure): (points: Float32Array, at: number) => void {
-  if (!COVERS.includes(figure.look.head)) return () => undefined;
+  const covered = COVERS.includes(figure.look.head);
+  if (!covered && figure.look.hair !== 'fade') return () => undefined;
   const skull = new Skull(figure);
   const { centre } = skull;
   return (points, at) => {
@@ -292,7 +305,9 @@ export function hatLine(figure: Figure): (points: Float32Array, at: number) => v
     const z = points[at + 2] - centre.z;
     const d = Math.hypot(x, y, z);
     const rise = Math.asin(y / d);
-    const under = clamp((rise + 0.02) / 0.22, 0, 1);
+    const under = covered
+      ? clamp((rise + 0.02) / 0.22, 0, 1)
+      : clamp(1.6 - (points[at + 1] - figure.eyeY) / (0.075 * figure.scale), 0, 1);
     if (under === 0) return;
     const angle = Math.atan2(x, z);
     const most = skull.distance(angle, rise) + 0.004 * figure.scale;
@@ -316,6 +331,8 @@ export function dressUp(g: GeoBuilder, figure: Figure, level: number): Run[] {
   wear.glasses();
   wear.back();
   wear.feet();
+  wear.pockets();
+  wear.wrist();
   return runs;
 }
 
@@ -1093,6 +1110,145 @@ class Dresser {
       case 'none':
         break;
     }
+  }
+
+  /** The big flapped pockets on the thighs of cargo trousers. */
+  pockets(): void {
+    const { g, k, f, level } = this;
+    if (f.look.bottom !== 'cargo-pants' || level === 2) return;
+    const tint = CLOTH_COLORS[f.look.bottomColor];
+    for (const side of ['L', 'R'] as const) {
+      const [hipX, hipY] = this.joint(`thigh${side}`);
+      const [kneeX, kneeY] = this.joint(`shin${side}`);
+      const out = Math.sign(hipX);
+      const at = (t: number): Point => {
+        const y = lerp(hipY, kneeY, t);
+        const near = f.hips.filter((p) => p.x * out > 0 && Math.abs(p.y - y) < 0.03 * k);
+        const x = Math.max(...near.map((p) => p.x * out), lerp(hipX, kneeX, t) * out);
+        const outer = near.filter((p) => p.x * out > x - 0.02 * k);
+        const z = outer.reduce((sum, p) => sum + p.z, 0) / Math.max(1, outer.length);
+        return [x * out, y, z];
+      };
+      const [topX, topY, topZ] = at(0.56);
+      const [lowX, lowY] = at(0.9);
+      const tilt = Math.atan2(topX - lowX, topY - lowY);
+      const tall = topY - lowY;
+      g.bind(BONE[`thigh${side}`])
+        .soft(
+          0.02 * k,
+          tall,
+          0.125 * k,
+          tint,
+          {
+            x: lowX - out * 0.007 * k,
+            y: lowY,
+            z: topZ,
+            rz: -tilt,
+          },
+          0.006 * k,
+        )
+        .soft(
+          0.026 * k,
+          0.045 * k,
+          0.133 * k,
+          darker(tint, 0.86),
+          {
+            x: topX - out * 0.009 * k,
+            y: topY - 0.036 * k,
+            z: topZ,
+            rz: -tilt,
+          },
+          0.005 * k,
+        );
+    }
+    this.as('weave', 0.95);
+  }
+
+  /** Something on the left wrist. A long sleeve covers all but the edge of it. */
+  wrist(): void {
+    const { g, k, f, level } = this;
+    const { wrist, topColor, accentColor } = f.look;
+    if (wrist === 'none' || level === 2) return;
+    const elbow = new THREE.Vector3(...this.joint('foreL'));
+    const hand = new THREE.Vector3(...this.joint('handL'));
+    const along = hand.clone().sub(elbow).normalize();
+    const middle = hand.clone().addScaledVector(along, -0.022 * k);
+    const thumb = new THREE.Vector3(...this.joint('thumbL')).sub(hand);
+    // The back of the hand faces up and away from the body while the arms hang.
+    const back = new THREE.Vector3().crossVectors(along, thumb).normalize();
+    if (back.x * Math.sign(hand.x) + back.y < 0) back.negate();
+    const side = new THREE.Vector3().crossVectors(along, back).normalize();
+    const sides = level ? 10 : 22;
+    const reach = new Array<number>(sides).fill(0.02 * k);
+    const from = new THREE.Vector3();
+    for (let i = 0; i < f.skin.length; i += 3) {
+      from.fromArray(f.skin, i).sub(middle);
+      if (Math.abs(from.dot(along)) > 0.014 * k || from.lengthSq() > (0.055 * k) ** 2) continue;
+      const u = from.dot(back);
+      const w = from.dot(side);
+      const at = Math.round((Math.atan2(w, u) / (Math.PI * 2) + 1) * sides) % sides;
+      for (const next of [at, (at + 1) % sides, (at + sides - 1) % sides])
+        reach[next] = Math.max(reach[next], Math.hypot(u, w));
+    }
+    const point = (i: number, slide: number, gap: number): Point => {
+      const a = ((i % sides) / sides) * Math.PI * 2;
+      const r = reach[i % sides] + gap * k;
+      return middle
+        .clone()
+        .addScaledVector(along, slide * k)
+        .addScaledVector(back, Math.cos(a) * r)
+        .addScaledVector(side, Math.sin(a) * r)
+        .toArray();
+    };
+    const ring = (slide: number, gap: number): Point[] =>
+      Array.from({ length: sides }, (_, i) => point(i, slide, gap));
+    g.bind(BONE.handL);
+    if (wrist === 'bracelet') {
+      const tints = [CLOTH_COLORS[accentColor], CLOTH_COLORS[topColor], '#d8b65a'];
+      const beads = level ? 10 : 22;
+      for (let i = 0; i < beads; i += 1) {
+        const [x, y, z] = point(i, 0, 0.003);
+        g.sphere(0.0046 * k, tints[i % 3], { x, y, z }, level ? 5 : 8);
+      }
+      this.as('plain', 0.4);
+      return;
+    }
+    const smart = wrist === 'smartwatch';
+    const half = smart ? 0.0095 : 0.008;
+    g.add(
+      sheet([ring(half, 0), ring(half, 0.003), ring(-half, 0.003), ring(-half, 0)], true),
+      smart ? '#23252b' : '#5b3a26',
+    );
+    this.as('weave', 0.7);
+    const turn = new THREE.Euler().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(side, back, side.clone().cross(back)),
+      'YXZ',
+    );
+    const face = (gap: number) => {
+      const [x, y, z] = middle
+        .clone()
+        .addScaledVector(back, reach[0] + gap * k)
+        .toArray();
+      return { x, y, z, rx: turn.x, ry: turn.y, rz: turn.z };
+    };
+    if (smart)
+      g.soft(0.032 * k, 0.009 * k, 0.037 * k, '#33363d', face(0), 0.004 * k).box(
+        0.026 * k,
+        0.001 * k,
+        0.031 * k,
+        '#0b0d12',
+        face(0.009),
+      );
+    else
+      g.cylinder(0.017 * k, 0.018 * k, 0.007 * k, '#b9bcc2', face(0), level ? 10 : 24).cylinder(
+        0.0145 * k,
+        0.0145 * k,
+        0.001 * k,
+        '#f2efe6',
+        face(0.0068),
+        level ? 10 : 24,
+      );
+    this.as('plain', 0.28);
   }
 
   feet(): void {

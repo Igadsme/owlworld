@@ -80,4 +80,4 @@ Every key can be changed in the game under Settings, Controls. A game controller
 - [Security and threat model](docs/SECURITY.md)
 - [Deployment and operations](docs/DEPLOYMENT.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md), [progress](docs/IMPLEMENTATION_PROGRESS.md), [roadmap](ROADMAP.md), and [changelog](CHANGELOG.md)
-- [Assets and licences](docs/ASSET_LICENSES.md)
+- [Assets and licences](docs/ASSET_LICENSES.md), and [how they are made](docs/ASSET_PIPELINE.md)

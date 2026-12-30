@@ -573,6 +573,16 @@ describe('panels', () => {
     expect(screen.getByText(/Kennesaw Campus/, { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText('You can go inside.')).toBeInTheDocument();
     expect(screen.getByText(/ m away, \d+ minutes? on foot/)).toBeInTheDocument();
+    // What the map data says is kept apart from what the game made up.
+    fireEvent.click(screen.getByText('About the real building'));
+    const known = screen.getByRole('heading', { name: 'From public map data' });
+    const invented = screen.getByRole('heading', { name: 'Made for the game' });
+    expect(known.compareDocumentPosition(invented)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText(/m above sea level/)).toBeInTheDocument();
+    expect(screen.getByText(/This is not a floor plan/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /on OpenStreetMap/ });
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/www\.openstreetmap\.org\/\?mlat=34\.0/);
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     click('Take me there');
     expect(store().waypoint?.label).toContain('Sturgis Library');
   });

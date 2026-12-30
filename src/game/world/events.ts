@@ -99,6 +99,7 @@ function lights(main: GeoBuilder, glow: GeoBuilder, put: Put, radius: number): v
     Math.sin((i / posts) * Math.PI * 2) * radius,
     Math.cos((i / posts) * Math.PI * 2) * radius,
   ];
+  const hang = (t: number): number => 3.5 - Math.sin(t * Math.PI) * 0.5;
   for (let i = 0; i < posts; i += 1) {
     const [ax, az] = at(i);
     const [bx, bz] = at(i + 1);
@@ -106,7 +107,21 @@ function lights(main: GeoBuilder, glow: GeoBuilder, put: Put, radius: number): v
     for (let k = 1; k < 8; k += 1) {
       const t = k / 8;
       put(ax + (bx - ax) * t, az + (bz - az) * t, 0, () =>
-        glow.sphere(0.04, '#ffd9a0', { y: 3.5 - Math.sin(t * Math.PI) * 0.5 }, 6),
+        glow.sphere(0.04, '#ffd9a0', { y: hang(t) }, 6),
+      );
+    }
+    // The wire the bulbs hang from, in straight pieces between them.
+    const run = Math.hypot(bx - ax, bz - az);
+    const ry = Math.atan2(bx - ax, bz - az);
+    for (let k = 0; k < 8; k += 1) {
+      const [low, high] = [hang(k / 8), hang((k + 1) / 8)];
+      const t = (k + 0.5) / 8;
+      put(ax + (bx - ax) * t, az + (bz - az) * t, 0, () =>
+        main.box(0.012, 0.012, Math.hypot(run / 8, high - low), '#23262a', {
+          y: (low + high) / 2 + 0.035,
+          rx: -Math.atan2(high - low, run / 8),
+          ry,
+        }),
       );
     }
   }

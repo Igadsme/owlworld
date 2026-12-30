@@ -209,6 +209,7 @@ const HAIR_PART: Partial<Record<Appearance['hair'], string>> = {
   fringe: 'hair-fringe',
   straight: 'hair-straight',
   plait: 'hair-plait',
+  fade: 'hair-crop',
 };
 
 interface Garment {
@@ -251,6 +252,10 @@ function outfit(look: Appearance): { top: Garment[]; bottom: Garment[]; shoes: G
     shorts: [{ part: 'shorts', color: bottom, puff: 0.008, hem: -3.1 }],
     skirt: [{ part: 'skirt', color: bottom, puff: 0.004 }],
     'long-skirt': [{ part: 'long-skirt', color: bottom, puff: 0.004 }],
+    'cargo-pants': [{ part: 'trousers', color: bottom, puff: 0.01 }],
+    // A dress is a skirt cut from the same cloth as the top.
+    dress: [{ part: 'skirt', color: top, puff: 0.004 }],
+    'long-dress': [{ part: 'long-skirt', color: top, puff: 0.004 }],
   };
   return {
     top: tops[look.top],
@@ -530,6 +535,9 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
     return smooth(-0.007 * k, 0.007 * k, y - eyeY - line * k);
   };
   const hairy = look.hair !== 'none';
+  /** 1 on top of the head, down to nothing beside the ears: how far a fade has grown out. */
+  const grown = (y: number): number =>
+    look.hair === 'fade' ? smooth(0.012 * k, 0.085 * k, y - eyeY) : 1;
   const beard = (v: number, x: number, y: number, z: number): number => {
     if (look.detail !== 'beard' && look.detail !== 'stubble' && look.detail !== 'moustache')
       return 0;
@@ -551,7 +559,8 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
   const growth = scaleRgb(hairColor, 0.55 / mean[0] ** 0.5);
   const paintSkin: Painter = (v, x, y, z) => {
     const onHead = y > joints[BONE.neck * 3 + 1];
-    const crown = onHead && hairy ? scalp(x, y, z) * (look.hair === 'buzz' ? 0.86 : 0.92) : 0;
+    const crown =
+      onHead && hairy ? scalp(x, y, z) * grown(y) * (look.hair === 'buzz' ? 0.86 : 0.92) : 0;
     const whiskers = onHead ? beard(v, x, y, z) * (look.detail === 'stubble' ? 0.42 : 0.9) : 0;
     const fuzz = Math.max(crown, whiskers);
     let tint = fuzz > 0 ? mixRgb(skinTint, growth, fuzz) : skinTint;
@@ -733,6 +742,7 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
     head: collect(bodyAt, headPart.vert),
     chest: torsoCloud(cloth.slice(wear.bottom.length, wear.bottom.length + wear.top.length)),
     hips: torsoCloud(cloth.slice(0, wear.bottom.length)),
+    skin: bodyAt,
     hairColor,
     scalp,
   };
@@ -780,14 +790,21 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
     const coils = lift > 0 ? 0.9 : 0;
     const centre = [0, eyeY + 0.03 * k, headZ];
     const rim = lift > 0 ? rimOf(data) : null;
-    put(data, data.tile, points, normals, bones, weights, (v, x, y, z) => {
+    // The sides of a fade are shaved close, so only the top keeps its length.
+    const shaved = look.hair === 'fade' ? new Uint8Array(points.length / 3) : undefined;
+    shaved?.forEach((_, v) => {
+      const front = smooth(headZ + 0.03 * k, headZ + 0.08 * k, points[v * 3 + 2]);
+      shaved[v] = points[v * 3 + 1] < eyeY + (0.085 - front * 0.03) * k ? 1 : 0;
+    });
+    const paint: Painter = (v, x, y, z) => {
       // Roots and inner layers sit in shadow.
       const deep = Math.hypot(x - centre[0], y - centre[1], z - centre[2]) / (0.12 * k);
       return {
         tint: scaleRgb(tint, clamp(0.35 + deep * 0.6, 0.45, 1)),
         surface: [rough, coils, 0.5, rim?.has(v) ? 1 : 0],
       };
-    });
+    };
+    put(data, data.tile, points, normals, bones, weights, paint, shaved);
   }
 
   // --- Everything modelled by the game: hats, glasses, bags, hoods, locs, sandals ---

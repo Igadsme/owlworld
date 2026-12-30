@@ -186,6 +186,24 @@ const front = (
   };
 };
 
+/** Any building, seen at an angle from in front of its door. */
+const doorSide = (key: string): Scene => {
+  const [zone, id] = key.split('/') as [CampusId, string];
+  const building = getCampus(zone).buildings.find((each) => each.id === id);
+  if (!building) throw new Error(`No building ${key}.`);
+  const { door, height, bounds } = building;
+  const size = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
+  const away = Math.min(46, Math.max(16, size * 0.42, height * 1.9));
+  const aside = away * 0.45;
+  return front(
+    `${zone}-${id}`,
+    zone,
+    [door.x + door.nx * away - door.nz * aside, door.z + door.nz * away + door.nx * aside],
+    [door.x, door.z],
+    height * 0.42,
+  );
+};
+
 const SCENES: Scene[] = [
   front('carmichael', 'kennesaw', [22, -46], [-6, -36], 4, 10),
   front('burruss', 'kennesaw', [96, -72], [91, -108], 7, 13),
@@ -197,6 +215,9 @@ const SCENES: Scene[] = [
   front('stingers', 'marietta', [-122, 74], [-150, 50], 3, 14),
   front('wilson-student-center', 'marietta', [-40, -372], [-14, -335], 4, 10),
   front('engineering-technology-center', 'marietta', [-140, -138], [-165, -105], 6, 9),
+  { ...doorSide('kennesaw/clendenin-building'), name: 'academic-hall' },
+  { ...doorSide('marietta/hornet-village-100'), name: 'residence-hall' },
+  { ...doorSide('kennesaw/west-parking-deck'), name: 'parking-deck' },
   aerial('kennesaw-aerial', 'kennesaw', [60, 0, 0], [150, 210, 330], [20, 0, -40]),
   aerial('marietta-aerial', 'marietta', [47, 0, -236], [230, 200, 60], [30, 0, -150]),
   { name: 'campus-green', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 12 },
@@ -237,8 +258,8 @@ const SCENES: Scene[] = [
     at: [31.6, 0, -5.6],
     hour: 12.1,
     eye: [
-      [39, 1.8, -1],
-      [26, 1, -11],
+      [36.4, 1.75, -2.2],
+      [26, 1, -9.5],
     ],
   },
   inside('library-reading', 'marietta/johnson-library', 'reading'),
@@ -251,7 +272,7 @@ const SCENES: Scene[] = [
   inside('maker-space', 'marietta/engineering-technology-center', 'workshop', 10.5),
   inside('architecture-studio', 'marietta/architecture-building', 'studio', 10.5),
   inside('computer-lab', 'kennesaw/math-statistics-building', 'computer-lab', 10.5),
-  inside('dining-hall', 'kennesaw/the-commons', 'dining', 12.5),
+  inside('dining-hall', 'marietta/stingers', 'dining', 12.5),
   inside('gym', 'marietta/recreation-wellness-center', 'fitness', 17),
   inside('court', 'marietta/event-center', 'court', 17),
   {
@@ -408,24 +429,6 @@ const SCENES: Scene[] = [
   },
 ];
 
-/** Any building, seen at an angle from in front of its door. */
-const doorSide = (key: string): Scene => {
-  const [zone, id] = key.split('/') as [CampusId, string];
-  const building = getCampus(zone).buildings.find((each) => each.id === id);
-  if (!building) throw new Error(`No building ${key}.`);
-  const { door, height, bounds } = building;
-  const size = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
-  const away = Math.min(46, Math.max(16, size * 0.42, height * 1.9));
-  const aside = away * 0.45;
-  return front(
-    `${zone}-${id}`,
-    zone,
-    [door.x + door.nx * away - door.nz * aside, door.z + door.nz * away + door.nx * aside],
-    [door.x, door.z],
-    height * 0.42,
-  );
-};
-
 const server = spawn(process.execPath, ['--import', 'tsx', 'tests/e2e/support/server.ts'], {
   stdio: 'ignore',
 });
@@ -472,7 +475,7 @@ try {
     await best(page);
     for (const scene of mine) {
       await page.evaluate((sky) => {
-        window.__owlworld!.store().set({ panel: null });
+        window.__owlworld!.store().set({ panel: null, photo: null });
         window.__owlworld!.unchase();
         window.__owlworld!.eye(undefined);
         window.__owlworld!.weather(sky);
@@ -511,6 +514,23 @@ try {
       await page.getByRole('button', { name: 'Surprise me' }).click();
       await shoot(page, `outfit-${i}`);
     }
+    /** Picks options by the words on them, one tab at a time. */
+    const wear = async (...picks: [tab: string, ...options: string[]][]): Promise<void> => {
+      for (const [tab, ...options] of picks) {
+        await page.getByRole('tab', { name: tab }).click();
+        for (const name of options)
+          await page.getByRole('radio', { name, exact: true }).first().check({ force: true });
+      }
+      await page.waitForTimeout(2500);
+    };
+    await wear(['Clothes', 'Tee', 'Cargo pants'], ['Body', 'Masculine'], ['Hair', 'Fade']);
+    await shoot(page, 'hair-fade');
+    await wear(['Hair', 'Braids']);
+    await shoot(page, 'hair-braids');
+    await wear(['Extras', 'Watch', 'Satchel'], ['Clothes', 'Cargo pants']);
+    await shoot(page, 'clothes-cargo');
+    await wear(['Body', 'Feminine'], ['Extras', 'Bracelet'], ['Clothes', 'Tank', 'Dress']);
+    await shoot(page, 'clothes-dress');
     await page.context().close();
   }
   if (wanted.includes('multiplayer') || (wanted.length === 0 && part === 1)) {
@@ -520,7 +540,8 @@ try {
     await createPlayer(two, 'Wren');
     await enterWorld(two, 'Maple');
     await place(one, 'kennesaw', [57, 0, 16], 0.6);
-    await place(two, 'kennesaw', [55.6, 0, 13], 3.6);
+    await place(two, 'kennesaw', [57.4, 0, 12.6], 2.9);
+    for (const page of [one, two]) await page.evaluate(() => window.__owlworld!.hour(12));
     await one.evaluate(() => window.__owlworld!.look(0.6, 0.05));
     await two.keyboard.press('Enter');
     await two.getByRole('textbox', { name: 'Message' }).fill('Hi! Library or lunch first?');

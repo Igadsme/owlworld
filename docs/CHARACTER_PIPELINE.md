@@ -42,6 +42,7 @@ About 25,000 triangles close up, 10,000 at middle distance, and 4,000 far away, 
 
 ## Adding something
 
+- **Something worn on the wrist, or a pocket:** model it in `Dresser` in `accessories.ts`. It binds to one bone and is left out of the lowest level.
 - **Hair or clothes from the package:** add it to the tables in `people.py`, name it in `shared/core/appearance.ts`, and map it in `build.ts`.
 - **An accessory:** add a method in `accessories.ts`. Measure the body, never assume its size.
 - **A pose:** add a clip in `poses.ts`.

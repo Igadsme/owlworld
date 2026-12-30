@@ -14,6 +14,7 @@ import {
   FRAMES,
   HAIR_COLORS,
   HAIR_STYLES,
+  WRISTWEAR,
   HEADWEAR,
   LOCKED_WEARABLES,
   MOUTH_SHAPES,
@@ -439,6 +440,12 @@ export function AppearanceEditor({
                 value={look.back}
                 onChange={(back) => set({ back })}
                 inventory={inventory}
+              />
+              <Choices
+                label="On your wrist"
+                options={WRISTWEAR}
+                value={look.wrist}
+                onChange={(wrist) => set({ wrist })}
               />
               <p className="field-hint">
                 Dimmed pieces are sold at the campus bookstore or earned from journal entries.
