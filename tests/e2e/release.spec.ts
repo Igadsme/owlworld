@@ -47,7 +47,7 @@ test('production serves a playable game with no test routes and strict headers',
   expect((await post('/api/characters', { name, appearance: DEFAULT_APPEARANCE })).status()).toBe(
     201,
   );
-  const place = { id: 'x', zone: 'campus', position: [0, 0, 0] };
+  const place = { id: 'x', zone: 'kennesaw', position: [0, 0, 0] };
   expect((await post('/__test/place', place)).status()).toBe(404);
 
   await page.goto('/');

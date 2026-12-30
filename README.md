@@ -1,10 +1,10 @@
 # OwlWorld
 
-A multiplayer 3D university campus you walk around in a browser. Make a character, meet people, talk to them by voice when you stand close, go inside eight buildings, help the locals, and catch the sunset concert at the amphitheater.
+A multiplayer 3D university campus you walk around in a browser. Make a character, meet people, talk to them by voice when you stand close, go inside more than a hundred buildings, take the shuttle between campuses, and catch the sunset concert.
 
-![The campus green in the morning](docs/images/campus.jpg)
+![Kennesaw Campus in the morning](docs/images/campus.jpg)
 
-OwlWorld is an original place loosely inspired by the layout of Kennesaw State University. It is not made, endorsed, or reviewed by the university and uses none of its names, marks, or building designs.
+OwlWorld follows the real geography of Kennesaw State University's Kennesaw and Marietta campuses, built from OpenStreetMap, Overture Maps, and USGS data. Buildings stand where they really stand, at their real size; their rooms are our own invention. It is not made, endorsed, or sponsored by the university and uses none of its logos or artwork.
 
 ## Play it on your computer
 
@@ -33,9 +33,11 @@ Every key is listed in the game under Settings.
 
 ## What is in it
 
-- A campus of 13 buildings, 9 outdoor areas, and 8 full interiors, with a day that lasts 48 minutes, weather, and five daily events
-- 14 quests, 10 achievements, 3 minigames, a match ball, collectibles, a shop, food, and a wardrobe
-- 75 students and staff with timetables, 11 of them with a name and something to say, who walk to class, eat, study, and sleep
+- Two campuses with 142 named buildings, real streets, walks, and hills. 115 buildings can be entered, up to six storeys with stairs and lifts
+- A day that lasts 48 minutes, weather, and five daily events
+- 15 quests, 10 achievements, 3 minigames, a match ball, collectibles, a shop, food, and a wardrobe
+- 116 students and staff with timetables, 12 of them with a name and something to say
+- A map of both campuses with search, routes, walking times, and floor plans
 - Accounts or guest passes, up to three characters each, and progress that follows you between computers
 - Shared worlds for 50 people each, with friends, groups, private messages, blocking, reporting, and moderation
 - Voice chat between people standing near each other. It is off until you turn it on and is never recorded
@@ -45,25 +47,29 @@ Every key is listed in the game under Settings.
 
 ## Commands
 
-| Command                    | What it does                                                               |
-| -------------------------- | -------------------------------------------------------------------------- |
-| `npm run check`            | Formatting, lint, types, unit tests, and the production build              |
-| `npm run verify:start`     | Starts the built game as described above and checks that it answers        |
-| `npm test`                 | Unit tests                                                                 |
-| `npm run test:integration` | Server tests on a throwaway PostgreSQL                                     |
-| `npm run test:coverage`    | Both of the above with coverage thresholds                                 |
-| `npm run test:e2e`         | Browser tests. `PLAYWRIGHT_BROWSER=firefox`, `webkit`, or `all` for others |
-| `npm run test:load`        | 50 simulated players against the built server                              |
-| `npm run test:security`    | Dependency audit and the authorization, abuse, and hostile input tests     |
-| `npm run verify:infra`     | Runs the deployment stack in Docker, including backup, restore, rollback   |
-| `npm run assets`           | Rebuilds the compressed 3D props from code                                 |
-| `npm run screenshots`      | Retakes the pictures in `docs/images`                                      |
+| Command                    | What it does                                                                |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `npm run check`            | Formatting, lint, types, unit tests, and the production build               |
+| `npm run verify:start`     | Starts the built game as described above and checks that it answers         |
+| `npm test`                 | Unit tests                                                                  |
+| `npm run test:integration` | Server tests on a throwaway PostgreSQL                                      |
+| `npm run test:coverage`    | Both of the above with coverage thresholds                                  |
+| `npm run test:e2e`         | Browser tests. `PLAYWRIGHT_BROWSER=firefox`, `webkit`, or `all` for others  |
+| `npm run test:load`        | 50 simulated players against the built server                               |
+| `npm run test:security`    | Dependency audit and the authorization, abuse, and hostile input tests      |
+| `npm run verify:infra`     | Runs the deployment stack in Docker, including backup, restore, rollback    |
+| `npm run assets`           | Rebuilds the compressed 3D props from code                                  |
+| `npm run geo`              | Rebuilds the campus files from the map data                                 |
+| `npm run npcs`             | Works out everyone's day and walks again after the campus or a room changes |
+| `npm run geo:report`       | Rewrites the building inventory and coverage lists                          |
+| `npm run screenshots`      | Retakes the pictures in `docs/images`                                       |
 
 ## Read more
 
 - [Architecture](ARCHITECTURE.md) and [multiplayer design](docs/MULTIPLAYER_ARCHITECTURE.md)
 - [Development setup](docs/DEVELOPMENT_SETUP.md), [testing](docs/TESTING.md), and [contributing rules](CLAUDE.md)
 - [Game design](docs/GAME_DESIGN.md)
+- [Where the campuses come from](docs/GEOSPATIAL_PIPELINE.md), the [building inventory](docs/CAMPUS_INVENTORY.md), and [what is finished](docs/BUILDING_COVERAGE.md)
 - [Security and threat model](docs/SECURITY.md)
 - [Deployment and operations](docs/DEPLOYMENT.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md), [progress](docs/IMPLEMENTATION_PROGRESS.md), [roadmap](ROADMAP.md), and [changelog](CHANGELOG.md)

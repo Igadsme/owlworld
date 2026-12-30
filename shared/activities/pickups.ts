@@ -5,6 +5,8 @@ export interface Pickup {
   zone: ZoneId;
   x: number;
   z: number;
+  /** Storey indoors, 0 outside. */
+  floor: number;
   kind: 'feather' | 'lost';
   label: string;
   item?: string;
@@ -12,33 +14,35 @@ export interface Pickup {
   quest?: string;
 }
 
-const feather = (index: number, zone: ZoneId, x: number, z: number): Pickup => ({
+const feather = (index: number, zone: ZoneId, x: number, z: number, floor = 0): Pickup => ({
   id: `feather:${index}`,
   zone,
   x,
   z,
+  floor,
   kind: 'feather',
   label: 'Golden feather',
 });
 
 export const PICKUPS: Pickup[] = [
-  feather(1, 'campus', -24, -18.5),
-  feather(2, 'campus', 125, -36),
-  feather(3, 'campus', 97, -109),
-  feather(4, 'campus', -136, 74),
-  feather(5, 'campus', 16, 62),
-  feather(6, 'campus', -128, -70),
-  feather(7, 'campus', 134, 30),
-  feather(8, 'campus', 28, -56),
-  feather(9, 'library', 17, -8),
-  feather(10, 'recreation', 17, 12.6),
-  feather(11, 'innovation', 14, -4),
-  feather(12, 'union', -15.6, 11.6),
+  feather(1, 'kennesaw', -188.5, -127.5),
+  feather(2, 'kennesaw', 95.5, 20.5),
+  feather(3, 'kennesaw', -140.5, 38.5),
+  feather(4, 'kennesaw', -26.5, -569.5),
+  feather(5, 'marietta', 47.5, -261.5),
+  feather(6, 'marietta', -299.5, 30.5),
+  feather(7, 'marietta', 50.5, -97.5),
+  feather(8, 'marietta', -59.5, 65.5),
+  feather(9, 'kennesaw/sturgis-library', 14.4, -12.2, 1),
+  feather(10, 'kennesaw/siegel-recreation-center', 40.5, 2.2),
+  feather(11, 'marietta/engineering-technology-center', 14.6, -13.9),
+  feather(12, 'marietta/wilson-student-center', 12.4, -12, 1),
   {
     id: 'lost:keys',
-    zone: 'campus',
-    x: -89,
-    z: 66,
+    zone: 'kennesaw',
+    x: -149.5,
+    z: -94.5,
+    floor: 0,
     kind: 'lost',
     label: 'Jingly keys',
     item: 'lost-keys',
@@ -46,9 +50,10 @@ export const PICKUPS: Pickup[] = [
   },
   {
     id: 'lost:headphones',
-    zone: 'campus',
-    x: 94,
-    z: -30,
+    zone: 'kennesaw',
+    x: -189.5,
+    z: -99.5,
+    floor: 0,
     kind: 'lost',
     label: 'Lone headphones',
     item: 'lost-headphones',
@@ -56,9 +61,10 @@ export const PICKUPS: Pickup[] = [
   },
   {
     id: 'lost:sketchbook',
-    zone: 'campus',
-    x: -24,
-    z: 68.5,
+    zone: 'kennesaw',
+    x: 60.5,
+    z: -13.5,
+    floor: 0,
     kind: 'lost',
     label: 'Sketchbook',
     item: 'lost-sketchbook',

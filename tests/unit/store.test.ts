@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { startingQuality } from '../../src/game/rendering';
 import { DEFAULT_SETTINGS, QUALITY_PRESETS } from '../../shared/core/settings';
 import { freshSession, hasStoredSettings, readSettings, useGameStore } from '../../src/state/store';
 
@@ -37,6 +38,13 @@ describe('game lifecycle and settings', () => {
     localStorage.setItem('owlworld.settings.v1', '{"cameraDistance":"far","volumeMaster":0.2}');
     expect(readSettings().cameraDistance).toBe(DEFAULT_SETTINGS.cameraDistance);
     expect(readSettings().volumeMaster).toBe(0.2);
+  });
+  it('starts with graphics that suit the computer', () => {
+    // Nothing to measure with, as here in the tests: trust the machine.
+    expect(startingQuality(null)).toBe('high');
+    expect(startingQuality(3)).toBe('high');
+    expect(startingQuality(9)).toBe('medium');
+    expect(startingQuality(35)).toBe('low');
   });
   it('applies a quality preset as a whole and resets settings', () => {
     store().applyPreset('low');

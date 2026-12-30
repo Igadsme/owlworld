@@ -9,23 +9,23 @@ export interface Card {
 
 export const QUIZ_CARDS: Card[] = [
   {
-    question: 'Which building has a glass lantern on its roof?',
-    options: ['The library', 'The arena', 'The bookstore'],
+    question: 'Where is the Globe?',
+    options: ['Marietta Campus', 'Kennesaw Campus', 'The library'],
     answer: 0,
   },
   {
-    question: 'What is the fountain on the green called?',
-    options: ['Feather Falls', 'Wingspan Fountain', 'The Birdbath'],
+    question: 'How do you get to the other campus?',
+    options: ['The lift', 'The shuttle', 'A tunnel'],
     answer: 1,
   },
   {
     question: 'Where do Sunset Sessions happen?',
-    options: ['Hoot Arena', 'Picnic Grove', 'Echo Amphitheater'],
+    options: ['The Commons', 'Sturgis Library', 'Legacy Gazebo'],
     answer: 2,
   },
   {
-    question: 'Which side of the green is Founders Hall on?',
-    options: ['West', 'East', 'North'],
+    question: 'What is the open lawn in the middle of the Kennesaw Campus called?',
+    options: ['Campus Green', 'Owl Meadow', 'North Field'],
     answer: 0,
   },
   {
@@ -33,25 +33,29 @@ export const QUIZ_CARDS: Card[] = [
     options: ['Acorns', 'Feathers', 'Twigs'],
     answer: 1,
   },
-  { question: 'Who runs The Nest?', options: ['Coach Imani', 'Marisol', 'Chef Dez'], answer: 2 },
+  {
+    question: 'Who runs the kitchen at The Commons?',
+    options: ['Coach Imani', 'Marisol', 'Chef Dez'],
+    answer: 2,
+  },
   {
     question: 'How long is one campus hour in real time?',
     options: ['Two minutes', 'Ten minutes', 'One hour'],
     answer: 0,
   },
   {
-    question: 'Which hall is first-year housing?',
-    options: ['Roost Hall', 'Perch Hall', 'Kestrel Hall'],
+    question: 'Which hall is on the Marietta Campus?',
+    options: ['University Hall', 'Norton Hall', 'Burruss Building'],
     answer: 1,
   },
   {
-    question: 'Where is the 3D printer?',
-    options: ['Student Union', 'Founders Hall', 'Innovation Lab'],
+    question: 'What is taught beside the Globe?',
+    options: ['Medicine', 'Law', 'Architecture'],
     answer: 2,
   },
   {
-    question: 'What stands beside the Welcome Gate?',
-    options: ['A bronze owl', 'A clock', 'A cannon'],
+    question: 'Where does Rowan greet new people?',
+    options: ['On the plaza', 'In the lift', 'At the shuttle stop'],
     answer: 0,
   },
   {

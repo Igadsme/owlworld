@@ -1,5 +1,6 @@
-import { AREAS, BUILDINGS } from '../world/campus';
-import type { ZoneId } from '../world/types';
+import { PITCH } from '../world/anchors';
+import { CAMPUS_IDS, getPlaces } from '../world/campus';
+import type { CampusId, ZoneId } from '../world/types';
 import { addItem, type Inventory } from './items';
 import { FEATHER_COUNT } from './pickups';
 
@@ -15,6 +16,7 @@ export type GameEvent =
   | { type: 'emote'; emote: string; audience: number }
   | { type: 'attend'; event: string }
   | { type: 'collect'; pickup: string; kind: string }
+  | { type: 'travel'; campus: CampusId }
   | { type: 'goal' }
   | { type: 'company' }
   | { type: 'wave' };
@@ -28,7 +30,7 @@ export interface QuestStep {
   count?: number;
   /** Takes progress from saved state instead of counting events. */
   derive?: 'feathers' | 'places';
-  /** Map marker, in campus coordinates or inside an interior. */
+  /** Map marker, outdoors or at the front door of a building. */
   marker?: { zone: ZoneId; x: number; z: number };
 }
 
@@ -42,10 +44,12 @@ export interface Quest {
   reward: { feathers: number; xp: number; items?: string[] };
 }
 
-const door = (zone: Exclude<ZoneId, 'campus'>): QuestStep['marker'] => ({ zone, x: 0, z: 0 });
-const campus = (x: number, z: number): QuestStep['marker'] => ({ zone: 'campus', x, z });
+const door = (zone: ZoneId): QuestStep['marker'] => ({ zone, x: 0, z: 0 });
+const at = (zone: CampusId, x: number, z: number): QuestStep['marker'] => ({ zone, x, z });
 
-export const PLACE_COUNT = BUILDINGS.length + AREAS.length;
+export const PLACE_COUNT = CAMPUS_IDS.reduce((total, id) => total + getPlaces(id).length, 0);
+/** Places to find for Every Corner: a good walk around both campuses, not a door-to-door survey. */
+export const EXPLORER_GOAL = 40;
 
 export const QUESTS: Quest[] = [
   {
@@ -58,32 +62,32 @@ export const QUESTS: Quest[] = [
       {
         text: 'Walk to the Campus Green',
         on: 'discover',
-        match: { place: 'green' },
-        marker: campus(0, 24),
+        match: { place: 'kennesaw:campus-green' },
+        marker: at('kennesaw', 62, -8),
       },
       {
-        text: 'Toss a coin in the Wingspan Fountain',
+        text: 'Read the event board on the plaza',
         on: 'interact',
-        match: { tag: 'fountain' },
-        marker: campus(0, 10),
+        match: { tag: 'board' },
+        marker: at('kennesaw', 26.4, 1.4),
       },
       {
-        text: 'Go inside the Student Union',
+        text: 'Go inside Carmichael Student Center',
         on: 'enter',
-        match: { zone: 'union' },
-        marker: door('union'),
+        match: { zone: 'kennesaw/carmichael-student-center' },
+        marker: door('kennesaw/carmichael-student-center'),
       },
       {
         text: 'Ask for a map at the info desk',
         on: 'interact',
         match: { tag: 'info-desk' },
-        marker: door('union'),
+        marker: door('kennesaw/carmichael-student-center'),
       },
       {
-        text: 'Report back to Rowan at the Welcome Gate',
+        text: 'Report back to Rowan on the plaza',
         on: 'talk',
         match: { npc: 'rowan' },
-        marker: campus(3.6, 77),
+        marker: at('kennesaw', 36, -2),
       },
     ],
     reward: { feathers: 60, xp: 120, items: ['student-id', 'grad-cap'] },
@@ -92,33 +96,33 @@ export const QUESTS: Quest[] = [
     id: 'move-in',
     name: 'Move-In Day',
     giver: 'Theo',
-    blurb: 'Settle into Room 1B at Perch Hall.',
+    blurb: 'Settle into the show room at Norton Hall in Marietta.',
     category: 'welcome',
     steps: [
       {
-        text: 'Go inside Perch Hall',
+        text: 'Go inside Norton Hall on the Marietta Campus',
         on: 'enter',
-        match: { zone: 'perch' },
-        marker: door('perch'),
+        match: { zone: 'marietta/norton-hall' },
+        marker: door('marietta/norton-hall'),
       },
       {
-        text: 'Unpack a box at your bunk in Room 1B',
+        text: 'Unpack a box at your bunk in the show room',
         on: 'interact',
         match: { tag: 'unpack' },
-        marker: door('perch'),
+        marker: door('marietta/norton-hall'),
       },
       {
         text: 'Rest on a bed for 5 seconds',
         on: 'sit',
         match: { tag: 'bed' },
         min: { seconds: 5 },
-        marker: door('perch'),
+        marker: door('marietta/norton-hall'),
       },
       {
         text: 'Check in with Theo in the lobby',
         on: 'talk',
         match: { npc: 'theo' },
-        marker: door('perch'),
+        marker: door('marietta/norton-hall'),
       },
     ],
     reward: { feathers: 35, xp: 70 },
@@ -127,10 +131,10 @@ export const QUESTS: Quest[] = [
     id: 'campus-explorer',
     name: 'Every Corner',
     giver: 'Sal',
-    blurb: `Stand in all ${PLACE_COUNT} named places on campus.`,
+    blurb: `Find ${EXPLORER_GOAL} of the ${PLACE_COUNT} named places on the two campuses.`,
     category: 'discovery',
     steps: [
-      { text: 'Discover named places', on: 'discover', derive: 'places', count: PLACE_COUNT },
+      { text: 'Discover named places', on: 'discover', derive: 'places', count: EXPLORER_GOAL },
       { text: 'Tell Sal what you found', on: 'talk', match: { npc: 'sal' } },
     ],
     reward: { feathers: 120, xp: 200, items: ['postcard'] },
@@ -139,28 +143,28 @@ export const QUESTS: Quest[] = [
     id: 'quiet-hours',
     name: 'Quiet Hours',
     giver: 'Marisol',
-    blurb: 'A proper study session at Lantern Library.',
+    blurb: 'A proper study session at Sturgis Library.',
     category: 'academics',
     steps: [
       {
         text: 'Check out a book at the circulation desk',
         on: 'interact',
         match: { tag: 'checkout' },
-        marker: door('library'),
+        marker: door('kennesaw/sturgis-library'),
       },
       {
         text: 'Sit and read for 20 seconds',
         on: 'sit',
         match: { tag: 'study' },
         min: { seconds: 20 },
-        marker: door('library'),
+        marker: door('kennesaw/sturgis-library'),
       },
       {
         text: 'Finish a focus session with 60 or better',
         on: 'minigame',
         match: { game: 'focus' },
         min: { score: 60 },
-        marker: door('library'),
+        marker: door('kennesaw/sturgis-library'),
       },
     ],
     reward: { feathers: 50, xp: 110, items: ['notebook'] },
@@ -169,7 +173,7 @@ export const QUESTS: Quest[] = [
     id: 'pop-quiz',
     name: 'Pop Quiz',
     giver: 'Professor Okafor',
-    blurb: 'Room 101. Four questions. No pressure.',
+    blurb: 'Kennesaw Hall. Four questions. No pressure.',
     category: 'academics',
     steps: [
       {
@@ -177,14 +181,14 @@ export const QUESTS: Quest[] = [
         on: 'sit',
         match: { tag: 'classroom' },
         min: { seconds: 2 },
-        marker: door('founders'),
+        marker: door('kennesaw/kennesaw-hall'),
       },
       {
         text: 'Score 75 or better on the quiz',
         on: 'minigame',
         match: { game: 'quiz' },
         min: { score: 75 },
-        marker: door('founders'),
+        marker: door('kennesaw/kennesaw-hall'),
       },
     ],
     reward: { feathers: 45, xp: 100, items: ['sticker'] },
@@ -193,7 +197,7 @@ export const QUESTS: Quest[] = [
     id: 'debug-duty',
     name: 'Debug Duty',
     giver: 'Dr. Lindqvist',
-    blurb: 'Re-sync the bell scheduler at the Innovation Lab.',
+    blurb: 'Re-sync the bell scheduler in the Atrium Building.',
     category: 'academics',
     steps: [
       {
@@ -201,13 +205,13 @@ export const QUESTS: Quest[] = [
         on: 'minigame',
         match: { game: 'debug' },
         min: { score: 100 },
-        marker: door('innovation'),
+        marker: door('marietta/atrium-building'),
       },
       {
         text: 'Tell Dr. Lindqvist it is fixed',
         on: 'talk',
         match: { npc: 'lindqvist' },
-        marker: door('innovation'),
+        marker: door('marietta/atrium-building'),
       },
     ],
     reward: { feathers: 55, xp: 120 },
@@ -216,21 +220,21 @@ export const QUESTS: Quest[] = [
     id: 'lunch-rush',
     name: 'Lunch Rush',
     giver: 'Chef Dez',
-    blurb: 'Eat two proper meals at The Nest, sitting down.',
+    blurb: 'Eat two proper meals at The Commons, sitting down.',
     category: 'campus life',
     steps: [
       {
         text: 'Pick up food from the serving line',
         on: 'interact',
         match: { tag: 'meal' },
-        marker: door('dining'),
+        marker: door('kennesaw/the-commons'),
       },
       {
         text: 'Sit at a table and eat',
         on: 'eat',
-        match: { seated: true, zone: 'dining' },
+        match: { seated: true, zone: 'kennesaw/the-commons' },
         count: 2,
-        marker: door('dining'),
+        marker: door('kennesaw/the-commons'),
       },
     ],
     reward: { feathers: 30, xp: 60 },
@@ -239,21 +243,21 @@ export const QUESTS: Quest[] = [
     id: 'warm-up',
     name: 'Warm-Up',
     giver: 'Coach Imani',
-    blurb: 'Earn your towel at the rec center.',
+    blurb: 'Earn your towel at the Recreation and Wellness Center.',
     category: 'recreation',
     steps: [
       {
         text: 'Check in at the front desk',
         on: 'interact',
         match: { tag: 'gym-checkin' },
-        marker: door('recreation'),
+        marker: door('marietta/recreation-wellness-center'),
       },
       {
         text: 'Score 60 or better on a workout',
         on: 'minigame',
         match: { game: 'workout' },
         min: { score: 60 },
-        marker: door('recreation'),
+        marker: door('marietta/recreation-wellness-center'),
       },
     ],
     reward: { feathers: 40, xp: 80 },
@@ -262,17 +266,9 @@ export const QUESTS: Quest[] = [
     id: 'top-corner',
     name: 'Top Corner',
     giver: 'Coach Imani',
-    blurb: 'Put one in the net at Northside Pitch.',
+    blurb: 'Put one in the net on the Marietta pitch.',
     category: 'recreation',
-    steps: [
-      {
-        text: 'Go to Northside Pitch',
-        on: 'discover',
-        match: { place: 'pitch' },
-        marker: campus(70, -78),
-      },
-      { text: 'Score a goal', on: 'goal', marker: campus(70, -93) },
-    ],
+    steps: [{ text: 'Score a goal', on: 'goal', marker: at('marietta', PITCH.x, PITCH.z) }],
     reward: { feathers: 45, xp: 90, items: ['trophy'] },
   },
   {
@@ -283,28 +279,28 @@ export const QUESTS: Quest[] = [
     category: 'campus life',
     steps: [
       {
-        text: 'Find the keys near West Lot',
+        text: 'Find the keys by University Hall',
         on: 'collect',
         match: { pickup: 'lost:keys' },
-        marker: campus(-89, 66),
+        marker: at('kennesaw', -149.5, -94.5),
       },
       {
-        text: 'Find the headphones by the amphitheater',
+        text: 'Find the headphones by the Legacy Gazebo',
         on: 'collect',
         match: { pickup: 'lost:headphones' },
-        marker: campus(94, -30),
+        marker: at('kennesaw', -189.5, -99.5),
       },
       {
-        text: 'Find the sketchbook in Picnic Grove',
+        text: 'Find the sketchbook on the Campus Green',
         on: 'collect',
         match: { pickup: 'lost:sketchbook' },
-        marker: campus(-24, 68.5),
+        marker: at('kennesaw', 60.5, -13.5),
       },
       {
-        text: 'Return everything to June at the Union',
+        text: 'Return everything to June at the info desk',
         on: 'talk',
         match: { npc: 'june' },
-        marker: door('union'),
+        marker: door('kennesaw/carmichael-student-center'),
       },
     ],
     reward: { feathers: 65, xp: 130 },
@@ -313,14 +309,14 @@ export const QUESTS: Quest[] = [
     id: 'special-delivery',
     name: 'Special Delivery',
     giver: 'Sal',
-    blurb: 'Carry a letter to Founders Hall. Do not bend it.',
+    blurb: 'Carry a letter to Kennesaw Hall. Do not bend it.',
     category: 'campus life',
     steps: [
       {
         text: 'Deliver the letter to Professor Okafor',
         on: 'talk',
         match: { npc: 'okafor' },
-        marker: door('founders'),
+        marker: door('kennesaw/kennesaw-hall'),
       },
     ],
     reward: { feathers: 30, xp: 60 },
@@ -342,31 +338,65 @@ export const QUESTS: Quest[] = [
     id: 'front-row',
     name: 'Front Row',
     giver: 'Priya',
-    blurb: 'Catch a Sunset Session, 6 PM at the amphitheater.',
+    blurb: 'Catch a Sunset Session, 6 PM at the Legacy Gazebo.',
     category: 'campus life',
     steps: [
       {
-        text: 'Take a stone seat at Echo Amphitheater',
+        text: 'Take a stone seat at the Legacy Gazebo',
         on: 'sit',
         match: { tag: 'amphitheater' },
         min: { seconds: 3 },
-        marker: campus(108, -34),
+        marker: at('kennesaw', -172, -112),
       },
       {
         text: 'Stay for a song during Sunset Sessions',
         on: 'attend',
         match: { event: 'sunset-sessions' },
-        marker: campus(104, -42),
+        marker: at('kennesaw', -184, -112),
       },
       {
         text: 'Dance near other people',
         on: 'emote',
         match: { emote: 'dance' },
         min: { audience: 1 },
-        marker: campus(104, -42),
+        marker: at('kennesaw', -184, -112),
       },
     ],
     reward: { feathers: 55, xp: 110 },
+  },
+  {
+    id: 'two-campuses',
+    name: 'Two Campuses',
+    giver: 'Rowan',
+    blurb: 'Ride the shuttle and meet the other half of the university.',
+    category: 'welcome',
+    steps: [
+      {
+        text: 'Ride the shuttle to the Marietta Campus',
+        on: 'travel',
+        match: { campus: 'marietta' },
+        marker: at('kennesaw', 32, -167),
+      },
+      {
+        text: 'Find the Globe',
+        on: 'discover',
+        match: { place: 'marietta:artwork-0' },
+        marker: at('marietta', 47, -249),
+      },
+      {
+        text: 'Go inside the Atrium Building',
+        on: 'enter',
+        match: { zone: 'marietta/atrium-building' },
+        marker: door('marietta/atrium-building'),
+      },
+      {
+        text: 'Say hello to Nadia near the Globe',
+        on: 'talk',
+        match: { npc: 'nadia' },
+        marker: at('marietta', 41, -240),
+      },
+    ],
+    reward: { feathers: 60, xp: 130 },
   },
   {
     id: 'golden-feathers',
@@ -380,7 +410,7 @@ export const QUESTS: Quest[] = [
         text: 'Show Marisol the full set',
         on: 'talk',
         match: { npc: 'marisol' },
-        marker: door('library'),
+        marker: door('kennesaw/sturgis-library'),
       },
     ],
     reward: { feathers: 150, xp: 300, items: ['owl-wings'] },
@@ -417,6 +447,30 @@ export const emptyProgress = (): Progress => ({
   achievements: [],
   stats: {},
 });
+
+/**
+ * Reads progress saved by any release. Places from the fictional campus are dropped, and a quest
+ * that has fewer steps than it used to resumes at its last one.
+ */
+export function readProgress(saved: Partial<Progress> | null | undefined): Progress {
+  const progress = { ...emptyProgress(), ...saved };
+  const quests = Object.fromEntries(
+    Object.entries(progress.quests).flatMap(([id, state]) => {
+      const quest = getQuest(id);
+      if (!quest) return [];
+      const last = quest.steps.length - 1;
+      return [
+        [
+          id,
+          state.status === 'active' && state.step > last
+            ? { ...state, step: last, count: 0 }
+            : state,
+        ],
+      ];
+    }),
+  );
+  return { ...progress, quests, places: progress.places.filter((id) => id.includes(':')) };
+}
 
 export const levelFor = (xp: number): number => 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 60));
 export const xpForLevel = (level: number): number => (level - 1) * (level - 1) * 60;

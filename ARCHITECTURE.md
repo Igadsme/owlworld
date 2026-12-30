@@ -21,7 +21,8 @@ browser                                   server (one Node.js process)          
 | Folder              | Holds                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------- |
 | `shared/core`       | Maths, movement and collision, appearance, settings                                         |
-| `shared/world`      | The campus plan, interiors, furniture, and what can be used where                           |
+| `shared/world`      | Both campuses, generated interiors, furniture, and what can be used where                   |
+| `data/geo`          | Licensed map data and hand-written corrections that `npm run geo` turns into campus files   |
 | `shared/sim`        | `WorldSim`: players, doors, seats, quests, minigames, the ball, snapshots                   |
 | `shared/npc`, `nav` | NPC timetables, routes, dialogue, and the walking grid                                      |
 | `shared/protocol`   | Message schemas, the binary format, and the HTTP types                                      |
@@ -38,14 +39,19 @@ browser                                   server (one Node.js process)          
 - **One simulation.** `WorldSim` runs on the server for shared worlds and inside the page for solo play. A quest cannot behave differently in the two.
 - **The server owns outcomes.** Clients send intentions: key presses, "use that", "buy this". They never send a position, a score, or an amount.
 - **High-frequency data stays out of React.** Positions live in the engine and are drawn from there. React renders when something a person reads has changed.
-- **Everything visible is code.** Buildings, characters, and sounds are generated. The only binary asset is a 206 KB compressed file of props, itself built by `npm run assets`.
+- **One source for each campus.** Scenery, collision, walking routes, and the map all read the same generated file, described in [GEOSPATIAL_PIPELINE.md](docs/GEOSPATIAL_PIPELINE.md).
+- **Assets are rebuilt by script.** Buildings and rooms are built in code. Models and pictures come from pinned, licensed packages and are checked in small enough to download quickly.
 - **Interfaces at the seams that will move.** `Transport` hides online and solo. `Bus` hides how HTTP services reach live connections, which is the part to replace to run several server processes.
 
 ## Client
 
-`GameClient` applies input at 30 steps a second, keeps unacknowledged inputs, and replays them when a server snapshot disagrees. Other players are drawn 125 ms in the past between two snapshots. `Stage` owns the scene graph: the campus is built once, an interior is built on entry and released on exit. `Viewport` owns the WebGL context, frame pacing, automatic resolution, and recovery when the browser drops the context.
+`GameClient` applies input at 30 steps a second, keeps unacknowledged inputs, and replays them when a server snapshot disagrees. Other players are drawn 125 ms in the past between two snapshots. `Stage` owns the scene graph: one campus is built at a time, an interior is built floor by floor as it comes into view and released on exit. From inside, windows show a picture of the campus taken at that spot. `Viewport` owns the WebGL context, frame pacing, automatic resolution, and recovery when the browser drops the context.
 
 Static geometry is merged per material with baked vertex shading, trees and props are instanced with distance levels, and characters are single skinned meshes shared between lookalikes.
+
+## Zones
+
+Everybody is in one zone: `kennesaw`, `marietta`, or a building such as `kennesaw/sturgis-library`. Movement, doors, chat, and voice reach only within a zone. Outdoors uses metres from the campus origin; inside, the front door is at the origin and storeys are 4 m apart. The shuttle and the lift are ordinary requests the server checks for reach. `findRoute` joins walking grids through doors, stairs, and lifts, so the map, the guide line, and the crowd agree about the way.
 
 ## Server
 

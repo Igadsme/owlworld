@@ -1,18 +1,22 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
 import { emptyProgress } from '../../../shared/activities/quests';
 import { getNpcs } from '../../../shared/npc/npcs';
-import { INTERIORS, type InteriorId } from '../../../shared/world/interiors';
+import { CAMPUS_IDS, getCampus } from '../../../shared/world/campus';
+import { getInterior } from '../../../shared/world/interiors';
+import type { BuildingProgram } from '../../../shared/world/manifest';
+import type { ZoneId } from '../../../shared/world/types';
+import { getZone } from '../../../shared/world/zones';
 import { ANIMATIONS } from '../../../shared/protocol/binary';
 import { CharacterView, characterGeometry } from '../../../src/game/scene/CharacterView';
 import { npcClip, questBadge } from '../../../src/game/scene/People';
 import { Stage, weatherOverride } from '../../../src/game/scene/Stage';
 import { createMaterials } from '../../../src/game/render/materials';
-import { buildInterior } from '../../../src/game/world/interior';
+import { ceilingAt, InteriorScene } from '../../../src/game/world/interior';
 import { useGameStore } from '../../../src/state/store';
-import { place, startSolo, stubCanvas, type SoloGame } from './support';
+import { COMMONS, LIBRARY, onGround, UNION } from '../../support/places';
+import { place, serveAssets, startSolo, stubCanvas, type SoloGame } from './support';
 
 /** Everything the renderer would draw, minus the drawing: geometry, transforms, and lifetimes. */
 describe('Stage', () => {
@@ -26,6 +30,12 @@ describe('Stage', () => {
       stage.update(game.client, 1 / 60, viewport);
     }
   };
+  /** Draws until the zone stands, letting the build's timers run. */
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 4000 && !stage.update(game.client, 1 / 60, viewport); i += 1)
+      await vi.advanceTimersByTimeAsync(5);
+    frames(4);
+  };
   const visible = (): number => {
     let count = 0;
     stage.scene.traverseVisible((child) => {
@@ -36,18 +46,10 @@ describe('Stage', () => {
 
   beforeAll(async () => {
     stubCanvas();
-    const file = readFileSync('public/assets/props.glb');
-    const model = new ArrayBuffer(file.length);
-    new Uint8Array(model).set(file);
-    vi.spyOn(THREE.FileLoader.prototype, 'load').mockImplementation(((
-      _url: string,
-      onLoad: (data: ArrayBuffer) => void,
-    ) => {
-      onLoad(model);
-    }) as never);
+    serveAssets();
     stage = new Stage({ graphicsQuality: 'high', shadows: 'off', textures: 'low' }, layer);
     const steps: number[] = [];
-    await stage.load((fraction) => steps.push(fraction));
+    await stage.load('kennesaw', (fraction) => steps.push(fraction));
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-14T00:20:00Z'));
@@ -91,57 +93,101 @@ describe('Stage', () => {
     }
     weatherOverride.value = undefined;
     useGameStore.setState({
-      waypoint: { zone: 'campus', x: -30, z: -10, label: 'There', source: 'pin' },
+      waypoint: { zone: 'kennesaw', x: 62, z: -8, floor: 0, label: 'There', source: 'pin' },
     });
     frames(60);
     expect(game.client.route?.points.length).toBeGreaterThan(1);
   });
 
-  it('sees the player through the outer walls from every side of every interior', () => {
-    const ray = new THREE.Raycaster();
-    for (const [id, { width, depth }] of Object.entries(INTERIORS)) {
-      const room = buildInterior(id as InteriorId, createMaterials('low'), false);
-      room.group.updateMatrixWorld(true);
-      for (const [x, z] of [
-        [0, 1],
-        [0, -1],
-        [1, 0],
-        [-1, 0],
-      ]) {
-        // From just outside the wall to just inside it. Partitions meet the wall in places, so try a few.
-        const clear = [1.9, 2.4, 3.1].filter((aside) => {
-          const from = new THREE.Vector3(
-            x * (width / 2 + 1) + (x ? 0 : aside),
-            3,
-            z * (depth / 2 + 1) + (z ? 0 : aside),
-          );
-          ray.set(from, new THREE.Vector3(-x, 0, -z));
-          ray.far = 1.3;
-          if (ray.intersectObject(room.group, true).length > 0) return false;
-          // The same wall is solid from the inside.
-          ray.set(from.addScaledVector(ray.ray.direction, 1.3), new THREE.Vector3(x, 0, z));
-          return ray.intersectObject(room.group, true).length > 0;
-        });
-        expect(clear.length, `${id} ${x},${z}`).toBeGreaterThan(0);
-      }
-      room.dispose();
-    }
-  });
-
-  it('keeps only the interior that is in use', () => {
-    const rooms = Object.keys(INTERIORS) as InteriorId[];
-    for (const id of rooms) {
-      place(game, id, [INTERIORS[id].entry[0], 0, INTERIORS[id].entry[1]]);
-      expect(game.client.zone).toBe(id);
+  it('keeps only the interior that is in use, with the camera under its ceiling', () => {
+    for (const zone of [LIBRARY, UNION, COMMONS] as ZoneId[]) {
+      const { spawn } = getZone(zone);
+      place(game, zone, [...spawn]);
+      expect(game.client.zone).toBe(zone);
       stage.update(game.client, 1 / 60, viewport);
-      expect(visible(), id).toBeGreaterThan(5);
       frames(4);
-      expect(stage.camera.position.y).toBeLessThan(INTERIORS[id].height);
+      expect(visible(), zone).toBeGreaterThan(5);
+      expect(stage.camera.position.y).toBeLessThan(ceilingAt(zone, ...spawn));
+      const rooms = stage.scene.children.filter((child) => child.name.includes('/'));
+      expect(rooms.map((child) => child.name)).toEqual([zone]);
     }
-    place(game, 'campus', [0, 0, 80]);
+    place(game, 'kennesaw', onGround('kennesaw', 62, -8));
     frames(4);
     expect(visible()).toBeGreaterThan(20);
     stage.clearLabels();
+  });
+
+  it('builds the other campus on arrival and takes the first one down', async () => {
+    const { spawn } = getCampus('marietta').anchors;
+    place(game, 'marietta', onGround('marietta', spawn[0], spawn[1]));
+    expect(stage.update(game.client, 1 / 60, viewport)).toBe(false);
+    game.client.sceneReady = false;
+    await settle();
+    expect(game.client.sceneReady).toBe(true);
+    const standing = stage.scene.children.filter((child) =>
+      /^(kennesaw|marietta)$/.test(child.name),
+    );
+    expect(standing.map((child) => child.name)).toEqual(['marietta']);
+    expect(stage.stats.props).toBeGreaterThan(20);
+  }, 60_000);
+});
+
+describe('InteriorScene', () => {
+  it('draws every storey of each kind of building with sound geometry', () => {
+    stubCanvas();
+    const materials = createMaterials({ rich: false, detail: false });
+    const seen = new Set<BuildingProgram>();
+    for (const id of CAMPUS_IDS)
+      for (const building of getCampus(id).buildings) {
+        if (!building.interior || seen.has(building.program)) continue;
+        seen.add(building.program);
+        const zone = building.interior;
+        const room = new InteriorScene(
+          zone,
+          { materials, furniture: new Map(), view: materials.main },
+          { graphicsQuality: 'low', shadows: false },
+        );
+        const { floors, floorHeight } = getInterior(zone);
+        for (let floor = 0; floor < floors; floor += 1) {
+          room.update(0, floor * floorHeight, -2, new Set(), 1 / 60);
+          expect(room.shows(floor * floorHeight), `${zone} ${floor}`).toBe(true);
+        }
+        let triangles = 0;
+        room.group.traverse((child) => {
+          if (!(child instanceof THREE.Mesh)) return;
+          const { position } = (child.geometry as THREE.BufferGeometry).attributes;
+          triangles += position.count / 3;
+          child.geometry.computeBoundingSphere();
+          expect(child.geometry.boundingSphere?.radius, zone).not.toBeNaN();
+        });
+        expect(triangles, zone).toBeGreaterThan(500);
+        room.dispose();
+      }
+    expect(seen.size).toBeGreaterThan(6);
+    materials.dispose();
+  }, 60_000);
+
+  it('swings a door that opens', () => {
+    const materials = createMaterials({ rich: true, detail: false });
+    const room = new InteriorScene(
+      COMMONS,
+      { materials, furniture: new Map(), view: materials.main },
+      { graphicsQuality: 'high', shadows: true },
+    );
+    const door = getInterior(COMMONS).doors.find((one) => one.floor === 0)!;
+    const matrices = (): number[] => {
+      const all: number[] = [];
+      room.group.traverse((child) => {
+        if (child instanceof THREE.InstancedMesh) all.push(...child.instanceMatrix.array);
+      });
+      return all;
+    };
+    room.update(0, 0, -2, new Set(), 1 / 60);
+    const shut = matrices();
+    for (let i = 0; i < 60; i += 1) room.update(0, 0, -2, new Set([door.id]), 1 / 60);
+    expect(matrices()).not.toEqual(shut);
+    room.dispose();
+    materials.dispose();
   });
 });
 

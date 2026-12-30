@@ -1,8 +1,7 @@
 import { HOUR_MS, worldTime } from '../env/clock';
-import { getNavGrid, pathLength, samplePath, type Point } from '../nav/grid';
-import { campusExit, INTERIORS } from '../world/interiors';
+import { findRoute, floorAt, sampleRoute, type Route } from '../nav/route';
 import type { ZoneId } from '../world/types';
-import type { Npc, NpcActivity, ScheduleSlot, Spot } from './npcs';
+import { getWalk, type Npc, type NpcActivity, type ScheduleSlot, type Spot } from './npcs';
 
 /**
  * NPC motion is a pure function of the shared world clock. Every client and the server compute the
@@ -22,62 +21,33 @@ export interface NpcPose {
   seatId?: string;
 }
 
-interface LegSegment {
-  zone: ZoneId;
-  points: Point[];
-  length: number;
+const routes = new Map<string, Route>();
+
+const keyOf = (spot: Spot): string =>
+  `${spot.zone}:${spot.x.toFixed(2)},${spot.y.toFixed(1)},${spot.z.toFixed(2)}`;
+
+export const walkKey = (from: Spot, to: Spot): string => `${keyOf(from)}>${keyOf(to)}`;
+
+/** The walk between two spots: from the roster, or worked out once and kept. */
+export function getLeg(from: Spot, to: Spot): Route {
+  const key = walkKey(from, to);
+  const known = routes.get(key) ?? getWalk(key);
+  if (known) return known;
+  const route = findLeg(from, to);
+  routes.set(key, route);
+  return route;
 }
 
-interface Leg {
-  segments: LegSegment[];
-  length: number;
-}
-
-const legs = new Map<string, Leg>();
-
-const keyOf = (spot: Spot): string => `${spot.zone}:${spot.x.toFixed(2)},${spot.z.toFixed(2)}`;
-
-function segment(zone: ZoneId, from: Point, to: Point): LegSegment {
-  const route = getNavGrid(zone).findPath(from, to) ?? [from, to];
-  // The spot itself (a chair) may not be walkable, so the last step onto it is added explicitly.
-  const points: Point[] = [from, ...route, to].filter(
-    (point, i, all) =>
-      i === 0 || Math.abs(point[0] - all[i - 1][0]) + Math.abs(point[1] - all[i - 1][1]) > 0.01,
-  );
-  if (points.length === 1) points.push(to);
-  return { zone, points, length: pathLength(points) };
-}
-
-function doorway(zone: Exclude<ZoneId, 'campus'>): { inside: Point; outside: Point } {
-  const exit = campusExit(zone).position;
-  return { inside: INTERIORS[zone].entry, outside: [exit[0], exit[2]] };
-}
-
-export function getLeg(from: Spot, to: Spot): Leg {
-  const key = `${keyOf(from)}>${keyOf(to)}`;
-  const cached = legs.get(key);
-  if (cached) return cached;
-  const start: Point = [from.x, from.z];
-  const end: Point = [to.x, to.z];
-  const segments: LegSegment[] = [];
-  if (from.zone === to.zone) segments.push(segment(from.zone, start, end));
-  else {
-    let outsideStart = start;
-    if (from.zone !== 'campus') {
-      const door = doorway(from.zone);
-      segments.push(segment(from.zone, start, door.inside));
-      outsideStart = door.outside;
-    }
-    if (to.zone === 'campus') segments.push(segment('campus', outsideStart, end));
-    else {
-      const door = doorway(to.zone);
-      segments.push(segment('campus', outsideStart, door.outside));
-      segments.push(segment(to.zone, door.inside, end));
-    }
-  }
-  const leg = { segments, length: segments.reduce((total, part) => total + part.length, 0) };
-  legs.set(key, leg);
-  return leg;
+export function findLeg(from: Spot, to: Spot): Route {
+  const at = (spot: Spot): Parameters<typeof findRoute>[0] => ({
+    zone: spot.zone,
+    x: spot.x,
+    z: spot.z,
+    floor: floorAt(spot.zone, spot.y),
+  });
+  const route = findRoute(at(from), at(to));
+  if (!route) throw new Error(`No route for ${walkKey(from, to)}`);
+  return route;
 }
 
 const slotStart = (slot: ScheduleSlot, hour: number): number =>
@@ -94,16 +64,8 @@ export function npcPose(npc: Npc, epochMs: number): NpcPose | null {
   if (previous && previous !== spot) {
     const walked = ((slotStart(slot, hour) * HOUR_MS) / 1000) * npc.walkSpeed;
     const leg = getLeg(previous, spot);
-    if (walked < leg.length) {
-      let remaining = walked;
-      for (const part of leg.segments) {
-        if (remaining <= part.length) {
-          const at = samplePath(part.points, remaining);
-          return { zone: part.zone, ...at, y: 0, motion: 'walk', activity, place: spot.place };
-        }
-        remaining -= part.length;
-      }
-    }
+    if (walked < leg.length)
+      return { ...sampleRoute(leg, walked), motion: 'walk', activity, place: spot.place };
   }
   if (spot.pose === 'hidden') return null;
   return {

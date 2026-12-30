@@ -1,3 +1,4 @@
+import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { GeoBuilder } from '../src/game/render/geo';
 
 /**
@@ -8,132 +9,306 @@ import { GeoBuilder } from '../src/game/render/geo';
  * - `main`   vertex colours as authored
  * - `tint`   multiplied by a per-instance colour (foliage, car paint)
  * - `glow`   lights up after dark
+ * - `glass`  dark and reflective
  */
-export type PropMaterial = 'main' | 'tint' | 'glow';
+export type PropMaterial = 'main' | 'tint' | 'glow' | 'glass';
 export type PropModel = Partial<Record<PropMaterial, GeoBuilder>>;
 
 const model = (draw: (m: Record<PropMaterial, GeoBuilder>) => void): PropModel => {
-  const parts = { main: new GeoBuilder(), tint: new GeoBuilder(), glow: new GeoBuilder() };
+  const parts = {
+    main: new GeoBuilder(),
+    tint: new GeoBuilder(),
+    glow: new GeoBuilder(),
+    glass: new GeoBuilder(),
+  };
   draw(parts);
   return Object.fromEntries(Object.entries(parts).filter(([, part]) => !part.empty));
 };
 
-const WOOD = '#a9713f';
-const WOOD_DARK = '#7b4f2c';
-const IRON = '#2f3a40';
-const STONE = '#c9bda6';
-const BARK = '#6f4e37';
+const WOOD = '#8a6446';
+const WOOD_DARK = '#5c4230';
+const IRON = '#1c1f21';
+const STONE = '#b3aca0';
 
-/** Clump of overlapping blobs; deterministic so rebuilding never churns the file. */
-function foliage(
-  g: GeoBuilder,
-  blobs: [number, number, number, number][],
-  shades: string[],
-  segments = 9,
-): void {
-  blobs.forEach(([x, y, z, r], i) => {
-    g.sphere(
-      r,
-      shades[i % shades.length],
-      {
-        x,
-        y,
-        z,
-        sy: 0.84,
-        ry: i * 1.3,
-        rz: i * 0.4,
-        shade: 0.62,
-      },
-      segments,
+/** One slice across a car: distance along it, half width, and the heights of its edges. */
+interface Slice {
+  z: number;
+  low: number;
+  wide: number;
+  belt: number;
+  top: number;
+  topWide: number;
+}
+
+/** Skins a row of matching outlines, sharing vertices so the shading runs smoothly along the body. */
+function skin(outlines: [number, number, number][][]): BufferGeometry {
+  const geometry = new BufferGeometry();
+  const across = outlines[0].length;
+  const index: number[] = [];
+  for (let i = 1; i < outlines.length; i += 1)
+    for (let j = 1; j < across; j += 1) {
+      const a = (i - 1) * across + j - 1;
+      const b = i * across + j - 1;
+      index.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  geometry.setAttribute('position', new Float32BufferAttribute(outlines.flat(2), 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const mirrored = (half: [number, number, number][]): [number, number, number][] => [
+  ...half,
+  ...half.map(([x, y, z]): [number, number, number] => [-x, y, z]).reverse(),
+];
+
+/** A car as two skinned shells, body and cabin, over wheels. The front faces +Z. */
+function car(
+  body: Slice[],
+  cabin: { z: number; wide: number; y: number }[],
+  wheels: { front: number; rear: number; radius: number },
+): PropModel {
+  return model(({ main, tint, glow, glass }) => {
+    tint.add(
+      skin(
+        body.map(({ z, low, wide, belt, top, topWide }) =>
+          mirrored([
+            [wide * 0.86, low, z],
+            [wide * 0.97, low + 0.08, z],
+            [wide, (low + belt) / 2, z],
+            [wide * 0.985, belt, z],
+            [(wide + topWide) / 2, (belt + top * 2) / 3, z],
+            [topWide, top, z],
+            [topWide * 0.5, top + 0.02, z],
+          ]),
+        ),
+      ),
+      '#ffffff',
     );
+    const ends = [body[0], body[body.length - 1]];
+    ends.forEach(({ z, low, belt, wide }, i) => {
+      const out = i === 0 ? -1 : 1;
+      main.soft(wide * 1.84, 0.2, 0.1, '#17191b', { y: low + 0.02, z: z + out * 0.02 }, 0.03);
+      tint.soft(wide * 1.86, belt - low - 0.16, 0.12, '#ffffff', { y: low + 0.18, z }, 0.05);
+      for (const side of [-1, 1]) {
+        const lens = { x: side * wide * 0.72, y: belt - 0.17, z: z + out * 0.05 };
+        if (out > 0) main.soft(0.36, 0.13, 0.08, '#dfe5e8', lens, 0.03);
+        else glow.soft(0.34, 0.14, 0.08, '#8e1d18', lens, 0.03);
+      }
+      main.box(0.32, 0.15, 0.02, '#d9dad6', { y: belt - 0.38, z: z + out * 0.075 });
+    });
+    main.soft(0.86, 0.13, 0.04, '#101213', { y: ends[1].belt - 0.18, z: ends[1].z + 0.05 });
+    // The cabin: glass all round with a painted roof and pillars set over it.
+    const base = cabin.map(({ z, wide, y }) => ({ z, wide, y }));
+    const [rear, back, fore, front] = base;
+    const side = (x: number): void => {
+      const points = [rear, back, fore, front].map(({ z, wide, y }) => [x * wide, y, z] as const);
+      const shape = new BufferGeometry();
+      shape.setAttribute('position', new Float32BufferAttribute(points.flat(), 3));
+      shape.setIndex(x > 0 ? [0, 1, 3, 1, 2, 3] : [0, 3, 1, 1, 3, 2]);
+      shape.computeVertexNormals();
+      glass.add(shape, '#11181c');
+    };
+    side(1);
+    side(-1);
+    const pane = (a: (typeof base)[0], b: (typeof base)[0], into: GeoBuilder, tone: string) =>
+      into.add(
+        skin(
+          [a, b].map(({ z, wide, y }) => [
+            [wide, y, z],
+            [0, y + 0.015, z],
+            [-wide, y, z],
+          ]),
+        ),
+        tone,
+      );
+    pane(rear, back, glass, '#11181c');
+    pane(fore, front, glass, '#11181c');
+    tint.soft(back.wide * 2 + 0.05, 0.06, fore.z - back.z + 0.12, '#ffffff', {
+      y: back.y - 0.02,
+      z: (back.z + fore.z) / 2,
+    });
+    const pillar = (a: (typeof base)[0], b: (typeof base)[0], x: number, thick: number): void => {
+      const length = Math.hypot(b.y - a.y, b.z - a.z);
+      tint.box(thick, length, thick * 1.5, '#ffffff', {
+        x: x * ((a.wide + b.wide) / 2),
+        y: a.y,
+        z: a.z,
+        rx: Math.atan2(b.z - a.z, b.y - a.y),
+        rz: x * ((a.wide - b.wide) / length),
+      });
+    };
+    for (const x of [-1, 1]) {
+      pillar(rear, back, x, 0.07);
+      pillar(front, fore, x, 0.055);
+      const middle = (back.z + fore.z) / 2;
+      tint.box(0.05, back.y - rear.y, 0.09, '#ffffff', {
+        x: x * (rear.wide + back.wide) * 0.5,
+        y: rear.y,
+        z: middle - 0.05,
+        rz: x * 0.14,
+      });
+      tint.soft(
+        0.16,
+        0.11,
+        0.09,
+        '#ffffff',
+        { x: x * (front.wide + 0.1), y: front.y, z: front.z - 0.2 },
+        0.03,
+      );
+      for (const z of [wheels.front, wheels.rear]) {
+        const wheel = { x: x * (body[2].wide - 0.2), y: wheels.radius, z };
+        main.cylinder(
+          wheels.radius + 0.06,
+          wheels.radius + 0.06,
+          0.3,
+          '#0c0d0e',
+          { ...wheel, x: wheel.x - 0.14, rz: -Math.PI / 2 },
+          18,
+        );
+        main.cylinder(
+          wheels.radius,
+          wheels.radius,
+          0.2,
+          '#1a1b1c',
+          { ...wheel, x: wheel.x + (x > 0 ? 0.02 : -0.22), rz: -Math.PI / 2 },
+          18,
+        );
+        const rim = wheel.x + x * 0.225;
+        main.cylinder(
+          wheels.radius * 0.66,
+          wheels.radius * 0.66,
+          0.01,
+          '#8d9296',
+          { ...wheel, x: rim, rz: -Math.PI / 2 },
+          14,
+        );
+        main.cylinder(
+          wheels.radius * 0.2,
+          wheels.radius * 0.2,
+          0.02,
+          '#3c4043',
+          { ...wheel, x: rim, rz: -Math.PI / 2 },
+          8,
+        );
+        for (let i = 0; i < 5; i += 1) {
+          const angle = (i / 5) * Math.PI * 2 + 0.63;
+          main.box(0.012, 0.12, 0.07, '#25282a', {
+            x: rim + x * 0.008,
+            y: wheels.radius + Math.sin(angle) * wheels.radius * 0.4 - 0.05,
+            z: z + Math.cos(angle) * wheels.radius * 0.4,
+          });
+        }
+      }
+    }
   });
 }
 
 export const PROP_MODELS: Record<string, PropModel> = {
-  'tree-oak': model(({ main, tint }) => {
-    main.cylinder(0.2, 0.36, 2.3, BARK, { shade: 0.7 }, 8);
-    main.cylinder(0.08, 0.15, 1.4, BARK, { y: 1.8, rz: 0.7 }, 6);
-    main.cylinder(0.08, 0.14, 1.3, BARK, { y: 1.9, rz: -0.6, ry: 1 }, 6);
-    foliage(
-      tint,
-      [
-        [0, 3.7, 0, 1.7],
-        [1.15, 3.2, 0.35, 1.15],
-        [-1.05, 3.25, 0.5, 1.2],
-        [0.2, 3.1, -1.15, 1.2],
-        [0.1, 3.15, 1.2, 1.05],
-        [0.35, 4.75, 0.15, 1.15],
-      ],
-      ['#ffffff', '#eef4e2', '#f4f6dc', '#e2edd6'],
-    );
-  }),
-  'tree-maple': model(({ main, tint }) => {
-    main.cylinder(0.15, 0.27, 2.5, '#7a5a45', { shade: 0.7 }, 8);
-    foliage(
-      tint,
-      [
-        [0, 3.1, 0, 1.3],
-        [0, 4.35, 0, 1.25],
-        [0, 5.4, 0, 0.85],
-        [0.75, 3.55, 0.3, 0.85],
-        [-0.65, 3.7, -0.4, 0.9],
-      ],
-      ['#ffffff', '#f7ecd8', '#fff6e4'],
-    );
-  }),
-  'tree-pine': model(({ main, tint }) => {
-    main.cylinder(0.14, 0.26, 1.5, '#5e4433', { shade: 0.7 }, 7);
-    for (let i = 0; i < 5; i += 1)
-      tint.cylinder(
-        0.02,
-        1.65 - i * 0.29,
-        1.75 - i * 0.12,
-        i % 2 ? '#eef5ea' : '#ffffff',
-        {
-          y: 1.1 + i * 1.02,
-          ry: i * 0.6,
-          shade: 0.55,
-        },
-        9,
-      );
-  }),
-  bush: model(({ tint }) =>
-    foliage(
-      tint,
-      [
-        [0, 0.42, 0, 0.62],
-        [0.48, 0.32, 0.12, 0.44],
-        [-0.45, 0.34, -0.1, 0.46],
-        [0.05, 0.32, 0.45, 0.42],
-      ],
-      ['#ffffff', '#edf3df', '#f6f7e4'],
-      8,
-    ),
+  'car-sedan': car(
+    [
+      { z: -2.32, low: 0.36, wide: 0.8, belt: 0.84, top: 0.94, topWide: 0.66 },
+      { z: -2.2, low: 0.25, wide: 0.87, belt: 0.87, top: 0.98, topWide: 0.7 },
+      { z: -1.4, low: 0.2, wide: 0.92, belt: 0.88, top: 0.99, topWide: 0.74 },
+      { z: -0.4, low: 0.2, wide: 0.92, belt: 0.86, top: 0.95, topWide: 0.76 },
+      { z: 0.75, low: 0.2, wide: 0.92, belt: 0.84, top: 0.94, topWide: 0.74 },
+      { z: 1.6, low: 0.21, wide: 0.9, belt: 0.78, top: 0.86, topWide: 0.68 },
+      { z: 2.15, low: 0.24, wide: 0.85, belt: 0.7, top: 0.76, topWide: 0.62 },
+      { z: 2.32, low: 0.36, wide: 0.76, belt: 0.64, top: 0.68, topWide: 0.55 },
+    ],
+    [
+      { z: -1.75, wide: 0.72, y: 0.97 },
+      { z: -0.95, wide: 0.57, y: 1.42 },
+      { z: 0.15, wide: 0.59, y: 1.43 },
+      { z: 1.05, wide: 0.74, y: 0.92 },
+    ],
+    { front: 1.42, rear: -1.4, radius: 0.33 },
+  ),
+  'car-suv': car(
+    [
+      { z: -2.28, low: 0.45, wide: 0.86, belt: 1.02, top: 1.1, topWide: 0.78 },
+      { z: -2.18, low: 0.32, wide: 0.92, belt: 1.05, top: 1.12, topWide: 0.8 },
+      { z: -1.4, low: 0.28, wide: 0.95, belt: 1.05, top: 1.13, topWide: 0.82 },
+      { z: -0.4, low: 0.28, wide: 0.95, belt: 1.03, top: 1.11, topWide: 0.82 },
+      { z: 0.8, low: 0.28, wide: 0.95, belt: 1.01, top: 1.11, topWide: 0.8 },
+      { z: 1.6, low: 0.29, wide: 0.94, belt: 0.97, top: 1.06, topWide: 0.76 },
+      { z: 2.12, low: 0.32, wide: 0.9, belt: 0.9, top: 0.98, topWide: 0.7 },
+      { z: 2.28, low: 0.45, wide: 0.82, belt: 0.82, top: 0.88, topWide: 0.62 },
+    ],
+    [
+      { z: -2.12, wide: 0.79, y: 1.11 },
+      { z: -1.75, wide: 0.66, y: 1.7 },
+      { z: 0.2, wide: 0.67, y: 1.72 },
+      { z: 0.98, wide: 0.79, y: 1.1 },
+    ],
+    { front: 1.4, rear: -1.42, radius: 0.37 },
   ),
   bench: model(({ main }) => {
-    for (const x of [-0.8, 0.8]) {
-      main.soft(0.07, 0.44, 0.46, IRON, { x, z: 0.02 });
-      main.soft(0.07, 0.55, 0.07, IRON, { x, y: 0.42, z: -0.22, rx: -0.18 });
-      main.soft(0.06, 0.05, 0.42, IRON, { x, y: 0.66, z: 0 });
+    for (const x of [-0.82, 0.82]) {
+      main.soft(0.05, 0.42, 0.05, IRON, { x, z: 0.2 }, 0.01);
+      main.soft(0.05, 0.42, 0.05, IRON, { x, z: -0.2 }, 0.01);
+      main.soft(0.05, 0.05, 0.5, IRON, { x, y: 0.38 }, 0.01);
+      main.soft(0.05, 0.5, 0.05, IRON, { x, y: 0.4, z: -0.22, rx: -0.2 }, 0.01);
+      main.soft(0.05, 0.035, 0.44, IRON, { x, y: 0.64 }, 0.01);
+      main.soft(0.05, 0.24, 0.035, IRON, { x, y: 0.42, z: 0.2 }, 0.01);
     }
-    for (const z of [-0.14, 0.02, 0.18])
-      main.soft(1.86, 0.045, 0.14, WOOD, { y: 0.43, z, jitter: 0.2 }, 0.015);
-    for (const [y, z] of [
-      [0.6, -0.255],
-      [0.78, -0.29],
-    ])
-      main.soft(1.86, 0.13, 0.04, WOOD, { y, z, rx: -0.18, jitter: 0.2 }, 0.015);
+    for (let i = 0; i < 5; i += 1)
+      main.soft(1.8, 0.03, 0.075, WOOD, { y: 0.425, z: -0.17 + i * 0.09, jitter: 0.25 }, 0.008);
+    for (let i = 0; i < 4; i += 1)
+      main.soft(
+        1.8,
+        0.075,
+        0.028,
+        WOOD,
+        { y: 0.52 + i * 0.092, z: -0.235 - i * 0.019, rx: -0.2, jitter: 0.25 },
+        0.008,
+      );
   }),
   lamp: model(({ main, glow }) => {
-    main.cylinder(0.13, 0.19, 0.34, IRON, {}, 10);
-    main.cylinder(0.045, 0.065, 3.5, IRON, { y: 0.3 }, 8);
-    main.cylinder(0.2, 0.09, 0.1, IRON, { y: 3.78 }, 10);
-    glow.cylinder(0.19, 0.14, 0.4, '#ffe2a6', { y: 3.88 }, 10);
-    main.cylinder(0.05, 0.27, 0.17, IRON, { y: 4.28 }, 10);
-    main.sphere(0.055, '#d8a93c', { y: 4.49 }, 8);
+    main.cylinder(0.16, 0.18, 0.12, STONE, {}, 14);
+    main.cylinder(0.09, 0.13, 0.42, IRON, { y: 0.12 }, 12);
+    main.cylinder(0.045, 0.06, 3.5, IRON, { y: 0.5 }, 10);
+    main.cylinder(0.11, 0.05, 0.1, IRON, { y: 3.98 }, 12);
+    glow.cylinder(0.2, 0.11, 0.2, '#f1ead6', { y: 4.08 }, 14);
+    glow.cylinder(0.11, 0.2, 0.17, '#f1ead6', { y: 4.28 }, 14);
+    main.cylinder(0.025, 0.12, 0.09, IRON, { y: 4.45 }, 12);
+  }),
+  // The shrub in the bowl is one of the grown ones, placed by the client.
+  planter: model(({ main }) => {
+    main.cylinder(0.62, 0.44, 0.56, STONE, { shade: 0.8 }, 20);
+    main.cylinder(0.66, 0.66, 0.07, '#bdb6aa', { y: 0.55 }, 20);
+    main.cylinder(0.56, 0.56, 0.012, '#3e2f25', { y: 0.62 }, 16);
+  }),
+  sign: model(({ main }) => {
+    for (const x of [-0.72, 0.72]) main.soft(0.09, 1.55, 0.09, IRON, { x }, 0.01);
+    main.soft(1.36, 0.92, 0.07, '#2b2e31', { y: 0.56 }, 0.01);
+    main.soft(1.36, 0.2, 0.074, '#b0872f', { y: 1.28 }, 0.008);
+    for (const [y, w] of [
+      [1.35, 0.8],
+      [1.12, 1.1],
+      [1.0, 0.94],
+      [0.88, 1.04],
+      [0.76, 0.6],
+    ])
+      main.box(w, y > 1.2 ? 0.07 : 0.035, 0.076, '#e9e6de', { x: (w - 1.18) / 2, y });
+  }),
+  'bus-shelter': model(({ main, glow, glass }) => {
+    for (const x of [-2.1, 2.1])
+      for (const z of [-0.85, 0.75]) main.soft(0.08, 2.5, 0.08, IRON, { x, z }, 0.01);
+    main.soft(4.7, 0.1, 2.1, '#2b2f32', { y: 2.5 }, 0.02);
+    main.soft(4.74, 0.05, 2.14, '#8f9498', { y: 2.58 }, 0.02);
+    for (const x of [-1.4, 0, 1.4]) glass.box(1.36, 1.85, 0.02, '#31424a', { x, y: 0.4, z: -0.86 });
+    main.box(4.2, 0.05, 0.05, IRON, { y: 0.35, z: -0.86 });
+    main.box(4.2, 0.05, 0.05, IRON, { y: 2.25, z: -0.86 });
+    for (let i = 0; i < 4; i += 1)
+      main.soft(3, 0.035, 0.1, WOOD, { y: 0.43, z: -0.62 + i * 0.115, jitter: 0.2 }, 0.008);
+    for (const x of [-1.2, 1.2]) main.soft(0.06, 0.42, 0.4, IRON, { x, z: -0.45 }, 0.01);
+    glow.box(1, 1.5, 0.04, '#dfe3df', { x: 2.12, y: 0.75, z: 0, ry: Math.PI / 2 });
+    main.cylinder(0.035, 0.035, 2.8, '#6d7377', { x: 2.8, z: 0.7 }, 8);
+    main.soft(0.45, 0.6, 0.03, '#1f3f66', { x: 2.8, y: 2.2, z: 0.72 }, 0.01);
   }),
   trash: model(({ main }) => {
-    main.cylinder(0.27, 0.24, 0.78, '#3f6a5c', { shade: 0.75 }, 12);
+    main.cylinder(0.27, 0.24, 0.78, '#26302c', { shade: 0.75 }, 12);
     main.torus(0.265, 0.025, IRON, { y: 0.79, rx: Math.PI / 2 }, undefined, 12);
     main.cylinder(0.12, 0.3, 0.13, IRON, { y: 0.8 }, 12);
   }),
@@ -165,30 +340,6 @@ export const PROP_MODELS: Record<string, PropModel> = {
     bike(-0.75, '#c8553d');
     bike(0.85, '#4f7db0');
   }),
-  planter: model(({ main, tint }) => {
-    main.cylinder(0.74, 0.56, 0.52, STONE, { shade: 0.78 }, 14);
-    main.torus(0.73, 0.05, '#ddd2bd', { y: 0.52, rx: Math.PI / 2 }, undefined, 14);
-    main.cylinder(0.66, 0.66, 0.04, '#5c4433', { y: 0.47 }, 14);
-    foliage(
-      tint,
-      [
-        [0, 0.74, 0, 0.42],
-        [0.3, 0.66, 0.2, 0.3],
-        [-0.28, 0.66, -0.16, 0.32],
-      ],
-      ['#ffffff', '#eaf1dc'],
-      8,
-    );
-    for (const [x, z, c] of [
-      [0.2, 0.42, '#e7b93f'],
-      [-0.3, 0.32, '#e0715a'],
-      [0.44, -0.12, '#f4eee1'],
-      [-0.42, -0.26, '#e7b93f'],
-      [0.06, -0.46, '#d67a9b'],
-      [0.04, 0.12, '#e0715a'],
-    ] as const)
-      main.sphere(0.085, c, { x, y: x === 0.04 ? 1.12 : 0.84, z }, 6);
-  }),
   'picnic-table': model(({ main }) => {
     for (const z of [-0.33, -0.11, 0.11, 0.33])
       main.soft(1.9, 0.05, 0.2, WOOD, { y: 0.72, z, jitter: 0.2 }, 0.012);
@@ -198,49 +349,6 @@ export const PROP_MODELS: Record<string, PropModel> = {
       main.soft(0.08, 0.06, 1.86, WOOD_DARK, { x, y: 0.36 });
       main.soft(0.08, 0.84, 0.08, WOOD_DARK, { x, z: -0.38, rx: -0.42 });
       main.soft(0.08, 0.84, 0.08, WOOD_DARK, { x, z: 0.38, rx: 0.42 });
-    }
-  }),
-  sign: model(({ main }) => {
-    for (const x of [-0.62, 0.62]) main.soft(0.1, 1.72, 0.1, WOOD_DARK, { x, shade: 0.75 });
-    main.soft(1.5, 0.84, 0.08, '#2f6f73', { y: 0.78 });
-    main.soft(1.38, 0.72, 0.1, '#fbf3df', { y: 0.84 });
-    main.gable(1.7, 0.2, 0.36, '#c8553d', { y: 1.7 });
-    for (const [y, w, c] of [
-      [1.38, 1, '#2c3350'],
-      [1.2, 1.12, '#8f8c86'],
-      [1.08, 0.9, '#8f8c86'],
-      [0.96, 1.04, '#8f8c86'],
-    ] as const)
-      main.box(w, y === 1.38 ? 0.09 : 0.045, 0.012, c, { x: (w - 1.18) / 2, y, z: 0.05 });
-  }),
-  'bus-shelter': model(({ main, glow }) => {
-    for (const x of [-2.1, 2.1])
-      for (const z of [-0.85, 0.75]) main.soft(0.1, 2.55, 0.1, IRON, { x, z });
-    main.soft(4.7, 0.14, 2.1, '#2f6f73', { y: 2.55 });
-    main.box(4.1, 0.05, 0.05, '#9fb7bd', { y: 0.35, z: -0.9 });
-    main.box(4.1, 1.75, 0.03, '#a9c6cc', { y: 0.45, z: -0.9 });
-    main.soft(3, 0.07, 0.5, WOOD, { y: 0.42, z: -0.45 });
-    for (const x of [-1.2, 1.2]) main.soft(0.08, 0.42, 0.4, IRON, { x, z: -0.45 });
-    glow.box(1, 1.5, 0.05, '#fff3d4', { x: 2.12, y: 0.75, z: 0, ry: Math.PI / 2 });
-    main.cylinder(0.04, 0.04, 2.9, IRON, { x: 2.8, z: 0.7 }, 8);
-    main.cylinder(0.3, 0.3, 0.04, '#e7b93f', { x: 2.8, y: 2.6, z: 0.72, rx: Math.PI / 2 }, 16);
-  }),
-  car: model(({ main, tint, glow }) => {
-    tint.soft(1.78, 0.52, 4.1, '#ffffff', { y: 0.34, shade: 0.8 }, 0.16);
-    tint.soft(1.56, 0.5, 2.1, '#ffffff', { y: 0.82, z: -0.2 }, 0.2);
-    main.soft(1.6, 0.34, 1.78, '#33424c', { y: 0.9, z: -0.2 }, 0.1);
-    main.soft(1.34, 0.32, 2.16, '#3b4c57', { y: 0.9, z: -0.2 }, 0.1);
-    for (const x of [-0.8, 0.8])
-      for (const z of [-1.25, 1.3])
-        main
-          .cylinder(0.33, 0.33, 0.22, '#23262a', { x: x - 0.11, y: 0.33, z, rz: -Math.PI / 2 }, 14)
-          .cylinder(0.18, 0.18, 0.24, '#aab2b5', { x: x - 0.12, y: 0.33, z, rz: -Math.PI / 2 }, 10);
-    main
-      .soft(1.7, 0.16, 0.12, '#2a3034', { y: 0.32, z: 2.02 })
-      .soft(1.7, 0.16, 0.12, '#2a3034', { y: 0.32, z: -2.02 });
-    for (const x of [-0.62, 0.62]) {
-      main.soft(0.3, 0.14, 0.06, '#fff7e0', { x, y: 0.58, z: 2.04 });
-      glow.soft(0.3, 0.1, 0.05, '#c23b30', { x, y: 0.6, z: -2.05 });
     }
   }),
   goal: model(({ main }) => {
@@ -298,27 +406,25 @@ export const PROP_MODELS: Record<string, PropModel> = {
     main.box(0.06, 0.06, 0.075, '#e08a3c', { x: 0.42, y: 3.77, rz: 0.78 });
   }),
   'food-cart': model(({ main, glow }) => {
-    main.soft(2.4, 0.92, 1.2, '#e08a3c', { y: 0.34, shade: 0.85 });
-    main.soft(2.6, 0.08, 1.4, '#fbf3df', { y: 1.24 });
-    for (const x of [-0.8, 0.8])
-      main
-        .cylinder(0.32, 0.32, 0.08, '#2a2f33', { x, y: 0.32, z: 0.6, rx: Math.PI / 2 }, 14)
-        .cylinder(0.12, 0.12, 0.1, '#d8a93c', { x, y: 0.32, z: 0.6, rx: Math.PI / 2 }, 10);
-    for (const x of [-1.15, 1.15]) main.cylinder(0.035, 0.035, 1.2, '#fbf3df', { x, y: 1.28 }, 8);
-    for (let i = 0; i < 7; i += 1)
-      main.box(2.8 / 7, 0.09, 1.7, i % 2 ? '#fbf3df' : '#c8553d', { x: -1.2 + i * 0.4, y: 2.42 });
-    for (let i = 0; i < 7; i += 1)
-      main.box(2.8 / 7, 0.2, 0.04, i % 2 ? '#fbf3df' : '#c8553d', {
-        x: -1.2 + i * 0.4,
-        y: 2.24,
-        z: 0.84,
-      });
-    main.cylinder(0.12, 0.12, 0.36, '#b8c0c2', { x: -0.7, y: 1.3 }, 10);
-    main.cylinder(0.12, 0.12, 0.3, '#7b4f2c', { x: -0.35, y: 1.3 }, 10);
-    main.soft(0.7, 0.3, 0.5, '#f3e4c8', { x: 0.6, y: 1.3 });
-    glow
-      .sphere(0.08, '#ffe2a6', { x: -0.6, y: 2.28, z: 0.4 }, 8)
-      .sphere(0.08, '#ffe2a6', { x: 0.6, y: 2.28, z: 0.4 }, 8);
+    const steel = '#b9bdbf';
+    main.soft(2.1, 0.78, 1, '#e4e2dc', { y: 0.42 }, 0.03);
+    main.soft(2.2, 0.05, 1.1, steel, { y: 1.2 }, 0.01);
+    main.soft(2.12, 0.2, 1.02, '#33503c', { y: 0.52 }, 0.03);
+    for (const x of [-0.62, 0.62])
+      for (const z of [-0.52, 0.52])
+        main
+          .cylinder(0.26, 0.26, 0.06, '#17191a', { x, y: 0.26, z: z - 0.03, rx: Math.PI / 2 }, 18)
+          .cylinder(0.13, 0.13, 0.07, steel, { x, y: 0.26, z: z - 0.035, rx: Math.PI / 2 }, 12);
+    for (const x of [-1, 1])
+      for (const z of [-0.45, 0.45]) main.cylinder(0.018, 0.018, 1.1, steel, { x, y: 1.2, z }, 8);
+    main.hip(2.6, 0.42, 1.7, '#33503c', { y: 2.24 });
+    for (const z of [-0.85, 0.85]) main.box(2.6, 0.18, 0.012, '#33503c', { y: 2.08, z });
+    for (const x of [-1.3, 1.3]) main.box(0.012, 0.18, 1.7, '#33503c', { x, y: 2.08 });
+    main.soft(0.7, 0.3, 0.5, steel, { x: -0.55, y: 1.25, z: -0.1 }, 0.02);
+    main.soft(0.42, 0.4, 0.4, '#2a2d2f', { x: 0.2, y: 1.25, z: -0.15 }, 0.02);
+    for (let i = 0; i < 4; i += 1)
+      main.cylinder(0.035, 0.03, 0.12, '#e9e6de', { x: 0.62 + i * 0.09, y: 1.25, z: 0.1 }, 10);
+    glow.box(0.9, 0.26, 0.02, '#e8dfc8', { y: 0.86, z: 0.512 });
   }),
   hammock: model(({ main }) => {
     for (const x of [-1.7, 1.7])

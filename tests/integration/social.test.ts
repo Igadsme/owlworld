@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { iceServers } from '../../server/src/app';
 import { loadConfig } from '../../server/src/config';
+import { onGround } from '../support/places';
 import {
   PASSWORD,
   sleep,
@@ -56,7 +57,7 @@ describe('friends', () => {
     expect(await view()).not.toHaveProperty('location');
     const { privacy } = await b.me();
     await b.put('/api/me/privacy', { ...privacy, shareLocation: true });
-    expect((await view()).location).toMatchObject({ zone: 'campus' });
+    expect((await view()).location).toMatchObject({ zone: 'kennesaw' });
     await b.put('/api/me/privacy', { ...privacy, showOnline: false, shareLocation: true });
     expect(await view()).toEqual({ id: b.id, name: 'Shy', online: false });
     await sa.close();
@@ -79,7 +80,7 @@ describe('chat', () => {
   it('reaches people nearby and nobody else', async () => {
     const [a, b, c] = [await h.player('Loud'), await h.player('Near'), await h.player('Far')];
     const [sa, sb, sc] = [await a.join(), await b.join(), await c.join()];
-    sim().place(c.id, 'campus', [0, 0, -70]);
+    sim().place(c.id, 'kennesaw', onGround('kennesaw', 32, -160));
     sa.send({ t: 'chat', channel: 'local', text: 'hello <b>there</b>' });
     const { message } = await sb.waitFor('chat');
     expect(message).toMatchObject({
@@ -252,7 +253,7 @@ describe('voice signaling', () => {
     sa.send({ t: 'rtc', to: b.id, signal: offer });
     expect(await sb.waitFor('rtc')).toEqual({ t: 'rtc', from: a.id, signal: offer });
     expect(sb.of('rtc')).toHaveLength(1);
-    sim().place(b.id, 'campus', [0, 0, 20]);
+    sim().place(b.id, 'kennesaw', onGround('kennesaw', 32, -100));
     await sa.waitFor(
       'voice-peers',
       (message) => message.peers.length === 0 && sa.of('voice-peers').length > 1,

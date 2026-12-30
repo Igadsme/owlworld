@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
 import { emptyProgress } from '../../../shared/activities/quests';
@@ -34,6 +36,27 @@ export function stubCanvas(): void {
   ) {
     return (kind === '2d' ? make(this) : null) as never;
   } as never);
+}
+
+/** Serves models from `public/` and lets pictures finish at once, as jsdom loads neither. */
+export function serveAssets(): void {
+  vi.spyOn(THREE.FileLoader.prototype, 'load').mockImplementation(((
+    url: string,
+    onLoad: (data: ArrayBuffer) => void,
+  ) => {
+    const file = readFileSync(`public${url}`);
+    const data = new ArrayBuffer(file.length);
+    new Uint8Array(data).set(file);
+    onLoad(data);
+  }) as never);
+  vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(((
+    _url: string,
+    onLoad?: (texture: THREE.Texture) => void,
+  ) => {
+    const texture = new THREE.Texture();
+    queueMicrotask(() => onLoad?.(texture));
+    return texture;
+  }) as never);
 }
 
 export interface SoloGame {

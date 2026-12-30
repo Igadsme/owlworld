@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { EVENTS } from '../../shared/env/events';
+import { UNION } from '../support/places';
 import {
   createPlayer,
   enterWorld,
@@ -8,7 +10,10 @@ import {
   PASSWORD,
   place,
   read,
+  standBy,
+  state,
   uniqueName,
+  visitRowan,
   watchErrors,
 } from './support/game';
 
@@ -45,26 +50,26 @@ test('a newcomer signs up, makes a character, finishes a quest, and finds it all
   });
 
   await test.step('complete the orientation quest', async () => {
-    await place(page, 'campus', [2.4, 0, 78.4], 0.7);
+    await visitRowan(page);
     await interact(page, 'Rowan');
     await page.getByRole('button', { name: 'Give me the tour.' }).click();
     await expect(page.getByTestId('quest-note')).toContainText('Campus Orientation');
     await page.getByRole('button', { name: 'On it.' }).click();
-    await place(page, 'campus', [0, 0, 15.4]);
+    await place(page, 'kennesaw', [62, 0, -8]);
     // Teleporting skips the walk, so wait until the visit to the green has counted.
-    await expect(page.getByTestId('quest-note')).toContainText('Toss a coin');
-    await interact(page, 'Wingspan Fountain');
-    await expect(page.getByTestId('quest-note')).toContainText('Student Union');
-    const notice = page.getByRole('button', { name: 'Done' });
-    if (await notice.isVisible()) await notice.click();
-    await place(page, 'campus', [46.4, 0, 8], -Math.PI / 2);
-    await interact(page, 'Student Union');
+    await expect(page.getByTestId('quest-note')).toContainText('event board');
+    const board = await standBy(page, 'kennesaw', (item) => item.tag === 'board');
+    await interact(page, board.label);
+    await expect(page.getByTestId('quest-note')).toContainText('Carmichael');
+    await page.keyboard.press('Escape');
+    await standBy(page, 'kennesaw', (item) => item.id === 'enter:carmichael-student-center');
+    await interact(page, 'Carmichael Student Center');
     await expect(page.getByTestId('quest-note')).toContainText('info desk');
-    await place(page, 'union', [0, 0, 6]);
-    await interact(page, 'Info desk');
+    const desk = await standBy(page, UNION, (item) => item.tag === 'info-desk');
+    await interact(page, desk.label);
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByTestId('quest-note')).toContainText('Rowan');
-    await place(page, 'campus', [2.4, 0, 78.4], 0.7);
+    await visitRowan(page);
     await interact(page, 'Rowan');
     await expect
       .poll(() => read(page, (store) => store.progress.quests.orientation?.status))
@@ -81,9 +86,15 @@ test('a newcomer signs up, makes a character, finishes a quest, and finds it all
     const after = await read(page, (store) => store.progress);
     expect(after.quests.orientation.status).toBe('done');
     expect(after.xp).toBe(before.xp);
-    expect(after.feathers).toBe(before.feathers);
-    // They come back where they stood, not at the gate.
-    await expect(page.getByTestId('place')).toHaveText('Welcome Gate');
+    // A campus event nearby may have thanked them in the meantime, which is saved as well.
+    const thanked = EVENTS.filter(({ id }) => {
+      const key = `attended:${id}`;
+      return after.stats[key] !== before.stats[key];
+    }).reduce((sum, event) => sum + event.reward, 0);
+    expect(after.feathers).toBe(before.feathers + thanked);
+    // They come back beside Rowan, where they stood.
+    const { x, z } = await state(page);
+    expect(Math.hypot(x - 36, z + 0.6)).toBeLessThan(1);
     await page.keyboard.press('KeyJ');
     await page.getByRole('tab', { name: 'Finished' }).click();
     await expect(page.getByRole('heading', { name: 'Campus Orientation' })).toBeVisible();

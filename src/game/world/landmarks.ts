@@ -1,343 +1,275 @@
 import * as THREE from 'three';
-import {
-  AMPHITHEATER,
-  amphitheaterTiers,
-  BUILDINGS,
-  CLOCK_TOWER,
-  FOUNTAIN,
-  PROPS,
-  GAZEBO,
-  doorPoint,
-} from '../../../shared/world/campus';
-import { textTexture } from '../render/materials';
-import { createParts, SIDE_ROTATION, type BuildingParts } from './buildings';
+import { getCampus, type Campus } from '../../../shared/world/campus';
+import type { Building, CampusId, Landmark } from '../../../shared/world/types';
 import { GeoBuilder } from '../render/geo';
+import type { WorldMaterials } from '../render/materials';
+import { DOOR_WIDTH } from './buildings';
 
-const STONE = '#d9cfba';
-const STONE_DARK = '#b9ad95';
-const TEAL = '#2f6f73';
-const GOLD = '#d8a93c';
+const STONE = '#b3aca0';
+const BRONZE = '#5b4a35';
 
-/** Owl built from overlapping solids; reused for the bronze statue and the gate finials. */
-export function owl(g: GeoBuilder, body: string, light: string, eye: string): void {
-  g.sphere(0.62, body, { y: 0.72, sy: 1.18, sz: 0.92, shade: 0.7 }, 16);
-  g.sphere(0.46, light, { y: 0.68, z: 0.26, sy: 1.12, sz: 0.72 }, 14);
-  g.sphere(0.52, body, { y: 1.5, sy: 0.88, sz: 0.9 }, 16);
-  for (const side of [-1, 1]) {
-    g.cylinder(0, 0.16, 0.36, body, { x: side * 0.3, y: 1.78, rz: -side * 0.42 }, 8);
-    g.cylinder(
-      0.24,
-      0.24,
-      0.12,
-      light,
-      { x: side * 0.21, y: 1.55, z: 0.36, rx: Math.PI / 2, ry: side * 0.2 },
-      16,
-    );
-    g.sphere(0.115, eye, { x: side * 0.22, y: 1.55, z: 0.49 }, 10);
-    g.sphere(
-      0.5,
-      body,
-      { x: side * 0.5, y: 0.78, z: -0.05, sx: 0.32, sz: 0.72, rz: side * 0.16, shade: 0.75 },
-      12,
-    );
-    for (const toe of [-0.09, 0, 0.09])
-      g.sphere(0.07, GOLD, { x: side * 0.24 + toe, y: 0.05, z: 0.42, sz: 1.7 }, 6);
-  }
-  g.cylinder(0.02, 0.1, 0.22, GOLD, { y: 1.42, z: 0.44, rx: 2.5 }, 6);
+function fountain(g: GeoBuilder, { radius }: Landmark): void {
+  const r = radius;
+  g.cylinder(r, r + 0.08, 0.5, STONE, { shade: 0.8 }, 36)
+    .cylinder(r + 0.1, r + 0.1, 0.09, '#c4bdb0', { y: 0.48 }, 36)
+    .cylinder(r - 0.28, r - 0.28, 0.02, '#46544f', { y: 0.5 }, 32)
+    .cylinder(r * 0.11, r * 0.17, 1.05, STONE, { y: 0.4 }, 16)
+    .cylinder(r * 0.42, r * 0.14, 0.24, STONE, { y: 1.35 }, 24)
+    .cylinder(r * 0.06, r * 0.09, 0.5, STONE, { y: 1.58 }, 12);
 }
 
-/** Every fixed structure that is not a building or an instanced prop. */
-export function buildLandmarks(): BuildingParts {
-  const parts = createParts();
-  const { main, brick, lit, glow } = parts;
-
-  // Fountain
-  main.at(FOUNTAIN.x, 0, FOUNTAIN.z, 0, () => {
-    main.cylinder(4.2, 4.35, 0.62, STONE, { shade: 0.8 }, 32);
-    main.torus(4.08, 0.17, '#e9e0cc', { y: 0.62, rx: Math.PI / 2 }, undefined, 36);
-    main.cylinder(0.5, 0.8, 1.35, STONE, { y: 0.4 }, 14);
-    main.cylinder(1.75, 0.5, 0.45, STONE, { y: 1.65 }, 24);
-    main.torus(1.72, 0.09, '#e9e0cc', { y: 2.1, rx: Math.PI / 2 }, undefined, 24);
-    main.cylinder(0.24, 0.34, 0.9, STONE, { y: 2.05 }, 12);
-    // Bronze wings
-    for (const side of [-1, 1])
-      for (let i = 0; i < 6; i += 1)
-        main.sphere(
-          0.5,
-          i % 2 ? '#b9812f' : '#cf9a3f',
-          {
-            x: side * (0.24 + i * 0.13),
-            y: 3.35 + i * 0.13,
-            sx: 0.22,
-            sy: 1.25 - i * 0.1,
-            sz: 0.14,
-            rz: -side * (0.35 + i * 0.17),
-          },
-          10,
-        );
-    main.sphere(0.24, '#cf9a3f', { y: 3.1, sy: 1.5 }, 12);
-  });
-
-  // Clock tower
-  const { x: tx, z: tz, size, height } = CLOCK_TOWER;
-  main.at(tx, 0, tz, 0, () => {
-    main.box(size + 1.2, 0.8, size + 1.2, STONE_DARK, { shade: 0.8 });
-    main.box(size + 0.7, 0.5, size + 0.7, STONE, { y: 0.8 });
-    for (const x of [-1, 1])
-      for (const z of [-1, 1])
-        main.box(0.9, height - 7, 0.9, STONE, {
-          x: (x * (size - 0.6)) / 2,
-          y: 1,
-          z: (z * (size - 0.6)) / 2,
-        });
-    main.box(size + 0.9, 0.5, size + 0.9, STONE, { y: height - 6.6 });
-    main.box(size + 0.1, 4.6, size + 0.1, '#f4ead4', { y: height - 6.1 });
-    main.box(size + 1.1, 0.5, size + 1.1, STONE, { y: height - 1.6 });
-    for (let i = 0; i < 4; i += 1)
-      main.at(0, 0, 0, (i * Math.PI) / 2, () => {
-        main.cylinder(
-          1.85,
-          1.85,
-          0.2,
-          GOLD,
-          { y: height - 3.9, z: size / 2 + 0.02, rx: Math.PI / 2 },
-          30,
-        );
-        for (let k = 0; k < 12; k += 1) {
-          const a = (k / 12) * Math.PI * 2;
-          main.box(k % 3 ? 0.07 : 0.13, k % 3 ? 0.2 : 0.34, 0.04, '#2c3350', {
-            x: Math.sin(a) * 1.36 - Math.sin(a) * 0.12,
-            y: height - 3.9 + Math.cos(a) * 1.24 - (k % 3 ? 0.1 : 0.17),
-            z: size / 2 + 0.27,
-          });
-        }
-      });
-    main.hip(size + 1.4, 4.6, size + 1.4, '#4f9187', { y: height - 1.1 });
-    main.cylinder(0.05, 0.12, 2, GOLD, { y: height + 3.4 }, 8);
-    main.sphere(0.22, GOLD, { y: height + 4.6 }, 10);
-  });
-  glow.at(tx, 0, tz, 0, () => {
-    for (let i = 0; i < 4; i += 1)
-      glow.at(0, 0, 0, (i * Math.PI) / 2, () =>
-        glow.cylinder(
-          1.62,
-          1.62,
-          0.1,
-          '#fff1cf',
-          { y: height - 3.9, z: size / 2 + 0.17, rx: Math.PI / 2 },
-          30,
-        ),
-      );
-  });
-  brick.at(tx, 0, tz, 0, () => brick.box(size, height - 6, size, '#b9634a', { y: 1, shade: 0.85 }));
-  lit.at(tx, 0, tz, 0, () => {
-    for (let i = 0; i < 4; i += 1)
-      lit.at(0, 0, 0, (i * Math.PI) / 2, () => {
-        for (const y of [4.5, 9, 13]) lit.box(0.7, 2.4, 0.1, '#49697a', { y, z: size / 2 + 0.01 });
-      });
-  });
-
-  // Welcome gate
-  for (const side of [-1, 1]) {
-    brick.box(2.2, 6.4, 2.2, '#b9634a', { x: side * 7.5, y: 0.6, z: 93, shade: 0.85 });
-    main.box(2.6, 0.7, 2.6, STONE_DARK, { x: side * 7.5, z: 93 });
-    main.box(2.7, 0.4, 2.7, STONE, { x: side * 7.5, y: 6.9, z: 93 });
-    main.box(2.3, 0.35, 2.3, STONE, { x: side * 7.5, y: 7.3, z: 93 });
-    main.at(side * 7.5, 7.6, 93, 0, () => owl(main, '#b9812f', '#d8a93c', '#2c3350'));
-    glow
-      .box(0.3, 0.6, 0.12, '#ffe2a6', { x: side * 7.5, y: 4, z: 94.15 })
-      .box(0.3, 0.6, 0.12, '#ffe2a6', { x: side * 7.5, y: 4, z: 91.85 });
+/** A globe split into slabs, standing in for the campus sculptures without copying any of them. */
+function sculpture(g: GeoBuilder, name: string): void {
+  g.cylinder(1.35, 1.45, 0.35, STONE, { shade: 0.8 }, 28);
+  if (/globe|earth/i.test(name)) {
+    g.cylinder(0.16, 0.3, 0.55, BRONZE, { y: 0.35 }, 14);
+    g.sphere(1.05, '#4d5a5e', { y: 1.9 }, 26);
     for (let i = 0; i < 5; i += 1) {
-      const x = side * (10 + i * 2.2);
-      main.box(0.35, 1.5, 0.35, STONE, { x, z: 93 });
-      if (i < 4)
-        main
-          .box(1.85, 0.12, 0.1, '#2f3a40', { x: x + side * 1.1, y: 1.15, z: 93 })
-          .box(1.85, 0.1, 0.1, '#2f3a40', { x: x + side * 1.1, y: 0.4, z: 93 });
+      const lift = -0.7 + i * 0.35;
+      g.torus(
+        Math.sqrt(Math.max(0.05, 1.12 - lift * lift)) * 1.01,
+        0.016,
+        '#a98d55',
+        { y: 1.9 + lift, rx: Math.PI / 2 },
+        undefined,
+        30,
+      );
     }
+    for (let i = 0; i < 6; i += 1)
+      g.torus(1.065, 0.014, '#a98d55', { y: 1.9, ry: (i / 6) * Math.PI }, undefined, 30);
+    return;
   }
-  for (let i = 0; i < 16; i += 1) {
-    const t = (i + 0.5) / 16;
-    const a = Math.PI * t;
-    main.box(1.36, 0.7, 0.5, TEAL, {
-      x: -Math.cos(a) * 6.6,
-      y: 5.7 + Math.sin(a) * 1.7,
-      z: 93,
-      rz: Math.cos(a) * 0.42,
+  for (let i = 0; i < 4; i += 1)
+    g.box(0.32, 2.6 - i * 0.42, 0.16, i % 2 ? '#8a4632' : '#6d3a2b', {
+      x: -0.55 + i * 0.36,
+      y: 0.35,
+      z: (i % 2) * 0.24 - 0.1,
+      ry: i * 0.5,
+      rz: (i - 1.5) * 0.08,
     });
-  }
-  // Bronze owl
-  main.at(0, 0, 90, 0, () => {
-    main.cylinder(1.15, 1.3, 0.35, STONE_DARK, { shade: 0.8 }, 20);
-    main.cylinder(0.85, 1, 0.75, STONE, { y: 0.35 }, 18);
-    main.at(0, 1.08, 0, 0, () => owl(main, '#8a5f2c', '#b98543', '#f6e2b0'));
-  });
+}
 
-  // Gazebo
-  main.at(GAZEBO.x, 0, GAZEBO.z, 0, () => {
-    main.cylinder(4, 4.1, 0.06, '#b98755', {}, 6);
-    for (let i = 0; i < 6; i += 1) {
-      const a = (Math.PI * 2 * (i + 0.5)) / 6;
-      main.cylinder(0.11, 0.13, 3, '#fbf4e2', { x: Math.sin(a) * 3.7, z: Math.cos(a) * 3.7 }, 8);
-      main.box(3.8, 0.16, 0.12, '#fbf4e2', {
-        x: Math.sin(a + 0.5236) * 3.2,
-        y: 2.75,
-        z: Math.cos(a + 0.5236) * 3.2,
-        ry: a + 0.5236,
-      });
+/** The post that marks where the shuttle stops. */
+function shuttleStop(g: GeoBuilder, glow: GeoBuilder): void {
+  g.cylinder(0.045, 0.045, 2.9, '#6d7377', { x: 1.4 }, 10);
+  g.soft(0.62, 0.62, 0.04, '#1f3f66', { x: 1.4, y: 2.28 }, 0.02);
+  g.box(0.36, 0.2, 0.05, '#e9e6de', { x: 1.4, y: 2.52 });
+  g.soft(0.42, 0.62, 0.05, '#e9e6de', { x: 1.4, y: 1.2 }, 0.01);
+  glow.box(0.36, 0.05, 0.052, '#ffcf80', { x: 1.4, y: 1.7 });
+}
+
+export function buildLandmarks(
+  id: CampusId,
+  materials: WorldMaterials,
+): { group: THREE.Group; dispose: () => void } {
+  const campus = getCampus(id);
+  const group = new THREE.Group();
+  const main = new GeoBuilder();
+  const glow = new GeoBuilder();
+  const geometries: THREE.BufferGeometry[] = [];
+  for (const mark of campus.landmarks) {
+    const y = campus.height(mark.x, mark.z) - 0.06;
+    main.at(mark.x, y, mark.z, 0, () => {
+      if (mark.kind === 'fountain') fountain(main, mark);
+      else sculpture(main, mark.name);
+    });
+    if (mark.kind !== 'fountain') continue;
+    const pool = new THREE.CircleGeometry(mark.radius - 0.2, 32).rotateX(-Math.PI / 2);
+    const bowl = new THREE.CircleGeometry(mark.radius * 0.38, 24).rotateX(-Math.PI / 2);
+    geometries.push(pool, bowl);
+    for (const [geometry, lift] of [
+      [pool, 0.44],
+      [bowl, 1.56],
+    ] as const) {
+      const mesh = new THREE.Mesh(geometry, materials.water);
+      mesh.position.set(mark.x, y + lift, mark.z);
+      group.add(mesh);
     }
-    main.cylinder(0.3, 4.6, 1.7, '#c8553d', { y: 3, ry: Math.PI / 6 }, 6);
-    main.cylinder(0.2, 0.7, 0.7, '#fbf4e2', { y: 4.55 }, 6);
-    main.sphere(0.18, GOLD, { y: 5.35 }, 8);
-    main.box(1, 0.8, 1, '#a9713f');
-    for (const a of [0, 1.57, 3.14, 4.71])
-      main.box(1.4, 0.46, 0.45, '#a9713f', { x: Math.sin(a) * 2.6, z: Math.cos(a) * 2.6, ry: a });
-  });
-
-  // Amphitheater
-  amphitheaterTiers().forEach((tier, i) =>
-    main.box(tier.size + 0.08, tier.height, tier.size + 0.08, i % 4 === 0 ? '#cfc4ad' : STONE, {
-      x: tier.x,
-      z: tier.z,
-      shade: 0.78,
-      jitter: 0.05,
-    }),
+  }
+  const { shuttle } = campus.anchors;
+  const at = [shuttle.x, campus.height(shuttle.x, shuttle.z), shuttle.z] as const;
+  main.at(...at, shuttle.facing, () =>
+    glow.at(...at, shuttle.facing, () => shuttleStop(main, glow)),
   );
-  const { stage } = AMPHITHEATER;
-  main.at(stage.x, 0, AMPHITHEATER.z, 0, () => {
-    main.box(stage.width, stage.height, stage.depth, '#8a5a36', { shade: 0.7 });
-    for (let i = 0; i < 12; i += 1)
-      main.box(stage.width, 0.02, 0.92, i % 2 ? '#b98755' : '#c4925d', {
-        y: stage.height,
-        z: -5.5 + i,
-      });
-    main.box(0.4, 5, stage.depth, TEAL, { x: -2.6 });
-    for (const z of [-5.6, 5.6])
-      main
-        .box(0.3, 5.4, 0.3, '#2f3a40', { x: 2.1, z })
-        .box(0.3, 5.4, 0.3, '#2f3a40', { x: -2.3, z });
-    main.box(5.6, 0.3, stage.depth + 1.4, '#c8553d', { y: 5.4, rz: 0.07 });
-    for (const z of [-4.8, 4.8])
-      main
-        .soft(0.8, 1.6, 0.9, '#23282b', { x: 1.4, y: stage.height, z })
-        .cylinder(0.26, 0.26, 0.06, '#59636a', { x: 1.8, y: 2.1, z, rz: -Math.PI / 2 }, 12);
-    main
-      .cylinder(0.03, 0.03, 1.4, '#59636a', { x: 1, y: stage.height, z: 0 }, 6)
-      .sphere(0.07, '#23282b', { x: 1, y: stage.height + 1.45, z: 0 }, 8);
-    main.box(1.4, 0.45, 1.2, STONE, { z: stage.depth / 2 + 0.6 });
-  });
-  glow.at(stage.x, 0, AMPHITHEATER.z, 0, () => {
-    ['#ff9a6b', '#ffd76b', '#7fd6c2', '#ffd76b', '#ff9a6b'].forEach((tint, i) =>
-      glow.sphere(0.16, tint, { x: 2.2, y: 5.2, z: -4.4 + i * 2.2 }, 8),
-    );
-  });
-  // Low hills beyond the tree line
-  for (let i = 0; i < 26; i += 1) {
-    const a = (i / 26) * Math.PI * 2;
-    const r = 300 + ((i * 37) % 5) * 16;
-    main.dome(
-      62 + ((i * 53) % 7) * 7,
-      i % 2 ? '#6d8f5c' : '#7c9b66',
-      { x: Math.sin(a) * r, y: -6, z: Math.cos(a) * r, sy: 0.34 },
-      14,
-    );
-  }
-  return parts;
-}
-
-/** Hands for the four clock faces; the scene rotates them to the campus time. */
-export function createClockHands(material: THREE.Material): {
-  group: THREE.Group;
-  set: (hour: number) => void;
-  dispose: () => void;
-} {
-  const group = new THREE.Group();
-  const hand = (length: number, width: number): THREE.BufferGeometry =>
-    new GeoBuilder().box(width, length, 0.05, '#2c3350', { y: -0.15 }).build();
-  const geometries = [hand(0.95, 0.15), hand(1.35, 0.1)];
-  const pivots: [THREE.Mesh, THREE.Mesh][] = [];
-  for (let i = 0; i < 4; i += 1) {
-    const face = new THREE.Group();
-    face.rotation.y = (i * Math.PI) / 2;
-    const pair = geometries.map((geometry, k) => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(0, CLOCK_TOWER.height - 3.9, CLOCK_TOWER.size / 2 + 0.33 + k * 0.04);
-      face.add(mesh);
-      return mesh;
-    }) as [THREE.Mesh, THREE.Mesh];
-    pivots.push(pair);
-    group.add(face);
-  }
-  group.position.set(CLOCK_TOWER.x, 0, CLOCK_TOWER.z);
-  return {
-    group,
-    set: (hour) => {
-      for (const [short, long] of pivots) {
-        short.rotation.z = -((hour % 12) / 12) * Math.PI * 2;
-        long.rotation.z = -(hour % 1) * Math.PI * 2;
+  // Retaining walls follow the survey lines, capped in stone.
+  for (const wall of campus.walls)
+    for (let i = 1; i < wall.length; i += 1) {
+      const [a, b] = [wall[i - 1], wall[i]];
+      const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const steps = Math.max(1, Math.ceil(run / 3));
+      for (let k = 0; k < steps; k += 1) {
+        const t = (k + 0.5) / steps;
+        const [x, z] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const ry = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const y = campus.height(x, z);
+        main
+          .box(run / steps + 0.02, 0.9, 0.34, '#a49c8f', { x, y: y - 0.45, z, ry })
+          .box(run / steps + 0.02, 0.07, 0.44, '#c4bdb0', { x, y: y + 0.42, z, ry });
       }
-    },
-    dispose: () => geometries.forEach((geometry) => geometry.dispose()),
-  };
+    }
+  for (const [builder, material] of [
+    [main, materials.main],
+    [glow, materials.glow],
+  ] as const) {
+    if (builder.empty) continue;
+    const geometry = builder.build();
+    geometries.push(geometry);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = material === materials.main;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return { group, dispose: () => geometries.forEach((geometry) => geometry.dispose()) };
 }
 
-/** Raised name plates over every entrance, plus the gate lettering. */
-export function createSigns(): { group: THREE.Group; dispose: () => void } {
-  const group = new THREE.Group();
-  const trash: { dispose: () => void }[] = [];
-  const add = (
-    texture: THREE.Texture,
+const ATLAS = { width: 2048, height: 2048, columns: 3, rows: 36 };
+
+/** The building's name over its entrance and on the panel by the path, all from one picture. */
+export function createSigns(id: CampusId): { mesh: THREE.Mesh; dispose: () => void } {
+  const campus = getCampus(id);
+  const named = campus.buildings.filter(
+    (building) => building.name && !building.context && (building.door.nx || building.door.nz),
+  );
+  const canvas = document.createElement('canvas');
+  canvas.width = ATLAS.width;
+  canvas.height = ATLAS.height;
+  const cell = [ATLAS.width / ATLAS.columns, ATLAS.height / ATLAS.rows] as const;
+  const ctx = canvas.getContext('2d');
+  const position: number[] = [];
+  const normal: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const face = (
+    [x, y, z]: readonly [number, number, number],
+    [nx, nz]: readonly [number, number],
     width: number,
     height: number,
-    place: (mesh: THREE.Mesh) => void,
+    slot: number,
+    share: number,
   ): void => {
-    const geometry = new THREE.PlaneGeometry(width, height);
-    const material = new THREE.MeshLambertMaterial({
-      map: texture,
-      transparent: true,
-      emissive: '#ffffff',
-      emissiveMap: texture,
-      emissiveIntensity: 0.22,
-    });
-    const mesh = new THREE.Mesh(geometry, material);
-    place(mesh);
-    mesh.updateMatrix();
-    mesh.matrixAutoUpdate = false;
-    group.add(mesh);
-    trash.push(texture, geometry, material);
+    const base = position.length / 3;
+    const u0 = ((slot % ATLAS.columns) * cell[0]) / ATLAS.width;
+    const v0 = 1 - (Math.floor(slot / ATLAS.columns) * cell[1]) / ATLAS.height;
+    const u1 = u0 + (cell[0] * share) / ATLAS.width;
+    const v1 = v0 - cell[1] / ATLAS.height;
+    // Reading direction runs to the right of someone facing the sign.
+    const [rx, rz] = [nz, -nx];
+    for (const [s, t] of [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ]) {
+      position.push(x + rx * s * width, y + t * height, z + rz * s * width);
+      normal.push(nx, 0, nz);
+      uv.push(s < 0 ? u0 : u1, t < 0 ? v1 : v0);
+    }
+    index.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
-  for (const building of BUILDINGS) {
-    const texture = textTexture(
-      [{ text: building.name, size: 76, color: '#fbf3df', weight: 700 }],
-      {
-        width: 768,
-        height: 128,
-        background: '#2c3350',
-        radius: 22,
-      },
+  const posts = campus.props.filter((prop) => prop.kind === 'sign');
+  named.slice(0, ATLAS.columns * ATLAS.rows).forEach((building, slot) => {
+    const share = writeName(ctx, building, slot, cell);
+    const { door } = building;
+    const width = Math.min(DOOR_WIDTH + 2.4, share * 8.2);
+    const height = (width / share) * (cell[1] / cell[0]);
+    const lift = entranceHead(building);
+    face(
+      [door.x + door.nx * 0.09, building.base + lift + height / 2, door.z + door.nz * 0.09],
+      [door.nx, door.nz],
+      width,
+      height,
+      slot,
+      share,
     );
-    const portico = building.style === 'collegiate';
-    const [x, z] = doorPoint(building, portico ? 2.92 : 1.95);
-    add(texture, 6, 1, (mesh) => {
-      mesh.position.set(x, portico ? 7.3 : 4.35, z);
-      mesh.rotation.y = SIDE_ROTATION[building.door];
-    });
-  }
-  const gate = textTexture([{ text: 'OWLWORLD', size: 120, color: '#fbf3df', weight: 800 }], {
-    width: 1024,
-    height: 160,
+    const post = nearestPost(posts, building);
+    if (!post) return;
+    const facing = [Math.sin(post.rotation), Math.cos(post.rotation)] as const;
+    const board = Math.min(1.24, share * 2.6);
+    for (const side of [1, -1])
+      face(
+        [post.x + facing[0] * side * 0.041, post.y + 1.38, post.z + facing[1] * side * 0.041],
+        [facing[0] * side, facing[1] * side],
+        board,
+        (board / share) * (cell[1] / cell[0]),
+        slot,
+        share,
+      );
   });
-  for (const side of [1, -1])
-    add(gate, 8.4, 1.3, (mesh) => {
-      mesh.position.set(0, 6.55, 93 + side * 0.32);
-      mesh.rotation.y = side > 0 ? 0 : Math.PI;
-    });
-  return { group, dispose: () => trash.forEach((item) => item.dispose()) };
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  const material = new THREE.MeshLambertMaterial({
+    map: texture,
+    alphaTest: 0.35,
+    emissive: '#ffffff',
+    emissiveMap: texture,
+    emissiveIntensity: 0.12,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'signs';
+  return {
+    mesh,
+    dispose: () => {
+      texture.dispose();
+      geometry.dispose();
+      material.dispose();
+    },
+  };
 }
 
-/** Falling droplets for the fountain, animated entirely on the GPU. */
-export function createFountainSpray(uTime: { value: number }): THREE.Points {
-  const count = 420;
+/** Height above the ground floor where the lettering over a door sits. */
+const entranceHead = ({ style, height, floors }: Building): number => {
+  const head = Math.min((height - 0.9) / floors - 0.35, 2.75);
+  return style === 'house' || style === 'siding' ? head + 0.08 : head + 0.62;
+};
+
+function writeName(
+  ctx: CanvasRenderingContext2D | null,
+  building: Building,
+  slot: number,
+  [width, height]: readonly [number, number],
+): number {
+  if (!ctx) return 1;
+  const x = (slot % ATLAS.columns) * width;
+  const y = Math.floor(slot / ATLAS.columns) * height;
+  let size = height * 0.68;
+  const font = (): string =>
+    `600 ${size}px "Figtree Variable", "Helvetica Neue", Arial, sans-serif`;
+  ctx.font = font();
+  const text = building.name ?? '';
+  let run = ctx.measureText(text).width;
+  if (run > width * 0.96) {
+    size *= (width * 0.96) / run;
+    ctx.font = font();
+    run = width * 0.96;
+  }
+  ctx.fillStyle = '#f2efe8';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + 4, y + height * 0.52);
+  return Math.min(1, (run + 10) / width);
+}
+
+function nearestPost(posts: Campus['props'], { sign }: Building): Campus['props'][number] | null {
+  if (!sign) return null;
+  let best = null;
+  let nearest = 2;
+  for (const post of posts) {
+    const distance = Math.hypot(post.x - sign[0], post.z - sign[1]);
+    if (distance >= nearest) continue;
+    nearest = distance;
+    best = post;
+  }
+  return best;
+}
+
+/** Falling droplets for a fountain, animated entirely on the GPU. */
+export function createFountainSpray(uTime: { value: number }, radius: number): THREE.Points {
+  const count = 360;
   const seeds = new Float32Array(count * 3);
   for (let i = 0; i < count; i += 1) {
     seeds[i * 3] = (i / count) * Math.PI * 2 * 21;
@@ -350,20 +282,20 @@ export function createFountainSpray(uTime: { value: number }): THREE.Points {
   const material = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uTime },
+    uniforms: { uTime, uRadius: { value: radius } },
     vertexShader: `
-      uniform float uTime;
+      uniform float uTime; uniform float uRadius;
       varying float vFade;
       void main() {
         float t = fract(position.y + uTime * (position.z > 0.5 ? 0.75 : 0.62));
         float inner = position.z;
-        float reach = mix(1.75 + t * 1.5, t * 1.35, inner);
-        float start = mix(2.12, 3.2, inner);
-        float height = start + mix(0.35, 2.6, inner) * t - mix(1.95, 3.7, inner) * t * t;
+        float reach = uRadius * mix(0.42 + t * 0.4, t * 0.36, inner);
+        float start = mix(1.56, 2.1, inner);
+        float height = start + mix(0.25, 1.5, inner) * t - mix(1.35, 2.1, inner) * t * t;
         vec3 p = vec3(sin(position.x) * reach, height, cos(position.x) * reach);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(46.0 / -mv.z, 1.0, 9.0);
+        gl_PointSize = clamp(26.0 / -mv.z, 1.0, 6.0);
         vFade = sin(t * 3.14159);
       }`,
     fragmentShader: `
@@ -371,15 +303,16 @@ export function createFountainSpray(uTime: { value: number }): THREE.Points {
       void main() {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
-        gl_FragColor = vec4(0.86, 0.96, 0.98, (0.5 - d) * 1.5 * vFade);
+        gl_FragColor = vec4(0.86, 0.93, 0.95, (0.5 - d) * 1.2 * vFade);
       }`,
   });
   return new THREE.Points(geometry, material);
 }
 
 /** Warm light pools under every lamp plus soft halos, drawn additively so they cost no real lights. */
-export function createLampGlow(uNight: { value: number }): THREE.Group {
-  const lamps = PROPS.filter((prop) => prop.kind === 'lamp');
+export function createLampGlow(id: CampusId, uNight: { value: number }): THREE.Group {
+  const { props, height } = getCampus(id);
+  const lamps = props.filter((prop) => prop.kind === 'lamp');
   const group = new THREE.Group();
   const shader = (vertex: string, strength: number): THREE.ShaderMaterial =>
     new THREE.ShaderMaterial({
@@ -393,14 +326,14 @@ export function createLampGlow(uNight: { value: number }): THREE.Group {
         void main() {
           float d = length(vUv2 - 0.5) * 2.0;
           float a = pow(max(0.0, 1.0 - d), 2.0);
-          gl_FragColor = vec4(vec3(1.0, 0.72, 0.36) * a * uNight * ${strength.toFixed(2)}, 1.0);
+          gl_FragColor = vec4(vec3(1.0, 0.78, 0.48) * a * uNight * ${strength.toFixed(2)}, 1.0);
         }`,
     });
   const pools = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2),
     shader(
-      'varying vec2 vUv2; void main() { vUv2 = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
-      0.42,
+      'varying vec2 vUv2; void main() { vUv2 = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); gl_Position.z -= 0.002 * gl_Position.w; }',
+      0.5,
     ),
     lamps.length,
   );
@@ -409,15 +342,24 @@ export function createLampGlow(uNight: { value: number }): THREE.Group {
     shader(
       `varying vec2 vUv2; void main() { vUv2 = uv;
         vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        centre.xy += position.xy * 2.6; gl_Position = projectionMatrix * centre; }`,
-      0.6,
+        centre.xy += position.xy * 1.9; gl_Position = projectionMatrix * centre; }`,
+      0.5,
     ),
     lamps.length,
   );
   const matrix = new THREE.Matrix4();
+  const up = new THREE.Vector3(0, 1, 0);
   lamps.forEach((lamp, i) => {
-    pools.setMatrixAt(i, matrix.makeTranslation(lamp.x, 0.05, lamp.z));
-    halos.setMatrixAt(i, matrix.makeTranslation(lamp.x, 4.08, lamp.z));
+    const slope = new THREE.Vector3(
+      height(lamp.x - 3, lamp.z) - height(lamp.x + 3, lamp.z),
+      6,
+      height(lamp.x, lamp.z - 3) - height(lamp.x, lamp.z + 3),
+    ).normalize();
+    matrix
+      .makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, slope))
+      .setPosition(lamp.x, lamp.y + 0.06, lamp.z);
+    pools.setMatrixAt(i, matrix);
+    halos.setMatrixAt(i, matrix.makeTranslation(lamp.x, lamp.y + 4.26, lamp.z));
   });
   for (const mesh of [pools, halos]) {
     mesh.frustumCulled = false;

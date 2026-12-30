@@ -7,15 +7,18 @@ import { Interpolator, Predictor, ServerClock, TICK } from '../../../src/game/cl
 import {
   advanceRoute,
   campusPoint,
-  localGoal,
+  onThisCampus,
   planRoute,
   stepTarget,
   trackedStep,
 } from '../../../src/game/client/navigation';
+import { doorPoint, getCampus } from '../../../shared/world/campus';
+import { getNavGrid } from '../../../shared/nav/graph';
+import { LIBRARY, UNION } from '../../support/places';
 import { FrameLimiter, ResolutionGovernor } from '../../../src/game/scene/governor';
 
-const world = createCollision('campus');
-const { spawn } = getZone('campus');
+const world = createCollision('kennesaw');
+const { spawn } = getZone('kennesaw');
 const forward = { ...IDLE_INPUT, z: -1 };
 const snapshotOf = (predictor: Predictor, ack: number, epoch: number, dx = 0): Snapshot => {
   const { state } = predictor;
@@ -102,29 +105,79 @@ describe('interpolation and clock', () => {
 });
 
 describe('navigation', () => {
-  it('routes to doors of other zones and to exits from inside', () => {
-    expect(localGoal('campus', { zone: 'campus', x: 1, z: 2 })).toEqual([1, 2]);
-    const door = localGoal('campus', { zone: 'library', x: 0, z: 0 });
-    expect(door).toEqual(campusPoint({ zone: 'library', x: 0, z: 0 }));
-    expect(localGoal('library', { zone: 'campus', x: 0, z: 0 })[1]).toBeGreaterThan(10);
+  const library = getCampus('kennesaw').buildings.find((one) => one.interior === LIBRARY)!;
+  const plaza = { zone: 'kennesaw' as const, x: spawn[0], z: spawn[2], floor: 0 };
+
+  it('sends people to the shuttle for the other campus and shows rooms at their front door', () => {
+    const inside = { zone: LIBRARY, x: 0, z: -5, floor: 2 } as const;
+    expect(onThisCampus('kennesaw', inside)).toBe(inside);
+    const away = { zone: 'marietta', x: 0, z: 0, floor: 0 } as const;
+    const { shuttle } = getCampus('kennesaw').anchors;
+    expect(onThisCampus(LIBRARY, away)).toEqual({
+      zone: 'kennesaw',
+      x: shuttle.x,
+      z: shuttle.z,
+      floor: 0,
+    });
+    expect(campusPoint(inside)).toEqual(doorPoint(library, 1.4));
+    expect(campusPoint(plaza)).toEqual([plaza.x, plaza.z]);
   });
+
   it('plans a walkable route, trims it as you go, and drops it when you stray', () => {
-    const route = planRoute('campus', [0, 82], { zone: 'library', x: 0, z: 0 })!;
+    const route = planRoute(plaza, { zone: LIBRARY, x: 0, z: -4, floor: 0 })!;
     expect(route.length).toBeGreaterThan(90);
-    const later = advanceRoute(route, route.points[0][0], 60)!;
+    expect(route.beyond).toBeGreaterThan(0);
+    const grid = getNavGrid('kennesaw');
+    for (const [x, z] of route.points) expect(grid.isWalkable(x, z)).toBe(true);
+    const [x, z] = route.points[Math.floor(route.points.length / 2)];
+    const later = advanceRoute(route, x, 0, z)!;
     expect(later.length).toBeLessThan(route.length - 15);
-    expect(advanceRoute(route, 60, 82)).toBeNull();
+    expect(advanceRoute(route, x + 40, 0, z + 40)).toBeNull();
   });
+
+  it('climbs to rooms upstairs and knows which floor it is on', () => {
+    const from = { zone: LIBRARY, x: 0, z: -2, floor: 0 } as const;
+    const up = getZone(LIBRARY).interactables.find((item) => item.tag === 'study' && item.y > 3)!;
+    const floor = Math.round(up.y / 4);
+    const route = planRoute(from, { zone: LIBRARY, x: up.x, z: up.z, floor })!;
+    expect(route.beyond).toBe(0);
+    expect(Math.abs(route.goalY - floor * 4)).toBeLessThan(0.1);
+    expect(route.rise![0]).toBeCloseTo(0, 1);
+    // Standing under the end of the route is not being at the end of it.
+    const [x, z] = route.goal;
+    expect(advanceRoute(route, x, floor * 4, z)!.length).toBeLessThan(2);
+    const below = advanceRoute(route, x, 0, z);
+    expect(below === null || below.length > 5).toBe(true);
+  });
+
   it('points quest steps at people, things, and markers', () => {
     const progress = emptyProgress();
     expect(trackedStep(progress)).toBeNull();
     progress.quests.orientation = { status: 'active', step: 1, count: 0 } as never;
     const tracked = trackedStep(progress)!;
-    expect(tracked.step.text).toContain('Fountain');
-    expect(stepTarget(tracked.step, 'campus', [0, 40], () => null)).toMatchObject({ x: 0, z: 10 });
+    expect(tracked.step.text).toContain('event board');
+    const board = getZone('kennesaw').interactables.find((item) => item.tag === 'board')!;
+    expect(stepTarget(tracked.step, 'kennesaw', [30, 0], () => null)).toMatchObject({
+      x: board.x,
+      z: board.z,
+    });
+    const desk = {
+      on: 'interact',
+      text: '',
+      match: { tag: 'info-desk' },
+      marker: { zone: UNION, x: 0, z: 0 },
+    };
+    expect(stepTarget(desk as never, 'kennesaw', [0, 0], () => null)).toMatchObject({
+      zone: UNION,
+    });
     const talk = { on: 'talk', text: '', match: { npc: 'rowan' } } as never;
-    const pose = { zone: 'campus', x: 3, z: 77 } as never;
-    expect(stepTarget(talk, 'campus', [0, 0], () => pose)).toEqual({ zone: 'campus', x: 3, z: 77 });
+    const pose = { zone: 'kennesaw', x: 3, y: 0, z: 77 } as never;
+    expect(stepTarget(talk, 'kennesaw', [0, 0], () => pose)).toEqual({
+      zone: 'kennesaw',
+      x: 3,
+      z: 77,
+      floor: 0,
+    });
   });
 });
 
@@ -145,10 +198,15 @@ describe('frame pacing', () => {
     governor.reset();
     expect(governor.scale).toBe(1);
   });
-  it('ignores hitches', () => {
+  it('ignores hitches, but not a computer that is always slow', () => {
     const governor = new ResolutionGovernor();
-    feed(governor, 900, 100);
+    for (let i = 0; i < 100; i += 1) {
+      feed(governor, 900, 3);
+      feed(governor, 10, 1);
+    }
     expect(governor.scale).toBe(1);
+    feed(governor, 900, 30);
+    expect(governor.scale).toBe(0.5);
   });
   it.each([30, 60])('holds a %i fps limit on a 144 Hz screen', (limit) => {
     const limiter = new FrameLimiter();

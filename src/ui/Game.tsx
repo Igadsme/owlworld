@@ -70,7 +70,34 @@ const PANELS: Record<Panel, (props: { onClose: () => void }) => React.ReactNode>
   report: Report,
   account: Account,
   voice: VoiceIntro,
+  lift: LiftPanel,
 };
+
+/** Floor buttons, shown while the player stands at a lift. */
+function LiftPanel({ onClose }: { onClose: () => void }) {
+  const lift = useGameStore((state) => state.lift);
+  if (!lift) return null;
+  return (
+    <Dialog title="Lift" size="small" onClose={onClose}>
+      <ul className="lift-floors">
+        {Array.from({ length: lift.floors }, (_, floor) => (
+          <li key={floor}>
+            <Button
+              disabled={floor === lift.floor}
+              data-autofocus={floor === lift.floor ? undefined : true}
+              onClick={() => {
+                getClient()?.send({ t: 'lift', floor });
+                onClose();
+              }}
+            >
+              {`Floor ${floor + 1}${floor === lift.floor ? ', you are here' : ''}`}
+            </Button>
+          </li>
+        )).reverse()}
+      </ul>
+    </Dialog>
+  );
+}
 
 export function Panels() {
   const panel = useGameStore((state) => state.panel);
@@ -86,7 +113,7 @@ export function Loading() {
   return (
     <div className="loading" role="status" data-testid="loading">
       <OwlMark size={72} />
-      <p>{done && connection !== 'open' ? 'Waiting for the gate to open' : loading.label}</p>
+      <p>{done && connection !== 'open' ? 'Waiting for the server' : loading.label}</p>
       <div
         className="progress"
         role="progressbar"
@@ -119,7 +146,7 @@ function Pause() {
         </Button>
         <Button onClick={() => openPanel('settings')}>Settings</Button>
         {me && online && <Button onClick={() => openPanel('account')}>Account and privacy</Button>}
-        <Button onClick={returnToGate}>Go back to the entrance</Button>
+        <Button onClick={returnToGate}>Go back to the plaza</Button>
         <Button onClick={() => void leaveCampus()}>Return to menu</Button>
       </div>
     </Dialog>

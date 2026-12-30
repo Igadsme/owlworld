@@ -202,7 +202,12 @@ export class RouteRibbon {
     this.mesh.renderOrder = 2;
   }
 
-  update(points: readonly Point[] | null, heightAt: (x: number, z: number) => number): void {
+  /** `rise` gives the height at each point where the ground alone does not say, as on stairs. */
+  update(
+    points: readonly Point[] | null,
+    heightAt: (x: number, z: number) => number,
+    rise: readonly number[] | null = null,
+  ): void {
     this.mesh.visible = Boolean(points && points.length > 1);
     if (!points || points.length < 2 || points === this.drawn) return;
     this.drawn = points;
@@ -225,7 +230,8 @@ export class RouteRibbon {
       for (let k = 0; k <= pieces && count < RouteRibbon.MAX; k += 1) {
         const x = ax + ((bx - ax) * k) / pieces;
         const z = az + ((bz - az) * k) / pieces;
-        const y = heightAt(x, z) + 0.045;
+        const y =
+          (rise ? rise[i] + ((rise[i + 1] - rise[i]) * k) / pieces : heightAt(x, z)) + 0.045;
         const at = travelled + (length * k) / pieces;
         position.setXYZ(count * 2, x + nx * 0.2, y, z + nz * 0.2);
         position.setXYZ(count * 2 + 1, x - nx * 0.2, y, z - nz * 0.2);

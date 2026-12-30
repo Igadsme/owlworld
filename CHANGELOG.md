@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## Unreleased, towards 2.0
+
+- **Two real campuses.** The invented campus is gone. Kennesaw and Marietta follow the real footprints, heights, streets, walks, and ground, from OpenStreetMap, Overture Maps, and USGS data. Choose one when you start and take the shuttle to the other.
+- **115 interiors** with up to six storeys, stairs, and lifts. Layouts are invented to suit each building.
+- **New look.** Lit brick, precast, and glass, leafy trees, terrain, soft shadows, a sky that lights the scene, and windows you can see the campus through. Low, Medium, High, and Ultra settings.
+- **New map** for each campus with search, streets, parking, routes with walking times, and floor plans.
+- Characters saved in the old campus start again at the Kennesaw plaza with everything they own. Quests and people moved to real places.
+- Positions of other players are sent to the nearest 3 cm, because the campuses are up to 1.6 km long.
+- Known gaps: people still look like 1.0, and most buildings have not been compared with the real ones by eye.
+
+Also since 1.0:
 
 - `npm run server` serves the built game at http://localhost:8787 without any settings. It used to answer "Not found".
 - Starting or building with a Node.js version that is too old says so.

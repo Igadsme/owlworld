@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../shared/core/movement';
 import type { WeatherKind } from '../../shared/env/clock';
+import { getCampus, isOutdoors } from '../../shared/world/campus';
 import type { ZoneId } from '../../shared/world/types';
 import { clockShift, getClient } from '../game/client/GameClient';
 import { weatherOverride } from '../game/scene/Stage';
@@ -14,8 +15,13 @@ import { useGameStore } from '../state/store';
  */
 const hooks = {
   store: () => useGameStore.getState(),
-  /** Online, the request goes to a route that exists only in the end-to-end test server. */
-  async place(zone: ZoneId, position: Vec3, facing = 0): Promise<void> {
+  /**
+   * Outdoors, heights count from the ground. Online, the request goes to a route that exists only
+   * in the end-to-end test server.
+   */
+  async place(zone: ZoneId, [x, up, z]: Vec3, facing = 0): Promise<void> {
+    const y = isOutdoors(zone) ? getCampus(zone).height(x, z) + up : up;
+    const position: Vec3 = [x, y, z];
     const client = getClient();
     if (!client) throw new Error('Not on campus.');
     if (client.transport instanceof SoloTransport) {
@@ -40,6 +46,8 @@ const hooks = {
     const day = 48 * 60_000;
     const now = (getClient()?.now() ?? Date.now()) - clockShift.value;
     clockShift.value = (hour / 24) * day - (now % day);
+    const transport = getClient()?.transport;
+    if (transport instanceof SoloTransport) transport.shift = clockShift.value;
   },
   weather(kind: WeatherKind | undefined): void {
     weatherOverride.value = kind;

@@ -5,7 +5,17 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default tseslint.config(
-  { ignores: ['**/dist', 'dist-e2e', '.data', 'coverage', 'playwright-report', 'test-results'] },
+  {
+    ignores: [
+      '**/dist',
+      'dist-e2e',
+      '.data',
+      'coverage',
+      'playwright-report',
+      'test-results',
+      '.cache',
+    ],
+  },
   js.configs.recommended,
   { files: ['**/*.{js,mjs}'], languageOptions: { globals: globals.node } },
   ...tseslint.configs.recommended,

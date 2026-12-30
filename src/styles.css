@@ -1169,13 +1169,41 @@ th[scope='row'] span {
 
 .map-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 17rem;
+  grid-template-columns: minmax(0, 1fr) 18rem;
   gap: 1.2rem;
+}
+.map-view {
+  position: relative;
+  min-width: 0;
+}
+.map-tabs,
+.map-floors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+.map-tabs button,
+.map-floors button {
+  padding: 0.35rem 0.8rem;
+  border: 1.5px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  font-weight: 650;
+}
+.map-floors button {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.9rem;
+}
+.map-tabs button[aria-pressed='true'],
+.map-floors button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 .map-paper {
   position: relative;
-  max-width: calc((92vh - 10rem) * 1.12);
-  margin-inline: auto;
+  height: min(62vh, 40rem);
   overflow: hidden;
   border: 1.5px solid var(--ink);
   border-radius: 8px;
@@ -1188,19 +1216,24 @@ th[scope='row'] span {
   height: 100%;
 }
 .map-paper > svg {
-  cursor: crosshair;
+  cursor: grab;
   touch-action: none;
+}
+.map-paper > svg:active {
+  cursor: grabbing;
+}
+.map-paper text {
+  pointer-events: none;
+  user-select: none;
 }
 .map-label {
   fill: var(--ink);
   stroke: var(--paper);
-  stroke-width: 1.3px;
+  stroke-width: 3px;
   paint-order: stroke;
   stroke-linejoin: round;
-  font-family: var(--display);
-  font-weight: 700;
+  font: 700 12px var(--display);
   text-anchor: middle;
-  pointer-events: none;
 }
 .map-label.is-area {
   font-weight: 550;
@@ -1209,10 +1242,36 @@ th[scope='row'] span {
 .map-label.is-selected {
   fill: var(--coral);
 }
+.map-street {
+  fill: #5b5f6d;
+  stroke: #fff;
+  stroke-width: 3px;
+  paint-order: stroke;
+  font: 600 11px var(--body);
+  text-anchor: middle;
+}
+.map-parking {
+  fill: #4a6b9a;
+}
+.map-parking-letter {
+  fill: #fff;
+  font: 750 10px var(--body);
+  text-anchor: middle;
+}
+.map-shuttle {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+.map-shuttle-mark {
+  fill: var(--marigold);
+  stroke: var(--marigold);
+}
 .map-route {
   fill: none;
   stroke: #c17d08;
-  stroke-dasharray: 4 3;
+  stroke-width: 4px;
+  stroke-dasharray: 8 6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1236,14 +1295,66 @@ th[scope='row'] span {
 .map-friend {
   fill: var(--fern);
   stroke: var(--paper);
-  stroke-width: 0.8;
+  stroke-width: 1.5;
 }
 .map-friend-name {
-  font: 700 4px var(--body);
+  font: 700 12px var(--body);
   text-anchor: middle;
   stroke: var(--paper);
-  stroke-width: 1px;
+  stroke-width: 3px;
   paint-order: stroke;
+}
+.map-scale {
+  position: absolute;
+  bottom: 0.6rem;
+  left: 0.7rem;
+  border: 1.5px solid var(--ink);
+  border-top: 0;
+  font-size: 0.75rem;
+  text-align: center;
+  pointer-events: none;
+}
+.map-credit {
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+.lift-floors {
+  display: grid;
+  gap: 0.5rem;
+}
+.lift-floors button {
+  width: 100%;
+}
+.campus-choice {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+.campus-choice legend {
+  margin-bottom: 0.4rem;
+  font-weight: 650;
+}
+.campus-choice label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.7rem;
+  align-items: center;
+  padding: 0.6rem 0.8rem;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: #fffdf7;
+  cursor: pointer;
+}
+.campus-choice label:has(:checked) {
+  border-color: var(--ink);
+  background: var(--sky);
+}
+.campus-choice label span {
+  grid-column: 2;
+  font-size: 0.9rem;
 }
 .map-zoom {
   position: absolute;
@@ -1642,6 +1753,20 @@ th[scope='row'] span {
 .fade.is-on {
   opacity: 1;
   transition-duration: 0.05s;
+}
+.ride {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  display: grid;
+  gap: 0.5rem;
+  width: min(22rem, 80vw);
+  color: var(--paper);
+  text-align: center;
+  translate: -50% -50%;
+}
+.ride strong {
+  font: 700 1.4rem/1.2 var(--display);
 }
 .reconnecting {
   position: absolute;

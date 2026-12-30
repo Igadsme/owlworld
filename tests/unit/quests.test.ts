@@ -4,9 +4,9 @@ import {
   ACHIEVEMENTS,
   applyEvent,
   emptyProgress,
+  EXPLORER_GOAL,
   getQuest,
   levelFor,
-  PLACE_COUNT,
   QUESTS,
   startQuest,
   xpForLevel,
@@ -16,8 +16,10 @@ import {
 import { playMinigame, startMinigame, type MinigameState } from '../../shared/activities/minigames';
 import { DIALOGUE } from '../../shared/npc/dialogue';
 import { getZone, ZONE_IDS } from '../../shared/world/zones';
-import { AREAS, BUILDINGS } from '../../shared/world/campus';
+import { CAMPUS_IDS, getPlaces } from '../../shared/world/campus';
 import { EVENTS } from '../../shared/env/events';
+
+const PLACES = CAMPUS_IDS.flatMap((id) => getPlaces(id).map((place) => place.id));
 
 describe('inventory', () => {
   it('stacks up to the limit and removes only what exists', () => {
@@ -38,10 +40,10 @@ describe('quests', () => {
   it('advance in order, count repeats, and pay out exactly once', () => {
     let { progress, inventory } = start('orientation');
     const events: GameEvent[] = [
-      { type: 'enter', zone: 'union' },
-      { type: 'discover', place: 'green' },
-      { type: 'interact', tag: 'fountain' },
-      { type: 'enter', zone: 'union' },
+      { type: 'enter', zone: 'kennesaw/carmichael-student-center' },
+      { type: 'discover', place: 'kennesaw:campus-green' },
+      { type: 'interact', tag: 'board' },
+      { type: 'enter', zone: 'kennesaw/carmichael-student-center' },
       { type: 'interact', tag: 'info-desk' },
       { type: 'talk', npc: 'rowan' },
       { type: 'talk', npc: 'rowan' },
@@ -62,16 +64,15 @@ describe('quests', () => {
     expect(progress.quests['warm-up'].status).toBe('done');
   });
   it('credit discoveries made before the quest began', () => {
-    const places = [...BUILDINGS, ...AREAS].map((place) => place.id);
-    let progress: Progress = { ...emptyProgress(), places: places.slice(0, -1) };
+    let progress: Progress = { ...emptyProgress(), places: PLACES.slice(0, EXPLORER_GOAL - 1) };
     progress = start('campus-explorer', progress).progress;
     expect(progress.quests['campus-explorer'].step).toBe(0);
     progress = applyEvent(
       progress,
       {},
-      { type: 'discover', place: places[places.length - 1] },
+      { type: 'discover', place: PLACES[EXPLORER_GOAL] },
     ).progress;
-    expect(progress.places).toHaveLength(PLACE_COUNT);
+    expect(progress.places).toHaveLength(EXPLORER_GOAL);
     expect(progress.quests['campus-explorer'].step).toBe(1);
   });
   it('cannot be started twice or invented', () => {
@@ -81,7 +82,7 @@ describe('quests', () => {
   });
   it('do not mutate their input', () => {
     const progress = Object.freeze(emptyProgress());
-    applyEvent(progress, Object.freeze({}), { type: 'discover', place: 'green' });
+    applyEvent(progress, Object.freeze({}), { type: 'discover', place: 'kennesaw:campus-green' });
     expect(progress.places).toEqual([]);
   });
   it('only ask for things that exist in the world', () => {
@@ -91,7 +92,7 @@ describe('quests', () => {
     const games = new Set(
       ZONE_IDS.flatMap((id) => getZone(id).interactables.map((i) => i.minigame)),
     );
-    const places = new Set([...BUILDINGS, ...AREAS].map((place) => place.id));
+    const places = new Set(PLACES);
     for (const quest of QUESTS) {
       for (const item of quest.reward.items ?? []) expect(getItem(item), item).toBeDefined();
       for (const step of quest.steps) {
@@ -108,7 +109,7 @@ describe('quests', () => {
   it('awards every achievement for a finished save', () => {
     const progress: Progress = {
       ...emptyProgress(),
-      places: [...BUILDINGS, ...AREAS].map((place) => place.id),
+      places: PLACES,
       pickups: Array.from({ length: 12 }, (_, i) => `feather:${i + 1}`),
       stats: { eat: 5, goal: 3, talk: 10, attend: 3, 'minigame-pass': 5 },
       quests: Object.fromEntries(

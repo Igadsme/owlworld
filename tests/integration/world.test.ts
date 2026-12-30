@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { emptyProgress } from '../../shared/activities/quests';
 import { DEFAULT_APPEARANCE } from '../../shared/core/appearance';
 import { PlayerService } from '../../server/src/services/players';
+import { getCampus } from '../../shared/world/campus';
+import { PICKUPS } from '../../shared/activities/pickups';
+import { beside, find, LIBRARY, onGround, UNION } from '../support/places';
 import { PLACEHOLDER_ID } from './ids';
 import { GameSocket, sleep, startHarness, until, type ApiClient, type Harness } from './harness';
 
@@ -104,15 +107,56 @@ describe('server authority', () => {
   it('will not let a client act on things out of reach', async () => {
     const api = await h.player('Reacher');
     const socket = await api.join();
-    socket.send({ t: 'interact', id: 'enter:library' });
+    socket.send({ t: 'interact', id: 'enter:sturgis-library' });
+    socket.send({ t: 'interact', id: 'shuttle:kennesaw' });
+    socket.send({ t: 'lift', floor: 1 });
     socket.send({ t: 'buy', item: 'owl-ears' });
-    socket.send({ t: 'interact', id: 'feather:1' });
+    socket.send({ t: 'interact', id: PICKUPS[0].id });
     socket.send({ t: 'ping', time: 1 });
     await socket.waitFor('pong');
     const player = sim().get(api.id)!;
-    expect(player.zone).toBe('campus');
+    expect(player.zone).toBe('kennesaw');
     expect(player.inventory).toEqual({});
     expect(player.progress.pickups).toEqual([]);
+    await socket.close();
+  });
+});
+
+describe('two campuses', () => {
+  it('starts people on the campus they choose and refuses one that does not exist', async () => {
+    const api = await h.player('Chooser');
+    const socket = await api.join('maple', 'marietta');
+    expect(socket.of('welcome')[0].zone).toBe('marietta');
+    await socket.close();
+    const back = await api.join();
+    expect(back.of('welcome')[0].zone).toBe('marietta');
+    await back.close();
+    for (const campus of ['atlantis', 'marietta/norton-hall', '__proto__']) {
+      const refused = new GameSocket(api, 'maple', { campus });
+      await until(() => refused.closeCode !== null, 'a refusal');
+      expect(refused.of('welcome')).toEqual([]);
+    }
+  });
+  it('takes the shuttle and the lift, keeping what the player carries', async () => {
+    const api = await h.player('Rider');
+    const socket = await api.join();
+    const { x, z } = getCampus('kennesaw').anchors.shuttle;
+    sim().get(api.id)!.inventory.coffee = 1;
+    const stop = find('kennesaw', (item) => item.kind === 'shuttle');
+    expect(Math.hypot(stop.x - x, stop.z - z)).toBeLessThan(5);
+    sim().place(api.id, 'kennesaw', beside('kennesaw', stop));
+    socket.send({ t: 'interact', id: stop.id });
+    await socket.waitFor('zone', (message) => message.zone === 'marietta');
+    expect(sim().get(api.id)!.inventory).toEqual({ coffee: 1 });
+
+    const lift = find(LIBRARY, (item) => item.kind === 'lift' && item.y === 0);
+    sim().place(api.id, LIBRARY, beside(LIBRARY, lift));
+    for (const floor of [-1, 0.5, 99, 'up']) socket.raw(JSON.stringify({ t: 'lift', floor }));
+    socket.send({ t: 'ping', time: 2 });
+    await socket.waitFor('pong');
+    expect(sim().get(api.id)!.state.position[1]).toBeCloseTo(0, 1);
+    socket.send({ t: 'lift', floor: 2 });
+    await until(() => sim().get(api.id)!.state.position[1] > 7, 'the third floor');
     await socket.close();
   });
 });
@@ -121,23 +165,26 @@ describe('persistence', () => {
   it('saves zone, position, quests, and items, and restores them on reconnect', async () => {
     const api = await h.player('Saver');
     const socket = await api.join();
-    sim().place(api.id, 'campus', [0, 0, -29]);
-    socket.send({ t: 'interact', id: 'enter:library' });
+    const door = find('kennesaw', (item) => item.id === 'enter:sturgis-library');
+    sim().place(api.id, 'kennesaw', beside('kennesaw', door));
+    socket.send({ t: 'interact', id: door.id });
     await socket.waitFor('zone');
-    sim().place(api.id, 'library', [4, 0, 8.6]);
+    const counter = find(LIBRARY, (item) => item.tag === 'checkout');
+    const spot = beside(LIBRARY, counter);
+    sim().place(api.id, LIBRARY, spot);
     const desk = await until(() => sim().get(api.id), 'player');
-    expect(desk.zone).toBe('library');
+    expect(desk.zone).toBe(LIBRARY);
     socket.send({ t: 'quest', action: 'start', id: 'quiet-hours' });
-    socket.send({ t: 'interact', id: 'library:counter:0' });
+    socket.send({ t: 'interact', id: counter.id });
     await socket.waitFor('progress', (message) => message.inventory['library-book'] === 1);
     await socket.close();
     const again = await api.join();
     const [welcome] = again.of('welcome');
-    expect(welcome.zone).toBe('library');
+    expect(welcome.zone).toBe(LIBRARY);
     expect(welcome.inventory).toEqual({ 'library-book': 1 });
     expect(welcome.progress.quests['quiet-hours']).toMatchObject({ status: 'active', step: 1 });
     const snapshot = await until(() => again.snapshot, 'snapshot');
-    expect(snapshot.self.position[0]).toBeCloseTo(4, 1);
+    expect(snapshot.self.position[0]).toBeCloseTo(spot[0], 1);
     await again.close();
     const me = await until(async () => {
       const value = await api.me();
@@ -155,7 +202,14 @@ describe('persistence', () => {
     const socket = await api.join();
     socket.send({ t: 'use', item: 'pie' });
     await socket.waitFor('progress', (message) => !message.inventory.pie);
-    sim().place(api.id, 'bookstore', [6, 0, 3.5]);
+    sim().place(
+      api.id,
+      UNION,
+      beside(
+        UNION,
+        find(UNION, (item) => item.kind === 'shop'),
+      ),
+    );
     socket.send({ t: 'buy', item: 'scarf' });
     await socket.waitFor('progress', (message) => message.inventory.scarf === 1);
     await socket.close();
@@ -189,7 +243,7 @@ describe('persistence', () => {
       .spyOn(PlayerService.prototype, 'saveState')
       .mockRejectedValueOnce(new Error('disk full'));
     const gateway = h.app.gateway as unknown as { flush: () => void };
-    sim().place(api.id, 'campus', [3, 0, 58]);
+    sim().place(api.id, 'kennesaw', onGround('kennesaw', 62, -12));
     await sleep(100);
     h.app.gateway.worlds[0].dirty.add(api.id);
     gateway.flush();
@@ -200,7 +254,7 @@ describe('persistence', () => {
         'SELECT z FROM characters WHERE user_id = $1',
         [api.id],
       );
-      return Math.abs(rows[0].z - 58) < 1 && rows;
+      return Math.abs(rows[0].z + 12) < 1 && rows;
     }, 'the second save');
     expect(saved).toHaveLength(1);
     save.mockRestore();
@@ -239,7 +293,7 @@ describe('persistence', () => {
     const other = await startHarness();
     const api = await other.player('Lastcall');
     const socket = await api.join();
-    other.app.gateway.worlds[0].sim.place(api.id, 'campus', [2, 0, 60]);
+    other.app.gateway.worlds[0].sim.place(api.id, 'kennesaw', onGround('kennesaw', 62, -12));
     await sleep(100);
     const stop = other.app.gateway.stop();
     expect((await socket.waitFor('kicked')).reason).toBe('shutdown');
@@ -248,7 +302,7 @@ describe('persistence', () => {
       'SELECT z FROM characters WHERE user_id = $1',
       [api.id],
     );
-    expect(row.z).toBeCloseTo(60, 0);
+    expect(row.z).toBeCloseTo(-12, 0);
     await other.close();
   });
 });

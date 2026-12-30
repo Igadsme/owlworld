@@ -140,7 +140,7 @@ export function Journal({ onClose }: PanelProps) {
         {tab === 'active' && (
           <>
             {active.length === 0 && (
-              <Empty>Nothing yet. Rowan at the Welcome Gate is a good first hello.</Empty>
+              <Empty>Nothing yet. Rowan on the plaza is a good first hello.</Empty>
             )}
             {active.length > 0 && (
               <label className="inline-check">
@@ -222,7 +222,7 @@ export function Backpack({ onClose }: PanelProps) {
       }
     >
       {owned.length === 0 && (
-        <Empty>Empty. The coffee cart by the fountain is a good place to start.</Empty>
+        <Empty>Empty. The coffee cart by the Campus Green is a good place to start.</Empty>
       )}
       {(Object.keys(KIND_NAMES) as Item['kind'][]).map((kind) => {
         const items = owned.filter((entry) => entry.item.kind === kind);
@@ -338,7 +338,8 @@ export function EventsBoard({ onClose }: PanelProps) {
                 onClick={() => {
                   set({
                     waypoint: {
-                      zone: 'campus',
+                      zone: event.campus,
+                      floor: 0,
                       x: event.marker[0],
                       z: event.marker[1],
                       label: event.name,

@@ -1,937 +1,978 @@
 import * as THREE from 'three';
-import { FURNITURE, type FurnitureKind } from '../../../shared/world/furniture';
+import { hashString } from '../../../shared/core/math';
+import type { GraphicsQuality } from '../../../shared/core/settings';
+import type { Bounds } from '../../../shared/core/movement';
 import {
   DOOR_WIDTH,
-  INTERIORS,
+  getInterior,
+  slabs,
   WALL_THICKNESS,
+  type FloorFinish,
   type Furniture,
-  type InteriorId,
+  type Interior,
+  type Room,
+  type RoomKind,
 } from '../../../shared/world/interiors';
-import { createRng, hashString } from '../../../shared/core/math';
+import type { Point, ZoneId } from '../../../shared/world/types';
 import { GeoBuilder } from '../render/geo';
-import { floorTexture, textTexture, type WorldMaterials } from '../render/materials';
+import type { WorldMaterials } from '../render/materials';
+import { MesherSet, type V3 } from '../render/mesher';
+import type { SurfaceName } from '../render/textures';
+import { drawPiece, MODELLED, type PieceChannel } from './furnishings';
+import type { PropMeshes } from './instances';
+import { signedArea } from './shape';
 
-interface Kit {
-  main: GeoBuilder;
-  /** Screens, lamps, and signs that stay bright. */
-  bright: GeoBuilder;
-  accent: string;
-  rng: () => number;
-}
+/** Height of the hung ceiling in ordinary rooms. Halls go all the way up. */
+export const CEILING = 3.2;
+const HALLS: ReadonlySet<RoomKind> = new Set(['court', 'arena', 'theatre', 'climbing', 'fitness']);
+const DETAIL_RANGE: Record<GraphicsQuality, number> = { low: 3, medium: 7, high: 11, ultra: 18 };
+const DOOR_HEIGHT = 2.36;
+const SWING = 1.5;
 
-const WOOD = '#b07a47';
-const WOOD_LIGHT = '#cf9f68';
-const WOOD_DARK = '#7a5031';
-const METAL = '#59656c';
-const DARK = '#2b3138';
-const CREAM = '#f6ecd8';
-const BOOKS = [
-  '#c8553d',
-  '#2f6f73',
-  '#e7b93f',
-  '#34466f',
-  '#6f9a53',
-  '#8a4f6d',
-  '#e9dcc3',
-  '#e08a3c',
-];
+const tone = (hex: string): THREE.Color => new THREE.Color(hex);
+const WHITE = tone('#ffffff');
+const PAINT = tone('#ece9e2');
+const BASE = tone('#3f4246');
+const FRAME = tone('#5b6065');
+const ALUMINIUM = tone('#a9aeb1');
+const PANEL_LIGHT = tone('#ffffff').multiplyScalar(1.35);
 
-function legs(g: GeoBuilder, w: number, d: number, h: number, tint: string, size = 0.055): void {
-  for (const x of [-1, 1])
-    for (const z of [-1, 1])
-      g.box(size, h, size, tint, { x: (x * (w - size * 2)) / 2, z: (z * (d - size * 2)) / 2 });
-}
-
-function books(k: Kit, w: number, y: number, z: number, h: number): void {
-  let x = -w / 2 + 0.03;
-  while (x < w / 2 - 0.05) {
-    const bw = 0.028 + k.rng() * 0.035;
-    if (k.rng() < 0.09) {
-      x += 0.1;
-      continue;
-    }
-    k.main.box(bw, h * (0.68 + k.rng() * 0.28), 0.19, BOOKS[Math.floor(k.rng() * BOOKS.length)], {
-      x: x + bw / 2,
-      y,
-      z,
-    });
-    x += bw + 0.004;
-  }
-}
-
-/** Every piece is drawn facing +Z at the origin, matching its size in the shared catalog. */
-const DRAW: Record<FurnitureKind, (k: Kit) => void> = {
-  desk: ({ main }) => {
-    main
-      .soft(1.4, 0.05, 0.7, WOOD, { y: 0.71 }, 0.015)
-      .soft(0.4, 0.6, 0.6, WOOD_DARK, { x: 0.45, y: 0.1 }, 0.02);
-    for (const y of [0.18, 0.4])
-      main.box(0.12, 0.02, 0.02, '#d8a93c', { x: 0.45, y: y + 0.12, z: 0.31 });
-    main
-      .box(0.05, 0.71, 0.6, WOOD_DARK, { x: -0.65 })
-      .soft(0.22, 0.02, 0.3, CREAM, { x: -0.2, y: 0.76 });
-    main.cylinder(0.04, 0.035, 0.1, '#c8553d', { x: 0.3, y: 0.76, z: 0.1 }, 10);
-  },
-  'student-desk': ({ main }) => {
-    main.soft(0.7, 0.04, 0.55, WOOD_LIGHT, { y: 0.72 }, 0.015);
-    legs(main, 0.66, 0.5, 0.72, METAL, 0.035);
-    main.box(0.56, 0.1, 0.4, METAL, { y: 0.58 });
-  },
-  chair: ({ main, accent }) => {
-    main
-      .soft(0.46, 0.06, 0.46, accent, { y: 0.41 }, 0.025)
-      .soft(0.44, 0.34, 0.05, accent, { y: 0.58, z: -0.21, rx: -0.1 }, 0.025);
-    legs(main, 0.42, 0.42, 0.42, METAL, 0.032);
-    for (const x of [-0.17, 0.17]) main.box(0.03, 0.22, 0.03, METAL, { x, y: 0.44, z: -0.21 });
-  },
-  sofa: ({ main, accent }) => {
-    main
-      .soft(2.3, 0.3, 0.9, accent, { y: 0.1, shade: 0.75 }, 0.07)
-      .soft(2.26, 0.56, 0.26, accent, { y: 0.34, z: -0.32, rx: -0.08 }, 0.1);
-    for (const x of [-0.55, 0.55])
-      main.soft(
-        1,
-        0.15,
-        0.64,
-        new THREE.Color(accent).multiplyScalar(1.18),
-        { x, y: 0.34, z: 0.1 },
-        0.06,
-      );
-    for (const x of [-1.06, 1.06]) main.soft(0.2, 0.52, 0.88, accent, { x, y: 0.1 }, 0.08);
-    main
-      .soft(0.36, 0.34, 0.13, '#e7b93f', { x: -0.72, y: 0.47, z: -0.1, rx: -0.3, rz: 0.12 }, 0.05)
-      .soft(0.34, 0.32, 0.12, CREAM, { x: 0.76, y: 0.47, z: -0.1, rx: -0.3, rz: -0.1 }, 0.05);
-  },
-  armchair: ({ main, accent }) => {
-    const soft = new THREE.Color(accent).multiplyScalar(1.12);
-    main
-      .soft(0.94, 0.3, 0.88, accent, { y: 0.1, shade: 0.75 }, 0.07)
-      .soft(0.9, 0.62, 0.24, accent, { y: 0.32, z: -0.31, rx: -0.1 }, 0.1);
-    main.soft(0.58, 0.15, 0.62, soft, { y: 0.34, z: 0.1 }, 0.06);
-    for (const x of [-0.39, 0.39]) main.soft(0.17, 0.5, 0.85, accent, { x, y: 0.1 }, 0.07);
-  },
-  beanbag: ({ main, rng }) => {
-    const tint = ['#c8553d', '#e7b93f', '#2f6f73', '#8a4f6d'][Math.floor(rng() * 4)];
-    main
-      .sphere(0.46, tint, { y: 0.24, sy: 0.6, shade: 0.7 }, 16)
-      .sphere(0.32, tint, { y: 0.44, z: -0.2, sy: 0.8 }, 14);
-  },
-  stool: ({ main, accent }) => {
-    main
-      .cylinder(0.2, 0.18, 0.07, accent, { y: 0.55 }, 16)
-      .cylinder(0.03, 0.03, 0.55, METAL, {}, 8)
-      .cylinder(0.18, 0.2, 0.03, METAL, {}, 14)
-      .torus(0.13, 0.012, METAL, { y: 0.2, rx: Math.PI / 2 }, undefined, 14);
-  },
-  'coffee-table': ({ main }) => {
-    main
-      .soft(1.2, 0.05, 0.7, WOOD_LIGHT, { y: 0.35 }, 0.02)
-      .soft(1.06, 0.03, 0.56, WOOD, { y: 0.13 }, 0.01);
-    legs(main, 1.14, 0.64, 0.36, WOOD_DARK);
-    main
-      .soft(0.24, 0.03, 0.32, '#4f7db0', { x: -0.3, y: 0.4, ry: 0.3 }, 0.006)
-      .soft(0.22, 0.03, 0.3, '#e08a3c', { x: -0.29, y: 0.43, ry: 0.1 }, 0.006)
-      .cylinder(0.04, 0.03, 0.09, CREAM, { x: 0.32, y: 0.4, z: 0.1 }, 10);
-  },
-  'round-table': ({ main }) => {
-    main
-      .cylinder(0.6, 0.6, 0.045, WOOD_LIGHT, { y: 0.715 }, 24)
-      .cylinder(0.05, 0.05, 0.7, METAL, {}, 10)
-      .cylinder(0.12, 0.34, 0.04, METAL, {}, 18);
-  },
-  'long-table': ({ main, bright }) => {
-    main.soft(3.2, 0.06, 0.9, WOOD, { y: 0.7 }, 0.02);
-    for (const x of [-1.35, 1.35]) main.soft(0.1, 0.7, 0.7, WOOD_DARK, { x }, 0.02);
-    main.box(2.6, 0.08, 0.06, WOOD_DARK, { y: 0.3 });
-    main.cylinder(0.02, 0.05, 0.3, '#d8a93c', { y: 0.76 }, 8);
-    bright.box(0.5, 0.07, 0.14, '#ffe3a8', { y: 1.05 });
-    main.box(0.52, 0.03, 0.16, '#3f6a5c', { y: 1.12 });
-  },
-  bench: ({ main }) => {
-    main.soft(3.2, 0.06, 0.4, WOOD_LIGHT, { y: 0.4 }, 0.02);
-    for (const x of [-1.3, 0, 1.3]) main.soft(0.07, 0.4, 0.34, WOOD_DARK, { x }, 0.015);
-  },
-  bookshelf: (k) => {
-    const { main } = k;
-    main.box(2.6, 2.3, 0.05, WOOD_DARK, { z: -0.02 });
-    for (const x of [-1.28, 1.28]) main.box(0.05, 2.3, 0.5, WOOD, { x });
-    for (let i = 0; i < 6; i += 1) main.box(2.56, 0.04, 0.5, WOOD, { y: i * 0.452 });
-    for (let i = 0; i < 5; i += 1)
-      for (const z of [0.12, -0.14]) books(k, 2.44, 0.04 + i * 0.452, z, 0.34);
-  },
-  'low-shelf': (k) => {
-    const { main } = k;
-    main.box(2, 1.1, 0.04, WOOD_DARK, { z: -0.2 });
-    for (const x of [-0.98, 0.98]) main.box(0.04, 1.1, 0.45, WOOD, { x });
-    for (let i = 0; i < 3; i += 1) main.box(1.96, 0.04, 0.45, WOOD, { y: i * 0.53 });
-    for (let i = 0; i < 2; i += 1) books(k, 1.86, 0.04 + i * 0.53, 0.04, 0.38);
-    main
-      .cylinder(0.09, 0.07, 0.14, '#c8553d', { x: 0.6, y: 1.1 }, 12)
-      .sphere(0.14, '#5d8f45', { x: 0.6, y: 1.34 }, 9);
-  },
-  counter: ({ main, accent }) => {
-    main
-      .soft(3.4, 0.98, 0.72, CREAM, { shade: 0.85 }, 0.03)
-      .soft(3.5, 0.07, 0.86, WOOD, { y: 0.98 }, 0.02);
-    for (let i = 0; i < 9; i += 1)
-      main.box(0.05, 0.86, 0.03, accent, { x: -1.6 + i * 0.4, y: 0.06, z: 0.365 });
-    main
-      .soft(0.5, 0.34, 0.03, DARK, { x: 0.8, y: 1.12, z: 0, rx: -0.2 })
-      .box(0.06, 0.12, 0.06, DARK, { x: 0.8, y: 1.04, z: -0.03 });
-    main.sphere(0.055, '#d8a93c', { x: -0.6, y: 1.07, z: 0.18, sy: 0.7 }, 12);
-  },
-  'food-counter': ({ main, bright, accent }) => {
-    main
-      .soft(3.6, 0.9, 0.95, accent, { shade: 0.82 }, 0.03)
-      .soft(3.66, 0.06, 1, '#d7dcdc', { y: 0.9 }, 0.015);
-    const foods = ['#d9793c', '#e7c35b', '#7fa94e', '#b5482f', '#f0dcb4'];
-    for (let i = 0; i < 5; i += 1) {
-      main.box(0.6, 0.05, 0.5, '#aab3b5', { x: -1.4 + i * 0.7, y: 0.95, z: 0.08 });
-      for (let j = 0; j < 7; j += 1)
-        main.sphere(
-          0.08,
-          foods[i],
-          {
-            x: -1.4 + i * 0.7 + ((j * 13) % 5) * 0.1 - 0.2,
-            y: 1.01,
-            z: ((j * 7) % 5) * 0.08 - 0.08,
-            sy: 0.7,
-          },
-          7,
-        );
-    }
-    for (const x of [-1.7, 1.7]) main.box(0.05, 0.75, 0.05, METAL, { x, y: 0.95, z: 0.38 });
-    main
-      .box(3.5, 0.03, 0.55, '#bcd3d6', { y: 1.42, z: 0.24, rx: 0.22 })
-      .box(3.5, 0.08, 0.3, METAL, { y: 1.68, z: 0.36 });
-    bright.box(3.3, 0.03, 0.16, '#ffdf9c', { y: 1.655, z: 0.36 });
-  },
-  'computer-desk': ({ main, bright, rng }) => {
-    main.soft(1.3, 0.04, 0.7, WOOD_LIGHT, { y: 0.72 }, 0.015);
-    legs(main, 1.24, 0.64, 0.72, METAL, 0.04);
-    main
-      .soft(0.62, 0.4, 0.035, DARK, { y: 0.9, z: 0.16 }, 0.012)
-      .box(0.06, 0.16, 0.05, DARK, { y: 0.76, z: 0.17 })
-      .soft(0.24, 0.015, 0.18, DARK, { y: 0.76, z: 0.17 }, 0.005);
-    // Screens face the seat, which sits on the -Z side of the desk.
-    bright.box(
-      0.57,
-      0.34,
-      0.006,
-      ['#7fc7d6', '#f0dfa8', '#a7d3a0', '#263a56'][Math.floor(rng() * 4)],
-      { y: 0.935, z: 0.14 },
-    );
-    for (let i = 0; i < 5; i += 1)
-      bright.box(0.18 + rng() * 0.26, 0.02, 0.006, '#f8fbf7', {
-        x: -0.05,
-        y: 1.19 - i * 0.05,
-        z: 0.135,
-      });
-    main
-      .soft(0.44, 0.02, 0.15, '#dfe3e0', { y: 0.76, z: -0.14 }, 0.006)
-      .soft(0.06, 0.025, 0.1, '#dfe3e0', { x: -0.34, y: 0.76, z: -0.14 }, 0.01);
-    main.soft(0.2, 0.42, 0.42, DARK, { x: 0.48, y: 0.05, z: 0.1 }, 0.01);
-  },
-  whiteboard: ({ main }) => {
-    main
-      .box(4, 1.5, 0.06, '#b9c1c2', { y: 0.95 })
-      .box(3.86, 1.36, 0.07, '#fbfcf9', { y: 1.02 })
-      .box(3.4, 0.04, 0.14, '#b9c1c2', { y: 0.94, z: 0.06 });
-    for (const [x, y, w, c] of [
-      [-1.2, 2.1, 1.1, '#34466f'],
-      [-1.1, 1.9, 1.3, '#59656c'],
-      [-1.25, 1.74, 1, '#59656c'],
-      [-1.15, 1.58, 1.2, '#59656c'],
-      [1.1, 1.3, 1, '#c8553d'],
-    ] as const)
-      main.box(w, 0.025, 0.012, c, { x, y, z: 0.036 });
-    main
-      .torus(0.3, 0.012, '#c8553d', { x: 0.9, y: 1.78, z: 0.04 }, undefined, 22)
-      .box(0.62, 0.02, 0.012, '#2f6f73', { x: 0.9, y: 1.77, z: 0.04, rz: 0.6 });
-    for (const [x, c] of [
-      [-0.4, '#c8553d'],
-      [-0.2, '#34466f'],
-      [0, '#5d8f45'],
-    ] as const)
-      main.box(0.13, 0.025, 0.025, c, { x, y: 0.98, z: 0.09 });
-  },
-  lectern: ({ main, bright }) => {
-    main
-      .soft(0.55, 1, 0.42, WOOD, { shade: 0.8 }, 0.03)
-      .soft(0.7, 0.05, 0.5, WOOD_DARK, { y: 1.03, rx: 0.3 }, 0.02);
-    bright.box(0.4, 0.012, 0.28, '#f6e7bd', { y: 1.085, rx: 0.3 });
-    main.cylinder(0.13, 0.13, 0.03, '#d8a93c', { y: 0.62, z: 0.205, rx: Math.PI / 2 }, 18);
-  },
-  treadmill: ({ main, bright }) => {
-    main.soft(0.9, 0.2, 2, DARK, {}, 0.04).box(0.6, 0.02, 1.75, '#4a545b', { y: 0.2 });
-    for (const x of [-0.36, 0.36])
-      main
-        .box(0.06, 1.15, 0.07, METAL, { x, y: 0.15, z: -0.78, rx: 0.1 })
-        .box(0.05, 0.05, 0.62, METAL, { x, y: 1.05, z: -0.45 });
-    main.soft(0.82, 0.32, 0.09, DARK, { y: 1.14, z: -0.68, rx: -0.45 }, 0.03);
-    bright.box(0.4, 0.2, 0.01, '#8fd6c4', { y: 1.21, z: -0.625, rx: -0.45 });
-  },
-  bike: ({ main, bright }) => {
-    main
-      .box(0.5, 0.06, 0.12, METAL, { z: -0.5 })
-      .box(0.5, 0.06, 0.12, METAL, { z: 0.5 })
-      .box(0.09, 0.09, 1, METAL, { y: 0.08 });
-    main
-      .cylinder(0.26, 0.26, 0.09, DARK, { x: 0.045, y: 0.42, z: 0.32, rz: Math.PI / 2 }, 20)
-      .box(0.08, 0.7, 0.08, '#c8553d', { y: 0.12, z: -0.22, rx: -0.1 })
-      .soft(0.26, 0.08, 0.3, DARK, { y: 0.84, z: -0.28 }, 0.035);
-    main
-      .box(0.08, 0.8, 0.08, '#c8553d', { y: 0.2, z: 0.36, rx: 0.12 })
-      .box(0.5, 0.04, 0.05, DARK, { y: 1.02, z: 0.46 });
-    bright.box(0.2, 0.14, 0.01, '#8fd6c4', { y: 1.08, z: 0.45 });
-  },
-  'weight-bench': ({ main, accent }) => {
-    main.soft(0.36, 0.1, 1.4, DARK, { y: 0.36 }, 0.04);
-    for (const z of [-0.5, 0.5])
-      main.box(0.5, 0.05, 0.07, METAL, { z }).box(0.07, 0.36, 0.07, METAL, { z });
-    for (const x of [-0.32, 0.32]) main.box(0.06, 1.1, 0.06, METAL, { x, z: -0.62 });
-    main.cylinder(0.018, 0.018, 1.7, '#c6cdce', { x: 0.85, y: 1.08, z: -0.6, rz: Math.PI / 2 }, 8);
-    for (const x of [-0.72, -0.62, 0.62, 0.72])
-      main.cylinder(
-        0.19,
-        0.19,
-        0.05,
-        Math.abs(x) > 0.7 ? accent : DARK,
-        { x: x + 0.025, y: 1.08, z: -0.6, rz: Math.PI / 2 },
-        18,
-      );
-  },
-  'dumbbell-rack': ({ main }) => {
-    for (const x of [-1.25, 1.25]) main.box(0.07, 1.1, 0.5, METAL, { x });
-    for (const y of [0.25, 0.62, 0.98]) {
-      main.box(2.5, 0.04, 0.34, METAL, { y, rx: 0.2 });
-      for (let i = 0; i < 7; i += 1) {
-        const r = 0.055 + y * 0.03;
-        const x = -1.02 + i * 0.34;
-        main.cylinder(
-          0.014,
-          0.014,
-          0.2,
-          '#c6cdce',
-          { x, y: y + 0.09, z: -0.1, rx: Math.PI / 2 },
-          6,
-        );
-        for (const z of [-0.12, 0.08])
-          main.cylinder(r, r, 0.06, DARK, { x, y: y + 0.09, z, rx: Math.PI / 2 }, 8);
-      }
-    }
-  },
-  'climbing-wall': ({ main, rng }) => {
-    main.box(7, 5.5, 0.5, '#d9b98c', { shade: 0.85 });
-    for (const [x, w, y, h, tilt] of [
-      [-2, 2.4, 0.4, 2.6, 0.08],
-      [1.7, 2.6, 1.8, 3, -0.05],
-      [-1.1, 2, 3.2, 1.9, 0.05],
-    ] as const)
-      main.box(w, h, 0.4, '#c9a673', { x, y, z: 0.14, rx: tilt });
-    const holds = ['#c8553d', '#e7b93f', '#2f6f73', '#8a4f6d', '#4f7db0'];
-    for (let i = 0; i < 64; i += 1)
-      main.sphere(
-        0.07 + rng() * 0.05,
-        holds[i % 5],
-        {
-          x: rng() * 6.6 - 3.3,
-          y: 0.3 + rng() * 5,
-          z: 0.34 + rng() * 0.05,
-          sy: 0.7,
-          rz: rng() * 3,
-        },
-        7,
-      );
-    main.cylinder(0.012, 0.012, 5.2, '#e08a3c', { x: 0.4, y: 0.2, z: 0.46 }, 5);
-  },
-  locker: ({ main, accent }) => {
-    main.box(2.4, 2, 0.46, accent, { shade: 0.85 });
-    for (let i = 0; i < 6; i += 1) {
-      const x = -1 + i * 0.4;
-      main.box(0.375, 1.9, 0.03, new THREE.Color(accent).multiplyScalar(i % 2 ? 1.1 : 1.22), {
-        x,
-        y: 0.05,
-        z: 0.23,
-      });
-      for (let v = 0; v < 3; v += 1)
-        main.box(0.2, 0.02, 0.012, DARK, { x, y: 1.66 + v * 0.06, z: 0.247 });
-      main.box(0.03, 0.12, 0.03, '#d8dcd8', { x: x + 0.13, y: 0.95, z: 0.25 });
-    }
-  },
-  bed: ({ main, accent, rng }) => {
-    main
-      .soft(1.1, 0.3, 2.1, WOOD, { y: 0.08 }, 0.03)
-      .soft(1.02, 0.18, 2, CREAM, { y: 0.34 }, 0.06)
-      .box(1.1, 1, 0.07, WOOD_DARK, { z: -1.02 });
-    const quilt = [accent, '#c8553d', '#6f9a53', '#8a4f6d'][Math.floor(rng() * 4)];
-    main
-      .soft(1.08, 0.12, 1.36, quilt, { y: 0.45, z: 0.34 }, 0.05)
-      .box(1.09, 0.02, 0.16, CREAM, { y: 0.565, z: -0.24 })
-      .soft(0.7, 0.14, 0.4, '#fffaf0', { y: 0.49, z: -0.74 }, 0.06);
-  },
-  wardrobe: ({ main }) => {
-    main.box(1.1, 2.1, 0.58, WOOD, { shade: 0.85 });
-    for (const x of [-0.27, 0.27])
-      main
-        .box(0.5, 1.9, 0.03, WOOD_LIGHT, { x, y: 0.1, z: 0.29 })
-        .sphere(0.025, '#d8a93c', { x: x * 0.3, y: 1.05, z: 0.32 }, 8);
-  },
-  dresser: ({ main }) => {
-    main.box(1, 0.92, 0.48, WOOD, { shade: 0.85 });
-    for (let i = 0; i < 3; i += 1)
-      main
-        .box(0.9, 0.25, 0.03, WOOD_LIGHT, { y: 0.07 + i * 0.285, z: 0.24 })
-        .sphere(0.022, '#d8a93c', { y: 0.2 + i * 0.285, z: 0.27 }, 8);
-    main
-      .box(0.26, 0.34, 0.03, '#e7b93f', { x: -0.2, y: 0.94, z: -0.08, rx: -0.15 })
-      .box(0.2, 0.27, 0.035, '#8fb9c4', { x: -0.2, y: 0.975, z: -0.078, rx: -0.15 })
-      .cylinder(0.05, 0.04, 0.12, '#c8553d', { x: 0.25, y: 0.94 }, 10)
-      .sphere(0.1, '#5d8f45', { x: 0.25, y: 1.12 }, 8);
-  },
-  'floor-lamp': ({ main, bright }) => {
-    main.cylinder(0.14, 0.15, 0.03, DARK, {}, 16).cylinder(0.015, 0.015, 1.45, '#c79a3d', {}, 8);
-    bright.cylinder(0.13, 0.2, 0.28, '#ffe6b0', { y: 1.42 }, 18);
-  },
-  plant: ({ main, rng }) => {
-    main
-      .cylinder(0.2, 0.15, 0.36, '#c8714f', { shade: 0.8 }, 14)
-      .cylinder(0.18, 0.18, 0.02, '#4e3828', { y: 0.345 }, 12)
-      .cylinder(0.02, 0.03, 0.55, '#6d4b30', { y: 0.35 }, 6);
-    for (let i = 0; i < 15; i += 1) {
-      const a = i * 2.4;
-      const r = 0.1 + rng() * 0.16;
-      main.sphere(
-        0.13,
-        i % 3 ? '#4f8042' : '#74a352',
-        {
-          x: Math.sin(a) * r,
-          y: 0.72 + (i / 15) * 0.72,
-          z: Math.cos(a) * r,
-          sy: 0.34,
-          sx: 1.25,
-          rz: Math.sin(a) * -0.7,
-          rx: Math.cos(a) * 0.7,
-          ry: a,
-        },
-        8,
-      );
-    }
-  },
-  vending: ({ main, bright }) => {
-    main
-      .soft(1, 2, 0.85, '#c8553d', { shade: 0.85 }, 0.04)
-      .box(0.64, 1.3, 0.02, '#26313a', { x: -0.11, y: 0.55, z: 0.42 });
-    for (let r = 0; r < 5; r += 1)
-      for (let c = 0; c < 5; c += 1)
-        bright.box(0.085, 0.16, 0.012, BOOKS[(r * 3 + c * 5) % BOOKS.length], {
-          x: -0.36 + c * 0.125,
-          y: 0.62 + r * 0.245,
-          z: 0.432,
-        });
-    bright.box(0.16, 0.24, 0.012, '#f7e6b4', { x: 0.34, y: 1.25, z: 0.43 });
-    main.box(0.6, 0.16, 0.02, DARK, { x: -0.11, y: 0.22, z: 0.42 });
-  },
-  fridge: ({ main }) => {
-    main
-      .soft(0.6, 1.1, 0.58, '#e6e9e6', { shade: 0.85 }, 0.04)
-      .box(0.5, 0.012, 0.6, '#aab3b5', { y: 0.74 })
-      .box(0.03, 0.26, 0.05, METAL, { x: -0.22, y: 0.4, z: 0.3 });
-    main.box(0.1, 0.13, 0.012, '#e7b93f', { x: 0.1, y: 0.87, z: 0.295, rz: 0.1 });
-  },
-  'pool-table': ({ main }) => {
-    main
-      .soft(2.6, 0.22, 1.4, WOOD_DARK, { y: 0.62 }, 0.05)
-      .box(2.34, 0.03, 1.14, '#2f7f5e', { y: 0.82 });
-    legs(main, 2.4, 1.2, 0.64, WOOD_DARK, 0.14);
-    for (const x of [-1.2, 0, 1.2])
-      for (const z of [-0.6, 0.6]) main.cylinder(0.07, 0.07, 0.02, DARK, { x, y: 0.835, z }, 12);
-    ['#e7b93f', '#34466f', '#c8553d', '#8a4f6d', '#e08a3c', '#2f6f73'].forEach((tint, i) =>
-      main.sphere(
-        0.035,
-        tint,
-        {
-          x: 0.55 + (i > 0 ? 0.07 : 0) + (i > 2 ? 0.07 : 0),
-          y: 0.885,
-          z: [0, -0.04, 0.04, -0.08, 0, 0.08][i],
-        },
-        10,
-      ),
-    );
-    main
-      .sphere(0.035, '#fffdf5', { x: -0.65, y: 0.885 }, 10)
-      .cylinder(0.008, 0.014, 1.3, WOOD_LIGHT, { x: -0.72, y: 0.89, z: 0.12, rz: 1.45 }, 6);
-  },
-  arcade: ({ main, bright }) => {
-    main
-      .soft(0.8, 0.95, 0.8, '#34466f', { shade: 0.85 }, 0.03)
-      .soft(0.8, 0.95, 0.42, '#34466f', { y: 0.92, z: -0.18 }, 0.03)
-      .box(0.74, 0.06, 0.4, DARK, { y: 0.95, z: 0.16, rx: 0.2 });
-    bright
-      .box(0.6, 0.46, 0.012, '#5fc2b0', { y: 1.1, z: 0.045, rx: -0.12 })
-      .box(0.7, 0.2, 0.012, '#ffd35c', { y: 1.63, z: 0.042 });
-    for (const [x, y] of [
-      [-0.12, 1.32],
-      [0.05, 1.42],
-      [0.16, 1.3],
-      [-0.02, 1.2],
-    ])
-      bright.box(0.07, 0.05, 0.012, '#fff7da', { x, y, z: 0.055 });
-    main
-      .cylinder(0.012, 0.012, 0.09, METAL, { x: -0.2, y: 1, z: 0.18 }, 6)
-      .sphere(0.03, '#c8553d', { x: -0.2, y: 1.1, z: 0.18 }, 8);
-    for (const x of [0.05, 0.14, 0.23])
-      main.sphere(0.025, '#e7b93f', { x, y: 1.0, z: 0.2, sy: 0.6 }, 8);
-  },
-  piano: ({ main }) => {
-    main
-      .soft(1.6, 1.2, 0.42, '#5a3524', { z: -0.12 }, 0.03)
-      .soft(1.5, 0.09, 0.42, '#5a3524', { y: 0.66, z: 0.16 }, 0.02)
-      .box(1.36, 0.025, 0.2, '#fffbf0', { y: 0.745, z: 0.22 });
-    for (let i = 0; i < 24; i += 1)
-      if (![2, 6, 9, 13, 16, 20].includes(i))
-        main.box(0.03, 0.025, 0.11, '#26211e', { x: -0.65 + i * 0.0565, y: 0.768, z: 0.175 });
-    for (const x of [-0.68, 0.68]) main.box(0.08, 0.66, 0.08, '#5a3524', { x, z: 0.3 });
-    main.box(0.44, 0.28, 0.012, CREAM, { y: 0.86, z: 0.115, rx: -0.12 });
-  },
-  'notice-board': ({ main, rng }) => {
-    main
-      .soft(2.2, 1.2, 0.07, WOOD_DARK, { y: 1 }, 0.02)
-      .box(2.06, 1.06, 0.08, '#c99e6a', { y: 1.07 });
-    for (let i = 0; i < 9; i += 1) {
-      const x = -0.8 + (i % 5) * 0.4;
-      const y = i < 5 ? 1.64 : 1.18;
-      main.box(
-        0.26 + rng() * 0.08,
-        0.34 + rng() * 0.07,
-        0.01,
-        [CREAM, '#f2c5b2', '#a9c9c5', '#f1d98f'][i % 4],
-        { x: x + (i >= 5 ? 0.2 : 0), y, z: 0.045, rz: (rng() - 0.5) * 0.16 },
-      );
-    }
-  },
-  'clothes-rack': ({ main }) => {
-    for (const x of [-0.9, 0.9])
-      main.cylinder(0.02, 0.02, 1.5, METAL, { x }, 8).box(0.05, 0.03, 0.6, METAL, { x });
-    main.cylinder(0.02, 0.02, 1.84, METAL, { x: 0.92, y: 1.48, rz: Math.PI / 2 }, 8);
-    const tints = ['#2f6f73', '#c8553d', '#e7b93f', '#34466f', '#f0e6d0'];
-    for (let i = 0; i < 12; i += 1)
-      main
-        .soft(0.055, 0.62, 0.48, tints[i % 5], { x: -0.77 + i * 0.14, y: 0.76 }, 0.025)
-        .box(0.012, 0.1, 0.02, METAL, { x: -0.77 + i * 0.14, y: 1.38 });
-  },
-  'book-table': (k) => {
-    k.main
-      .soft(1.8, 0.05, 1, WOOD_LIGHT, { y: 0.72 }, 0.015)
-      .soft(1.6, 0.7, 0.8, WOOD_DARK, {}, 0.02);
-    for (let i = 0; i < 6; i += 1) {
-      const n = 2 + Math.floor(k.rng() * 4);
-      for (let j = 0; j < n; j += 1)
-        k.main.soft(
-          0.3,
-          0.04,
-          0.22,
-          BOOKS[(i * 3 + j) % BOOKS.length],
-          {
-            x: -0.6 + (i % 3) * 0.6,
-            y: 0.77 + j * 0.04,
-            z: i < 3 ? -0.22 : 0.22,
-            ry: (k.rng() - 0.5) * 0.3,
-          },
-          0.006,
-        );
-    }
-  },
-  tv: ({ main, bright }) => {
-    main.soft(2, 1.15, 0.08, DARK, { y: 1.15 }, 0.02);
-    bright
-      .box(1.88, 1.03, 0.012, '#3f7d90', { y: 1.21, z: 0.04 })
-      .box(1.88, 0.3, 0.012, '#5f9a56', { y: 1.21, z: 0.043 })
-      .sphere(0.13, '#ffd772', { x: 0.5, y: 1.9, z: 0.04, sz: 0.1 }, 14);
-  },
-  painting: ({ main, rng }) => {
-    const set = [
-      ['#e08a3c', '#f3d08b', '#2f6f73'],
-      ['#8fb9c4', '#f6ecd8', '#34466f'],
-      ['#6f9a53', '#e7d9a4', '#c8553d'],
-    ][Math.floor(rng() * 3)];
-    main
-      .box(1.6, 1.1, 0.06, WOOD_DARK, { y: 1.2 })
-      .box(1.46, 0.96, 0.07, set[1], { y: 1.27 })
-      .box(1.46, 0.34, 0.074, set[2], { y: 1.27 })
-      .sphere(0.17, set[0], { x: 0.3, y: 1.82, z: 0.03, sz: 0.08 }, 16)
-      .sphere(0.36, set[2], { x: -0.32, y: 1.58, z: 0.015, sz: 0.08, sy: 0.55 }, 14);
-  },
-  'server-rack': ({ main, bright, rng }) => {
-    main.box(0.8, 2.1, 0.9, DARK);
-    for (let i = 0; i < 13; i += 1) {
-      main.box(0.68, 0.11, 0.02, '#46525a', { y: 0.12 + i * 0.147, z: 0.45 });
-      for (let j = 0; j < 4; j += 1)
-        bright.box(0.02, 0.02, 0.012, rng() < 0.7 ? '#8ff0b2' : '#ffc65c', {
-          x: 0.13 + j * 0.05,
-          y: 0.165 + i * 0.147,
-          z: 0.462,
-        });
-    }
-  },
-  workbench: ({ main }) => {
-    main.soft(2.2, 0.08, 0.9, WOOD_LIGHT, { y: 0.84 }, 0.015);
-    legs(main, 2.1, 0.8, 0.84, METAL, 0.08);
-    main
-      .box(2, 0.04, 0.7, METAL, { y: 0.25 })
-      .soft(0.4, 0.2, 0.3, '#c8553d', { x: -0.7, y: 0.92 }, 0.03)
-      .box(0.36, 0.03, 0.26, '#5d8f45', { x: 0.1, y: 0.92 })
-      .cylinder(0.03, 0.03, 0.2, '#e7b93f', { x: 0.7, y: 0.92, z: 0.2 }, 8)
-      .soft(0.3, 0.16, 0.22, DARK, { x: 0.68, y: 0.92, z: -0.15 }, 0.02);
-  },
-  printer: ({ main, bright }) => {
-    main.soft(0.66, 0.6, 0.66, WOOD_DARK, {}, 0.02);
-    for (const x of [-0.31, 0.31])
-      for (const z of [-0.31, 0.31]) main.box(0.045, 0.78, 0.045, '#e08a3c', { x, y: 0.6, z });
-    main
-      .box(0.66, 0.05, 0.66, '#e08a3c', { y: 1.35 })
-      .box(0.5, 0.02, 0.5, DARK, { y: 0.68 })
-      .box(0.6, 0.03, 0.03, METAL, { y: 1.05 });
-    bright.box(0.52, 0.02, 0.02, '#fff0c4', { y: 1.33, z: 0.25 });
-    main
-      .sphere(0.07, '#5fc2b0', { y: 0.78, sy: 1.2 }, 10)
-      .sphere(0.055, '#5fc2b0', { y: 0.88 }, 10);
-  },
-  trash: ({ main }) => {
-    main
-      .cylinder(0.19, 0.16, 0.62, '#5b6a62', { shade: 0.8 }, 16)
-      .cylinder(0.09, 0.2, 0.08, DARK, { y: 0.62 }, 16);
-  },
-  washer: ({ main }) => {
-    main
-      .soft(0.74, 1, 0.68, '#eceeea', { shade: 0.88 }, 0.03)
-      .torus(0.21, 0.035, METAL, { y: 0.46, z: 0.34 }, undefined, 22)
-      .cylinder(0.19, 0.19, 0.02, '#53707c', { y: 0.46, z: 0.335, rx: Math.PI / 2 }, 20)
-      .box(0.66, 0.13, 0.02, '#c9d0cf', { y: 0.83, z: 0.34 })
-      .cylinder(0.035, 0.035, 0.03, METAL, { x: 0.22, y: 0.895, z: 0.35, rx: Math.PI / 2 }, 12);
-  },
-  'rug-round': ({ main, accent }) => {
-    main
-      .cylinder(1.8, 1.8, 0.012, accent, {}, 36)
-      .cylinder(1.5, 1.5, 0.015, '#f0dfbd', {}, 34)
-      .cylinder(1.36, 1.36, 0.018, accent, {}, 34)
-      .cylinder(0.6, 0.6, 0.021, '#e7b93f', {}, 28);
-  },
-  'rug-long': ({ main, accent }) => {
-    main.box(5, 0.012, 3, accent).box(4.7, 0.015, 2.7, '#f0dfbd').box(4.4, 0.018, 2.4, accent);
-  },
-  mat: ({ main, accent }) => {
-    main
-      .soft(3, 0.02, 2, accent, {}, 0.008)
-      .box(2.7, 0.023, 1.7, new THREE.Color(accent).multiplyScalar(1.25));
-  },
+const FLOORS: Record<FloorFinish, { surface: SurfaceName; tint: string }> = {
+  carpet: { surface: 'carpet', tint: '#a9b0b6' },
+  tile: { surface: 'terrazzo', tint: '#cfcac0' },
+  wood: { surface: 'oak', tint: '#f0e4d2' },
+  concrete: { surface: 'floor-concrete', tint: '#e6e6e4' },
+  rubber: { surface: 'floor-concrete', tint: '#5c6064' },
+  court: { surface: 'oak', tint: '#ffe9c8' },
 };
+/** Muted colours that upholstery and trim are drawn from, one per building. */
+const ACCENTS = ['#46596b', '#6e5143', '#56624f', '#7b6d55', '#5d626b', '#4a5f63'];
 
-export interface InteriorScene {
+type Channel = SurfaceName | 'main' | 'bright' | 'view';
+
+/** Room whose floor covers a spot. */
+export function roomAt(interior: Interior, floor: number, x: number, z: number): Room | null {
+  for (const room of interior.rooms) {
+    if (room.floor !== floor) continue;
+    for (const { minX, maxX, minZ, maxZ } of room.patches)
+      if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) return room;
+  }
+  return null;
+}
+
+const ceilingOf = (interior: Interior, room: Room | null): number =>
+  room && HALLS.has(room.kind) && interior.floorHeight > 4 ? interior.floorHeight : CEILING;
+
+/** Height the camera has to stay under. */
+export function ceilingAt(zone: ZoneId, x: number, y: number, z: number): number {
+  const interior = getInterior(zone);
+  const floor = Math.max(
+    0,
+    Math.min(interior.floors - 1, Math.floor(y / interior.floorHeight + 0.1)),
+  );
+  const stairs = interior.core?.stairs;
+  const onStairs =
+    stairs && x > stairs.minX && x < stairs.maxX && z > stairs.minZ && z < stairs.maxZ;
+  if (onStairs) return y + 3.4;
+  return floor * interior.floorHeight + ceilingOf(interior, roomAt(interior, floor, x, z));
+}
+
+interface FurnitureSet {
+  pieces: { x: number; z: number; matrix: THREE.Matrix4 }[];
+  levels: THREE.InstancedMesh[][];
+}
+
+interface FloorView {
   group: THREE.Group;
-  doors: Map<string, THREE.Group>;
+  doors: { id: string; index: number; angle: number; base: THREE.Matrix4 }[];
+  leaves: THREE.InstancedMesh | null;
+  models: FurnitureSet[];
   dispose: () => void;
 }
 
-export function buildInterior(
-  id: InteriorId,
-  materials: WorldMaterials,
-  detailedFloor: boolean,
-): InteriorScene {
-  const interior = INTERIORS[id];
-  const { width, depth, height, accent } = interior;
-  const kit: Kit = {
-    main: new GeoBuilder(),
-    bright: new GeoBuilder(),
-    accent,
-    rng: createRng(hashString(id)),
-  };
-  const { main, bright } = kit;
-  const trash: { dispose: () => void }[] = [];
-  const group = new THREE.Group();
-  const add = (
-    geometry: THREE.BufferGeometry,
-    material: THREE.Material,
-    shadows = true,
-  ): THREE.Mesh => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = shadows;
-    mesh.receiveShadow = true;
-    trash.push(geometry);
-    group.add(mesh);
-    return mesh;
-  };
-
-  // Floor
-  const floorMap = detailedFloor ? floorTexture(interior.floor) : null;
-  const floorMaterial = new THREE.MeshPhongMaterial({
-    color: interior.floorColor,
-    ...(floorMap ? { map: floorMap } : {}),
-    shininess: 40,
-    specular: interior.floor === 'carpet' ? '#000000' : '#2b2b2b',
-  });
-  trash.push(floorMaterial);
-  if (floorMap) trash.push(floorMap);
-  const floorGeometry = new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2);
-  const uv = floorGeometry.attributes.uv as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) * width, uv.getY(i) * depth);
-  add(floorGeometry, floorMaterial, false);
-
-  // Shell: outer walls with a wainscot, tall windows, and trim. Single-sided so an outside camera sees in.
-  const wall = interior.wall;
-  const dado = new THREE.Color(accent).lerp(new THREE.Color(wall), 0.22);
-  const wallSpan = (
-    length: number,
-    outerX: number,
-    outerZ: number,
-    ry: number,
-    door: boolean,
-  ): void => {
-    const draw = (g: GeoBuilder, run: () => void): void => {
-      g.oneSided(outerX, 0, outerZ, ry, run);
-    };
-    draw(main, () => {
-      const segments: [number, number][] = door
-        ? [
-            [-length / 2, -1.2],
-            [1.2, length / 2],
-          ]
-        : [[-length / 2, length / 2]];
-      for (const [from, to] of segments) {
-        const w = to - from;
-        const x = (from + to) / 2;
-        main.box(w, height, 0.2, wall, { x, z: -0.1 });
-        main
-          .box(w, 0.95, 0.04, dado, { x, z: 0.02 })
-          .box(w, 0.07, 0.07, CREAM, { x, y: 0.95, z: 0.03 })
-          .box(w, 0.12, 0.06, CREAM, { x, z: 0.03 });
-      }
-      main.box(length, 0.16, 0.12, CREAM, { y: height - 0.16, z: 0.05 });
-      if (door) {
-        main.box(2.4, height - 2.8, 0.2, wall, { y: 2.8, z: -0.1 });
-        for (const x of [-1.26, 1.26]) main.box(0.14, 2.86, 0.3, CREAM, { x });
-        main.box(2.66, 0.16, 0.3, CREAM, { y: 2.8 });
-        for (const x of [-0.59, 0.59]) main.box(0.06, 2.8, 0.06, accent, { x: x * 2, z: -0.06 });
-        for (const x of [-0.12, 0.12]) main.box(0.04, 0.7, 0.05, '#d8a93c', { x, y: 0.8, z: 0 });
-        main.box(0.06, 2.8, 0.06, accent, { z: -0.06 });
-      }
-      const count = Math.floor(length / 5.2);
-      if (height > 6) {
-        for (let i = 0; i < count; i += 1)
-          main.box(3, 1.3, 0.05, CREAM, {
-            x: (i - (count - 1) / 2) * 5.2,
-            y: height - 2,
-            z: 0.005,
-          });
-        for (let i = 0; i <= count; i += 1) {
-          const x = (i - count / 2) * 5.2;
-          // A strip rather than a post: a post's sides would stand between an outside camera and the player.
-          main.box(0.34, height, 0.0004, CREAM, { x, z: 0.1198, shade: 0.9 });
-          if (i > 0 && i < count && !(door && Math.abs(x) < 3))
-            main
-              .box(0.9, 2.1, 0.03, accent, { x, y: height - 4.4, z: 0.14 })
-              .box(0.9, 0.16, 0.035, '#e7b93f', { x, y: height - 4.3, z: 0.14 })
-              .cylinder(
-                0.24,
-                0.24,
-                0.02,
-                CREAM,
-                { x, y: height - 3.1, z: 0.15, rx: Math.PI / 2 },
-                18,
-              );
-        }
-      }
-      for (let i = 0; i < count; i += 1) {
-        const x = (i - (count - 1) / 2) * 5.2;
-        if (door && Math.abs(x) < 2.6) continue;
-        const h = Math.min(2.1, height - 2);
-        main
-          .box(1.9, h + 0.24, 0.07, CREAM, { x, y: 1.2, z: 0.01 })
-          .box(2.1, 0.07, 0.2, CREAM, { x, y: 1.14, z: 0.05 })
-          .box(0.06, h, 0.09, CREAM, { x, y: 1.32, z: 0.03 });
-      }
-    });
-    draw(bright, () => {
-      const count = Math.floor(length / 5.2);
-      for (let i = 0; i < count; i += 1) {
-        const x = (i - (count - 1) / 2) * 5.2;
-        if (door && Math.abs(x) < 2.6) continue;
-        const h = Math.min(2.1, height - 2);
-        for (const side of [-1, 1])
-          bright.box(0.86, h, 0.02, '#c9e3e4', { x: x + side * 0.47, y: 1.32, z: 0.042 });
-      }
-      // Tall halls get a clerestory so the upper walls are not blank.
-      if (height > 6)
-        for (let i = 0; i < count; i += 1)
-          for (const side of [-0.95, 0, 0.95])
-            bright.box(0.86, 1.1, 0.02, '#d8ecec', {
-              x: (i - (count - 1) / 2) * 5.2 + side,
-              y: height - 1.9,
-              z: 0.03,
-            });
-      if (door)
-        for (const side of [-1, 1])
-          bright.box(1.1, 2.75, 0.03, '#d3e8e2', { x: side * 0.6, z: -0.08 });
-    });
-  };
-  wallSpan(width, 0, -depth / 2 + 0.1, 0, false);
-  wallSpan(width, 0, depth / 2 - 0.1, Math.PI, true);
-  wallSpan(depth, -width / 2 + 0.1, 0, Math.PI / 2, false);
-  wallSpan(depth, width / 2 - 0.1, 0, -Math.PI / 2, false);
-
-  // Partitions with door frames
-  const ph = interior.partitionHeight;
-  for (const { x1, z1, x2, z2 } of interior.walls) {
-    const along = z1 === z2;
-    const length = along ? x2 - x1 : z2 - z1;
-    const at = { x: (x1 + x2) / 2, z: (z1 + z2) / 2 };
-    const size = (extra: number, h: number): [number, number, number] =>
-      along ? [length, h, WALL_THICKNESS + extra] : [WALL_THICKNESS + extra, h, length];
-    main
-      .box(...size(0, ph), wall, at)
-      .box(...size(0.05, 0.95), dado, at)
-      .box(...size(0.09, 0.07), CREAM, { ...at, y: 0.95 })
-      .box(...size(0.07, 0.12), CREAM, at)
-      .box(...size(0.06, 0.1), CREAM, { ...at, y: ph - 0.1 });
-  }
-  const doors = new Map<string, THREE.Group>();
-  const signs: { text: string; x: number; y: number; z: number; ry: number; w: number }[] = [];
-  const leaf = new GeoBuilder()
-    .box(DOOR_WIDTH - 0.06, 2.34, 0.06, WOOD, { x: (DOOR_WIDTH - 0.06) / 2 })
-    .box(0.62, 0.8, 0.075, '#a9c6cc', { x: DOOR_WIDTH / 2, y: 1.2 })
-    .box(1.05, 0.7, 0.07, WOOD_LIGHT, { x: DOOR_WIDTH / 2, y: 0.24 })
-    .sphere(0.045, '#d8a93c', { x: DOOR_WIDTH - 0.2, y: 1, z: 0.07 }, 10)
-    .sphere(0.045, '#d8a93c', { x: DOOR_WIDTH - 0.2, y: 1, z: -0.07 }, 10)
-    .build();
-  trash.push(leaf);
-  for (const door of interior.doors) {
-    const along = door.axis === 'x';
-    main.at(door.x, 0, door.z, along ? 0 : Math.PI / 2, () => {
-      for (const x of [-1, 1])
-        main.box(0.09, 2.5, 0.32, CREAM, { x: (x * (DOOR_WIDTH + 0.06)) / 2 });
-      main.box(DOOR_WIDTH + 0.24, 0.12, 0.32, CREAM, { y: 2.42 });
-      if (ph > 2.54) main.box(DOOR_WIDTH, ph - 2.54, WALL_THICKNESS, wall, { y: 2.54 });
-    });
-    const hinge = new THREE.Group();
-    hinge.position.set(
-      along ? door.x - DOOR_WIDTH / 2 + 0.03 : door.x,
-      0,
-      along ? door.z : door.z + DOOR_WIDTH / 2 - 0.03,
-    );
-    hinge.rotation.y = along ? 0 : Math.PI / 2;
-    hinge.userData.closed = hinge.rotation.y;
-    const panel = new THREE.Mesh(leaf, materials.main);
-    panel.castShadow = true;
-    hinge.add(panel);
-    group.add(hinge);
-    doors.set(door.id, hinge);
-    for (const side of [-1, 1])
-      signs.push({
-        text: door.label,
-        x: door.x + (along ? 0 : side * 0.18),
-        y: Math.min(2.78, ph - 0.22),
-        z: door.z + (along ? side * 0.18 : 0),
-        ry: along ? (side > 0 ? 0 : Math.PI) : (side * Math.PI) / 2,
-        w: 1.5,
-      });
-  }
-
-  // Upper level
-  for (const slab of interior.slabs) {
-    const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
-    const w = slab.maxX - slab.minX;
-    const d = slab.maxZ - slab.minZ;
-    main
-      .box(w, 0.22, d, CREAM, { ...at, y: slab.y - 0.3 })
-      .box(w, 0.08, d, interior.floorColor, { ...at, y: slab.y - 0.08 })
-      .box(w, 0.36, 0.1, accent, { x: at.x, y: slab.y - 0.36, z: slab.maxZ });
-    for (let x = slab.minX + 4; x < slab.maxX - 2; x += 6)
-      bright.box(2, 0.03, 0.3, '#fff0cc', { x, y: slab.y - 0.33, z: at.z });
-  }
-  for (const rail of interior.rails) {
-    const length = rail.x2 - rail.x1;
-    const x = (rail.x1 + rail.x2) / 2;
-    main.box(length, 0.07, 0.09, WOOD_DARK, { x, y: interior.railY + 1, z: rail.z1 });
-    for (let i = 0; i <= length / 0.35; i += 1)
-      main.box(0.025, 1, 0.025, DARK, { x: rail.x1 + i * 0.35, y: interior.railY, z: rail.z1 });
-  }
-  for (const stairs of interior.stairs) {
-    const steps = 20;
-    const run = (stairs.maxZ - stairs.minZ) / steps;
-    const w = stairs.maxX - stairs.minX;
-    const x = (stairs.minX + stairs.maxX) / 2;
-    for (let i = 0; i < steps; i += 1) {
-      const t = (i + 0.5) / steps;
-      const y = stairs.y0 + (stairs.y1 - stairs.y0) * t;
-      const z = stairs.minZ + (i + 0.5) * run;
-      main
-        .box(w, Math.max(0.05, y - 0.06), run, CREAM, { x, z, shade: 0.85 })
-        .box(w + 0.06, 0.06, run + 0.05, WOOD, { x, y: Math.max(0, y - 0.06), z });
-      if (i % 2 === 0)
-        for (const side of [-1, 1])
-          main.box(0.035, 0.95, 0.035, DARK, { x: x + (side * w) / 2, y, z });
-    }
-    const rise = stairs.y0 - stairs.y1;
-    const length = Math.hypot(stairs.maxZ - stairs.minZ, rise);
-    for (const side of [-1, 1])
-      main.box(0.08, 0.07, length, WOOD_DARK, {
-        x: x + (side * w) / 2,
-        y: (stairs.y0 + stairs.y1) / 2 + 0.94,
-        z: (stairs.minZ + stairs.maxZ) / 2,
-        rx: Math.atan2(rise, stairs.maxZ - stairs.minZ),
-      });
-  }
-
-  // Ceiling beams and pendant lights leave the room open to the camera.
-  const rows = Math.max(2, Math.round(depth / 8));
-  const columns = Math.max(2, Math.round(width / 8));
-  for (let r = 0; r < rows; r += 1) {
-    const z = ((r + 0.5) / rows - 0.5) * depth;
-    main.box(width - 0.2, 0.22, 0.26, WOOD, { y: height - 0.22, z });
-    for (let c = 0; c < columns; c += 1) {
-      const x = ((c + 0.5) / columns - 0.5) * width;
-      const drop = Math.min(1.3, height * 0.18);
-      main
-        .cylinder(0.012, 0.012, drop, DARK, { x, y: height - 0.2 - drop, z }, 5)
-        .cylinder(0.08, 0.32, 0.2, accent, { x, y: height - 0.34 - drop, z }, 18);
-      bright.sphere(0.13, '#fff3d6', { x, y: height - 0.36 - drop, z }, 12);
-    }
-  }
-  main.box(2.4, 0.015, 1.5, '#5a4a3c', { z: depth / 2 - 1 });
-
-  for (const piece of interior.furniture) drawPiece(kit, piece);
-
-  add(main.build(), materials.main);
-  const brightMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
-  trash.push(brightMaterial);
-  add(bright.build(), brightMaterial, false).receiveShadow = false;
-  const ceilingGeometry = new THREE.PlaneGeometry(width, depth).rotateX(Math.PI / 2);
-  const ceilingMaterial = new THREE.MeshLambertMaterial({ color: '#f3e8d3', emissive: '#9c9180' });
-  trash.push(ceilingMaterial);
-  add(ceilingGeometry, ceilingMaterial, false).position.y = height;
-
-  for (const sign of signs) {
-    const texture = textTexture([{ text: sign.text, size: 56, color: '#fbf3df' }], {
-      width: 512,
-      height: 96,
-      background: '#2c3350',
-      radius: 18,
-    });
-    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
-    trash.push(texture, material);
-    const mesh = add(new THREE.PlaneGeometry(sign.w, sign.w * (96 / 512)), material, false);
-    mesh.position.set(sign.x, sign.y, sign.z);
-    mesh.rotation.y = sign.ry;
-  }
-  return { group, doors, dispose: () => trash.forEach((item) => item.dispose()) };
+export interface InteriorAssets {
+  materials: WorldMaterials;
+  furniture: PropMeshes;
+  /** Shows what lies outside through the windows. */
+  view: THREE.Material;
 }
 
-function drawPiece(kit: Kit, piece: Furniture): void {
-  const angle = (piece.turn * Math.PI) / 2;
-  kit.main.at(piece.x, piece.y, piece.z, angle, () =>
-    kit.bright.at(piece.x, piece.y, piece.z, angle, () => DRAW[piece.kind](kit)),
+/** One building from the inside. Floors are built when first seen and hidden when out of sight. */
+export class InteriorScene {
+  readonly group = new THREE.Group();
+  readonly interior: Interior;
+  private readonly floors = new Map<number, FloorView>();
+  private readonly accent: string;
+  private readonly bright = new THREE.MeshBasicMaterial({ vertexColors: true });
+  private readonly pieces = new Map<string, Map<PieceChannel, THREE.BufferGeometry> | null>();
+  private readonly leaf: THREE.BufferGeometry;
+  private readonly at = new THREE.Vector3(Infinity, 0, 0);
+  private lowest = 0;
+  private highest = 0;
+
+  constructor(
+    readonly zone: ZoneId,
+    private readonly assets: InteriorAssets,
+    private readonly options: { graphicsQuality: GraphicsQuality; shadows: boolean },
+  ) {
+    this.interior = getInterior(zone);
+    this.accent = ACCENTS[hashString(zone) % ACCENTS.length];
+    this.leaf = doorLeaf();
+    this.group.name = zone;
+  }
+
+  /** True when somebody at this height could be in view. */
+  shows(y: number): boolean {
+    const floor = Math.floor(y / this.interior.floorHeight + 0.1);
+    return floor >= this.lowest && floor <= this.highest;
+  }
+
+  update(x: number, y: number, z: number, openDoors: ReadonlySet<string>, dt: number): void {
+    const { floorHeight, floors, core } = this.interior;
+    const level = y / floorHeight;
+    const floor = Math.max(0, Math.min(floors - 1, Math.floor(level + 0.05)));
+    // Around the stairwell the floors above and below can be seen through the opening.
+    const near =
+      core &&
+      x > core.bounds.minX - 6 &&
+      x < core.bounds.maxX + 6 &&
+      z > core.bounds.minZ - 6 &&
+      z < core.bounds.maxZ + 6;
+    this.lowest = near ? Math.max(0, floor - 1) : floor;
+    this.highest = near ? Math.min(floors - 1, floor + 1) : floor;
+    for (let i = this.lowest; i <= this.highest; i += 1)
+      if (!this.floors.has(i)) {
+        const view = this.build(i);
+        this.floors.set(i, view);
+        this.group.add(view.group);
+        this.at.x = Infinity;
+      }
+    const moved = Math.hypot(x - this.at.x, y - this.at.y, z - this.at.z) > 0.8;
+    if (moved) this.at.set(x, y, z);
+    for (const [i, view] of this.floors) {
+      view.group.visible = i >= this.lowest && i <= this.highest;
+      if (!view.group.visible) continue;
+      if (moved) this.arrange(view, i === floor);
+      this.swing(view, openDoors, dt);
+    }
+  }
+
+  private arrange(view: FloorView, here: boolean): void {
+    const range = here ? DETAIL_RANGE[this.options.graphicsQuality] : 0;
+    for (const { pieces, levels } of view.models) {
+      const counts = [0, 0];
+      for (const piece of pieces) {
+        const level = Math.hypot(piece.x - this.at.x, piece.z - this.at.z) < range ? 0 : 1;
+        for (const mesh of levels[level])
+          mesh.setMatrixAt(
+            counts[level],
+            scratch.copy(piece.matrix).multiply(mesh.userData.local as THREE.Matrix4),
+          );
+        counts[level] += 1;
+      }
+      levels.forEach((meshes, level) =>
+        meshes.forEach((mesh) => {
+          mesh.count = counts[level];
+          mesh.instanceMatrix.needsUpdate = true;
+        }),
+      );
+    }
+  }
+
+  private swing(view: FloorView, openDoors: ReadonlySet<string>, dt: number): void {
+    if (!view.leaves) return;
+    let changed = false;
+    for (const door of view.doors) {
+      const goal = openDoors.has(door.id) ? SWING : 0;
+      if (Math.abs(goal - door.angle) < 0.002) continue;
+      door.angle += (goal - door.angle) * Math.min(1, dt * 7);
+      view.leaves.setMatrixAt(door.index, scratch.makeRotationY(door.angle).premultiply(door.base));
+      changed = true;
+    }
+    if (changed) view.leaves.instanceMatrix.needsUpdate = true;
+  }
+
+  private build(floor: number): FloorView {
+    const { interior, options } = this;
+    const { materials } = this.assets;
+    const group = new THREE.Group();
+    const trash: { dispose: () => void }[] = [];
+    const parts = new MesherSet<Channel>();
+    const metal = new GeoBuilder();
+    const y0 = floor * interior.floorHeight;
+    const signs: Sign[] = [];
+
+    drawFloors(interior, floor, y0, parts);
+    drawPartitions(interior, floor, y0, parts);
+    drawOuterWalls(interior, floor, y0, parts, signs);
+    drawCore(interior, floor, y0, parts, metal, signs);
+
+    const add = (
+      geometry: THREE.BufferGeometry,
+      material: THREE.Material,
+      casts: boolean,
+    ): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = casts && options.shadows;
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      trash.push(geometry);
+      group.add(mesh);
+      return mesh;
+    };
+    for (const [channel, part] of parts.parts) {
+      if (part.empty) continue;
+      const material =
+        channel === 'main'
+          ? materials.main
+          : channel === 'bright'
+            ? this.bright
+            : channel === 'view'
+              ? this.assets.view
+              : materials.surface(channel);
+      add(part.build(), material, channel === 'plaster');
+    }
+
+    const doors: FloorView['doors'] = [];
+    const shut = interior.doors.filter((door) => door.floor === floor);
+    for (const door of shut) {
+      const along = door.axis === 'x';
+      const ry = along ? 0 : Math.PI / 2;
+      metal.at(door.x, y0, door.z, ry, () => {
+        for (const x of [-1, 1])
+          metal.box(0.07, DOOR_HEIGHT + 0.07, WALL_THICKNESS + 0.05, FRAME, {
+            x: x * (DOOR_WIDTH / 2 - 0.035),
+          });
+        metal.box(DOOR_WIDTH, 0.07, WALL_THICKNESS + 0.05, FRAME, { y: DOOR_HEIGHT });
+      });
+      const base = new THREE.Matrix4()
+        .makeRotationY(ry)
+        .setPosition(
+          along ? door.x - DOOR_WIDTH / 2 + 0.07 : door.x,
+          y0,
+          along ? door.z : door.z + DOOR_WIDTH / 2 - 0.07,
+        );
+      doors.push({ id: door.id, index: doors.length, angle: 0, base });
+      for (const side of [-1, 1])
+        signs.push({
+          text: door.label,
+          x: door.x + (along ? 0 : side * (WALL_THICKNESS / 2 + 0.015)),
+          y: y0 + DOOR_HEIGHT + 0.27,
+          z: door.z + (along ? side * (WALL_THICKNESS / 2 + 0.015) : 0),
+          ry: along ? (side > 0 ? 0 : Math.PI) : (side * Math.PI) / 2,
+          tone: 'plaque',
+        });
+    }
+    let leaves: THREE.InstancedMesh | null = null;
+    if (doors.length > 0) {
+      leaves = new THREE.InstancedMesh(this.leaf, materials.surface('oak'), doors.length);
+      for (const door of doors) leaves.setMatrixAt(door.index, door.base);
+      leaves.castShadow = options.shadows;
+      leaves.receiveShadow = true;
+      leaves.frustumCulled = false;
+      trash.push(leaves);
+      group.add(leaves);
+    }
+    if (!metal.empty) add(metal.build(), materials.main, true);
+    if (signs.length > 0) {
+      const made = signMesh(signs);
+      trash.push(made);
+      group.add(made.mesh);
+    }
+    const models = this.furnish(floor, group, trash);
+    return {
+      group,
+      doors,
+      leaves,
+      models,
+      dispose: () => {
+        trash.forEach((item) => item.dispose());
+        group.removeFromParent();
+      },
+    };
+  }
+
+  /** Copies of one piece share a draw call, however many rooms they are spread over. */
+  private furnish(
+    floor: number,
+    group: THREE.Group,
+    trash: { dispose: () => void }[],
+  ): FurnitureSet[] {
+    const sets = new Map<string, { kind: Furniture['kind']; variant: number; list: Furniture[] }>();
+    for (const piece of this.interior.furniture) {
+      if (piece.floor !== floor) continue;
+      const variants = MODELLED[piece.kind]?.length ?? VARIED[piece.kind] ?? 1;
+      const variant = hashString(`${piece.x}:${piece.z}`) % variants;
+      const key = `${piece.kind}:${variant}`;
+      const set = sets.get(key) ?? { kind: piece.kind, variant, list: [] };
+      set.list.push(piece);
+      sets.set(key, set);
+    }
+    const models: FurnitureSet[] = [];
+    const { materials, furniture } = this.assets;
+    const { shadows } = this.options;
+    for (const [key, { kind, variant, list }] of sets) {
+      const matrices = list.map((piece) =>
+        new THREE.Matrix4()
+          .makeRotationY((piece.turn * Math.PI) / 2)
+          .setPosition(piece.x, piece.y + (LIFTED[piece.kind] ?? 0), piece.z),
+      );
+      const model = MODELLED[kind]?.[variant];
+      if (model) {
+        const levels = [0, 1].map((level) =>
+          (furniture.get(`${model}_LOD${level}`) ?? []).map((source) => {
+            const mesh = new THREE.InstancedMesh(source.geometry, source.material, list.length);
+            mesh.userData.local = source.matrixWorld;
+            mesh.castShadow = shadows && level === 0;
+            mesh.receiveShadow = true;
+            mesh.frustumCulled = false;
+            mesh.count = 0;
+            trash.push(mesh);
+            group.add(mesh);
+            return mesh;
+          }),
+        );
+        models.push({
+          levels,
+          pieces: list.map((piece, i) => ({ x: piece.x, z: piece.z, matrix: matrices[i] })),
+        });
+        continue;
+      }
+      let drawn = this.pieces.get(key);
+      if (drawn === undefined) {
+        drawn = drawPiece(kind, this.accent, variant);
+        this.pieces.set(key, drawn);
+      }
+      for (const [channel, geometry] of drawn ?? []) {
+        const material =
+          channel === 'bright'
+            ? this.bright
+            : channel === 'main'
+              ? materials.main
+              : materials.surface(channel);
+        const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+        matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+        mesh.castShadow = shadows && channel !== 'bright';
+        mesh.receiveShadow = true;
+        trash.push(mesh);
+        group.add(mesh);
+      }
+    }
+    return models;
+  }
+
+  dispose(): void {
+    for (const view of this.floors.values()) view.dispose();
+    this.floors.clear();
+    for (const drawn of this.pieces.values())
+      for (const geometry of drawn?.values() ?? []) geometry.dispose();
+    this.leaf.dispose();
+    this.bright.dispose();
+    this.group.removeFromParent();
+  }
+}
+
+const scratch = new THREE.Matrix4();
+/** Pieces that come in more than one arrangement. */
+const VARIED: Partial<Record<Furniture['kind'], number>> = {
+  bookshelf: 3,
+  easel: 3,
+  plinth: 4,
+  bed: 3,
+  beanbag: 3,
+  'computer-desk': 3,
+  'book-table': 2,
+  'notice-board': 3,
+};
+/** Pictures hang at eye level. */
+const LIFTED: Partial<Record<Furniture['kind'], number>> = { painting: 1.15 };
+
+function doorLeaf(): THREE.BufferGeometry {
+  const width = DOOR_WIDTH - 0.14;
+  const leaf = new GeoBuilder();
+  const wood = '#d8b489';
+  leaf
+    .box(width, 1.05, 0.045, wood, { x: width / 2 })
+    .box(width, 0.42, 0.045, wood, { x: width / 2, y: 1.94 })
+    .box(0.76, 0.89, 0.045, wood, { x: 0.38, y: 1.05 })
+    .box(width - 0.96, 0.89, 0.045, wood, { x: (0.96 + width) / 2, y: 1.05 })
+    .box(0.2, 0.89, 0.012, '#33424a', { x: 0.86, y: 1.05 });
+  for (const z of [-0.055, 0.055])
+    leaf
+      .box(0.05, 0.2, 0.02, '#9fa5a8', { x: width - 0.09, y: 0.94, z: z * 0.6 })
+      .box(0.14, 0.022, 0.022, '#9fa5a8', { x: width - 0.14, y: 1.02, z });
+  return leaf.build();
+}
+
+const clip = (a: Bounds, b: Bounds): Bounds | null => {
+  const area = {
+    minX: Math.max(a.minX, b.minX),
+    maxX: Math.min(a.maxX, b.maxX),
+    minZ: Math.max(a.minZ, b.minZ),
+    maxZ: Math.min(a.maxZ, b.maxZ),
+  };
+  return area.maxX - area.minX > 0.01 && area.maxZ - area.minZ > 0.01 ? area : null;
+};
+
+/** Level rectangle facing up or down. */
+function sheet(
+  parts: MesherSet<Channel>,
+  channel: Channel,
+  { minX, maxX, minZ, maxZ }: Bounds,
+  y: number,
+  up: boolean,
+  tint: THREE.Color,
+): void {
+  parts.on(channel).polygon(
+    [
+      [minX, y, minZ],
+      [maxX, y, minZ],
+      [maxX, y, maxZ],
+      [minX, y, maxZ],
+    ],
+    up ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3],
+    [0, up ? 1 : -1, 0],
+    tint,
   );
 }
 
-/** Exposed for tests: every catalog entry must have a model. */
-export const FURNITURE_MODELS = DRAW satisfies Record<keyof typeof FURNITURE, unknown>;
+function drawFloors(
+  interior: Interior,
+  floor: number,
+  y0: number,
+  parts: MesherSet<Channel>,
+): void {
+  const { core, floors, floorHeight } = interior;
+  const wide = { minX: -1e4, maxX: 1e4, minZ: -1e4, maxZ: 1e4 };
+  const below = floor > 0 && core ? slabs(wide, core.stairs) : [wide];
+  const above = floor < floors - 1 && core ? slabs(wide, core.stairs) : [wide];
+  for (const room of interior.rooms) {
+    if (room.floor !== floor) continue;
+    const { surface, tint } = FLOORS[room.finish];
+    const colour = tone(tint);
+    const top = y0 + ceilingOf(interior, room);
+    const hall = top - y0 > CEILING;
+    for (const patch of room.patches) {
+      for (const piece of below) {
+        const area = clip(patch, piece);
+        if (area) sheet(parts, surface, area, y0, true, colour);
+      }
+      for (const piece of above) {
+        const area = clip(patch, piece);
+        if (area)
+          sheet(parts, hall ? 'metal' : 'ceiling', area, top, false, hall ? ALUMINIUM : WHITE);
+      }
+      lights(parts, core && floor < floors - 1 ? core.stairs : null, patch, top, hall);
+    }
+    if (hall) trusses(parts, room, top);
+    if (room.kind === 'court' || room.kind === 'arena') courtLines(parts, room, y0);
+  }
+  const hole = core?.stairs;
+  if (!hole) return;
+  // The thickness of the floor shows around the stairwell.
+  const rim = (low: number, high: number): void => {
+    const { minX, maxX, minZ, maxZ } = hole;
+    const side = parts.on('main');
+    side.quad([minX, low, minZ], [maxX, low, minZ], [maxX, high, minZ], [minX, high, minZ], PAINT);
+    side.quad([maxX, low, maxZ], [minX, low, maxZ], [minX, high, maxZ], [maxX, high, maxZ], PAINT);
+    side.quad([minX, low, maxZ], [minX, low, minZ], [minX, high, minZ], [minX, high, maxZ], PAINT);
+    side.quad([maxX, low, minZ], [maxX, low, maxZ], [maxX, high, maxZ], [maxX, high, minZ], PAINT);
+  };
+  if (floor < floors - 1) rim(y0 + CEILING, y0 + floorHeight);
+}
+
+function lights(
+  parts: MesherSet<Channel>,
+  hole: Bounds | null,
+  { minX, maxX, minZ, maxZ }: Bounds,
+  top: number,
+  hall: boolean,
+): void {
+  const [w, d] = [maxX - minX, maxZ - minZ];
+  if (w < 1.9 || d < 1.9) return;
+  const step = hall ? 5.5 : 2.9;
+  const columns = Math.max(1, Math.round(w / step));
+  const rows = Math.max(1, Math.round(d / step));
+  const [long, wide] = hall ? [1.3, 1.3] : [1.2, 0.58];
+  const drop = hall ? 1.3 : 0.012;
+  for (let c = 0; c < columns; c += 1)
+    for (let r = 0; r < rows; r += 1) {
+      const x = minX + ((c + 0.5) / columns) * w;
+      const z = minZ + ((r + 0.5) / rows) * d;
+      if (
+        hole &&
+        x > hole.minX - 0.8 &&
+        x < hole.maxX + 0.8 &&
+        z > hole.minZ - 0.8 &&
+        z < hole.maxZ + 0.8
+      )
+        continue;
+      const area = {
+        minX: x - long / 2,
+        maxX: x + long / 2,
+        minZ: z - wide / 2,
+        maxZ: z + wide / 2,
+      };
+      sheet(parts, 'bright', area, top - drop, false, PANEL_LIGHT);
+      if (hall) parts.on('main').box([x, top - drop + 0.004, z], [long, 0.12, wide], 0, FRAME, {});
+    }
+}
+
+/** Steel joists under the roof of a hall. */
+function trusses(parts: MesherSet<Channel>, room: Room, top: number): void {
+  const { minX, maxX, minZ, maxZ } = room.rect;
+  const steel = parts.on('main');
+  const alongX = maxX - minX < maxZ - minZ;
+  const [from, to] = alongX ? [minZ, maxZ] : [minX, maxX];
+  const span = alongX ? maxX - minX : maxZ - minZ;
+  const middle = alongX ? (minX + maxX) / 2 : (minZ + maxZ) / 2;
+  const tint = tone('#c4c7c6');
+  for (let at = from + 2.5; at < to - 1; at += 5) {
+    const box = (offset: number, y: number, length: number, h: number): void =>
+      steel.box(
+        alongX ? [middle + offset, y, at] : [at, y, middle + offset],
+        alongX ? [length, h, 0.12] : [0.12, h, length],
+        0,
+        tint,
+        { bottom: true },
+      );
+    box(0, top - 0.14, span, 0.12);
+    box(0, top - 0.95, span, 0.1);
+    for (let s = -span / 2 + 0.6; s < span / 2; s += 1.4) box(s, top - 0.9, 0.06, 0.8);
+  }
+}
+
+function courtLines(parts: MesherSet<Channel>, room: Room, y0: number): void {
+  const across = room.front % 2 === 0;
+  const { minX, maxX, minZ, maxZ } = room.rect;
+  const [length, depth] = across ? [maxX - minX, maxZ - minZ] : [maxZ - minZ, maxX - minX];
+  const reach = Math.min(length / 2 - (room.kind === 'arena' ? 4 : 1), 14) - 0.2;
+  const half = Math.min(7.5, depth / 2 - 1);
+  const [cx, cz] = room.center;
+  const line = tone('#f4f2ec');
+  const paint = parts.on('main');
+  const strip = (u0: number, v0: number, u1: number, v1: number, w = 0.05): void => {
+    const run = Math.hypot(u1 - u0, v1 - v0) || 1;
+    const [nu, nv] = [(-(v1 - v0) / run) * (w / 2), ((u1 - u0) / run) * (w / 2)];
+    const at = (u: number, v: number): V3 =>
+      across ? [cx + u, y0 + 0.008, cz + v] : [cx + v, y0 + 0.008, cz - u];
+    paint.quad(
+      at(u0 + nu, v0 + nv),
+      at(u1 + nu, v1 + nv),
+      at(u1 - nu, v1 - nv),
+      at(u0 - nu, v0 - nv),
+      line,
+    );
+  };
+  const arc = (u: number, v: number, r: number, from: number, to: number): void => {
+    const steps = Math.max(8, Math.round(Math.abs(to - from) * 9));
+    for (let i = 0; i < steps; i += 1) {
+      const a = from + ((to - from) * i) / steps;
+      const b = from + ((to - from) * (i + 1)) / steps;
+      strip(u + Math.cos(a) * r, v + Math.sin(a) * r, u + Math.cos(b) * r, v + Math.sin(b) * r);
+    }
+  };
+  for (const v of [-half, half]) strip(-reach, v, reach, v);
+  for (const u of [-reach, 0, reach]) strip(u, -half, u, half);
+  arc(0, 0, 1.8, 0, Math.PI * 2);
+  for (const side of [-1, 1]) {
+    const end = side * reach;
+    for (const v of [-2.45, 2.45]) strip(end, v, end - side * 5.8, v);
+    strip(end - side * 5.8, -2.45, end - side * 5.8, 2.45);
+    arc(end - side * 5.8, 0, 1.8, 0, Math.PI * 2);
+    const turn = side > 0 ? Math.PI : 0;
+    const spread = Math.min(1.35, Math.asin(Math.min(1, (half - 0.6) / 6.75)));
+    arc(end - side * 1.58, 0, 6.75, turn - spread, turn + spread);
+  }
+}
+
+function drawPartitions(
+  interior: Interior,
+  floor: number,
+  y0: number,
+  parts: MesherSet<Channel>,
+): void {
+  const h = interior.floorHeight > 4 ? interior.floorHeight : CEILING;
+  const wall = parts.on('plaster');
+  const base = parts.on('main');
+  for (const { x1, z1, x2, z2, floor: level } of interior.walls) {
+    if (level !== floor) continue;
+    const alongX = z1 === z2;
+    const length = Math.abs(alongX ? x2 - x1 : z2 - z1);
+    const centre: V3 = [(x1 + x2) / 2, y0, (z1 + z2) / 2];
+    const size = (extra: number, height: number): V3 =>
+      alongX ? [length, height, WALL_THICKNESS + extra] : [WALL_THICKNESS + extra, height, length];
+    wall.box(centre, size(0, h), 0, PAINT);
+    base.box(centre, size(0.024, 0.1), 0, BASE);
+  }
+  for (const door of interior.doors) {
+    if (door.floor !== floor) continue;
+    wall.box(
+      [door.x, y0 + DOOR_HEIGHT + 0.06, door.z],
+      door.axis === 'x'
+        ? [DOOR_WIDTH, h - DOOR_HEIGHT - 0.06, WALL_THICKNESS]
+        : [WALL_THICKNESS, h - DOOR_HEIGHT - 0.06, DOOR_WIDTH],
+      0,
+      PAINT,
+      { bottom: true },
+    );
+  }
+}
+
+/** Outer walls follow the mapped outline, with a window in each stretch between partitions. */
+function drawOuterWalls(
+  interior: Interior,
+  floor: number,
+  y0: number,
+  parts: MesherSet<Channel>,
+  signs: Sign[],
+): void {
+  const { ring, floorHeight, style } = interior;
+  const inward = signedArea(ring) > 0 ? -1 : 1;
+  const tall = floorHeight > 4;
+  const glassy = style === 'glass' || style === 'brick-glass';
+  const homely = interior.program === 'residence';
+  const wall = parts.on('plaster');
+  const trim = parts.on('main');
+  const view = parts.on('view');
+  const ends = interior.walls
+    .filter((segment) => segment.floor === floor)
+    .flatMap(({ x1, z1, x2, z2 }): Point[] => [
+      [x1, z1],
+      [x2, z2],
+    ]);
+  for (let i = 0; i < ring.length; i += 1) {
+    const [ax, az] = ring[i];
+    const [bx, bz] = ring[(i + 1) % ring.length];
+    const length = Math.hypot(bx - ax, bz - az);
+    if (length < 0.05) continue;
+    // Run each edge so that its inside is on the viewer's side, left to right.
+    const [ox, oz, ex, ez] = inward > 0 ? [bx, bz, ax, az] : [ax, az, bx, bz];
+    const [ux, uz] = [(ex - ox) / length, (ez - oz) / length];
+    const [nx, nz] = [-uz, ux];
+    /** `s` along the wall, `y` up, `d` into the room. */
+    const at = (s: number, y: number, d: number): V3 => [
+      ox + ux * s + nx * d,
+      y0 + y,
+      oz + uz * s + nz * d,
+    ];
+    const panel = (s0: number, s1: number, low: number, high: number): void => {
+      if (s1 - s0 > 0.005 && high - low > 0.005)
+        wall.quad(
+          at(s0, low, 0.05),
+          at(s1, low, 0.05),
+          at(s1, high, 0.05),
+          at(s0, high, 0.05),
+          PAINT,
+          [s0, low],
+        );
+    };
+    const opening = (s0: number, s1: number, low: number, high: number, bars: number): void => {
+      const deep = -0.16;
+      const face = 0.05;
+      wall.quad(
+        at(s0, low, deep),
+        at(s0, low, face),
+        at(s0, high, face),
+        at(s0, high, deep),
+        PAINT,
+      );
+      wall.quad(
+        at(s1, low, face),
+        at(s1, low, deep),
+        at(s1, high, deep),
+        at(s1, high, face),
+        PAINT,
+      );
+      wall.quad(
+        at(s0, high, face),
+        at(s1, high, face),
+        at(s1, high, deep),
+        at(s0, high, deep),
+        PAINT,
+      );
+      trim.quad(
+        at(s0, low, deep),
+        at(s1, low, deep),
+        at(s1, low, face + 0.03),
+        at(s0, low, face + 0.03),
+        WHITE,
+      );
+      view.quad(
+        at(s0, low, deep),
+        at(s1, low, deep),
+        at(s1, high, deep),
+        at(s0, high, deep),
+        WHITE,
+      );
+      const bar = (a: number, b: number, c: number, d: number): void => {
+        const f = deep + 0.04;
+        trim.quad(at(a, c, f), at(b, c, f), at(b, d, f), at(a, d, f), glassy ? ALUMINIUM : FRAME);
+        trim.quad(at(a, c, deep), at(a, c, f), at(a, d, f), at(a, d, deep), FRAME);
+        trim.quad(at(b, c, f), at(b, c, deep), at(b, d, deep), at(b, d, f), FRAME);
+      };
+      for (let k = 0; k <= bars; k += 1) {
+        const s = s0 + ((s1 - s0) * k) / bars;
+        bar(Math.max(s0, s - 0.03), Math.min(s1, s + 0.03), low, high);
+      }
+      bar(s0, s1, low, low + 0.05);
+      bar(s0, s1, high - 0.05, high);
+    };
+    const door = floor === 0 ? -ox * ux - oz * uz : NaN;
+    const hasDoor = Math.abs(ox * nx + oz * nz) < 0.3 && door > 0.5 && door < length - 0.5;
+    const height = tall ? floorHeight : CEILING;
+    const cuts = [0, length];
+    if (hasDoor) cuts.push(Math.max(0, door - 1.5), Math.min(length, door + 1.5));
+    for (const [x, z] of ends) {
+      const s = (x - ox) * ux + (z - oz) * uz;
+      const d = (x - ox) * nx + (z - oz) * nz;
+      if (Math.abs(d) < 1.1 && s > 0 && s < length) cuts.push(s);
+    }
+    cuts.sort((p, q) => p - q);
+    for (let k = 0; k < cuts.length - 1; k += 1) {
+      const [s0, s1] = [cuts[k], cuts[k + 1]];
+      const span = s1 - s0;
+      if (span < 0.005) continue;
+      const mid = (s0 + s1) / 2;
+      if (hasDoor && Math.abs(mid - door) < 1.5) {
+        const [d0, d1] = [Math.max(s0, door - 1.2), Math.min(s1, door + 1.2)];
+        panel(s0, d0, 0, height);
+        panel(d1, s1, 0, height);
+        panel(d0, d1, 2.75, height);
+        opening(d0, d1, 0, 2.75, 2);
+        for (const side of [-0.09, 0.09])
+          trim.quad(
+            at(door + side - 0.02, 0.85, -0.02),
+            at(door + side + 0.02, 0.85, -0.02),
+            at(door + side + 0.02, 1.35, -0.02),
+            at(door + side - 0.02, 1.35, -0.02),
+            ALUMINIUM,
+          );
+        const [x, y, z] = at(door, 2.95, 0.07);
+        signs.push({ text: 'EXIT', x, y, z, ry: Math.atan2(nx, nz), tone: 'exit' });
+        continue;
+      }
+      const [px, , pz] = at(mid, 0, 1);
+      const room = roomAt(interior, floor, px, pz);
+      const hall = room !== null && ceilingOf(interior, room) > CEILING;
+      const [sill, head] = hall
+        ? [floorHeight - 3.6, floorHeight - 1.6]
+        : homely
+          ? [0.9, 2.45]
+          : glassy
+            ? [0.35, 2.95]
+            : [0.85, 2.8];
+      const free = span - 0.7;
+      const blind =
+        room?.kind === 'restroom' || room?.kind === 'lockers' || room?.kind === 'theatre';
+      if (free < 1 || blind) {
+        panel(s0, s1, 0, height);
+        continue;
+      }
+      const count = Math.max(1, Math.round(free / (homely ? 2.9 : 3.3)));
+      const bay = span / count;
+      const w = Math.min(homely ? 1.3 : glassy ? 2.9 : 2.3, bay - 0.6);
+      for (let n = 0; n < count; n += 1) {
+        const c = s0 + (n + 0.5) * bay;
+        panel(c - bay / 2, c - w / 2, 0, height);
+        panel(c + w / 2, c + bay / 2, 0, height);
+        panel(c - w / 2, c + w / 2, 0, sill);
+        panel(c - w / 2, c + w / 2, head, height);
+        opening(c - w / 2, c + w / 2, sill, head, w > 1.7 ? 2 : 1);
+      }
+    }
+    for (const [s0, s1] of hasDoor
+      ? [
+          [0, door - 1.2],
+          [door + 1.2, length],
+        ]
+      : [[0, length]])
+      if (s1 > s0)
+        trim.quad(at(s0, 0, 0.065), at(s1, 0, 0.065), at(s1, 0.1, 0.065), at(s0, 0.1, 0.065), BASE);
+  }
+  if (floor === 0)
+    sheet(
+      parts,
+      'main',
+      { minX: -1.2, maxX: 1.2, minZ: -2, maxZ: -0.2 },
+      y0 + 0.012,
+      true,
+      tone('#33363a'),
+    );
+}
+
+function drawCore(
+  { core, floors, floorHeight }: Interior,
+  floor: number,
+  y0: number,
+  parts: MesherSet<Channel>,
+  metal: GeoBuilder,
+  signs: Sign[],
+): void {
+  if (!core) return;
+  const { stairs, axis, lift, liftFront, liftFacing = 0 } = core;
+  const alongX = axis === 'x';
+  const run = alongX ? stairs.maxX - stairs.minX : stairs.maxZ - stairs.minZ;
+  const wide = alongX ? stairs.maxZ - stairs.minZ : stairs.maxX - stairs.minX;
+  const [cx, cz] = alongX
+    ? [stairs.minX, (stairs.minZ + stairs.maxZ) / 2]
+    : [(stairs.minX + stairs.maxX) / 2, stairs.minZ];
+  const place = (draw: () => void): void => {
+    metal.at(cx, y0, cz, alongX ? 0 : -Math.PI / 2, draw);
+  };
+  const steps = 24;
+  const climbs = floor < floors - 1;
+  const tread = '#b9b7b1';
+  if (climbs)
+    place(() => {
+      for (let i = 0; i < steps; i += 1) {
+        const top = ((i + 0.5) / steps) * floorHeight;
+        const bottom = Math.max(0, top - 0.42);
+        const x = ((i + 0.5) / steps) * run;
+        metal
+          .box(run / steps, top - bottom - 0.03, wide - 0.16, '#d9d7d1', { x, y: bottom })
+          .box(run / steps + 0.03, 0.03, wide - 0.16, tread, { x: x - 0.015, y: top - 0.03 })
+          .box(0.04, 0.032, wide - 0.16, '#55595d', { x: x - run / steps / 2, y: top - 0.031 });
+      }
+      const length = Math.hypot(run, floorHeight);
+      const slope = Math.atan2(floorHeight, run);
+      for (const z of [-wide / 2 + 0.05, wide / 2 - 0.05]) {
+        for (const h of [0.5, 0.94])
+          metal.box(length, h > 0.6 ? 0.05 : 0.02, h > 0.6 ? 0.06 : 0.02, '#4b5054', {
+            x: run / 2,
+            y: floorHeight / 2 + h,
+            z,
+            rz: slope,
+          });
+        for (let i = 0; i < 8; i += 1) {
+          const x = ((i + 0.5) / 8) * run;
+          metal.box(0.035, 0.96, 0.035, '#4b5054', { x, y: (x / run) * floorHeight, z });
+        }
+      }
+    });
+  if (floor > 0)
+    place(() => {
+      // Guard rail around the opening, clear where the flight from below arrives.
+      const sides: [number, number, number, number][] = [
+        [run / 2, -wide / 2 + 0.04, run, 0],
+        [run / 2, wide / 2 - 0.04, run, 0],
+      ];
+      if (!climbs) sides.push([0.04, 0, wide, Math.PI / 2]);
+      for (const [x, z, length, ry] of sides) {
+        metal.box(length, 0.05, 0.06, '#4b5054', { x, z, y: 1.02, ry });
+        metal.box(length, 0.03, 0.03, '#4b5054', { x, z, y: 0.1, ry });
+        const count = Math.round(length / 0.14);
+        for (let i = 0; i <= count; i += 1) {
+          const s = (i / count - 0.5) * length;
+          metal.box(0.014, 0.9, 0.014, '#4b5054', {
+            x: x + (ry ? 0 : s),
+            z: z + (ry ? s : 0),
+            y: 0.12,
+          });
+        }
+      }
+    });
+  if (floor === 0 && climbs)
+    place(() => metal.box(0.08, floorHeight - 0.4, wide, '#e4e1da', { x: run - 0.04 }));
+  if (!lift || !liftFront) return;
+  const [lx, lz] = [(lift.minX + lift.maxX) / 2, (lift.minZ + lift.maxZ) / 2];
+  const [w, d] = [lift.maxX - lift.minX, lift.maxZ - lift.minZ];
+  parts.on('plaster').box([lx, y0, lz], [w, floorHeight, d], 0, PAINT);
+  const [fx, fz] = [Math.sin(liftFacing), Math.cos(liftFacing)];
+  const out = Math.abs(fx) > 0.5 ? w / 2 : d / 2;
+  metal.at(lx + fx * out, y0, lz + fz * out, liftFacing, () => {
+    metal.box(1.36, 2.36, 0.06, '#73797d', {});
+    for (const x of [-0.285, 0.285])
+      metal.box(0.56, 2.24, 0.03, '#b3b9bc', { x, y: 0.02, z: 0.03 });
+    metal
+      .box(0.09, 0.22, 0.02, '#d5d8d9', { x: 0.86, y: 1.02, z: 0.01 })
+      .cylinder(0.022, 0.022, 0.02, '#f1e3b4', { x: 0.86, y: 1.16, z: 0.025, rx: Math.PI / 2 }, 12);
+  });
+  signs.push({
+    text: `Floor ${floor + 1}`,
+    x: lx + fx * (out + 0.02),
+    y: y0 + 2.66,
+    z: lz + fz * (out + 0.02),
+    ry: liftFacing,
+    tone: 'plaque',
+  });
+}
+
+interface Sign {
+  text: string;
+  x: number;
+  y: number;
+  z: number;
+  ry: number;
+  tone: 'plaque' | 'exit';
+}
+
+/** All the lettering on a floor in one texture and one draw call. */
+function signMesh(signs: Sign[]): { mesh: THREE.Mesh; dispose: () => void } {
+  const labels = [...new Map(signs.map((sign) => [`${sign.tone}:${sign.text}`, sign])).entries()];
+  const cell = { w: 512, h: 96 };
+  const columns = labels.length > 20 ? 4 : 2;
+  const rows = Math.ceil(labels.length / columns);
+  const canvas = document.createElement('canvas');
+  canvas.width = columns * cell.w;
+  canvas.height = rows * cell.h;
+  const ctx = canvas.getContext('2d');
+  const slot = new Map<string, [number, number]>();
+  labels.forEach(([key, sign], i) => {
+    const column = i % columns;
+    const row = Math.floor(i / columns);
+    slot.set(key, [column, row]);
+    if (!ctx) return;
+    const exit = sign.tone === 'exit';
+    ctx.fillStyle = exit ? '#f7f4ee' : '#2b3036';
+    ctx.fillRect(column * cell.w, row * cell.h, cell.w, cell.h);
+    ctx.fillStyle = exit ? '#c02a1c' : '#f3f2ee';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let size = exit ? 78 : 50;
+    const font = (): string => `600 ${size}px "Bricolage Grotesque Variable", Arial, sans-serif`;
+    ctx.font = font();
+    const measured = ctx.measureText(sign.text).width;
+    if (measured > cell.w * 0.9) {
+      size *= (cell.w * 0.9) / measured;
+      ctx.font = font();
+    }
+    ctx.fillText(sign.text, (column + 0.5) * cell.w, (row + 0.54) * cell.h);
+  });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const position: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (const sign of signs) {
+    const [column, row] = slot.get(`${sign.tone}:${sign.text}`) ?? [0, 0];
+    const half = sign.tone === 'exit' ? 0.26 : 0.52;
+    const tall = half * (cell.h / cell.w);
+    const [rx, rz] = [Math.cos(sign.ry), -Math.sin(sign.ry)];
+    const base = position.length / 3;
+    for (const [s, t] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      position.push(sign.x + rx * half * s, sign.y + tall * t, sign.z + rz * half * s);
+      uv.push((column + (s + 1) / 2) / columns, 1 - (row + (1 - t) / 2) / rows);
+    }
+    index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  const material = new THREE.MeshBasicMaterial({ map: texture });
+  return {
+    mesh: new THREE.Mesh(geometry, material),
+    dispose: () => {
+      geometry.dispose();
+      material.dispose();
+      texture.dispose();
+    },
+  };
+}

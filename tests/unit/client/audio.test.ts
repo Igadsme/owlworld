@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOUNTAIN } from '../../../shared/world/campus';
+import { getCampus } from '../../../shared/world/campus';
 import { DAY_MS } from '../../../shared/env/clock';
 import { ambienceMix, AudioEngine, surfaceAt } from '../../../src/game/audio/AudioEngine';
 import type { GameSound } from '../../../src/game/client/GameClient';
+import { LIBRARY } from '../../support/places';
 import { FakeAudioContext } from './support';
 
+const FOUNTAIN = getCampus('kennesaw').landmarks.find((mark) => mark.kind === 'fountain')!;
+const PLAZA = getCampus('kennesaw').anchors.plaza;
 const at = (hour: number) => (hour / 24) * DAY_MS;
 const scene = (hour: number, patch = {}) => ({
-  zone: 'campus' as const,
-  x: 0,
-  z: 0,
+  zone: 'kennesaw' as const,
+  x: PLAZA.x,
+  y: 0,
+  z: PLAZA.z,
   now: at(hour),
   crowd: 0,
   ...patch,
@@ -21,7 +25,7 @@ describe('ambience', () => {
     expect(ambienceMix(scene(12)).crickets).toBeLessThan(0.05);
     expect(ambienceMix(scene(0.5)).birds).toBeLessThan(0.05);
     expect(ambienceMix(scene(0.5)).crickets).toBeGreaterThan(0.05);
-    const library = ambienceMix(scene(12, { zone: 'library' }));
+    const library = ambienceMix(scene(12, { zone: LIBRARY }));
     expect(library.birds + library.water + library.music).toBe(0);
     expect(library.room).toBeGreaterThan(0);
   });
@@ -33,9 +37,18 @@ describe('ambience', () => {
     expect(ambienceMix(scene(12, { crowd: 10 })).murmur).toBeGreaterThan(near.murmur);
   });
   it('knows what is underfoot', () => {
-    expect(surfaceAt('campus', 0, 80)).toBe('stone');
-    expect(surfaceAt('campus', 21, 47)).toMatch(/grass|stone|asphalt/);
-    expect(['carpet', 'wood', 'tile', 'rubber']).toContain(surfaceAt('library', 0, 0));
+    const { roads, areas } = getCampus('kennesaw');
+    const outside = (x: number, z: number) => surfaceAt({ zone: 'kennesaw', x, y: 0, z });
+    expect(outside(PLAZA.x, PLAZA.z)).toBe('stone');
+    const road = roads.find((way) => way.width > 6)!;
+    expect(outside(road.points[1][0], road.points[1][1])).toBe('asphalt');
+    const lawns = areas
+      .filter((area) => area.kind === 'lawn')
+      .map((area) => outside(area.center[0], area.center[1]));
+    expect(lawns).toContain('grass');
+    const inside = (y: number) => surfaceAt({ zone: LIBRARY, x: 0, y, z: -2 });
+    expect(['carpet', 'wood', 'tile', 'rubber', 'stone']).toContain(inside(0));
+    expect(['carpet', 'wood', 'tile', 'rubber', 'stone']).toContain(inside(4));
   });
 });
 
@@ -45,7 +58,7 @@ describe('AudioEngine', () => {
 
   it('stays silent until unlocked, and survives a browser without audio', () => {
     const engine = new AudioEngine();
-    engine.play({ type: 'ui' }, { zone: 'campus', x: 0, z: 0 });
+    engine.play({ type: 'ui' }, { zone: 'kennesaw', x: 0, y: 0, z: 0 });
     engine.update(null, 1);
     expect(engine.running).toBe(false);
     vi.stubGlobal('AudioContext', undefined);
@@ -86,7 +99,7 @@ describe('AudioEngine', () => {
     ];
     for (const sound of sounds) {
       const before = audio.nodes.length;
-      engine.play(sound, { zone: 'campus', x: 0, z: 80 });
+      engine.play(sound, { zone: 'kennesaw', x: PLAZA.x, y: 0, z: PLAZA.z });
       expect(audio.started(before), sound.type).toBeGreaterThan(0);
     }
     for (const node of audio.nodes) (node.onended as (() => void) | undefined)?.();
@@ -103,9 +116,9 @@ describe('AudioEngine', () => {
     };
     expect(heard(at(12.2))).toBeGreaterThan(0);
     expect(heard(at(0.4))).toBeGreaterThan(0);
-    const quiet = heard(at(3.5), { zone: 'library' });
+    const quiet = heard(at(3.5), { zone: LIBRARY });
     expect(quiet).toBeGreaterThan(0); // the hour changed, so the bell rings
-    expect(heard(at(3.6), { zone: 'library' })).toBe(0);
+    expect(heard(at(3.6), { zone: LIBRARY })).toBe(0);
     engine.update(null, 0.1);
     engine.setLevels({ master: 0, ambience: 0, effects: 0 });
     audio.state = 'suspended';

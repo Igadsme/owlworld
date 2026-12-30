@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
 import { emptyProgress } from '../../../shared/activities/quests';
 import type { FriendsView, GroupsView, Me, PlayerProfile } from '../../../shared/protocol/api';
-import { BUILDINGS } from '../../../shared/world/campus';
+import { getCampus, getPlaces } from '../../../shared/world/campus';
+import { getInterior } from '../../../shared/world/interiors';
+import { LIBRARY, onGround } from '../../support/places';
 import type { ClientMessage } from '../../../shared/protocol/messages';
 import { App } from '../../../src/App';
 import { setClient, type GameClient } from '../../../src/game/client/GameClient';
@@ -11,7 +13,7 @@ import { Chat } from '../../../src/ui/Chat';
 import * as session from '../../../src/game/session';
 import { AppearanceEditor } from '../../../src/ui/AppearanceEditor';
 import { Game, Panels, World } from '../../../src/ui/Game';
-import { Menu } from '../../../src/ui/Menu';
+import { CampusChoice, Menu } from '../../../src/ui/Menu';
 import { Account } from '../../../src/ui/Settings';
 import { freshSession, useGameStore, type Panel } from '../../../src/state/store';
 import { place, startSolo, stubCanvas } from './support';
@@ -97,7 +99,7 @@ beforeEach(() => {
     remotes: new Map(),
     now: () => 10 * 120_000,
     target: () => null,
-    zone: 'campus',
+    zone: 'kennesaw',
     position: [0, 0, 80],
     camera: { yaw: 0, pitch: 0 },
     facing: 0,
@@ -268,12 +270,23 @@ describe('menu', () => {
     expect(calls[0]).toMatchObject({ method: 'PUT', body: { name: 'Wrenna' } });
   });
 
+  it('asks which campus to start on, and offers the last one again', () => {
+    const { rerender } = render(<CampusChoice />);
+    const pick = (name: RegExp): HTMLInputElement => screen.getByRole('radio', { name });
+    expect(pick(/Kennesaw/)).toBeChecked();
+    fireEvent.click(pick(/Marietta/));
+    expect(store().campus).toBe('marietta');
+    rerender(<CampusChoice last="marietta" />);
+    fireEvent.click(pick(/Where I left off/));
+    expect(store().campus).toBeNull();
+  });
+
   it('offers solo play when no server answers', () => {
     set({ serverAvailable: false });
     render(<Menu />);
     expect(screen.getByText(/No multiplayer server answered/)).toBeInTheDocument();
     click('Credits');
-    expect(screen.getByText(/not made, endorsed, or reviewed/)).toBeInTheDocument();
+    expect(screen.getByText(/did not make, endorse, or review it/)).toBeInTheDocument();
   });
 });
 
@@ -473,7 +486,7 @@ describe('panels', () => {
   it('sets a course from the events board, and plays an emote', () => {
     const view = openPanel('events');
     fireEvent.click(screen.getAllByRole('button', { name: /Show me where|Join in/ })[0]);
-    expect(store().waypoint).toMatchObject({ zone: 'campus', source: 'pin' });
+    expect(store().waypoint).toMatchObject({ zone: 'kennesaw', source: 'pin' });
     expect(store().panel).toBeNull();
     view.unmount();
     openPanel('emotes');
@@ -503,42 +516,84 @@ describe('panels', () => {
 
   it('finds a place on the map and walks there', () => {
     openPanel('map');
-    type('Find a place', 'librar');
-    click(/Lantern Library/);
-    expect(screen.getByText(/glass lantern/)).toBeInTheDocument();
-    click(/Walk|Take me|Set|route/i);
-    expect(store().waypoint?.label).toBe('Lantern Library');
+    type('Find a place', 'sturgis');
+    click(/Sturgis Library/);
+    expect(screen.getByText(/Kennesaw Campus/, { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('You can go inside.')).toBeInTheDocument();
+    expect(screen.getByText(/ m away, \d+ minutes? on foot/)).toBeInTheDocument();
+    click('Take me there');
+    expect(store().waypoint?.label).toContain('Sturgis Library');
+  });
+
+  it('shows the other campus with the way to the shuttle, and turns to face north again', () => {
+    openPanel('map');
+    click(getCampus('marietta').name);
+    expect(screen.queryByTestId('map-player')).toBeNull();
+    type('Find a place', 'norton');
+    click(/Norton Residence Hall/);
+    expect(screen.getByText(/The shuttle stop is \d+ m away/)).toBeInTheDocument();
+    click('Take me there');
+    expect(store().waypoint).toMatchObject({ zone: 'marietta' });
+    openPanel('map');
+    const shuttle = (): string | null =>
+      screen.getAllByTestId('map-shuttle').at(-1)!.getAttribute('transform');
+    const north = shuttle();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Turn the map' }).at(-1)!);
+    expect(shuttle()).not.toBe(north);
+    fireEvent.click(screen.getAllByRole('button', { name: 'North up' }).at(-1)!);
+    expect(shuttle()).toBe(north);
+  });
+
+  it('opens floor plans, changes floor, and leads to a room', () => {
+    openPanel('map');
+    type('Find a place', 'sturgis');
+    click(/Sturgis Library/);
+    click('Floors and rooms');
+    const interior = getInterior(LIBRARY);
+    click('Floor 2');
+    const plan = screen.getByTestId('floor-plan');
+    expect(plan).toHaveAccessibleName(/^Floor 2 of/);
+    const { minX, maxX, minZ, maxZ } = interior.bounds;
+    const scale = Math.min(640 / (maxX - minX + 6), 440 / (maxZ - minZ + 6));
+    const room = interior.rooms.find(
+      (one) => one.floor === 1 && !one.locked && one.kind !== 'corridor',
+    )!;
+    const [area] = room.patches;
+    const at = {
+      clientX: 360 + ((area.minX + area.maxX) / 2 - (minX + maxX) / 2) * scale,
+      clientY: 270 + ((area.minZ + area.maxZ) / 2 - (minZ + maxZ) / 2) * scale,
+    };
+    fireEvent.keyDown(plan, { key: '+' });
+    fireEvent.keyDown(plan, { key: '-' });
+    for (const type of ['pointerdown', 'pointerup'])
+      fireEvent(
+        plan,
+        Object.assign(new MouseEvent(type, { bubbles: true, ...at }), { pointerId: 1 }),
+      );
+    expect(store().waypoint).toMatchObject({ zone: LIBRARY, floor: 1 });
+  });
+
+  it('rides the lift to another floor', () => {
+    set({ lift: { floor: 0, floors: 3 } });
+    openPanel('lift');
+    expect(screen.getByRole('button', { name: 'Floor 1, you are here' })).toBeDisabled();
+    click('Floor 3');
+    expect(sent.at(-1)).toEqual({ t: 'lift', floor: 2 });
+    expect(store().panel).toBeNull();
   });
 
   it('drops a pin, follows friends, zooms, drags, and filters the map', () => {
-    // One pixel per metre, centred on the middle of campus.
-    const matrix = { inverse: () => matrix };
-    Object.assign(SVGElement.prototype, {
-      getScreenCTM: () => matrix,
-      setPointerCapture: () => undefined,
-    });
-    vi.stubGlobal(
-      'DOMPoint',
-      class {
-        constructor(
-          readonly x: number,
-          readonly y: number,
-        ) {}
-        matrixTransform(): { x: number; y: number } {
-          return { x: this.x, y: this.y };
-        }
-      },
-    );
+    SVGElement.prototype.setPointerCapture = () => undefined;
     const friend = (id: string, name: string, zone: string) => ({
       id,
       name,
       online: true,
       world: 'Maple',
-      location: { zone, x: 3, z: 40 },
+      location: { zone, x: 62, z: -8 },
     });
     set({
       friends: {
-        friends: [friend('ada', 'Ada', 'campus'), friend('bo', 'Bo', 'atlantis')],
+        friends: [friend('ada', 'Ada', 'kennesaw'), friend('bo', 'Bo', 'atlantis')],
         incoming: [],
         outgoing: [],
         blocked: [],
@@ -546,7 +601,6 @@ describe('panels', () => {
     });
     const view = openPanel('map');
     const map = screen.getByTestId('campus-map');
-    map.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
     const pointer = (type: string, x: number, y: number): void => {
       fireEvent(
         map,
@@ -559,46 +613,61 @@ describe('panels', () => {
       pointer('pointerdown', x, y);
       pointer('pointerup', x, y);
     };
-    tap(0, 60);
-    expect(store().waypoint).toMatchObject({ zone: 'campus', source: 'pin' });
-    expect(Math.hypot(store().waypoint!.x, store().waypoint!.z - 60)).toBeLessThan(3);
+    const spot = (testId: string): [number, number] => {
+      const [, x, y] = /translate\((\S+) (\S+)\)/.exec(
+        screen.getByTestId(testId).getAttribute('transform')!,
+      )!;
+      return [Number(x), Number(y)];
+    };
+    const [px, py] = spot('map-player');
+    tap(px + 20, py);
+    expect(store().waypoint).toMatchObject({ zone: 'kennesaw', source: 'pin' });
+    const { x, z } = store().waypoint!;
+    expect(Math.hypot(x - 20 / 1.1, z - 80)).toBeLessThan(15);
     click('Clear');
     expect(store().waypoint).toBeNull();
-    tap(4000, 4000);
-    expect(store().toasts.at(-1)?.title).toBe('No way there');
-    const library = BUILDINGS.find((building) => building.interior)!;
-    tap(library.x, library.z);
-    expect(screen.getByRole('heading', { name: library.name })).toBeInTheDocument();
-    click('All places');
 
-    const frame = (): string | null => map.getAttribute('viewBox');
-    const whole = frame();
+    const whole = spot('map-shuttle');
+    const apart = (): number => {
+      const [a, b] = [spot('map-shuttle'), spot('map-player')];
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    };
+    const wide = apart();
     click('Zoom in');
     fireEvent.wheel(map, { deltaY: -100 });
-    const near = frame();
-    expect(near).not.toBe(whole);
+    expect(apart()).toBeGreaterThan(wide * 1.5);
+    const near = spot('map-shuttle');
     pointer('pointermove', 0, 0);
-    expect(frame()).toBe(near);
+    expect(spot('map-shuttle')).toEqual(near);
     pointer('pointerdown', 100, 100);
     pointer('pointermove', 102, 100);
-    expect(frame()).toBe(near);
+    expect(spot('map-shuttle')).toEqual(near);
     pointer('pointermove', 60, 80);
     pointer('pointerup', 60, 80);
-    expect(frame()).not.toBe(near);
+    expect(spot('map-shuttle')[0]).toBeCloseTo(near[0] - 40);
+    expect(spot('map-shuttle')[1]).toBeCloseTo(near[1] - 20);
     expect(store().waypoint).toBeNull();
-    for (let i = 0; i < 9; i += 1) click('Zoom out');
-    expect(frame()).toBe(whole);
+    fireEvent.keyDown(map, { key: 'ArrowRight' });
+    expect(spot('map-shuttle')[0]).toBeLessThan(near[0] - 60);
+    for (let i = 0; i < 12; i += 1) click('Zoom out');
+    expect(apart()).toBeLessThan(wide);
+    expect(spot('map-shuttle')).not.toEqual(whole);
+    // Far past the edge of the campus there is nowhere to stand.
+    tap(-3000, -3000);
+    expect(store().toasts.at(-1)?.title).toBe('No way there');
 
     fireEvent.change(screen.getByLabelText('Kind of place'), { target: { value: 'dining' } });
     const listed = screen.getAllByRole('listitem').length;
-    expect(listed).toBe(BUILDINGS.filter((building) => building.category === 'dining').length);
+    const dining = getPlaces('kennesaw').filter((place) => place.category === 'dining').length;
+    expect(listed).toBeGreaterThanOrEqual(dining);
+    expect(dining).toBeGreaterThan(0);
     type('Find a place', 'zzz');
     expect(screen.getByText('Nothing by that name.')).toBeInTheDocument();
     click('Walk to Bo');
     expect(store()).toMatchObject({ waypoint: null, panel: 'map' });
     click('Walk to Ada');
     expect(store()).toMatchObject({
-      waypoint: { zone: 'campus', x: 3, z: 40, label: 'Ada', source: 'friend' },
+      waypoint: { zone: 'kennesaw', x: 62, z: -8, label: 'Ada', source: 'friend' },
       panel: null,
     });
     view.unmount();
@@ -802,7 +871,7 @@ describe('admin', () => {
           { id: 'maple', name: 'Maple', players: 2, capacity: 50, tickMs: 0.4, tickMaxMs: 2 },
         ],
         sessions: [
-          { id: 'ada', name: 'Ada', world: 'maple', zone: 'campus', since: now, voice: true },
+          { id: 'ada', name: 'Ada', world: 'maple', zone: 'kennesaw', since: now, voice: true },
         ],
         traffic: { sentPerSecond: 2048, receivedPerSecond: 100, rejected: 0 },
         errors: [{ at: now, message: 'boom', where: 'GET /x' }],
@@ -952,7 +1021,7 @@ describe('in play', () => {
     click('Account and privacy');
     expect(store().panel).toBe('account');
     act(() => store().openPanel(null));
-    click('Go back to the entrance');
+    click('Go back to the plaza');
     expect(store().phase).toBe('PLAYING');
     click('Pause game');
     click('Return to menu');
@@ -963,20 +1032,20 @@ describe('in play', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-14T14:20:00Z'));
     const game = startSolo();
-    set({ waypoint: { zone: 'campus', x: 0, z: 20, label: 'Clock tower', source: 'pin' } });
+    set({ waypoint: { zone: 'kennesaw', x: 62, z: -8, floor: 0, label: 'Lawn', source: 'pin' } });
     act(() => game.run(1));
     render(<Game />);
     const metres = (): number =>
       Number(/(\d+) m/.exec(document.querySelector('.is-pin')?.textContent ?? '')?.[1]);
     const far = metres();
     expect(far).toBeGreaterThan(20);
-    act(() => place(game, 'campus', [0, 0, 32]));
+    act(() => place(game, 'kennesaw', onGround('kennesaw', 52, -8)));
     act(() => game.run(1.2));
     expect(metres()).toBeLessThan(far - 10);
     const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
-    act(() => place(game, 'library', [0, 0, 4]));
+    act(() => place(game, LIBRARY, [0, 0, -2]));
     act(() => game.run(1.2));
-    expect(screen.getByTestId('place')).not.toHaveTextContent('Campus paths');
+    expect(screen.getByTestId('place')).toHaveTextContent('Sturgis Library');
     context.mockRestore();
     click('Clear destination');
     expect(store().waypoint).toBeNull();

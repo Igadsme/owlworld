@@ -1,4 +1,6 @@
 import type { Bounds } from '../core/movement';
+import { PITCH } from '../world/anchors';
+import type { CampusId } from '../world/types';
 import { worldTime } from './clock';
 
 export interface CampusEvent {
@@ -6,6 +8,7 @@ export interface CampusEvent {
   name: string;
   blurb: string;
   place: string;
+  campus: CampusId;
   start: number;
   end: number;
   /** Where attendance counts. */
@@ -18,56 +21,66 @@ export const EVENTS: CampusEvent[] = [
   {
     id: 'sunrise-stretch',
     name: 'Sunrise Stretch',
-    blurb: 'Gentle yoga by the gazebo. Yawning encouraged.',
+    blurb: 'Gentle yoga on the grass. Yawning encouraged.',
     place: 'Campus Green',
+    campus: 'kennesaw',
     start: 7,
     end: 9,
-    area: { minX: 10, maxX: 36, minZ: 18, maxZ: 42 },
-    marker: [16, 34],
+    area: { minX: 66, maxX: 112, minZ: -28, maxZ: 18 },
+    marker: [88, -6],
     reward: 15,
   },
   {
     id: 'midday-market',
     name: 'Midday Market',
-    blurb: 'Club tables and snack carts around the fountain.',
-    place: 'Campus Green',
+    blurb: 'Club tables and snack carts on the plaza.',
+    place: 'Campus Green plaza',
+    campus: 'kennesaw',
     start: 11,
     end: 13.5,
-    area: { minX: -16, maxX: 16, minZ: -6, maxZ: 28 },
-    marker: [0, 20],
+    area: { minX: 8, maxX: 50, minZ: -26, maxZ: 16 },
+    marker: [31.6, -5.6],
     reward: 15,
   },
   {
     id: 'pickup-game',
     name: 'Pickup Game',
     blurb: 'Both goals open. Bring your own ankles.',
-    place: 'Northside Pitch',
+    place: 'Marietta pitch',
+    campus: 'marietta',
     start: 15,
     end: 17,
-    area: { minX: 38, maxX: 102, minZ: -112, maxZ: -70 },
-    marker: [70, -78],
+    area: {
+      minX: PITCH.x - 34,
+      maxX: PITCH.x + 34,
+      minZ: PITCH.z - 24,
+      maxZ: PITCH.z + 24,
+    },
+    marker: [PITCH.x, PITCH.z + 20],
     reward: 20,
   },
   {
     id: 'sunset-sessions',
     name: 'Sunset Sessions',
-    blurb: 'Student bands on the amphitheater stage.',
-    place: 'Echo Amphitheater',
+    blurb: 'Student bands at the gazebo, crowd on the terraces.',
+    place: 'Legacy Gazebo',
+    campus: 'kennesaw',
     start: 18,
     end: 20.5,
-    area: { minX: 94, maxX: 130, minZ: -61, maxZ: -23 },
-    marker: [104, -42],
+    area: { minX: -204, maxX: -158, minZ: -134, maxZ: -90 },
+    marker: [-184, -112],
     reward: 25,
   },
   {
     id: 'stargazing',
     name: 'Stargazing Club',
-    blurb: 'Blankets on the green, one very old telescope.',
-    place: 'Campus Green',
+    blurb: 'Blankets on the grass, one very old telescope.',
+    place: 'New Alumni Field',
+    campus: 'marietta',
     start: 21,
     end: 23.5,
-    area: { minX: -36, maxX: 0, minZ: 12, maxZ: 42 },
-    marker: [-16, 28],
+    area: { minX: -96, maxX: -24, minZ: 34, maxZ: 96 },
+    marker: [-60, 65],
     reward: 20,
   },
 ];

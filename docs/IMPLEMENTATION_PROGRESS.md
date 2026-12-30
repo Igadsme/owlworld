@@ -1,55 +1,48 @@
 # Implementation progress
 
-Updated 29 December 2026 for 1.0.0. Whether to launch is a separate question, answered in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
+Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PROGRESS_1_0.md](history/PROGRESS_1_0.md). This page tracks 2.0. Whether to launch is answered in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
 
 ## Milestones
 
-| #   | Milestone                     | State                           | Evidence                                                                     |
-| --- | ----------------------------- | ------------------------------- | ---------------------------------------------------------------------------- |
-| 0   | Audit and stabilise           | Complete                        | Baseline repeated: 22 unit and 9 Chromium tests passed, 0 audit findings     |
-| 1   | Engine foundation             | Complete                        | `controller`, `movement`, `input`, `motion` tests; `gameplay` in the browser |
-| 2   | Campus                        | Complete                        | `world` tests check that nothing overlaps and every door can be reached      |
-| 3   | Characters                    | Complete                        | `stage` tests every clip; creator covered by `ui` and `account`              |
-| 4   | Interiors                     | Complete                        | `world`, `stage`, `gameplay`                                                 |
-| 5   | Accounts and storage          | Complete                        | `auth`, `world` integration tests                                            |
-| 6   | Multiplayer                   | Complete                        | `worldSim`, `motion`, `world`, `multiplayer`, load test                      |
-| 7   | Voice                         | Complete                        | `voice`, `social`, `multiplayer` with fake microphones                       |
-| 8   | Social                        | Complete                        | `social` integration tests, `multiplayer`                                    |
-| 9   | NPCs                          | Complete                        | `npc` walks every route of every person and looks for walls                  |
-| 10  | Activities                    | Complete                        | `quests`, `worldSim`, `gameplay`                                             |
-| 11  | Time, weather, sound          | Complete                        | `npc`, `audio`, `stage`                                                      |
-| 12  | Map and navigation            | Complete                        | `world`, `ui`                                                                |
-| 13  | Interface                     | Complete                        | `ui`, `accessibility`                                                        |
-| 14  | Performance                   | Complete, real GPUs unverified  | `rendering`, `motion`, `memory`, load test                                   |
-| 15  | Security                      | Complete                        | [SECURITY.md](SECURITY.md), `security`, `auth`, `admin`                      |
-| 16  | Administration and monitoring | Complete                        | `admin`, `ui`, `account`                                                     |
-| 17  | Deployment                    | Complete, not deployed publicly | `verify:infra`                                                               |
+| #   | Milestone               | State       | What is there, and what is not                                                                                                  |
+| --- | ----------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | Audit and foundation    | Complete    | Zones for two campuses, new protocol version, save migration, shuttle                                                           |
+| M2  | Geography               | Complete    | Real footprints, heights, streets, walks, and ground. [Pipeline](GEOSPATIAL_PIPELINE.md), [inventory](CAMPUS_INVENTORY.md)      |
+| M3  | Graphics and exteriors  | In place    | Lit materials, terrain, trees, sky, shadows, four quality levels. Exteriors not yet compared with the real buildings one by one |
+| M4  | People                  | Not started | People still look like 1.0                                                                                                      |
+| M5  | Interiors               | In place    | 115 generated, every room reached by a test. Only a handful looked at by eye                                                    |
+| M6  | Maps and navigation     | In place    | Map per campus, search, routes, walking times, floor plans. Directions need a review pass                                       |
+| M7  | Voice                   | Not started | Voice works between two test browsers on one machine. The report that players cannot hear each other is still open              |
+| M8  | Campus life, interface  | Not started |                                                                                                                                 |
+| M9  | Performance, acceptance | Not started | No measurement on a real graphics card                                                                                          |
+| M10 | Release                 | Not started |                                                                                                                                 |
 
-## Results for 1.0.0
+## Latest checks
 
-| Check                             | Result                                                                                                |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Unit and integration              | 300 of 300 pass                                                                                       |
-| Coverage                          | 92.9% statements, 82.8% branches, 90.6% functions, 94.8% lines. The gate is 90/80/90/90               |
-| Browser tests, Chromium           | 35 of 35 pass, locally and in CI                                                                      |
-| Browser tests, Firefox and WebKit | 32 of 32 and 31 of 31 pass, in CI on Linux. Voice is not covered in WebKit, which has no WebRTC there |
-| Load                              | [Testing](TESTING.md#load)                                                                            |
-| Client memory                     | 13.6 to 14.0 MB of page heap over 18 building visits                                                  |
-| Deployment stack                  | 12 of 12 checks pass, image 258 MB                                                                    |
-| `npm audit`                       | 0 vulnerabilities                                                                                     |
+| Check                   | Result on 30 December 2026                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| Unit and integration    | 321 of 321 pass                                                                                |
+| Coverage                | 92.4% statements, 84.3% branches, 90.3% functions, 94.0% lines. The gate is 90/80/90/90        |
+| Browser tests, Chromium | 33 of 33 gameplay, account, multiplayer, accessibility, memory, and release tests pass locally |
+| Firefox and WebKit      | Run in CI                                                                                      |
+| Load, 50 players        | All budgets met: tick 0.9 ms and round trip 0.8 ms at the 95th percentile, 5.9 KB/s a player   |
+| Client memory           | Level at 53 MB of page heap over 20 building visits on two campuses                            |
+
+## Problems found and fixed while moving to the real campuses
+
+- Furniture lost its pictures on a real server, because the security policy blocked the way models unpack them. Only the browser test against the production server showed it.
+- Water asked for a picture that did not exist and had no ripples.
+- Outer walls of interiors faced the wrong way and drew black.
+- Furniture blocked aisles in classrooms and labs. A test now walks to everything that can be used.
+- The crowd spent hours walking, because distances are real. People now stay near one part of campus.
 
 ## Known limitations
 
 - Real graphics cards, Safari on a Mac, and voice between two home networks have not been tried. The cloud machines have none of them.
 - One server process. A deploy interrupts play for a few seconds.
-- Desktop only: small screens can read the menus, but there are no touch controls.
-- English only.
-- Five of the thirteen buildings have no interior.
-
-## Decisions
-
-See [adr](adr). Smaller ones: guests cannot use friends or private messages, so throwaway identities cannot be used to harass; local chat is not stored; the campus day is 48 minutes, so that people who play at the same hour every day see different times.
+- Desktop only, English only.
+- KSU Center, the Sports and Entertainment Park, Town Point, Chastain Pointe, and Paulding are not in the game.
 
 ## Next
 
-[ROADMAP.md](../ROADMAP.md).
+M4: replace the people with realistic, rigged characters.

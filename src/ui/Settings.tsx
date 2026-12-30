@@ -51,6 +51,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
                 { value: 'low', label: 'Low, for older laptops' },
                 { value: 'medium', label: 'Medium' },
                 { value: 'high', label: 'High' },
+                { value: 'ultra', label: 'Ultra, for a desktop graphics card' },
               ]}
               onChange={applyPreset}
             />
@@ -340,7 +341,7 @@ const CONTROLS: [string[], string][] = [
   [['J'], 'Journal'],
   [['B'], 'Backpack'],
   [['P'], 'People'],
-  [['R'], 'Go back to the entrance'],
+  [['R'], 'Go back to the plaza'],
   [['Esc'], 'Close or pause'],
 ];
 

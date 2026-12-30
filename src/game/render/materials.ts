@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRng } from '../../../shared/core/math';
+import { TextureLibrary, type LeafName, type SurfaceName } from './textures';
 
 /** Values every world shader reads. One object, updated once per frame by the environment. */
 export const worldUniforms = {
@@ -49,95 +50,6 @@ export function noiseTexture(size = 256): THREE.DataTexture {
   texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
-}
-
-/** Tileable canvas texture sized in metres: `metres` is the width one repeat covers. */
-function canvasTexture(
-  size: number,
-  metres: number,
-  draw: (ctx: CanvasRenderingContext2D, size: number) => void,
-): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) draw(ctx, size);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(1 / metres, 1 / metres);
-  texture.anisotropy = 8;
-  return texture;
-}
-
-/** Brick courses in near-white tones, so vertex colour decides the actual hue. */
-export function brickTexture(size = 512): THREE.CanvasTexture {
-  return canvasTexture(size, 2.4, (ctx) => {
-    const rng = createRng(7);
-    ctx.fillStyle = '#c9beb0';
-    ctx.fillRect(0, 0, size, size);
-    const rows = 20;
-    const columns = 8;
-    const h = size / rows;
-    const w = size / columns;
-    for (let row = 0; row < rows; row += 1)
-      for (let column = -1; column < columns; column += 1) {
-        const tone = 214 + rng() * 41;
-        const seed = ((column + columns) % columns) + row * 13;
-        const warm = (seed * 7) % 5 === 0 ? 0.86 : 1;
-        ctx.fillStyle = `rgb(${tone * warm},${tone * 0.97 * warm},${tone * 0.94 * warm})`;
-        ctx.fillRect(column * w + (row % 2 ? w / 2 : 0) + 1.2, row * h + 1.2, w - 2.4, h - 2.4);
-      }
-  });
-}
-
-export function floorTexture(
-  kind: 'wood' | 'tile' | 'carpet' | 'rubber',
-  size = 512,
-): THREE.CanvasTexture {
-  return canvasTexture(size, kind === 'wood' ? 2.4 : 2, (ctx) => {
-    const rng = createRng(21);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, size, size);
-    if (kind === 'wood') {
-      const planks = 12;
-      const w = size / planks;
-      for (let i = 0; i < planks; i += 1) {
-        const tone = 205 + rng() * 46;
-        ctx.fillStyle = `rgb(${tone},${tone * 0.98},${tone * 0.95})`;
-        ctx.fillRect(i * w, 0, w - 1.4, size);
-        const joint = rng() * size;
-        ctx.fillStyle = 'rgba(70,40,20,0.35)';
-        ctx.fillRect(i * w, joint, w, 1.6);
-        ctx.fillRect((i + 1) * w - 1.4, 0, 1.4, size);
-        ctx.strokeStyle = 'rgba(90,55,25,0.10)';
-        for (let k = 0; k < 4; k += 1) {
-          const x = i * w + rng() * w;
-          ctx.beginPath();
-          ctx.moveTo(x, 0);
-          ctx.bezierCurveTo(x + 3, size * 0.3, x - 3, size * 0.7, x, size);
-          ctx.stroke();
-        }
-      }
-    } else if (kind === 'tile') {
-      const n = 4;
-      const w = size / n;
-      for (let y = 0; y < n; y += 1)
-        for (let x = 0; x < n; x += 1) {
-          const tone = 232 + rng() * 20 - ((x + y) % 2) * 10;
-          ctx.fillStyle = `rgb(${tone},${tone},${tone})`;
-          ctx.fillRect(x * w + 1.5, y * w + 1.5, w - 3, w - 3);
-        }
-    } else {
-      const speckles = kind === 'carpet' ? 26000 : 9000;
-      for (let i = 0; i < speckles; i += 1) {
-        const tone = kind === 'carpet' ? 205 + rng() * 50 : rng() < 0.5 ? 170 : 255;
-        ctx.fillStyle = `rgba(${tone},${tone},${tone},0.6)`;
-        ctx.fillRect(rng() * size, rng() * size, 2, 2);
-      }
-    }
-  });
 }
 
 /** Paints text onto a transparent canvas for signs. Returns the texture and its aspect ratio. */
@@ -202,84 +114,120 @@ export function patch<T extends THREE.Material>(
   return material;
 }
 
+export type Solid = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
+export type Glossy = THREE.MeshStandardMaterial | THREE.MeshPhongMaterial;
+
 export interface WorldMaterials {
-  main: THREE.MeshLambertMaterial;
-  brick: THREE.MeshLambertMaterial;
-  glass: THREE.MeshPhongMaterial;
+  textures: TextureLibrary;
+  /** True when materials are lit per pixel with relief and reflections. */
+  rich: boolean;
+  /** Plain vertex-coloured surfaces: furniture, trim, props. */
+  main: Solid;
+  /** Dark reflective window glass. */
+  glass: Glossy;
   /** Windows with somebody still inside after dark. */
-  lit: THREE.MeshPhongMaterial;
-  glow: THREE.MeshLambertMaterial;
-  foliage: THREE.MeshLambertMaterial;
-  tint: THREE.MeshLambertMaterial;
-  water: THREE.MeshPhongMaterial;
+  lit: Glossy;
+  glow: Solid;
+  /** Car paint: multiplied by a colour for each instance. */
+  tint: Glossy;
+  water: Glossy;
+  /** Textured surface; vertex colours tint it. Coordinates are in metres. */
+  surface: (name: SurfaceName) => Solid;
+  leaf: (name: LeafName) => Solid;
+  bark: (name: 'bark-oak' | 'bark-pine') => Solid;
   dispose: () => void;
 }
 
 const nightGlow =
-  (strength: string) =>
+  (colour: string, strength: string) =>
   (shader: THREE.WebGLProgramParametersWithUniforms): void => {
     shader.fragmentShader = `uniform float uNight;\n${shader.fragmentShader}`.replace(
       '#include <emissivemap_fragment>',
-      `totalEmissiveRadiance = vColor.rgb * uNight * ${strength};`,
+      `totalEmissiveRadiance = ${colour} * uNight * ${strength};`,
     );
   };
 
-export function createMaterials(textures: 'low' | 'high'): WorldMaterials {
-  const brick = textures === 'high' ? brickTexture() : null;
-  const main = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const brickMaterial = new THREE.MeshLambertMaterial({
-    vertexColors: true,
-    ...(brick ? { map: brick } : {}),
-  });
-  const glassOptions = { vertexColors: true, shininess: 90, specular: '#6f8791' };
-  const glass = new THREE.MeshPhongMaterial(glassOptions);
+/** Leaves and branches lean with the wind, further the higher they are. */
+export const SWAY = `#include <begin_vertex>
+  #ifdef USE_INSTANCING
+  float swayPhase = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27;
+  float swayHeight = max(0.0, transformed.y - 0.6);
+  transformed.x += (sin(uTime * 1.1 + swayPhase) + sin(uTime * 2.7 + swayPhase * 2.0 + position.y) * 0.35) * 0.0045 * swayHeight * uWind;
+  transformed.z += cos(uTime * 0.9 + swayPhase * 1.4 + position.x) * 0.0035 * swayHeight * uWind;
+  #endif`;
+
+const ROUGHNESS: Partial<Record<SurfaceName, number>> = {
+  brick: 0.9,
+  precast: 0.85,
+  metal: 0.45,
+  vinyl: 0.42,
+  terrazzo: 0.3,
+  oak: 0.5,
+  walnut: 0.5,
+  leather: 0.5,
+  'floor-concrete': 0.5,
+};
+
+/** Low quality lights surfaces per vertex; everything above it uses physically based shading. */
+export function createMaterials(options: {
+  rich: boolean;
+  detail: boolean;
+  anisotropy?: number;
+}): WorldMaterials {
+  const { rich } = options;
+  const textures = new TextureLibrary(rich && options.detail, options.anisotropy);
+  const made = new Set<THREE.Material>();
+  const track = <T extends THREE.Material>(material: T): T => {
+    made.add(material);
+    return material;
+  };
+  const solid = (
+    shared: THREE.MeshLambertMaterialParameters,
+    standard: THREE.MeshStandardMaterialParameters = {},
+  ): Solid =>
+    track(
+      rich
+        ? new THREE.MeshStandardMaterial({ roughness: 0.85, ...shared, ...standard })
+        : new THREE.MeshLambertMaterial(shared),
+    );
+  const glossy = (
+    shared: THREE.MeshLambertMaterialParameters,
+    standard: THREE.MeshStandardMaterialParameters,
+    phong: THREE.MeshPhongMaterialParameters,
+  ): Glossy =>
+    track(
+      rich
+        ? new THREE.MeshStandardMaterial({ ...shared, ...standard })
+        : new THREE.MeshPhongMaterial({ ...shared, ...phong }),
+    );
+
+  const pane = { roughness: 0.07, metalness: 0, envMapIntensity: 2 };
+  const sheen = { shininess: 90, specular: '#6f8791' };
+  const glass = glossy({ vertexColors: true }, pane, sheen);
   const lit = patch(
-    new THREE.MeshPhongMaterial({ ...glassOptions, emissive: '#ffbf63' }),
-    'lit',
-    (shader) => {
-      shader.fragmentShader = `uniform float uNight;\n${shader.fragmentShader}`.replace(
-        '#include <emissivemap_fragment>',
-        'totalEmissiveRadiance = emissive * uNight * 0.92;',
-      );
-    },
+    glossy({ vertexColors: true, emissive: '#ffffff' }, pane, sheen),
+    `lit-${rich}`,
+    nightGlow('vec3(1.0, 0.74, 0.42)', '0.85'),
   );
   const glow = patch(
-    new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff' }),
-    'glow',
-    nightGlow('1.6'),
+    solid({ vertexColors: true, emissive: '#ffffff' }),
+    `glow-${rich}`,
+    nightGlow('vColor.rgb', '2.2'),
   );
-  const foliage = patch(
-    new THREE.MeshLambertMaterial({ vertexColors: true }),
-    'foliage',
-    (shader) => {
-      shader.vertexShader =
-        `uniform float uTime;\nuniform float uWind;\n${shader.vertexShader}`.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-        float swayPhase = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27;
-        float swayHeight = transformed.y * transformed.y * 0.9;
-        transformed.x += sin(uTime * 1.3 + swayPhase) * 0.045 * swayHeight * uWind;
-        transformed.z += cos(uTime * 1.07 + swayPhase * 1.4) * 0.035 * swayHeight * uWind;
-        #endif`,
-        );
-    },
+  const tint = glossy(
+    { vertexColors: true },
+    { roughness: 0.32, metalness: 0.25, envMapIntensity: 1.1 },
+    { shininess: 60, specular: '#444444' },
   );
-  const tint = new THREE.MeshPhongMaterial({
-    vertexColors: true,
-    shininess: 60,
-    specular: '#444444',
-  }) as unknown as THREE.MeshLambertMaterial;
   const water = patch(
-    new THREE.MeshPhongMaterial({
-      color: '#4fa3b5',
-      shininess: 140,
-      specular: '#cfeef2',
-      transparent: true,
-      opacity: 0.88,
-    }),
-    'water',
+    glossy(
+      { color: '#31474a', transparent: true, opacity: 0.9 },
+      { roughness: 0.08, metalness: 0, envMapIntensity: 1.4 },
+      { shininess: 140, specular: '#cfeef2' },
+    ),
+    `water-${rich}`,
     (shader) => {
+      shader.uniforms.uWaves = { value: textures.waves() };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPosition;')
         .replace(
@@ -287,29 +235,109 @@ export function createMaterials(textures: 'low' | 'high'): WorldMaterials {
           '#include <begin_vertex>\nvWaterPosition = (modelMatrix * vec4(position, 1.0)).xyz;',
         );
       shader.fragmentShader =
-        `uniform float uTime;\nvarying vec3 vWaterPosition;\n${shader.fragmentShader}`.replace(
+        `uniform float uTime;\nuniform sampler2D uWaves;\nvarying vec3 vWaterPosition;\n${shader.fragmentShader}`.replace(
           '#include <normal_fragment_maps>',
-          `vec2 ripple = vWaterPosition.xz * 5.0;
-        normal = normalize(normal + vec3(
-          sin(ripple.x + uTime * 2.1) + sin(ripple.y * 1.7 - uTime * 1.6),
-          0.0,
-          cos(ripple.y + uTime * 1.8) + cos(ripple.x * 1.3 + uTime * 1.2)) * 0.09);`,
+          `vec2 ripple = vWaterPosition.xz * 0.22;
+        vec3 wave = texture2D(uWaves, ripple + uTime * vec2(0.012, 0.018)).xyz
+          + texture2D(uWaves, ripple * 1.9 - uTime * vec2(0.021, 0.009)).xyz - 1.0;
+        normal = normalize(normal + (viewMatrix * vec4(wave.x, 0.0, wave.y, 0.0)).xyz * 0.22);`,
         );
     },
   );
-  const all = [main, brickMaterial, glass, lit, glow, foliage, tint, water];
+
+  const surfaces = new Map<string, Solid>();
+  const cached = (name: string, make: () => Solid): Solid => {
+    let material = surfaces.get(name);
+    if (!material) {
+      material = make();
+      surfaces.set(name, material);
+    }
+    return material;
+  };
+  const surface = (name: SurfaceName): Solid =>
+    cached(name, () => {
+      const relief = textures.relief(name);
+      return solid(
+        { vertexColors: true, map: textures.colour(name) },
+        {
+          roughness: ROUGHNESS[name] ?? 0.88,
+          metalness: name === 'metal' ? 0.35 : 0,
+          ...(relief ? { normalMap: relief } : {}),
+        },
+      );
+    });
+  const leaf = (name: LeafName): Solid =>
+    cached(name, () => {
+      const material = patch(
+        solid(
+          {
+            vertexColors: true,
+            map: textures.leaf(name),
+            alphaTest: 0.42,
+            side: THREE.DoubleSide,
+          },
+          { roughness: 1, envMapIntensity: 0.5 },
+        ),
+        `leaf-${rich}`,
+        (shader) => {
+          shader.vertexShader =
+            `uniform float uTime;\nuniform float uWind;\n${shader.vertexShader}`.replace(
+              '#include <begin_vertex>',
+              SWAY,
+            );
+          // Both sides of a leaf are lit like the outside of the crown, and light passes through.
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              '#include <normal_fragment_begin>',
+              'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
+            )
+            .replace(
+              '#include <lights_physical_fragment>',
+              '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;',
+            )
+            .replace(
+              '#include <lights_fragment_end>',
+              `#include <lights_fragment_end>
+              #if NUM_DIR_LIGHTS > 0
+              float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
+              reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * through * 0.2;
+              #endif`,
+            );
+        },
+      );
+      return material;
+    });
+  const bark = (name: 'bark-oak' | 'bark-pine'): Solid =>
+    cached(name, () => {
+      const relief = textures.relief(name);
+      return patch(
+        solid({ map: textures.colour(name) }, relief ? { normalMap: relief } : {}),
+        `bark-${rich}`,
+        (shader) => {
+          shader.vertexShader =
+            `uniform float uTime;\nuniform float uWind;\n${shader.vertexShader}`.replace(
+              '#include <begin_vertex>',
+              SWAY,
+            );
+        },
+      );
+    });
+
   return {
-    main,
-    brick: brickMaterial,
+    textures,
+    rich,
+    main: solid({ vertexColors: true }, { roughness: 0.78 }),
     glass,
     lit,
     glow,
-    foliage,
     tint,
     water,
+    surface,
+    leaf,
+    bark,
     dispose: () => {
-      for (const material of all) material.dispose();
-      brick?.dispose();
+      for (const material of made) material.dispose();
+      textures.dispose();
     },
   };
 }

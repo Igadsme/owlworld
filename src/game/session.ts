@@ -84,7 +84,6 @@ export async function boot(): Promise<void> {
   const firstVisit = !hasStoredSettings();
   if (firstVisit) {
     if (software) store.getState().applyPreset('low');
-    else if ((navigator.hardwareConcurrency || 8) <= 4) store.getState().applyPreset('medium');
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       store.getState().updateSettings({ reducedMotion: true });
   }
@@ -111,13 +110,15 @@ function launch(transport: Transport): void {
     notifications: [],
     loading: getViewport()?.stage.loaded
       ? { fraction: 0.97, label: 'Straightening your collar' }
-      : { fraction: 0, label: 'Unlocking the gates' },
+      : { fraction: 0, label: 'Opening the campus' },
   });
   const client = new GameClient(transport);
   setClient(client);
   getAudio().unlock();
-  client.onSound = (sound) =>
-    getAudio().play(sound, { zone: client.zone, x: client.position[0], z: client.position[2] });
+  client.onSound = (sound) => {
+    const [x, y, z] = client.position;
+    getAudio().play(sound, { zone: client.zone, x, y, z });
+  };
   client.onSocial = (what) => void refreshSocial(what);
   voice?.stop();
   voice = transport.online ? createVoice(client) : null;
@@ -134,7 +135,7 @@ export function enterWorld(world: string): void {
     store.setState({ menu: 'characters' });
     return;
   }
-  launch(new OnlineTransport(world, characterId));
+  launch(new OnlineTransport(world, characterId, store.getState().campus ?? undefined));
 }
 
 export function enterSolo(): void {
@@ -143,7 +144,7 @@ export function enterSolo(): void {
     store.setState({ editing: 'solo', menu: 'creator' });
     return;
   }
-  launch(new SoloTransport(profile));
+  launch(new SoloTransport(profile, store.getState().campus ?? undefined));
 }
 
 export function saveSoloCharacter(name: string, appearance: SoloSave['appearance']): void {

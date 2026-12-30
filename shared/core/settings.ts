@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const settingsSchema = z.object({
-  graphicsQuality: z.enum(['low', 'medium', 'high']),
+  graphicsQuality: z.enum(['low', 'medium', 'high', 'ultra']),
   shadows: z.enum(['off', 'low', 'high']),
   textures: z.enum(['low', 'high']),
   dynamicResolution: z.boolean(),
@@ -46,6 +46,13 @@ export const QUALITY_PRESETS: Record<
     dynamicResolution: true,
   },
   high: {
+    shadows: 'high',
+    textures: 'high',
+    resolutionScale: 1,
+    crowdDensity: 'high',
+    dynamicResolution: true,
+  },
+  ultra: {
     shadows: 'high',
     textures: 'high',
     resolutionScale: 1,

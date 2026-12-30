@@ -1,15 +1,9 @@
-import type { CollisionWorld } from '../core/collision';
 import { distance2d } from '../core/math';
 import type { Bounds } from '../core/movement';
-import { onPath, onRoad } from '../world/campus';
-import type { ZoneId } from '../world/types';
-import { createCollision, getZone } from '../world/zones';
+import type { Point } from '../world/types';
 
-export type Point = [number, number];
+export type { Point };
 
-/** Wide enough that a line crossing a walkable one-metre cell at its corner still clears posts. */
-const AGENT_RADIUS = 0.7;
-const AGENT_HEIGHT = 1.7;
 const DIAGONAL = Math.SQRT2;
 const NEIGHBOURS: [number, number, number][] = [
   [1, 0, 1],
@@ -22,26 +16,36 @@ const NEIGHBOURS: [number, number, number][] = [
   [-1, -1, DIAGONAL],
 ];
 
-/** Walkability and cost grid sampled from the same colliders players bump into. */
+const UNKNOWN = -1;
+
+/**
+ * Walkability and cost grid sampled from the same colliders players bump into. A campus is over a
+ * million cells, so each one is worked out the first time a search touches it.
+ */
 export class NavGrid {
   readonly columns: number;
   readonly rows: number;
-  /** 0 is blocked; otherwise a relative cost of at least 1. */
-  readonly cost: Float32Array;
+  private readonly known: Float32Array;
 
   constructor(
     readonly bounds: Bounds,
     readonly cell: number,
-    costAt: (x: number, z: number) => number,
+    private readonly costAt: (x: number, z: number) => number,
   ) {
     this.columns = Math.ceil((bounds.maxX - bounds.minX) / cell);
     this.rows = Math.ceil((bounds.maxZ - bounds.minZ) / cell);
-    this.cost = new Float32Array(this.columns * this.rows);
-    for (let row = 0; row < this.rows; row += 1)
-      for (let column = 0; column < this.columns; column += 1) {
-        const [x, z] = this.center(row * this.columns + column);
-        this.cost[row * this.columns + column] = costAt(x, z);
-      }
+    this.known = new Float32Array(this.columns * this.rows).fill(UNKNOWN);
+  }
+
+  /** 0 is blocked; otherwise a relative cost of at least 1. */
+  cost(index: number): number {
+    let value = this.known[index];
+    if (value === UNKNOWN) {
+      const [x, z] = this.center(index);
+      value = this.costAt(x, z);
+      this.known[index] = value;
+    }
+    return value;
   }
 
   center(index: number): Point {
@@ -60,7 +64,7 @@ export class NavGrid {
 
   isWalkable(x: number, z: number): boolean {
     const index = this.index(x, z);
-    return index >= 0 && this.cost[index] > 0;
+    return index >= 0 && this.cost(index) > 0;
   }
 
   /** Closest walkable cell, searched in growing rings. */
@@ -78,7 +82,7 @@ export class NavGrid {
           const c = column + dc;
           if (r < 0 || c < 0 || r >= this.rows || c >= this.columns) continue;
           const index = r * this.columns + c;
-          if (this.cost[index] <= 0) continue;
+          if (this.cost(index) <= 0) continue;
           const [cx, cz] = this.center(index);
           const distance = distance2d(cx, cz, x, z);
           if (distance < bestDistance) {
@@ -95,40 +99,84 @@ export class NavGrid {
     const length = distance2d(a[0], a[1], b[0], b[1]);
     const steps = Math.max(1, Math.ceil(length / (this.cell * 0.4)));
     let total = 0;
+    let before = -1;
     for (let i = 0; i <= steps; i += 1) {
       const t = i / steps;
       const index = this.index(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
-      if (index < 0 || this.cost[index] <= 0) return Infinity;
-      total += this.cost[index];
+      if (index < 0 || this.cost(index) <= 0) return Infinity;
+      if (before >= 0 && this.squeezes(before, index)) return Infinity;
+      before = index;
+      total += this.cost(index);
     }
     return (total / (steps + 1)) * length;
   }
 
+  /** True for a diagonal step that cuts the corner of a blocked cell. */
+  private squeezes(from: number, to: number): boolean {
+    const [c0, c1] = [from % this.columns, to % this.columns];
+    if (c0 === c1) return false;
+    const [start, end] = [from - c0, to - c1];
+    return start !== end && (this.cost(start + c1) <= 0 || this.cost(end + c0) <= 0);
+  }
+
   /** A* followed by cost-aware string pulling. Returns null when no route exists. */
-  findPath(from: Point, to: Point): Point[] | null {
+  findPath(from: Point, to: Point, limit = 60_000): Point[] | null {
     const start = this.nearest(from[0], from[1]);
     const goal = this.nearest(to[0], to[1]);
     if (start < 0 || goal < 0) return null;
     if (start === goal) return [from, to];
-    const size = this.cost.length;
-    const best = new Float32Array(size).fill(Infinity);
-    const previous = new Int32Array(size).fill(-1);
-    const closed = new Uint8Array(size);
-    const heap = new MinHeap();
     const goalColumn = goal % this.columns;
     const goalRow = Math.floor(goal / this.columns);
-    const heuristic = (index: number): number => {
-      const dc = Math.abs((index % this.columns) - goalColumn);
-      const dr = Math.abs(Math.floor(index / this.columns) - goalRow);
-      return Math.max(dc, dr) + (DIAGONAL - 1) * Math.min(dc, dr);
-    };
-    best[start] = 0;
+    const cells = this.search(
+      start,
+      (index) => index === goal,
+      (index) => {
+        const dc = Math.abs((index % this.columns) - goalColumn);
+        const dr = Math.abs(Math.floor(index / this.columns) - goalRow);
+        return Math.max(dc, dr) + (DIAGONAL - 1) * Math.min(dc, dr);
+      },
+      limit,
+    );
+    if (!cells) return null;
+    const smooth = this.simplify(cells.map((index) => this.center(index)));
+    if (this.isWalkable(from[0], from[1])) smooth[0] = from;
+    if (this.isWalkable(to[0], to[1])) smooth[smooth.length - 1] = to;
+    return smooth;
+  }
+
+  /** Cheapest way from a point to the closest cell that `goal` accepts, for joining a route. */
+  approach(from: Point, goal: (index: number) => boolean, limit: number): Point[] | null {
+    const start = this.nearest(from[0], from[1]);
+    if (start < 0) return null;
+    const cells = this.search(start, goal, () => 0, limit);
+    if (!cells) return null;
+    const smooth = this.simplify(cells.map((index) => this.center(index)));
+    if (this.isWalkable(from[0], from[1])) smooth[0] = from;
+    return smooth;
+  }
+
+  private search(
+    start: number,
+    goal: (index: number) => boolean,
+    heuristic: (index: number) => number,
+    limit: number,
+  ): number[] | null {
+    const best = new Map<number, number>([[start, 0]]);
+    const previous = new Map<number, number>();
+    const closed = new Set<number>();
+    const heap = new MinHeap();
     heap.push(start, heuristic(start));
-    while (heap.size > 0) {
+    while (heap.size > 0 && closed.size < limit) {
       const current = heap.pop();
-      if (current === goal) break;
-      if (closed[current]) continue;
-      closed[current] = 1;
+      if (closed.has(current)) continue;
+      if (goal(current)) {
+        const cells = [current];
+        for (let index = previous.get(current); index !== undefined; index = previous.get(index))
+          cells.push(index);
+        return cells.reverse();
+      }
+      closed.add(current);
+      const reached = best.get(current) ?? 0;
       const column = current % this.columns;
       const row = Math.floor(current / this.columns);
       for (const [dc, dr, step] of NEIGHBOURS) {
@@ -136,30 +184,24 @@ export class NavGrid {
         const r = row + dr;
         if (c < 0 || r < 0 || c >= this.columns || r >= this.rows) continue;
         const next = r * this.columns + c;
-        const cost = this.cost[next];
-        if (cost <= 0 || closed[next]) continue;
+        if (closed.has(next)) continue;
+        const cost = this.cost(next);
+        if (cost <= 0) continue;
         // Never squeeze diagonally between two blocked cells.
         if (
           dc !== 0 &&
           dr !== 0 &&
-          (this.cost[row * this.columns + c] <= 0 || this.cost[r * this.columns + column] <= 0)
+          (this.cost(row * this.columns + c) <= 0 || this.cost(r * this.columns + column) <= 0)
         )
           continue;
-        const total = best[current] + step * cost;
-        if (total >= best[next]) continue;
-        best[next] = total;
-        previous[next] = current;
+        const total = reached + step * cost;
+        if (total >= (best.get(next) ?? Infinity)) continue;
+        best.set(next, total);
+        previous.set(next, current);
         heap.push(next, total + heuristic(next));
       }
     }
-    if (previous[goal] < 0) return null;
-    const cells: Point[] = [];
-    for (let index = goal; index >= 0; index = previous[index]) cells.push(this.center(index));
-    cells.reverse();
-    const smooth = this.simplify(cells);
-    if (this.isWalkable(from[0], from[1])) smooth[0] = from;
-    if (this.isWalkable(to[0], to[1])) smooth[smooth.length - 1] = to;
-    return smooth;
+    return null;
   }
 
   private simplify(cells: Point[]): Point[] {
@@ -184,7 +226,7 @@ export class NavGrid {
   }
 }
 
-class MinHeap {
+export class MinHeap {
   private readonly items: number[] = [];
   private readonly keys: number[] = [];
 
@@ -228,40 +270,6 @@ class MinHeap {
     }
     return top;
   }
-}
-
-const grids = new Map<ZoneId, NavGrid>();
-
-function walkable(collision: CollisionWorld, x: number, z: number, radius: number): boolean {
-  return (
-    !collision.overlaps(x, 0, z, radius, AGENT_HEIGHT) &&
-    collision.groundHeight(x, z, 0, radius * 0.5) < 0.05
-  );
-}
-
-export function getNavGrid(zoneId: ZoneId): NavGrid {
-  const cached = grids.get(zoneId);
-  if (cached) return cached;
-  const zone = getZone(zoneId);
-  const collision = createCollision(zoneId);
-  // Doors open for anyone who walks up to them, so routes pass through.
-  for (const box of zone.boxes) if (box.id) collision.openDoors.add(box.id);
-  const inset = zone.indoor ? 0.3 : 1;
-  const radius = zone.indoor ? 0.42 : AGENT_RADIUS;
-  const grid = new NavGrid(zone.bounds, zone.indoor ? 0.4 : 1, (x, z) => {
-    if (
-      x < zone.bounds.minX + inset ||
-      x > zone.bounds.maxX - inset ||
-      z < zone.bounds.minZ + inset ||
-      z > zone.bounds.maxZ - inset ||
-      !walkable(collision, x, z, radius)
-    )
-      return 0;
-    if (zone.indoor || onPath(x, z)) return 1;
-    return onRoad(x, z) ? 2.6 : 1.7;
-  });
-  grids.set(zoneId, grid);
-  return grid;
 }
 
 export function pathLength(points: readonly Point[]): number {

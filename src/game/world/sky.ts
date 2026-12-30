@@ -6,20 +6,20 @@ import { worldUniforms } from '../render/materials';
 const color = (hex: string): THREE.Color => new THREE.Color(hex);
 const PALETTE = {
   zenith: {
-    day: color('#2b7fd0'),
-    dusk: color('#4a5590'),
-    night: color('#0c1430'),
-    storm: color('#6d7a86'),
+    day: color('#2f66a8'),
+    dusk: color('#4a5a86'),
+    night: color('#070b18'),
+    storm: color('#77818a'),
   },
   horizon: {
-    day: color('#c2e2ee'),
-    dusk: color('#f6a564'),
-    night: color('#243056'),
-    storm: color('#a5adb0'),
+    day: color('#b9cfdd'),
+    dusk: color('#e2a878'),
+    night: color('#161d30'),
+    storm: color('#a3a9ac'),
   },
-  sun: { day: color('#fff1d6'), dusk: color('#ffb26b'), night: color('#8ea6e0') },
-  fill: { day: color('#c9e0ee'), dusk: color('#c9a7b5'), night: color('#5a6fb0') },
-  bounce: { day: color('#8a8a5c'), dusk: color('#8a6247'), night: color('#262c40') },
+  sun: { day: color('#fff3e0'), dusk: color('#ffb27a'), night: color('#93a6d2') },
+  fill: { day: color('#c4d6e6'), dusk: color('#b9a9b8'), night: color('#48587f') },
+  bounce: { day: color('#75715c'), dusk: color('#775f4d'), night: color('#1d2130') },
 };
 
 /** Sky dome, sun or moon, stars, clouds, and the light they cast. */
@@ -28,17 +28,27 @@ export class SkyRig {
   readonly sun = new THREE.DirectionalLight('#ffffff', 2);
   readonly fill = new THREE.HemisphereLight('#ffffff', '#888888', 1);
   readonly fog = new THREE.Fog('#cfe4e6', 90, 420);
+  /** How far the air stays clear, set to match the drawing distance. */
+  reach = 460;
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly rain: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly zenith = new THREE.Color();
   private readonly horizon = new THREE.Color();
   private readonly direction = new THREE.Vector3();
+  private readonly ground = new THREE.Color();
+  private environment: THREE.WebGLRenderTarget | null = null;
+  private pmrem: THREE.PMREMGenerator | null = null;
+  private lastLight = Infinity;
   private readonly shadowMode: 'off' | 'low' | 'high';
 
-  constructor(noise: THREE.Texture, shadows: 'off' | 'low' | 'high') {
+  constructor(
+    noise: THREE.Texture,
+    shadows: 'off' | 'low' | 'high',
+    private readonly options: { rich: boolean; ultra: boolean } = { rich: false, ultra: false },
+  ) {
     this.shadowMode = shadows;
     this.dome = new THREE.Mesh(
-      new THREE.SphereGeometry(480, 32, 20),
+      new THREE.SphereGeometry(1400, 32, 20),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
@@ -48,6 +58,8 @@ export class SkyRig {
           uHorizon: { value: this.horizon },
           uSunColor: { value: new THREE.Color() },
           uSun: { value: this.direction },
+          uGround: { value: this.ground },
+          uBounce: { value: 0 },
           uCloud: { value: 0 },
           uNight: worldUniforms.uNight,
           uTime: worldUniforms.uTime,
@@ -60,14 +72,14 @@ export class SkyRig {
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           }`,
         fragmentShader: `
-          uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunColor; uniform vec3 uSun;
+          uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunColor; uniform vec3 uSun; uniform vec3 uGround; uniform float uBounce;
           uniform float uCloud; uniform float uNight; uniform float uTime; uniform sampler2D uNoise;
           varying vec3 vDirection;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.98, 78.23, 37.71))) * 43758.5); }
           void main() {
             vec3 d = normalize(vDirection);
             float up = max(d.y, 0.0);
-            vec3 sky = mix(uHorizon, uZenith, pow(up, 0.52));
+            vec3 sky = mix(uHorizon, uZenith, 1.0 - pow(1.0 - up, 3.2));
             float facing = max(dot(d, uSun), 0.0);
             float clear = 1.0 - uCloud * 0.85;
             sky += uSunColor * (pow(facing, 900.0) * 3.0 + smoothstep(0.9993, 0.9996, facing) * 2.0 + pow(facing, 9.0) * 0.16) * clear;
@@ -88,6 +100,7 @@ export class SkyRig {
               lit += uSunColor * pow(facing, 5.0) * 0.18 * clear;
               sky = mix(sky, lit, cloud * mix(0.72, 0.95, uCloud));
             }
+            sky = mix(sky, uGround, smoothstep(0.0, -0.08, d.y) * uBounce);
             gl_FragColor = vec4(sky, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -99,8 +112,7 @@ export class SkyRig {
 
     this.sun.castShadow = shadows !== 'off';
     if (this.sun.castShadow) {
-      const size = shadows === 'high' ? 2048 : 1024;
-      const reach = shadows === 'high' ? 46 : 30;
+      const { size, reach } = this.shadowMap;
       this.sun.shadow.mapSize.set(size, size);
       const { camera } = this.sun.shadow;
       camera.left = -reach;
@@ -108,7 +120,7 @@ export class SkyRig {
       camera.top = reach;
       camera.bottom = -reach;
       camera.near = 1;
-      camera.far = 220;
+      camera.far = 320;
       this.sun.shadow.bias = -0.0006;
       this.sun.shadow.normalBias = 0.045;
       this.sun.shadow.intensity = 0.82;
@@ -152,6 +164,49 @@ export class SkyRig {
     this.group.add(this.dome, this.sun, this.sun.target, this.fill, this.rain);
   }
 
+  private get shadowMap(): { size: number; reach: number } {
+    if (this.shadowMode !== 'high') return { size: 2048, reach: 42 };
+    return this.options.ultra ? { size: 4096, reach: 110 } : { size: 4096, reach: 72 };
+  }
+
+  /**
+   * Turns the current sky into the light and reflections that rich materials use. Redone only when
+   * the sky has visibly changed, because filtering it takes a few milliseconds.
+   */
+  light(renderer: THREE.WebGLRenderer, scene: THREE.Scene, hour: number, cloud: number): void {
+    if (!this.options.rich) return;
+    const now = hour * 4 + cloud * 6;
+    if (Math.abs(now - this.lastLight) < 1 && scene.environment) return;
+    this.lastLight = now;
+    this.pmrem ??= new THREE.PMREMGenerator(renderer);
+    const parent = this.dome.parent;
+    const { visible } = this.dome;
+    const at = this.dome.position.clone();
+    const box = new THREE.Scene();
+    this.dome.visible = true;
+    this.dome.position.set(0, 0, 0);
+    box.add(this.dome);
+    this.dome.material.uniforms.uBounce.value = 1;
+    const target = this.pmrem.fromScene(box, 0, 1, 2000);
+    this.dome.material.uniforms.uBounce.value = 0;
+    parent?.add(this.dome);
+    this.dome.visible = visible;
+    this.dome.position.copy(at);
+    this.environment?.dispose();
+    this.environment = target;
+    scene.environment = target.texture;
+    scene.environmentIntensity = 1.55;
+  }
+
+  /** Makes the next call to `light` start over, after something else lit the scene. */
+  forgetLight(): void {
+    this.lastLight = Infinity;
+  }
+
+  get skyColor(): THREE.Color {
+    return this.horizon;
+  }
+
   /** Blends every light and colour for the current hour, weather, and viewpoint. */
   update(
     hour: number,
@@ -186,40 +241,49 @@ export class SkyRig {
 
     this.direction.fromArray(lightDirection(hour));
     if (indoor) {
-      this.sun.intensity = 1.5;
-      this.sun.color.set('#fff0d8');
-      this.direction.set(0.35, 0.9, 0.42).normalize();
-      this.fill.intensity = 3;
-      this.fill.color.set('#fff3e0');
-      this.fill.groundColor.set('#b59c7c');
+      // Ceiling lights: soft, from straight above, and the same at any hour.
+      const { rich } = this.options;
+      this.sun.intensity = rich ? 1.15 : 1.1;
+      this.sun.color.set('#fff6ea');
+      this.direction.set(0.16, 0.98, 0.12).normalize();
+      this.fill.intensity = rich ? 0.75 : 2.4;
+      this.fill.color.set('#fbfaf6');
+      this.fill.groundColor.set(rich ? '#8d877c' : '#a9a297');
     } else {
-      this.sun.intensity = lerp(0.95, 3, day) * (1 - weather.cloud * 0.72);
-      this.fill.intensity = lerp(2.1, 1.95, day) + weather.cloud * 0.35 * day;
+      const { rich } = this.options;
+      this.sun.intensity =
+        lerp(rich ? 0.35 : 0.8, rich ? 4.2 : 3.1, day) * (1 - weather.cloud * 0.78);
+      this.fill.intensity = rich
+        ? lerp(0.55, 0.35, day)
+        : lerp(1.5, 1.8, day) + weather.cloud * 0.35 * day;
     }
+    this.ground.copy(this.fill.groundColor).multiplyScalar(lerp(0.4, 0.75, day));
     this.sun.target.position.copy(focus);
     if (this.shadowMode !== 'off') {
       // Snap to whole shadow texels so edges do not crawl while walking.
-      const texel = this.shadowMode === 'high' ? 92 / 2048 : 60 / 1024;
+      const texel = (this.shadowMap.reach * 2) / this.shadowMap.size;
       this.sun.target.position.set(
         Math.round(focus.x / texel) * texel,
         Math.round(focus.y),
         Math.round(focus.z / texel) * texel,
       );
     }
-    this.sun.position.copy(this.sun.target.position).addScaledVector(this.direction, 100);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.direction, 160);
     this.sun.target.updateMatrixWorld();
 
     this.fog.color.copy(this.horizon).lerp(this.zenith, 0.12);
-    this.fog.near = lerp(110, 40, weather.rain);
-    this.fog.far = lerp(460, 260, weather.rain);
+    this.fog.near = lerp(this.reach * 0.12, 40, weather.rain);
+    this.fog.far = lerp(this.reach, Math.min(this.reach, 420), weather.rain);
     this.dome.position.copy(eye);
     this.dome.visible = !indoor;
-    this.rain.position.set(eye.x, Math.max(0, eye.y - 4), eye.z);
+    this.rain.position.set(eye.x, eye.y - 4, eye.z);
     this.rain.visible = !indoor && weather.rain > 0.02;
     this.rain.material.uniforms.uRain.value = weather.rain;
   }
 
   dispose(): void {
+    this.environment?.dispose();
+    this.pmrem?.dispose();
     this.dome.geometry.dispose();
     this.dome.material.dispose();
     this.rain.geometry.dispose();

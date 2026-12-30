@@ -1,6 +1,10 @@
 import { TICK_SECONDS } from '../core/controller';
 import { distance2d } from '../core/math';
-import { SOCCER } from '../world/campus';
+import { PITCH as SOCCER } from '../world/anchors';
+import { getCampus } from '../world/campus';
+import type { CampusId } from '../world/types';
+
+export const BALL_CAMPUS: CampusId = 'marietta';
 
 export interface Kicker {
   id: string;
@@ -14,11 +18,14 @@ export interface Kicker {
 const RADIUS = 0.24;
 const RESET_TICKS = 90;
 
+/** Height of the ball's centre when it lies on the grass. */
+const rest = (x: number, z: number): number => getCampus(BALL_CAMPUS).height(x, z) + RADIUS;
+
 /** The pitch ball. It lives inside the touchlines, so it can never be lost or used to block paths. */
 export class Ball {
   x = SOCCER.x;
-  y = RADIUS;
   z = SOCCER.z;
+  y = rest(SOCCER.x, SOCCER.z);
   vx = 0;
   vy = 0;
   vz = 0;
@@ -68,11 +75,12 @@ export class Ball {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     this.z += this.vz * dt;
-    if (this.y < RADIUS) {
-      this.y = RADIUS;
+    const ground = rest(this.x, this.z);
+    if (this.y < ground) {
+      this.y = ground;
       this.vy = Math.abs(this.vy) > 1.2 ? -this.vy * 0.55 : 0;
     }
-    const friction = this.y <= RADIUS + 0.01 ? 0.978 : 0.996;
+    const friction = this.y <= ground + 0.01 ? 0.978 : 0.996;
     this.vx *= friction;
     this.vz *= friction;
     if (Math.abs(this.vx) + Math.abs(this.vz) < 0.05) {
@@ -94,7 +102,7 @@ export class Ball {
     }
     if (Math.abs(dx) <= halfLength) return;
     const side = Math.sign(dx);
-    const inGoal = Math.abs(dz) < SOCCER.goalWidth / 2 && this.y < 2.4;
+    const inGoal = Math.abs(dz) < SOCCER.goalWidth / 2 && this.y < rest(this.x, this.z) + 2.2;
     if (inGoal) {
       if (this.resetIn === 0) {
         this.scored = true;
@@ -112,7 +120,7 @@ export class Ball {
 
   private reset(): void {
     this.x = SOCCER.x;
-    this.y = 2;
+    this.y = rest(SOCCER.x, SOCCER.z) + 1.8;
     this.z = SOCCER.z;
     this.vx = 0;
     this.vy = 0;

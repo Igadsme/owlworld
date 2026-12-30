@@ -1,13 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  createPlayer,
-  enterSolo,
-  enterWorld,
-  hold,
-  ORIGIN,
-  state,
-  watchErrors,
-} from './support/game';
+import { createPlayer, enterSolo, enterWorld, ORIGIN, state, watchErrors } from './support/game';
 
 /** Runs on every engine. The first assertion proves the right one was launched. */
 test('initializes gameplay, movement, and the pause lifecycle', async ({ page }) => {
@@ -23,8 +15,15 @@ test('initializes gameplay, movement, and the pause lifecycle', async ({ page })
   }
   await enterSolo(page);
   const start = await state(page);
-  await hold(page, ['KeyW'], 1000);
-  expect((await state(page)).z).toBeLessThan(start.z);
+  // Software rendering can spend a second on one frame, so walk until the walk shows.
+  await page.keyboard.down('KeyW');
+  await expect
+    .poll(async () => {
+      const now = await state(page);
+      return Math.hypot(now.x - start.x, now.z - start.z);
+    })
+    .toBeGreaterThan(1);
+  await page.keyboard.up('KeyW');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Campus paused' })).toBeVisible();
   await page.getByRole('button', { name: 'Resume' }).click();

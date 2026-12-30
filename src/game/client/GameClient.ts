@@ -18,7 +18,8 @@ import type {
   PublicPlayer,
   ServerMessage,
 } from '../../../shared/protocol/messages';
-import { placeAt } from '../../../shared/world/campus';
+import { floorAt } from '../../../shared/nav/route';
+import { campusOf, isOutdoors, placeAt } from '../../../shared/world/campus';
 import type { ZoneId } from '../../../shared/world/types';
 import { createCollision, getZone } from '../../../shared/world/zones';
 import type { ConnectionState, Transport } from '../../net/transport';
@@ -74,7 +75,7 @@ export class GameClient {
   readonly camera = { yaw: 0, pitch: 0.24 };
   collision: CollisionWorld;
   predictor: Predictor;
-  zone: ZoneId = 'campus';
+  zone: ZoneId = 'kennesaw';
   openDoors = new Set<string>();
   facing = 0;
   speed = 0;
@@ -113,8 +114,8 @@ export class GameClient {
   private stopWatching: () => void = () => undefined;
 
   constructor(readonly transport: Transport) {
-    this.collision = createCollision('campus');
-    this.predictor = new Predictor(this.collision, getZone('campus').spawn);
+    this.collision = createCollision(this.zone);
+    this.predictor = new Predictor(this.collision, getZone(this.zone).spawn);
   }
 
   start(): void {
@@ -266,6 +267,8 @@ export class GameClient {
         set({ notice: { title: message.title, text: message.text } });
         return;
       case 'open':
+        if (message.panel === 'lift')
+          set({ lift: { floor: message.floor, floors: message.floors }, prompt: null });
         store.openPanel(message.panel);
         return;
       case 'minigame':
@@ -588,9 +591,11 @@ export class GameClient {
 
   visiblePickups(): Pickup[] {
     const { progress } = useGameStore.getState();
+    const floor = floorAt(this.zone, this.position[1]);
     return PICKUPS.filter(
       (pickup) =>
         pickup.zone === this.zone &&
+        pickup.floor === floor &&
         !progress.pickups.includes(pickup.id) &&
         (!pickup.quest || progress.quests[pickup.quest]?.status === 'active'),
     );
@@ -599,7 +604,9 @@ export class GameClient {
   private refreshPrompt(canMove: boolean): void {
     const store = useGameStore.getState();
     const [x, y, z] = this.position;
-    const place = this.zone === 'campus' ? (placeAt(x, z)?.name ?? null) : getZone(this.zone).name;
+    const place = isOutdoors(this.zone)
+      ? (placeAt(this.zone, x, z)?.name ?? null)
+      : getZone(this.zone).name;
     if (place !== store.place) store.set({ place });
     if (!canMove) return;
     let best: Prompt | null = null;
@@ -644,6 +651,7 @@ export class GameClient {
         verb: 'Pick up',
       }));
     for (const npc of getNpcs()) {
+      if (npc.campus !== campusOf(this.zone)) continue;
       const pose = this.npcPoseNow(npc);
       if (!pose || pose.zone !== this.zone || Math.abs(pose.y - y) > 2) continue;
       consider(pose.x, pose.z, NPC_REACH, npc.named ? -0.8 : 0.5, () => ({
@@ -656,7 +664,7 @@ export class GameClient {
     for (const remote of this.remotes.values()) {
       if (!this.isPresent(remote)) continue;
       const at = remote.motion.sample(this.remoteTime);
-      if (at)
+      if (at && Math.abs(at.y - y) < 2)
         consider(at.x, at.z, 2.4, 0.3, () => ({
           id: remote.info.id,
           kind: 'player',
@@ -683,19 +691,21 @@ export class GameClient {
 
   private refreshRoute(): void {
     const target = this.target();
-    const [x, , z] = this.position;
+    const [x, y, z] = this.position;
     if (!target) {
       this.route = null;
       this.routeKey = '';
       return;
     }
-    const key = `${this.zone}:${target.zone}:${target.x.toFixed(1)}:${target.z.toFixed(1)}`;
-    const trimmed = this.route && key === this.routeKey ? advanceRoute(this.route, x, z) : null;
-    this.route = trimmed ?? planRoute(this.zone, [x, z], target);
+    const floor = floorAt(this.zone, y);
+    const key = `${this.zone}:${target.zone}:${target.floor}:${target.x.toFixed(1)}:${target.z.toFixed(1)}`;
+    const trimmed = this.route && key === this.routeKey ? advanceRoute(this.route, x, y, z) : null;
+    this.route = trimmed ?? planRoute({ zone: this.zone, x, z, floor }, target);
     this.routeKey = key;
     if (
       this.route &&
       target.zone === this.zone &&
+      target.floor === floor &&
       this.route.length < 2.5 &&
       target.source !== 'quest'
     ) {
