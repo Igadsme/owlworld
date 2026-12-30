@@ -1,9 +1,9 @@
 import type { Vec3 } from '../../shared/core/movement';
-import type { WeatherKind } from '../../shared/env/clock';
+import type { Season, WeatherKind } from '../../shared/env/clock';
 import { getCampus, isOutdoors } from '../../shared/world/campus';
 import type { ZoneId } from '../../shared/world/types';
 import { clockShift, getClient } from '../game/client/GameClient';
-import { eyeOverride, weatherOverride } from '../game/scene/Stage';
+import { eyeOverride, seasonOverride, weatherOverride } from '../game/scene/Stage';
 import { getViewport } from '../game/scene/Viewport';
 import { getVoice } from '../game/session';
 import { OnlineTransport, SOLO_ID, SoloTransport } from '../net/transport';
@@ -13,6 +13,7 @@ import { useGameStore } from '../state/store';
  * Controls and readouts for browser tests. This module is only bundled by `vite build --mode e2e`;
  * tests/e2e/release.spec.ts checks that normal builds lack it.
  */
+let chasing = 0;
 const hooks = {
   store: () => useGameStore.getState(),
   /**
@@ -49,8 +50,12 @@ const hooks = {
     const transport = getClient()?.transport;
     if (transport instanceof SoloTransport) transport.shift = clockShift.value;
   },
+  unchase: (): void => clearTimeout(chasing),
   weather(kind: WeatherKind | undefined): void {
     weatherOverride.value = kind;
+  },
+  season(value: Season | undefined): void {
+    seasonOverride.value = value;
   },
   /** Takes the camera off its player. Heights count from the ground at the target. */
   eye(view: { from: Vec3; to: Vec3 } | undefined): void {
@@ -61,6 +66,42 @@ const hooks = {
       from: [view.from[0], view.from[1] + base, view.from[2]],
       to: [view.to[0], view.to[1] + base, view.to[2]],
     };
+  },
+  /** Everything on wheels nearby, nearest first. */
+  vehicles: () => {
+    const client = getClient();
+    if (!client) return [];
+    return [...client.vehicles.keys()]
+      .flatMap((index) => {
+        const at = client.vehicleNow(index);
+        return at ? [{ ...at, index, kind: client.kindOf(index) }] : [];
+      })
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - client.position[0], a.z - client.position[2]) -
+          Math.hypot(b.x - client.position[0], b.z - client.position[2]),
+      );
+  },
+  /** Keeps the camera beside a vehicle: metres right of it, up, and ahead. */
+  chase(index: number, from: Vec3, to: Vec3): void {
+    clearTimeout(chasing);
+    const follow = (): void => {
+      const at = getClient()?.vehicleNow(index);
+      if (!at) return;
+      const [sin, cos] = [Math.sin(at.yaw), Math.cos(at.yaw)];
+      const point = ([right, up, ahead]: Vec3): Vec3 => [
+        at.x + cos * right - sin * ahead,
+        up,
+        at.z - sin * right - cos * ahead,
+      ];
+      hooks.eye({ from: point(from), to: point(to) });
+      chasing = window.setTimeout(follow, 0);
+    };
+    follow();
+  },
+  /** Boards or leaves without walking up to the door. */
+  board(index: number): void {
+    getClient()?.send({ t: 'board', vehicle: index });
   },
   loseContext: (restoreAfterMs: number): void => getViewport()?.loseContext(restoreAfterMs),
   dropConnection(): void {

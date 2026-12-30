@@ -292,6 +292,7 @@ describe('playing online', () => {
           facing: 0,
           animation: 'idle',
         },
+        vehicles: [],
         entities: [
           { id: 2, x: i * 0.3, y: 0, z: 80, facing: 0, animation: 'walking', speaking: false },
         ],

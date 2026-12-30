@@ -9,6 +9,7 @@ export const ACTIONS = {
   run: { label: 'Run', key: 'ShiftLeft', also: ['ShiftRight'] },
   jump: { label: 'Jump', key: 'Space', also: [] },
   interact: { label: 'Do what the prompt says', key: 'KeyE', also: ['KeyF'] },
+  horn: { label: 'Horn or bell, while driving', key: 'KeyN', also: [] },
   talk: { label: 'Talk, while voice is on', key: 'KeyV', also: [] },
   chat: { label: 'Chat', key: 'Enter', also: ['Slash', 'KeyT'] },
   view: { label: 'Switch between first and third person', key: 'KeyO', also: [] },

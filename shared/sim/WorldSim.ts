@@ -42,6 +42,7 @@ import {
   type AnimationName,
   type Emote,
   type EntitySnapshot,
+  type VehicleSnapshot,
 } from '../protocol/binary';
 import type { ClientMessage, PublicPlayer, ServerMessage } from '../protocol/messages';
 import { campusExit, campusOf, getCampus, isOutdoors, placeAt } from '../world/campus';
@@ -50,11 +51,18 @@ import { floorAt } from '../nav/route';
 import { insideRing } from '../world/polygon';
 import type { CampusId, Interactable, MinigameId, ZoneId } from '../world/types';
 import { createCollision, getInteractable, getZone, isZoneId, ZONE_IDS } from '../world/zones';
+import { besideVehicles, stepDrive } from '../traffic/drive';
+import { Traffic, type Walker } from '../traffic/Traffic';
+import { VEHICLES } from '../traffic/kinds';
 import { Ball, BALL_CAMPUS } from './Ball';
 
 export const SNAPSHOT_EVERY = 2;
 export const VIEW_DISTANCE = 95;
 export const MAX_VISIBLE = 60;
+/** Vehicles are bigger than people and faster, so they are sent from further away. */
+export const VEHICLE_VIEW = 240;
+const MAX_VEHICLES = 26;
+const HORN_TICKS = 0.8 * TICK_RATE;
 const MAX_QUEUED_INPUTS = 24;
 const INPUT_BURST = 10;
 const REACH_SLACK = 1.2;
@@ -96,6 +104,8 @@ export interface SimPlayer extends PublicPlayer {
   progress: Progress;
   inventory: Inventory;
   seat: string | null;
+  /** Vehicle and seat in it, on the campus of the player's zone. */
+  ride: { vehicle: number; seat: number } | null;
   epoch: number;
   ack: number;
 }
@@ -113,6 +123,7 @@ interface PlayerRecord extends SimPlayer {
   lastPlace: string | null;
   waved: Map<string, number>;
   lastSpot: { x: number; z: number };
+  hornAt: number;
 }
 
 export interface SimHooks {
@@ -136,6 +147,9 @@ export class WorldSim {
   private readonly doors = new Map<string, { zone: ZoneId; closeAt: number }>();
   private readonly seats = new Map<string, string>();
   private readonly ball = new Ball();
+  private readonly traffic = new Map<CampusId, Traffic>();
+  /** Pedestrians who are not players, refreshed twice a second for the drivers to watch. */
+  private readonly strollers = new Map<CampusId, Walker[]>();
   private nextEntity = 1;
   private lastTouch: string | null = null;
   tick = 0;
@@ -166,6 +180,15 @@ export class WorldSim {
     return world;
   }
 
+  trafficOf(campus: CampusId): Traffic {
+    let traffic = this.traffic.get(campus);
+    if (!traffic) {
+      traffic = new Traffic(campus);
+      this.traffic.set(campus, traffic);
+    }
+    return traffic;
+  }
+
   openDoors(zone: ZoneId): string[] {
     return [...this.doors].filter(([, door]) => door.zone === zone).map(([id]) => id);
   }
@@ -185,6 +208,7 @@ export class WorldSim {
       zone: placed.zone,
       state: placed.state,
       seat: null,
+      ride: null,
       epoch: 0,
       ack: 0,
       queue: [],
@@ -199,6 +223,7 @@ export class WorldSim {
       lastPlace: null,
       waved: new Map(),
       lastSpot: { x: placed.state.position[0], z: placed.state.position[2] },
+      hornAt: -Infinity,
     };
     for (const other of this.players.values())
       if (!this.isHidden(other.id, player.id))
@@ -265,6 +290,7 @@ export class WorldSim {
     const player = this.players.get(id);
     if (!player) return null;
     this.releaseSeat(player);
+    this.releaseRide(player);
     this.players.delete(id);
     for (const other of this.players.values()) this.hooks.send(other.id, { t: 'player-leave', id });
     return player;
@@ -320,6 +346,7 @@ export class WorldSim {
     const now = this.clock();
     for (const player of this.players.values()) this.stepPlayer(player);
     this.stepBall();
+    if (this.tick % SNAPSHOT_EVERY === 0) this.stepTraffic(now);
     if (this.tick % 15 === 0) this.stepDoors(now);
     if (this.tick % 15 === 0)
       for (const player of this.players.values()) this.stepPresence(player, now);
@@ -337,6 +364,7 @@ export class WorldSim {
       if (
         player.idleTicks > 8 &&
         !player.seat &&
+        (player.ride ? player.ride.seat === 0 : true) &&
         (!player.state.grounded || isMoving(player.state))
       )
         this.applyInput(player, IDLE_INPUT);
@@ -354,15 +382,164 @@ export class WorldSim {
 
   private applyInput(player: PlayerRecord, input: CharacterInput): void {
     const zone = getZone(player.zone);
-    player.state = recoverCharacter(
-      stepCharacter(player.state, input, this.collision(player.zone)),
-      zone.spawn,
-    );
+    const world = this.collision(player.zone);
+    if (player.ride) return this.drive(player, input, world);
+    let next = stepCharacter(player.state, input, world);
+    if (isOutdoors(player.zone))
+      next = besideVehicles(next, this.trafficOf(player.zone).moving, world, MOVEMENT.radius);
+    player.state = recoverCharacter(next, zone.spawn);
     if (player.emote && (input.x !== 0 || input.z !== 0 || input.jump)) player.emote = null;
   }
 
+  /** Only the driver's keys do anything. Passengers go where the vehicle goes. */
+  private drive(player: PlayerRecord, input: CharacterInput, world: CollisionWorld): void {
+    if (player.ride?.seat !== 0 || !isOutdoors(player.zone)) return;
+    const traffic = this.trafficOf(player.zone);
+    const it = traffic.get(player.ride.vehicle);
+    if (!it || it.kind === 'shuttle') return;
+    player.state = stepDrive(player.state, input, world, it.kind, player.zone, it.cap);
+    const [x, y, z] = player.state.position;
+    const { facing, velocity } = player.state;
+    const speed = -(velocity[0] * Math.sin(facing) + velocity[2] * Math.cos(facing));
+    traffic.steer(it, { x, y, z, yaw: facing, speed });
+  }
+
+  private stepTraffic(now: number): void {
+    const campuses = new Set([...this.players.values()].map((player) => campusOf(player.zone)));
+    for (const campus of campuses) {
+      const traffic = this.trafficOf(campus);
+      if (this.tick % 14 === 0 || !this.strollers.has(campus))
+        this.strollers.set(
+          campus,
+          getNpcs().flatMap((npc) => {
+            if (npc.campus !== campus) return [];
+            const pose = npcPose(npc, now);
+            return pose?.zone === campus ? [{ x: pose.x, y: pose.y, z: pose.z }] : [];
+          }),
+        );
+      const people = [...(this.strollers.get(campus) ?? [])];
+      for (const player of this.players.values()) {
+        if (player.zone !== campus || player.ride) continue;
+        const [x, y, z] = player.state.position;
+        people.push({ x, y, z });
+      }
+      traffic.step(SNAPSHOT_EVERY * TICK_SECONDS, now, people);
+      for (const player of this.players.values()) {
+        if (!player.ride || player.zone !== campus) continue;
+        const it = traffic.get(player.ride.vehicle);
+        if (!it || (player.ride.seat === 0 && it.kind !== 'shuttle')) continue;
+        const spot = traffic.seatOf(it, player.ride.seat);
+        player.state = {
+          ...createCharacterState([spot.x, spot.y, spot.z], spot.facing),
+          velocity: [0, 0, 0],
+        };
+      }
+    }
+  }
+
+  /** A driver stands for the middle of the car; others see them on their seat. */
+  private driverSeat(player: PlayerRecord): { x: number; y: number; z: number } | null {
+    if (player.ride?.seat !== 0) return null;
+    const traffic = this.trafficOf(campusOf(player.zone));
+    const it = traffic.get(player.ride.vehicle);
+    return it && it.kind !== 'shuttle' ? traffic.seatOf(it, 0) : null;
+  }
+
+  private board(player: PlayerRecord, index: number): void {
+    if (player.ride || !isOutdoors(player.zone)) return;
+    const traffic = this.trafficOf(player.zone);
+    const it = traffic.get(index);
+    const [x, y, z] = player.state.position;
+    if (!it || !traffic.canBoard(it, x, y, z)) return;
+    // A blocked player must not end up in the same car.
+    if (it.riders.some((rider) => rider !== null && this.isHidden(rider, player.id))) return;
+    if (player.seat) this.stand(player);
+    const seat = traffic.board(it, player.id);
+    if (seat < 0) return;
+    player.talk = null;
+    player.emote = null;
+    player.ride = { vehicle: index, seat };
+    if (seat === 0 && it.kind !== 'shuttle') this.teleport(player, [it.x, it.y, it.z], it.yaw);
+    else {
+      const spot = traffic.seatOf(it, seat);
+      this.teleport(player, [spot.x, spot.y, spot.z], spot.facing);
+    }
+    this.emit(player, { type: 'ride', kind: it.kind });
+  }
+
+  /** Steps out beside the vehicle, on whichever side is free. */
+  private alight(player: PlayerRecord): void {
+    if (!player.ride || !isOutdoors(player.zone)) return;
+    const traffic = this.trafficOf(player.zone);
+    const it = traffic.get(player.ride.vehicle);
+    if (!it) return;
+    if (it.kind === 'shuttle' ? !it.doors : Math.abs(it.speed) > 2.5) {
+      const stop = traffic.nextStop(it);
+      this.hooks.send(player.id, {
+        t: 'toast',
+        kind: 'info',
+        title: stop ? `Next stop: ${stop.name}` : 'Still moving',
+        body: stop ? 'You can get off when the doors open.' : 'Slow down before you get out.',
+      });
+      return;
+    }
+    const collision = this.collision(player.zone);
+    const { length, width } = VEHICLES[it.kind];
+    const spots: [number, number][] =
+      it.kind === 'shuttle'
+        ? traffic.doorsOf(it).map((door): [number, number] => [door.x, door.z])
+        : [];
+    const beside = (right: number, forward: number): void => {
+      spots.push([
+        it.x + Math.cos(it.yaw) * right - Math.sin(it.yaw) * forward,
+        it.z - Math.sin(it.yaw) * right - Math.cos(it.yaw) * forward,
+      ]);
+    };
+    const out = width / 2 + 0.6;
+    // Drivers get out on the left, everyone else on the right.
+    const side = player.ride.seat % 2 === 0 ? -1 : 1;
+    for (const forward of [0, 0.9, -0.9]) {
+      beside(side * out, forward);
+      beside(-side * out, forward);
+    }
+    beside(0, -length / 2 - 0.7);
+    beside(0, length / 2 + 0.7);
+    const { facing } = player.state;
+    this.releaseRide(player);
+    for (const [x, z] of spots) {
+      const y = collision.groundHeight(x, z, it.y, MOVEMENT.radius * 0.5);
+      if (collision.overlaps(x, y, z, MOVEMENT.radius, MOVEMENT.height)) continue;
+      return this.teleport(player, [x, y, z], facing);
+    }
+    this.respawn(player);
+  }
+
+  private releaseRide(player: PlayerRecord): void {
+    if (!player.ride) return;
+    const traffic = this.trafficOf(campusOf(player.zone));
+    const it = traffic.get(player.ride.vehicle);
+    if (it) traffic.leave(it, player.id);
+    player.ride = null;
+  }
+
+  private horn(player: PlayerRecord): void {
+    if (player.ride?.seat !== 0 || !isOutdoors(player.zone)) return;
+    const it = this.trafficOf(player.zone).get(player.ride.vehicle);
+    if (!it || it.kind === 'shuttle' || this.tick - player.hornAt < HORN_TICKS) return;
+    player.hornAt = this.tick;
+    for (const other of this.players.values())
+      if (
+        other.zone === player.zone &&
+        distance2d(other.state.position[0], other.state.position[2], it.x, it.z) < VIEW_DISTANCE &&
+        !this.isHidden(other.id, player.id)
+      )
+        this.hooks.send(other.id, { t: 'horn', vehicle: it.vehicle.index });
+  }
+
   private stepBall(): void {
-    const kickers = [...this.players.values()].filter((player) => player.zone === BALL_CAMPUS);
+    const kickers = [...this.players.values()].filter(
+      (player) => player.zone === BALL_CAMPUS && !player.ride,
+    );
     const touched = this.ball.step(
       kickers.map((player) => ({
         id: player.id,
@@ -533,6 +710,11 @@ export class WorldSim {
 
   animationOf(player: SimPlayer): AnimationName {
     const record = this.players.get(player.id);
+    if (record?.ride) {
+      const kind = this.trafficOf(campusOf(record.zone)).get(record.ride.vehicle)?.kind;
+      if (record.ride.seat > 0 || kind === 'shuttle') return record.emote ? 'sit-wave' : 'sitting';
+      return kind === 'bike' ? 'cycling' : kind === 'scooter' ? 'scooting' : 'driving';
+    }
     if (record?.seat) {
       if (!record.emote) return 'sitting';
       return record.emote === 'eat' ? 'sit-eat' : 'sit-wave';
@@ -549,13 +731,14 @@ export class WorldSim {
       const [ox, oy, oz] = other.state.position;
       const distance = distance2d(x, z, ox, oz);
       if (distance > VIEW_DISTANCE || this.isHidden(player.id, other.id)) continue;
+      const seat = this.driverSeat(other);
       nearby.push({
         distance,
         entity: {
           id: other.entity,
-          x: ox,
-          y: oy,
-          z: oz,
+          x: seat?.x ?? ox,
+          y: seat?.y ?? oy,
+          z: seat?.z ?? oz,
           facing: other.state.facing,
           animation: this.animationOf(other),
         },
@@ -572,7 +755,17 @@ export class WorldSim {
         facing: 0,
         animation: 'idle',
       });
-    const { state } = player;
+    const { state, ride } = player;
+    const vehicles: VehicleSnapshot[] = [];
+    if (isOutdoors(player.zone)) {
+      const near: { it: VehicleSnapshot; distance: number }[] = [];
+      for (const it of this.trafficOf(player.zone).seen()) {
+        const distance = distance2d(x, z, it.x, it.z);
+        if (distance < VEHICLE_VIEW || it.index === ride?.vehicle) near.push({ it, distance });
+      }
+      near.sort((a, b) => a.distance - b.distance);
+      for (const { it } of near.slice(0, MAX_VEHICLES)) vehicles.push(it);
+    }
     return encodeSnapshot({
       serverTime: now,
       ack: player.ack,
@@ -585,8 +778,13 @@ export class WorldSim {
         movement: state.movement,
         animation: this.animationOf(player),
         epoch: player.epoch,
+        ride: ride && {
+          ...ride,
+          cap: this.trafficOf(campusOf(player.zone)).get(ride.vehicle)?.cap ?? Infinity,
+        },
       },
       entities,
+      vehicles,
     });
   }
 
@@ -607,7 +805,28 @@ export class WorldSim {
         this.hooks.send(player.id, { t: 'dialogue-end' });
         return;
       case 'stand':
-        return this.stand(player);
+        return player.ride ? this.alight(player) : this.stand(player);
+      case 'board':
+        return this.board(player, message.vehicle);
+      case 'horn':
+        return this.horn(player);
+      case 'shuttles': {
+        const campus = campusOf(player.zone);
+        const traffic = this.trafficOf(campus);
+        this.hooks.send(player.id, {
+          t: 'shuttles',
+          campus,
+          arrivals: traffic.arrivals(),
+          buses: traffic.moving
+            .filter((it) => it.kind === 'shuttle')
+            .map(({ vehicle, x, z }) => ({
+              vehicle: vehicle.index,
+              x: Math.round(x),
+              z: Math.round(z),
+            })),
+        });
+        return;
+      }
       case 'respawn':
         return this.respawn(player);
       case 'lift':
@@ -640,6 +859,7 @@ export class WorldSim {
   }
 
   private interact(player: PlayerRecord, id: string, now: number): void {
+    if (player.ride) return;
     const pickup = PICKUPS.find((candidate) => candidate.id === id);
     if (pickup) return this.collect(player, pickup.id);
     const item = getInteractable(player.zone, id);
@@ -723,6 +943,7 @@ export class WorldSim {
 
   private respawn(player: PlayerRecord): void {
     this.releaseSeat(player);
+    this.releaseRide(player);
     const zone = getZone(player.zone);
     this.teleport(player, zone.spawn, zone.spawnFacing);
   }
@@ -788,6 +1009,7 @@ export class WorldSim {
 
   private emote(player: PlayerRecord, emote: Emote, now: number): void {
     if (!player.state.grounded) return;
+    if (player.ride?.seat === 0) return;
     player.emote = emote;
     player.emoteUntil = this.tick + EMOTE_TICKS[emote];
     const audience = this.audience(player, 9, now);
@@ -1085,6 +1307,11 @@ export class WorldSim {
       record?.seat !== null && record !== undefined
         ? [record.lastSpot.x, player.state.position[1], record.lastSpot.z]
         : [...player.state.position];
+    // Nobody wakes up in the middle of the road where they left their car.
+    if (player.ride) {
+      const { spawn, spawnFacing } = getZone(player.zone);
+      return { zone: player.zone, position: [...spawn], facing: spawnFacing };
+    }
     return { zone: player.zone, position, facing: player.state.facing };
   }
 
@@ -1093,6 +1320,7 @@ export class WorldSim {
     const player = this.players.get(id);
     if (!player) return;
     this.releaseSeat(player);
+    this.releaseRide(player);
     const changed = player.zone !== zone;
     player.zone = zone;
     this.teleport(player, position, facing);

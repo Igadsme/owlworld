@@ -65,11 +65,13 @@ export class CameraRig {
       view: 'third' | 'first';
       side: 'centre' | 'right' | 'left';
       fov: number;
+      /** Metres added to the height it looks at, above a vehicle. */
+      lift?: number;
     },
   ): void {
-    const { dt } = options;
+    const { dt, lift = 0 } = options;
     const first = options.view === 'first';
-    const height = first ? (options.seated ? 1.18 : 1.64) : options.seated ? 1.05 : 1.42;
+    const height = first ? (options.seated ? 1.18 : 1.64) : options.seated ? 1.05 + lift : 1.42;
     const snap =
       !this.started || Math.hypot(target[0] - this.focus.x, target[2] - this.focus.z) > 7;
     if (snap) {
@@ -115,7 +117,7 @@ export class CameraRig {
       const free = world.raycast(middle, beside, 0.24);
       focus = [lerp(middle[0], beside[0], free), middle[1], lerp(middle[2], beside[2], free)];
     }
-    let wanted = clamp(input.distance, DISTANCE.min, DISTANCE.max);
+    let wanted = clamp(input.distance, DISTANCE.min, DISTANCE.max + 7);
     if (options.ceiling !== null && direction[1] > 0.01)
       wanted = Math.min(wanted, Math.max(1.2, (options.ceiling - 0.25 - focus[1]) / direction[1]));
     const clear = clearDistance(world, focus, direction, wanted);

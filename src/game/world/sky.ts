@@ -22,6 +22,9 @@ const PALETTE = {
   bounce: { day: color('#75715c'), dusk: color('#775f4d'), night: color('#3d4355') },
 };
 
+const MIST = color('#aeb6ba');
+const LIGHTNING = color('#cfd8f2');
+
 /** Sky dome, sun or moon, stars, clouds, and the light they cast. */
 export class SkyRig {
   readonly group = new THREE.Group();
@@ -32,10 +35,12 @@ export class SkyRig {
   reach = 460;
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly rain: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly snow: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly zenith = new THREE.Color();
   private readonly horizon = new THREE.Color();
   private readonly direction = new THREE.Vector3();
   private readonly ground = new THREE.Color();
+  private readonly fogTint = new THREE.Color();
   private environment: THREE.WebGLRenderTarget | null = null;
   private pmrem: THREE.PMREMGenerator | null = null;
   private lastLight = Infinity;
@@ -61,6 +66,8 @@ export class SkyRig {
           uGround: { value: this.ground },
           uBounce: { value: 0 },
           uCloud: { value: 0 },
+          uFog: { value: 0 },
+          uGloom: { value: 0 },
           uNight: worldUniforms.uNight,
           uTime: worldUniforms.uTime,
           uNoise: { value: noise },
@@ -73,7 +80,7 @@ export class SkyRig {
           }`,
         fragmentShader: `
           uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunColor; uniform vec3 uSun; uniform vec3 uGround; uniform float uBounce;
-          uniform float uCloud; uniform float uNight; uniform float uTime; uniform sampler2D uNoise;
+          uniform float uFog; uniform float uGloom; uniform float uCloud; uniform float uNight; uniform float uTime; uniform sampler2D uNoise;
           varying vec3 vDirection;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.98, 78.23, 37.71))) * 43758.5); }
           float billow(vec2 p) {
@@ -112,13 +119,14 @@ export class SkyRig {
                 vec3 dark = mix(vec3(0.56, 0.63, 0.74), vec3(0.42, 0.45, 0.49), uCloud);
                 vec3 bright = mix(vec3(1.5, 1.46, 1.38), vec3(0.74, 0.78, 0.82), uCloud * 0.85);
                 vec3 lit = mix(dark, bright, shade) * mix(1.0, 0.13, uNight);
-                lit *= mix(vec3(1.0), uSunColor, 0.6 * clear);
+                lit *= mix(vec3(1.0), uSunColor, 0.6 * clear) * mix(vec3(1.0), vec3(0.42, 0.46, 0.52), uGloom);
                 // Thin edges near the sun light up.
                 lit += uSunColor * pow(facing, 10.0) * (1.0 - thick) * 0.9 * clear;
                 lit = mix(uHorizon, lit, smoothstep(0.02, 0.3, d.y));
                 sky = mix(sky, lit, cloud * mix(0.86, 0.96, uCloud));
               }
             }
+            sky = mix(sky, uHorizon, uFog);
             sky = mix(sky, uGround, smoothstep(0.0, -0.08, d.y) * uBounce);
             gl_FragColor = vec4(sky, 1.0);
             #include <tonemapping_fragment>
@@ -163,14 +171,15 @@ export class SkyRig {
         uniforms: {
           uTime: worldUniforms.uTime,
           uRain: { value: 0 },
+          uWind: worldUniforms.uWind,
           uTint: { value: new THREE.Color('#c4d4da') },
         },
         vertexShader: `
-          uniform float uTime; varying float vFade;
+          uniform float uTime; uniform float uWind; varying float vFade;
           void main() {
             float tail = step(50.0, position.y);
             float y = mod(position.y - tail * 100.0 - uTime * 17.0, 18.0) - 4.0 + tail * 0.8;
-            vec4 world = modelMatrix * vec4(position.x + tail * 0.05, y, position.z, 1.0);
+            vec4 world = modelMatrix * vec4(position.x + (tail * 0.8 - y) * (uWind - 0.7) * 0.22, y, position.z, 1.0);
             gl_Position = projectionMatrix * viewMatrix * world;
             vFade = 1.0 - tail * 0.7;
           }`,
@@ -180,7 +189,51 @@ export class SkyRig {
       }),
     );
     this.rain.frustumCulled = false;
-    this.group.add(this.dome, this.sun, this.sun.target, this.fill, this.rain);
+    const flakes = 5200;
+    const places = new Float32Array(flakes * 3);
+    for (let i = 0; i < flakes; i += 1)
+      places.set(
+        [
+          ((i * 0.7548776) % 1) * 40 - 20,
+          ((i * 0.5698402) % 1) * 16,
+          ((i * 0.381966) % 1) * 40 - 20,
+        ],
+        i * 3,
+      );
+    this.snow = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(places, 3)),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uTime: worldUniforms.uTime,
+          uAmount: { value: 0 },
+          uLight: { value: new THREE.Color() },
+          uHeight: { value: 900 },
+        },
+        vertexShader: `
+          uniform float uTime; uniform float uHeight; varying float vShow;
+          void main() {
+            float own = fract(position.x * 7.13 + position.z * 3.7);
+            float y = mod(position.y - uTime * (1.1 + own * 0.7), 16.0) - 3.0;
+            vec3 at = position;
+            at.x = mod(position.x + uTime * 0.5 + sin(uTime * 0.9 + own * 40.0) * 0.5 + 20.0, 40.0) - 20.0;
+            at.z += cos(uTime * 0.7 + own * 30.0) * 0.5;
+            vec4 seen = viewMatrix * modelMatrix * vec4(at.x, y, at.z, 1.0);
+            gl_Position = projectionMatrix * seen;
+            gl_PointSize = clamp((0.022 + own * 0.02) * uHeight / max(0.5, -seen.z), 1.2, 16.0);
+            vShow = smoothstep(0.5, 1.6, -seen.z);
+          }`,
+        fragmentShader: `
+          uniform float uAmount; uniform vec3 uLight; varying float vShow;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            gl_FragColor = vec4(uLight, smoothstep(0.5, 0.2, d) * 0.9 * uAmount * vShow);
+          }`,
+      }),
+    );
+    this.snow.frustumCulled = false;
+    this.group.add(this.dome, this.sun, this.sun.target, this.fill, this.rain, this.snow);
   }
 
   private get shadowMap(): { size: number; reach: number } {
@@ -192,9 +245,14 @@ export class SkyRig {
    * Turns the current sky into the light and reflections that rich materials use. Redone only when
    * the sky has visibly changed, because filtering it takes a few milliseconds.
    */
-  light(renderer: THREE.WebGLRenderer, scene: THREE.Scene, hour: number, cloud: number): void {
+  light(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    hour: number,
+    { cloud, fog }: Weather,
+  ): void {
     if (!this.options.rich) return;
-    const now = hour * 4 + cloud * 6;
+    const now = hour * 4 + cloud * 6 + fog * 3;
     if (Math.abs(now - this.lastLight) < 1 && scene.environment) return;
     this.lastLight = now;
     this.pmrem ??= new THREE.PMREMGenerator(renderer);
@@ -222,6 +280,9 @@ export class SkyRig {
     this.lastLight = Infinity;
   }
 
+  /** 0..1 light of a lightning strike, on top of everything else. */
+  strike = 0;
+
   get toSun(): THREE.Vector3 {
     return this.direction;
   }
@@ -247,7 +308,10 @@ export class SkyRig {
     worldUniforms.uNight.value = Math.max(night, weather.cloud > 0.9 ? 0.35 : 0);
     this.glow = indoor ? 0 : day * (0.3 + gold * 0.9) * (1 - weather.cloud * 0.8);
     worldUniforms.uWetness.value = weather.wetness;
-    worldUniforms.uWind.value = 0.7 + weather.cloud * 0.9;
+    worldUniforms.uOvercast.value = Math.max(weather.cloud > 0.2 ? weather.cloud : 0, weather.fog);
+    worldUniforms.uRain.value = indoor ? 0 : weather.rain;
+    worldUniforms.uSnow.value = indoor ? 0 : weather.cover;
+    worldUniforms.uWind.value = 0.7 + weather.wind * 1.7;
 
     const blend = (
       target: THREE.Color,
@@ -259,12 +323,26 @@ export class SkyRig {
         .lerp(set.dusk, gold * 0.85);
     blend(this.zenith, PALETTE.zenith).lerp(PALETTE.zenith.storm, weather.cloud * 0.72 * day);
     blend(this.horizon, PALETTE.horizon).lerp(PALETTE.horizon.storm, weather.cloud * 0.72 * day);
+    // Under a thunderhead the day goes dark.
+    const gloom = weather.wind * weather.rain;
+    this.zenith.multiplyScalar(1 - gloom * 0.5);
+    this.horizon.multiplyScalar(1 - gloom * 0.3);
+    // Fog hides the blue and glows evenly.
+    const mist = this.fogTint.copy(PALETTE.horizon.night).lerp(MIST, day);
+    this.horizon.lerp(mist, weather.fog * 0.8);
+    this.zenith.lerp(mist, weather.fog * 0.75);
+    if (!indoor && this.strike > 0) {
+      this.zenith.lerp(LIGHTNING, this.strike * 0.45);
+      this.horizon.lerp(LIGHTNING, this.strike * 0.35);
+    }
     blend(this.sun.color, PALETTE.sun);
     blend(this.fill.color, PALETTE.fill);
     blend(this.fill.groundColor, PALETTE.bounce);
     const { uniforms } = this.dome.material;
     (uniforms.uSunColor.value as THREE.Color).copy(this.sun.color);
     uniforms.uCloud.value = weather.cloud;
+    uniforms.uFog.value = Math.min(1, weather.fog * 1.1);
+    uniforms.uGloom.value = gloom * (1 - this.strike * 0.6);
 
     this.direction.fromArray(lightDirection(hour));
     if (indoor) {
@@ -279,10 +357,12 @@ export class SkyRig {
     } else {
       const { rich } = this.options;
       this.sun.intensity =
-        lerp(rich ? 1.7 : 0.9, rich ? 4.2 : 3.1, day) * (1 - weather.cloud * 0.78);
+        lerp(rich ? 1.7 : 0.9, rich ? 4.2 : 3.1, day) *
+        (1 - Math.max(weather.cloud * 0.78, weather.fog * 0.82));
       this.fill.intensity = rich
         ? lerp(2.6, 0.35, day)
         : lerp(1.5, 1.8, day) + weather.cloud * 0.35 * day;
+      this.fill.intensity += this.strike * 2.6;
     }
     this.ground.copy(this.fill.groundColor).multiplyScalar(lerp(0.4, 0.75, day));
     this.sun.target.position.copy(focus);
@@ -301,11 +381,19 @@ export class SkyRig {
     this.fog.color.copy(this.horizon).lerp(this.zenith, 0.12);
     this.fog.near = lerp(this.reach * 0.12, 40, weather.rain);
     this.fog.far = lerp(this.reach, Math.min(this.reach, 420), weather.rain);
+    this.fog.near = lerp(this.fog.near, 3, weather.fog);
+    this.fog.far = lerp(this.fog.far, 95, Math.sqrt(weather.fog));
     this.dome.position.copy(eye);
     this.dome.visible = !indoor;
     this.rain.position.set(eye.x, eye.y - 4, eye.z);
     this.rain.visible = !indoor && weather.rain > 0.02;
     this.rain.material.uniforms.uRain.value = weather.rain;
+    this.snow.position.set(eye.x, eye.y - 4, eye.z);
+    this.snow.visible = !indoor && weather.snow > 0.02;
+    this.snow.material.uniforms.uAmount.value = weather.snow;
+    (this.snow.material.uniforms.uLight.value as THREE.Color)
+      .set('#ffffff')
+      .multiplyScalar(lerp(0.28, 0.95, day));
   }
 
   dispose(): void {
@@ -315,6 +403,8 @@ export class SkyRig {
     this.dome.material.dispose();
     this.rain.geometry.dispose();
     this.rain.material.dispose();
+    this.snow.geometry.dispose();
+    this.snow.material.dispose();
     this.sun.dispose();
     this.fill.dispose();
   }

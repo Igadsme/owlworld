@@ -17,6 +17,7 @@ export type GameEvent =
   | { type: 'attend'; event: string }
   | { type: 'collect'; pickup: string; kind: string }
   | { type: 'travel'; campus: CampusId }
+  | { type: 'ride'; kind: string }
   | { type: 'goal' }
   | { type: 'company' }
   | { type: 'wave' };
@@ -399,6 +400,28 @@ export const QUESTS: Quest[] = [
     reward: { feathers: 60, xp: 130 },
   },
   {
+    id: 'getting-around',
+    name: 'Getting Around',
+    giver: 'Rowan',
+    blurb: 'Your feet are not the only way across campus.',
+    category: 'discovery',
+    steps: [
+      {
+        text: 'Ride a bicycle. Two stand beside the road next to Carmichael',
+        on: 'ride',
+        match: { kind: 'bike' },
+        marker: at('kennesaw', 9, 8),
+      },
+      {
+        text: 'Board a campus shuttle at a stop',
+        on: 'ride',
+        match: { kind: 'shuttle' },
+        marker: at('kennesaw', 7, -14),
+      },
+    ],
+    reward: { feathers: 40, xp: 90 },
+  },
+  {
     id: 'golden-feathers',
     name: 'Golden Feathers',
     giver: 'Marisol',
@@ -529,6 +552,12 @@ export const ACHIEVEMENTS: Achievement[] = [
     name: 'Feather Finder',
     blurb: 'Find six golden feathers.',
     earned: (p) => featherCount(p) >= 6,
+  },
+  {
+    id: 'commuter',
+    name: 'Commuter',
+    blurb: 'Ride or drive ten times.',
+    earned: (p) => stat(p, 'ride') >= 10,
   },
   {
     id: 'well-rounded',

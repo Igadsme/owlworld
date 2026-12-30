@@ -12,7 +12,7 @@ Pick a campus, meet Rowan on the Kennesaw plaza, and take the orientation tour. 
 
 One unit is one metre. The two campuses are Kennesaw State University's real Kennesaw and Marietta campuses in Georgia, one shuttle ride apart here. You arrive on a small plaza by the student center at Kennesaw, or by the globe at Marietta. Buildings you can enter have a prompt at the door. [BUILDING_COVERAGE.md](BUILDING_COVERAGE.md) lists them.
 
-A day lasts 48 minutes. Everyone sees the same time, weather, and events, computed from the clock.
+A day lasts 48 minutes and a season eight days. Everyone sees the same time, weather, and events, computed from the clock.
 
 | Event           | Where                      | What                            |
 | --------------- | -------------------------- | ------------------------------- |
@@ -24,7 +24,8 @@ A day lasts 48 minutes. Everyone sees the same time, weather, and events, comput
 
 ## Things to do
 
-- **Quests.** 15, from the tour to finding all 12 golden feathers. Steps react to what you do anywhere, so order is mostly yours.
+- **Getting around.** Shuttles, bicycles, scooters, carts, and cars ([VEHICLE_SYSTEM.md](VEHICLE_SYSTEM.md)).
+- **Quests.** 16, from the tour to finding all 12 golden feathers. Steps react to what you do anywhere, so order is mostly yours.
 - **Minigames.** A pop quiz, a pattern to repeat at a lab computer, and a rhythm workout. All are playable with the keyboard, and the server scores them.
 - **Sitting, eating, emotes, the wardrobe, and lost property** are small on purpose.
 
@@ -42,4 +43,4 @@ Brick, precast, and glass among trees, lit by a real sky: the aim is a believabl
 
 ## Comfort
 
-Keyboard-only play, large text, reduced motion, camera sensitivity and inversion, separate volumes, no flashing, no timers outside minigames, and no penalties.
+Keyboard-only play, large text, reduced motion, camera sensitivity and inversion, separate volumes, lightning without flashes when motion is reduced, no timers outside minigames, and no penalties.

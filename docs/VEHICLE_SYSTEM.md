@@ -1,0 +1,41 @@
+# Vehicles
+
+Shuttles, cars, carts, bicycles, and scooters on both campuses. Routes, stop names, and times are our own. They follow real roads and no real service.
+
+## Parts
+
+| File                         | What it does                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| `shared/traffic/kinds.ts`    | Size, seats, speed on road, path, and grass, braking, and steering of each kind           |
+| `shared/traffic/lanes.ts`    | Turns a list of places into a smooth lane along real roads, with a speed for every bend   |
+| `shared/traffic/fleet.ts`    | The plan for each campus: lanes, stops, traffic lights, stop signs, and where things park |
+| `shared/traffic/Traffic.ts`  | Drives everything that has no player at the wheel                                         |
+| `shared/traffic/drive.ts`    | One step at the wheel, run by the server and predicted by the client                      |
+| `src/game/world/vehicles.ts` | Models, built in code                                                                     |
+| `src/game/scene/Vehicles.ts` | Wheels, doors, lamps, and lights on screen, and everything beside the road                |
+
+## Who decides
+
+The server moves every vehicle and sends those within sight in the snapshot, 12 bytes each. A player asks with `board` and the vehicle's number. The server checks that the vehicle is close, slow, on the same campus, and has a free seat, and that a shuttle has its doors open. The first person in a car, cart, bicycle, or scooter drives. Everyone else is a passenger and their keys do nothing. Shuttles have no driver's seat to take.
+
+The driver's client predicts with the same `stepDrive` as the server, so steering answers at once. A client cannot send a speed or a position. `tests/unit/rides.test.ts` tries to board from far away, twice, and in full vehicles.
+
+## Traffic
+
+- Traffic keeps its distance, brakes for people and for whoever is driving a cart across the road, and stops at stop signs and red lights.
+- Traffic lights are a function of the clock, so they need no messages.
+- Two vehicles that wait for each other untangle after a few seconds. Somebody who stands in the road for half a minute is nudged aside. Nobody is ever hurt.
+- While a player drives, the same look ahead limits their speed near people.
+- A borrowed vehicle goes back to its place 75 seconds after it was left with nobody near.
+- Stops open their doors for 11 seconds. Doors never close on somebody.
+
+## On the map
+
+The campus map shows stops, shuttles, and when the next one comes. Times are estimates from the distance left and the stops between, refreshed every five seconds.
+
+## Limits
+
+- 255 vehicles for each campus, 26 in one snapshot.
+- Players cannot take a vehicle to the other campus. The long-distance shuttle at The Commons still does that.
+- Collisions between vehicles push apart; nothing dents.
+- Cars that are part of the scenery in parking lots cannot be driven.

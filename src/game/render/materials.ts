@@ -8,6 +8,14 @@ export const worldUniforms = {
   uNight: { value: 0 },
   uWetness: { value: 0 },
   uWind: { value: 1 },
+  uRain: { value: 0 },
+  /** 0..1 how much of the light comes from the whole sky instead of the sun. */
+  uOvercast: { value: 0 },
+  /** Snow lying on whatever faces the sky. */
+  uSnow: { value: 0 },
+  /** How far the lawns have turned to straw, and how many leaves lie on them. */
+  uDry: { value: 0 },
+  uLitter: { value: 0 },
 };
 
 /** Tileable value-noise texture used for grass, asphalt, clouds, and water. */
@@ -113,6 +121,18 @@ export function patch<T extends THREE.Material>(
   material.customProgramCacheKey = () => key;
   return material;
 }
+
+/** Lays snow on whatever faces the sky. */
+const snowed = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
+  shader.fragmentShader = `uniform float uSnow;\n${shader.fragmentShader}`.replace(
+    '#include <color_fragment>',
+    `#include <color_fragment>
+    if (uSnow > 0.0) {
+      float upward = dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9), smoothstep(0.55, 0.85, upward) * uSnow);
+    }`,
+  );
+};
 
 export type Solid = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
 export type Glossy = THREE.MeshStandardMaterial | THREE.MeshPhongMaterial;
@@ -359,10 +379,14 @@ export function createMaterials(options: {
     `glow-${rich}`,
     nightGlow('vColor.rgb', '2.2'),
   );
-  const tint = glossy(
-    { vertexColors: true },
-    { roughness: 0.32, metalness: 0.25, envMapIntensity: 1.1 },
-    { shininess: 60, specular: '#444444' },
+  const tint = patch(
+    glossy(
+      { vertexColors: true },
+      { roughness: 0.32, metalness: 0.25, envMapIntensity: 1.1 },
+      { shininess: 60, specular: '#444444' },
+    ),
+    `tint-${rich}`,
+    snowed,
   );
   const water = patch(
     glossy(
@@ -402,13 +426,17 @@ export function createMaterials(options: {
   const surface = (name: SurfaceName): Solid =>
     cached(name, () => {
       const relief = textures.relief(name);
-      return solid(
-        { vertexColors: true, map: textures.colour(name) },
-        {
-          roughness: ROUGHNESS[name] ?? 0.88,
-          metalness: name === 'metal' ? 0.35 : name === 'panel' ? 0.15 : 0,
-          ...(relief ? { normalMap: relief } : {}),
-        },
+      return patch(
+        solid(
+          { vertexColors: true, map: textures.colour(name) },
+          {
+            roughness: ROUGHNESS[name] ?? 0.88,
+            metalness: name === 'metal' ? 0.35 : name === 'panel' ? 0.15 : 0,
+            ...(relief ? { normalMap: relief } : {}),
+          },
+        ),
+        `surface-${rich}`,
+        snowed,
       );
     });
   const leaf = (name: LeafName): Solid =>
@@ -431,7 +459,13 @@ export function createMaterials(options: {
               SWAY,
             );
           // Both sides of a leaf are lit like the outside of the crown, and light passes through.
-          shader.fragmentShader = shader.fragmentShader
+          shader.fragmentShader = `uniform float uSnow;\n${shader.fragmentShader}`
+            .replace(
+              '#include <color_fragment>',
+              `#include <color_fragment>
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88),
+                smoothstep(0.35, 1.0, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) * uSnow * 0.28);`,
+            )
             .replace(
               '#include <normal_fragment_begin>',
               'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
@@ -474,7 +508,7 @@ export function createMaterials(options: {
   return {
     textures,
     rich,
-    main: solid({ vertexColors: true }, { roughness: 0.78 }),
+    main: patch(solid({ vertexColors: true }, { roughness: 0.78 }), `main-${rich}`, snowed),
     glass,
     pane: window,
     glow,

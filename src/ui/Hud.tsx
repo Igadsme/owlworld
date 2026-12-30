@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { levelFor, xpForLevel } from '../../shared/activities/quests';
 import { distance2d } from '../../shared/core/math';
-import { formatHour, weatherAt, worldTime } from '../../shared/env/clock';
+import { formatHour, weatherAt, worldTime, type WeatherKind } from '../../shared/env/clock';
 import { getZone } from '../../shared/world/zones';
 import { nextStep } from '../../shared/nav/directions';
 import { floorAt } from '../../shared/nav/route';
@@ -213,6 +213,10 @@ function Minimap() {
         ctx.fill();
         ctx.stroke();
       };
+      for (const [index, track] of client.vehicles) {
+        if (client.kindOf(index) !== 'shuttle' || !track.newest) continue;
+        dot(track.newest.x, track.newest.z, '#e3a92c', 5);
+      }
       const friends = new Set(useGameStore.getState().friends?.friends.map((friend) => friend.id));
       for (const remote of client.remotes.values()) {
         if (!client.isPresent(remote)) continue;
@@ -267,6 +271,15 @@ function Minimap() {
   );
 }
 
+const SKY: Record<WeatherKind, [name: string, icon: IconName | null]> = {
+  clear: ['Clear', null],
+  cloudy: ['Cloudy', 'cloud'],
+  rain: ['Rain', 'rain'],
+  storm: ['Thunderstorm', 'storm'],
+  fog: ['Fog', 'fog'],
+  snow: ['Snow', 'snow'],
+};
+
 function ClockChip() {
   useTicker(1000);
   const { place, zone, world } = useGameStore();
@@ -274,9 +287,8 @@ function ClockChip() {
   const { hour } = worldTime(now);
   const weather = weatherAt(now, weatherOverride.value);
   const night = hour < 6 || hour >= 20;
-  const icon: IconName =
-    weather.kind === 'rain' ? 'rain' : weather.kind === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun';
-  const name = { rain: 'Rain', cloudy: 'Cloudy', clear: 'Clear' }[weather.kind];
+  const [name, wet] = SKY[weather.kind];
+  const icon = wet ?? (night ? 'moon' : 'sun');
   return (
     <div className="clock-chip">
       <span title={name}>
@@ -352,6 +364,29 @@ function PromptCard() {
       <span className="prompt-verb">{prompt.verb}</span>
       <span className="prompt-label">{prompt.label}</span>
     </button>
+  );
+}
+
+/** Speed and controls for a driver, the next stop for a passenger. */
+function RideCard() {
+  const ride = useGameStore((state) => state.ride);
+  if (!ride) return null;
+  return (
+    <div className="ride-card" data-testid="ride-card">
+      {ride.next ? (
+        <strong>{ride.next}</strong>
+      ) : (
+        <strong>
+          {ride.mph} <small>mph</small>
+        </strong>
+      )}
+      {ride.driving && (
+        <span>
+          <Bound action="run" /> faster, <Bound action="jump" /> brake, <Bound action="horn" />{' '}
+          {ride.kind === 'bike' || ride.kind === 'scooter' ? 'bell' : 'horn'}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -454,6 +489,7 @@ export function Hud() {
       </div>
       <Dock />
       <div className="hud-bottom">
+        <RideCard />
         <PromptCard />
       </div>
       {online && <VoiceButton />}

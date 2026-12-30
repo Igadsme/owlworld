@@ -5,6 +5,7 @@ import { buildPerson, LODS, type PersonModel } from '../character/build';
 import type { PeopleLibrary } from '../character/library';
 import type { PeopleKit } from '../character/material';
 import { Animator, HIP, measure, plantFeet, type Build, type ClipName } from '../character/poses';
+import { makeUmbrella } from '../character/umbrella';
 import { BONE, BONES, createSkeleton, placeBones, rebind } from '../character/rig';
 
 /** Same look, same body: crowds and repeat visits share buffers instead of rebuilding them. */
@@ -61,6 +62,10 @@ export interface CharacterFrame {
   /** A point in the world to look at. */
   watch?: readonly [number, number, number];
   speaking?: boolean;
+  /** Under an open umbrella; the number picks its colour. */
+  umbrella?: number;
+  /** Turns of the cranks, for somebody on a bicycle. */
+  crank?: number;
 }
 
 export type Detail = 0 | 1 | 2;
@@ -78,6 +83,7 @@ export class CharacterView {
   private build: Build;
   private key: string;
   private phone: THREE.Mesh | null = null;
+  private umbrella: THREE.Group | null = null;
   private detail: Detail = 0;
   private owed = 0;
 
@@ -140,7 +146,7 @@ export class CharacterView {
     this.hold(frame.clip === 'phone' || frame.clip === 'sit-phone');
     animator.voice = frame.speaking ? 1 : 0;
     animator.attention = this.watching(frame);
-    const pose = animator.update(this.owed, frame.speed);
+    const pose = animator.update(this.owed, frame.speed, frame.crank);
     this.feel(frame, this.owed);
     this.owed = 0;
     const hips = plantFeet(pose, this.build, this.steps);
@@ -148,6 +154,7 @@ export class CharacterView {
       this.bones[i].rotation.set(pose[i * 3], pose[i * 3 + 1], pose[i * 3 + 2]);
     const { joints } = model;
     this.bones[0].position.set(joints[0] + pose[HIP], hips, joints[2] + pose[HIP + 2]);
+    this.shelter(frame.umbrella);
   }
 
   /** A phone in the right hand, made the first time it is needed. */
@@ -165,6 +172,26 @@ export class CharacterView {
     this.phone.position.copy(reach).multiplyScalar(0.95);
     this.phone.position.x += 0.024;
     this.bones[hand].add(this.phone);
+  }
+
+  /**
+   * Holds an umbrella over the head. The arm keeps still against the chest, so the umbrella hangs
+   * on the chest too and stays upright while the hand would not.
+   */
+  private shelter(seed: number | undefined): void {
+    if (this.umbrella) this.umbrella.visible = seed !== undefined;
+    if (seed === undefined) return;
+    this.bones[BONE.armR].rotation.set(-0.5, 0, 0.06);
+    this.bones[BONE.foreR].rotation.set(-1.75, 0.35, 0);
+    this.bones[BONE.handR].rotation.set(0.1, 0, 0);
+    if (this.umbrella) return;
+    this.umbrella = makeUmbrella(seed);
+    const chest = this.bones[BONE.chest];
+    this.mesh.updateWorldMatrix(true, true);
+    this.bones[BONE.knuckleR].getWorldPosition(this.umbrella.position);
+    chest.worldToLocal(this.umbrella.position);
+    this.umbrella.rotation.z = 0.05;
+    chest.add(this.umbrella);
   }
 
   /** Reads the ground under each foot, so that steps and slopes bend the right knee. */

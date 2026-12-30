@@ -106,6 +106,8 @@ beforeEach(() => {
     facing: 0,
     route: null,
     openDoors: new Set(),
+    vehicles: new Map(),
+    kindOf: () => 'shuttle',
     npcPoseNow: () => null,
   } as unknown as GameClient);
 });
@@ -325,12 +327,12 @@ describe('panels', () => {
       fireEvent.click(screen.getByRole('button', { name }));
       fireEvent.keyDown(window, { code });
     };
-    choose('Map: M. Change', 'KeyN');
-    expect(store().settings.keys).toEqual({ map: 'KeyN' });
-    choose('Map: N. Change', 'F5');
+    choose('Map: M. Change', 'KeyL');
+    expect(store().settings.keys).toEqual({ map: 'KeyL' });
+    choose('Map: L. Change', 'F5');
     expect(store().toasts.at(-1)?.title).toBe('That key is taken');
-    choose('Map: N. Change', 'Escape');
-    expect(store().settings.keys).toEqual({ map: 'KeyN' });
+    choose('Map: L. Change', 'Escape');
+    expect(store().settings.keys).toEqual({ map: 'KeyL' });
     expect(store().panel).toBe('settings');
     fireEvent.click(screen.getByRole('button', { name: 'Put the usual keys back' }));
     expect(store().settings.keys).toEqual({});
@@ -614,6 +616,34 @@ describe('panels', () => {
     expect(screen.getByRole('button', { name: 'Floor 1, you are here' })).toBeDisabled();
     click('Floor 3');
     expect(sent.at(-1)).toEqual({ t: 'lift', floor: 2 });
+    expect(store().panel).toBeNull();
+  });
+
+  it('tells when the next shuttle comes, and leads to its stop', () => {
+    openPanel('map');
+    // Times count down between two answers from the server.
+    expect(sent).toContainEqual({ t: 'shuttles' });
+    expect(screen.getAllByText('No time yet').length).toBeGreaterThan(3);
+    act(() =>
+      set({
+        arrivals: {
+          campus: 'kennesaw',
+          at: Date.now(),
+          list: [
+            { stop: 'green', vehicle: 0, seconds: 0 },
+            { stop: 'commons', vehicle: 0, seconds: 40 },
+            { stop: 'west', vehicle: 1, seconds: 300 },
+          ],
+          buses: [{ vehicle: 0, x: 4, z: -20 }],
+        },
+      }),
+    );
+    const times = within(screen.getByLabelText('Shuttle stops'));
+    for (const text of ['Here now', 'Under a minute', '5 min', 'Closest to you'])
+      expect(times.getByText(text)).toBeTruthy();
+    expect(within(screen.getByTestId('campus-map')).getByText('Campus shuttle')).toBeTruthy();
+    fireEvent.click(times.getByLabelText('Walk to Campus Green stop'));
+    expect(store().waypoint).toMatchObject({ label: 'Campus Green shuttle stop' });
     expect(store().panel).toBeNull();
   });
 

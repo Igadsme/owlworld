@@ -35,7 +35,8 @@ Every key can be changed in the game under Settings, Controls. A game controller
 ## What is in it
 
 - Two campuses with 142 named buildings, real streets, walks, and hills. 115 buildings can be entered, up to six storeys with stairs and lifts
-- A day that lasts 48 minutes, weather, and five daily events
+- A day that lasts 48 minutes, four seasons, storms, fog, and snow, and five daily events
+- Shuttles with stops and times, traffic, and bicycles, scooters, carts, and cars to drive
 - 15 quests, 10 achievements, 3 minigames, a match ball, collectibles, a shop, food, and a wardrobe
 - 212 students and staff with timetables, 12 of them with a name and something to say
 - A map of both campuses with search, routes, walking times, and floor plans

@@ -2,18 +2,21 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APPEARANCE } from '../../../shared/core/appearance';
 import { emptyProgress } from '../../../shared/activities/quests';
+import { DAY_MS, HOUR_MS, SEASONS, WEATHER_KINDS } from '../../../shared/env/clock';
 import { getNpcs } from '../../../shared/npc/npcs';
 import { CAMPUS_IDS, getCampus } from '../../../shared/world/campus';
 import { getInterior } from '../../../shared/world/interiors';
 import type { BuildingProgram } from '../../../shared/world/manifest';
 import type { ZoneId } from '../../../shared/world/types';
+import { getFleet } from '../../../shared/traffic/fleet';
+import { VEHICLES } from '../../../shared/traffic/kinds';
 import { getZone } from '../../../shared/world/zones';
 import { ANIMATIONS } from '../../../shared/protocol/binary';
 import { CharacterView, characterModels } from '../../../src/game/scene/CharacterView';
 import { openPeople, type PeopleKit } from '../../../src/game/character/material';
 import { npcClip, questBadge } from '../../../src/game/scene/People';
 import { PHOTO_REACH } from '../../../src/game/scene/PhotoRig';
-import { Stage, weatherOverride } from '../../../src/game/scene/Stage';
+import { Stage, seasonOverride, weatherOverride } from '../../../src/game/scene/Stage';
 import { createMaterials } from '../../../src/game/render/materials';
 import { ceilingAt, InteriorScene } from '../../../src/game/world/interior';
 import { useGameStore } from '../../../src/state/store';
@@ -91,16 +94,77 @@ describe('Stage', () => {
     expect(Math.hypot(stage.camera.position.x - x, stage.camera.position.z - z)).toBeLessThan(12);
     expect(stage.stats.npcs).toBeGreaterThan(0);
     expect(stage.stats.props).toBeGreaterThan(50);
-    for (const kind of ['rain', 'cloudy', 'clear'] as const) {
+    for (const kind of WEATHER_KINDS) {
       weatherOverride.value = kind;
-      frames(3);
+      for (const season of SEASONS) {
+        seasonOverride.value = season;
+        frames(1);
+      }
     }
+    seasonOverride.value = undefined;
     weatherOverride.value = undefined;
     useGameStore.setState({
       waypoint: { zone: 'kennesaw', x: 62, z: -8, floor: 0, label: 'There', source: 'pin' },
     });
     frames(60);
     expect(game.client.route?.points.length).toBeGreaterThan(1);
+  });
+
+  it('draws vehicles that roll, and sits the player on one', () => {
+    const { client } = game;
+    const wheels = getFleet('kennesaw').vehicles.filter((it) => it.home);
+    seasonOverride.value = 'winter';
+    for (const kind of ['bike', 'cart', 'scooter', 'sedan'] as const) {
+      const it = wheels.find((one) => one.kind === kind)!;
+      const { x, z, yaw } = it.home!;
+      const spec = VEHICLES[kind];
+      const out = spec.width / 2 + 0.6;
+      place(
+        game,
+        'kennesaw',
+        onGround('kennesaw', x - Math.cos(yaw) * out, z + Math.sin(yaw) * out),
+      );
+      const hour = kind === 'cart' ? 22 : 12;
+      vi.setSystemTime(Math.ceil(Date.now() / DAY_MS) * DAY_MS + hour * HOUR_MS);
+      frames(20);
+      client.send({ t: 'board', vehicle: it.index });
+      frames(20);
+      expect(client.ride, kind).toMatchObject({ vehicle: it.index });
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
+      frames(40);
+      for (const code of ['KeyW', 'KeyD'])
+        window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+      const at = client.vehicleNow(it.index)!;
+      const [px, , pz] = client.position;
+      expect(Math.hypot(at.x - px, at.z - pz), kind).toBeLessThan(1.2);
+      const drawn = stage.scene.getObjectByName(`vehicle:${it.index}`)!;
+      expect(drawn.position.distanceTo(new THREE.Vector3(at.x, at.y, at.z))).toBeLessThan(0.6);
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+      frames(60);
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+      client.send({ t: 'stand' });
+      frames(20);
+      expect(client.ride, kind).toBeNull();
+    }
+    seasonOverride.value = undefined;
+  });
+
+  it('opens umbrellas in the rain and closes them again', () => {
+    const open = (): number => {
+      let count = 0;
+      stage.scene.traverseVisible((child) => {
+        if (child.name === 'umbrella') count += 1;
+      });
+      return count;
+    };
+    weatherOverride.value = 'rain';
+    frames(10);
+    expect(open()).toBeGreaterThan(0);
+    weatherOverride.value = 'clear';
+    frames(10);
+    expect(open()).toBe(0);
+    weatherOverride.value = undefined;
   });
 
   it('looks past a shoulder, through the eyes, and flies for a photo', () => {

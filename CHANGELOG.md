@@ -9,6 +9,10 @@
 - **People up close.** Pores, strands, coils, natural hairlines, weave, and folds.
 - **Raised lecture halls** in 57 rooms. Dining halls are split into areas.
 - The Carmichael Student Center opens onto Campus Green, and the Academic Learning Center has five floors.
+- **Things that move.** Shuttles run a route with six or eight stops on each campus, and cars, traffic lights, and stop signs fill the roads. Drive a car or a cart, or ride a bicycle or a scooter. See [VEHICLE_SYSTEM.md](docs/VEHICLE_SYSTEM.md).
+- **Shuttle times.** The map shows stops, shuttles, and when the next one comes.
+- **Weather and seasons.** Storms with thunder that follows the lightning, fog, and snow. Four seasons change leaves, lawns, and the length of the day. People open umbrellas in the rain.
+- A new quest, Getting Around, and a new achievement.
 - **Asset registry.** `assets/registry.json` lists every shipped picture and model with its source, licence, size, and detail levels. `npm run assets:check` fails when a file is missing, changed, unlicensed, or too big.
 
 ## 2.0.0

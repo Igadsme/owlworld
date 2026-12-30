@@ -44,9 +44,14 @@ export const DIALOGUE: Record<string, Tree> = {
       text: 'Classes in Kennesaw Hall, books in Sturgis, a show at the Legacy Gazebo every evening. And there is a whole second campus in Marietta. Your journal keeps track, press J.',
       choices: [
         { label: 'How do I get to Marietta?', next: 'shuttle', startQuest: 'two-campuses' },
+        { label: 'My feet hurt already.', next: 'wheels', startQuest: 'getting-around' },
         back(),
         bye(),
       ],
+    },
+    wheels: {
+      text: 'Then stop walking! Two bicycles stand beside the road next to Carmichael, and anyone may borrow them. The campus shuttle stops right there too. Press M to see when the next one comes.',
+      choices: [back(), bye('Wheels it is.')],
     },
     shuttle: {
       text: 'The shuttle stops at The Commons, north of here. Hop on and you are there. Engineering, architecture, and a very large globe.',
@@ -284,11 +289,17 @@ export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number): Tree {
   const upcoming = nextEvent(epochMs);
   const weather = weatherAt(epochMs);
   const sky =
-    weather.rain > 0.4
-      ? 'I love the rain. My shoes do not.'
-      : weather.cloud > 0.5
-        ? 'Looks like it might rain later.'
-        : 'Too nice out to be indoors, honestly.';
+    weather.snow > 0.3 || weather.cover > 0.5
+      ? 'Snow! In Georgia! I have already texted everyone I know.'
+      : weather.wind > 0.8
+        ? 'Did you hear that thunder? I am staying close to a door.'
+        : weather.fog > 0.5
+          ? 'I walked past my own building twice in this fog.'
+          : weather.rain > 0.4
+            ? 'I love the rain. My shoes do not.'
+            : weather.cloud > 0.5
+              ? 'Looks like it might rain later.'
+              : 'Too nice out to be indoors, honestly.';
   return {
     start: {
       text: pose.motion === 'walk' ? `Oh, hey! I am on my way to ${pose.place}.` : line,

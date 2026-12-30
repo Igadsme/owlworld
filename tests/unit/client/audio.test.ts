@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCampus } from '../../../shared/world/campus';
 import { getInterior, INTERIOR_IDS } from '../../../shared/world/interiors';
-import { DAY_MS } from '../../../shared/env/clock';
+import { DAY_MS, SOUND_SPEED, strikeAt, weatherKindAt } from '../../../shared/env/clock';
 import {
   ambienceMix,
   AudioEngine,
@@ -126,6 +126,9 @@ describe('AudioEngine', () => {
       { type: 'chat' },
       { type: 'ui' },
       { type: 'warning' },
+      { type: 'horn', kind: 'cart', distance: 3 },
+      { type: 'horn', kind: 'shuttle', distance: 30 },
+      { type: 'horn', kind: 'bike', distance: 0 },
       { type: 'emote', emote: 'clap' },
       { type: 'emote', emote: 'wave' },
     ];
@@ -135,6 +138,30 @@ describe('AudioEngine', () => {
       expect(audio.started(before), sound.type).toBeGreaterThan(0);
     }
     for (const node of audio.nodes) (node.onended as (() => void) | undefined)?.();
+  });
+
+  it('lets thunder follow its lightning, once, and never outside a storm', () => {
+    const engine = new AudioEngine();
+    engine.unlock();
+    const audio = FakeAudioContext.last;
+    const segment = Array.from({ length: 4000 }, (_, i) => i).find(
+      (i) => weatherKindAt(i) === 'storm',
+    )!;
+    const from = segment * 8 * 60_000 + 120_000;
+    const strike = Array.from({ length: 60 }, (_, i) => strikeAt(from + i * 1000, true)).find(
+      (found) => found && found.at > from,
+    )!;
+    const arrives = strike.at + (strike.distance / SOUND_SPEED) * 1000;
+    const low = (since: number): number =>
+      audio.nodes.slice(since).filter((node) => node.kind === 'filter' && node.type === 'lowpass')
+        .length;
+    engine.update({ ...scene(12), now: strike.at + 1 }, 0);
+    let before = audio.nodes.length;
+    engine.update({ ...scene(12), now: arrives - 500 }, 0);
+    expect(low(before)).toBe(5);
+    before = audio.nodes.length;
+    engine.update({ ...scene(12), now: arrives - 400 }, 0);
+    expect(low(before)).toBe(0);
   });
 
   it('is busy in every kind of room that has a sound', () => {

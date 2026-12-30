@@ -22,13 +22,16 @@ export type ClipName =
  * ground, how firmly the feet belong on the ground (0 lets them hang, 1 plants them), and how much
  * of the weight is on a seat.
  */
-export const POSE_SIZE = BONES.length * 3 + 6;
+export const POSE_SIZE = BONES.length * 3 + 8;
 export type Pose = Float32Array;
 export const createPose = (): Pose => new Float32Array(POSE_SIZE);
 export const HIP = BONES.length * 3;
 export const AIR = HIP + 3;
 export const PLANTED = HIP + 4;
 export const SEATED = HIP + 5;
+/** How firmly the feet are on bicycle pedals, and how far round the cranks are, in turns. */
+export const PEDALS = HIP + 6;
+export const CRANK = HIP + 7;
 
 const { sin, cos, abs, max } = Math;
 
@@ -157,6 +160,15 @@ function stride(p: PoseWriter, cycle: number, run: boolean, reach: number): void
   if (run) p.air(max(0, sin((cycle * 2 - 0.76) * Math.PI)) ** 2 * 0.05 * reach);
 }
 
+/** Pedals of the campus bicycle, relative to its rider. Metres. */
+export const BIKE = {
+  bracket: 0.29,
+  crank: 0.165,
+  base: 0.48,
+  ahead: 0.24,
+  metresPerTurn: 5.2,
+} as const;
+
 /** Sitting on something 45 cm high. Hip height comes from the seat, not from the legs. */
 export const SEAT_HIPS = 0.565;
 /** Reading a phone held in the right hand, with the thumb at work. */
@@ -235,6 +247,51 @@ const CLIPS: Record<ClipName, Author> = {
     seated(p);
     breathe(p, t, 0.8);
     p.both('arm', -0.42, 0, 0.02).both('fore', -0.62, 0, -0.12);
+  },
+  driving: (p, t) => {
+    seated(p);
+    breathe(p, t, 0.4);
+    p.turn('spine', -0.1)
+      .both('thigh', 0.18, 0, 0.04)
+      .both('shin', -0.42)
+      .both('foot', -0.28)
+      .both('arm', -0.92, 0, 0.1)
+      .both('fore', -0.72, 0, -0.16)
+      .both('knuckle', 0, 0, -0.7)
+      .both('finger', 0, 0, -0.6);
+  },
+  cycling: (p, _t, cycle) => {
+    p.out[SEATED] = 1;
+    p.out[PEDALS] = 1;
+    p.out[CRANK] = cycle;
+    p.air(0, 0)
+      .turn('hips', 0.36)
+      .turn('spine', 0.18)
+      .turn('chest', 0.1)
+      .turn('head', -0.5)
+      .both('thigh', -1.3)
+      .both('shin', 1.3)
+      .both('arm', -1.28, 0, 0.1)
+      .both('fore', -0.36, 0, -0.04)
+      .both('knuckle', 0, 0, -0.8)
+      .both('finger', 0, 0, -0.7);
+  },
+  scooting: (p, t) => {
+    const sway = sin(t * 1.3) * 0.02;
+    p.hips(-0.03, 0.02)
+      .turn('hips', 0.03, 0.3, sway)
+      .turn('chest', 0.02, -0.16)
+      .turn('head', 0, -0.14)
+      .turn('thighL', -0.36, 0, 0.02)
+      .turn('shinL', 0.4)
+      .turn('footL', -0.06)
+      .turn('thighR', 0.2, 0, -0.02)
+      .turn('shinR', 0.24)
+      .turn('footR', -0.3)
+      .both('arm', -0.72, 0, 0.16)
+      .both('fore', -0.82, 0, -0.14)
+      .both('knuckle', 0, 0, -0.8)
+      .both('finger', 0, 0, -0.7);
   },
   'sit-work': (p, t) => {
     seated(p);
@@ -578,6 +635,22 @@ export function plantFeet(
   const planted = pose[PLANTED];
   const seat = pose[SEATED];
   const free = build.hips + pose[HIP + 1] + (SEAT_HIPS - build.hips) * seat;
+  const pedals = pose[PEDALS];
+  if (pedals > 0) {
+    // Hips on the saddle; each foot follows its own pedal round.
+    for (const [side, half] of [
+      ['L', 0],
+      ['R', 0.5],
+    ] as const) {
+      const turn = (pose[CRANK] + half) * TAU;
+      const leg = legAt(pose, build, side);
+      const y = BIKE.bracket + BIKE.crank * cos(turn) - BIKE.base + build.ankle + 0.02;
+      const z = BIKE.ahead + BIKE.crank * sin(turn) - build.ball * 0.7;
+      liftFoot(pose, build, side, (y - (free - build.drop) - leg.y) * pedals, (z - leg.z) * pedals);
+      pose[BONE[`foot${side}`] * 3] += (0.16 + 0.14 * sin(turn) - leg.pitch) * pedals;
+    }
+    return free;
+  }
   if (seat > 0) {
     // The seat decides where the hips are; the legs then reach for the floor.
     for (const side of ['L', 'R'] as const) {
@@ -651,19 +724,20 @@ export class Animator {
   }
 
   /** `speed` is ground speed in metres per second, which drives how long and quick the steps are. */
-  update(dt: number, speed = 0): Pose {
+  update(dt: number, speed = 0, crank?: number): Pose {
     this.time += dt;
     const run = this.clip === 'running';
     this.reach += (strideReach(speed, run) - this.reach) * Math.min(1, dt * 8);
     const stride = this.build && measureStride(this.build, run, this.reach);
     this.cycle += (dt * speed) / (stride?.length ?? (run ? 2.65 : 1.5) * this.reach);
-    writePose(this.target, this.clip, this.time, this.cycle, this.reach);
+    writePose(this.target, this.clip, this.time, crank ?? this.cycle, this.reach);
     if (this.build && stride && (run || this.clip === 'walking'))
       holdFeet(this.target, this.build, this.cycle, run, stride);
     this.blend = Math.min(1, this.blend + dt / (BLEND[this.clip] ?? 0.2));
     const k = this.blend * this.blend * (3 - 2 * this.blend);
     for (let i = 0; i < POSE_SIZE; i += 1)
       this.current[i] = this.from[i] + (this.target[i] - this.from[i]) * k;
+    this.current[CRANK] = this.target[CRANK];
     this.out.set(this.current);
     this.face(dt);
     return this.out;

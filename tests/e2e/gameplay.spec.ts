@@ -342,6 +342,33 @@ test.describe('world', () => {
     expect(errors).toEqual([]);
   });
 
+  test('rides a bicycle, gets off, and finds the next shuttle on the map', async ({ page }) => {
+    const errors = watchErrors(page);
+    await enterSolo(page);
+    await place(page, 'kennesaw', [10, 0, 6.8], Math.PI / 2);
+    await onCampus(page);
+    await interact(page, /Bicycle/);
+    await expect(page.getByTestId('ride-card')).toContainText('mph');
+    const start = await state(page);
+    await page.keyboard.down('KeyW');
+    await expect.poll(async () => (await state(page)).x).toBeLessThan(start.x - 1.5);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.down('Space');
+    await expect(page.getByTestId('ride-card')).toContainText(/^0/);
+    await page.keyboard.up('Space');
+    await page.keyboard.press('KeyE');
+    await expect(page.getByTestId('ride-card')).toBeHidden();
+
+    await page.keyboard.press('KeyM');
+    await page.getByText('Shuttle stops and times').click();
+    const stops = page.getByRole('list', { name: 'Shuttle stops' });
+    await expect(stops.getByText('Closest to you')).toBeVisible();
+    await expect(stops.getByText(/min|Here now/).first()).toBeVisible();
+    await stops.getByRole('button', { name: /Commons/ }).click();
+    await expect(page.getByTestId('campus-map')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
   test('sits down, stands up, and opens an interior door', async ({ page }) => {
     await enterSolo(page);
     // Late evening, so that nobody sits near enough to be offered instead of the chair.

@@ -2,18 +2,20 @@
 
 ## 3.0, in progress
 
-| Part                                  | State                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Audit, baseline pictures              | Done                                                                                              |
-| Rendering                             | HDR pipeline done. No screen-space reflections, motion blur, or temporal smoothing                |
-| Asset registry                        | Done                                                                                              |
-| Landmark exteriors                    | 26 designed. Marietta fronts are invented for want of references. The rest follow campus and type |
-| Trees, lawns                          | Done. No seasons yet                                                                              |
-| People: skin, hair, cloth             | Done. Movement and faces not started                                                              |
-| Interiors                             | Raised lecture halls, varied dining. Gyms, labs, and serving areas not started                    |
-| Campus life, vehicles, weather, sound | Not started                                                                                       |
-| Phone, interface, photo mode          | Photo mode has lens and film controls. The rest is not started                                    |
-| Performance on real hardware          | UNVERIFIED: `npm run performance` on a computer with a graphics card                              |
+| Part                         | State                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| Audit, baseline pictures     | Done                                                                                              |
+| Rendering                    | HDR pipeline done. No screen-space reflections, motion blur, or temporal smoothing                |
+| Asset registry               | Done                                                                                              |
+| Landmark exteriors           | 26 designed. Marietta fronts are invented for want of references. The rest follow campus and type |
+| Trees, lawns                 | Done, with four seasons                                                                           |
+| People: skin, hair, cloth    | Done. Movement and faces not started                                                              |
+| Interiors                    | Raised lecture halls, varied dining. Gyms, labs, and serving areas not started                    |
+| Vehicles                     | Done: shuttles, traffic, lights, and five things to drive. [How it works](VEHICLE_SYSTEM.md)      |
+| Weather                      | Done: storms, fog, snow, puddles, umbrellas, day length                                           |
+| Campus life, sound           | Not started                                                                                       |
+| Phone, interface, photo mode | Photo mode has lens and film controls. The rest is not started                                    |
+| Performance on real hardware | UNVERIFIED: `npm run performance` on a computer with a graphics card                              |
 
 Everything below describes 2.0.
 

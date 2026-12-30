@@ -50,10 +50,31 @@ describe('binary frames', () => {
         movement: 'running',
         animation: 'dance',
         epoch: 7,
+        ride: null,
       },
+      vehicles: [],
       entities: [{ id: 65535, x: -157.96875, y: 4.2, z: 127.5, facing: 0, animation: 'sitting' }],
     };
     expect(decodeSnapshot(encodeSnapshot(snapshot))).toEqual(snapshot);
+    const riding: Snapshot = {
+      ...snapshot,
+      self: { ...snapshot.self, animation: 'driving', ride: { vehicle: 3, seat: 1, cap: 4 } },
+      vehicles: [{ index: 3, state: 34, x: -12.5, y: 2, z: 80.25, yaw: 0, speed: 8.5 }],
+    };
+    const seen = decodeSnapshot(encodeSnapshot(riding))!;
+    expect(seen.self.ride).toEqual({ vehicle: 3, seat: 1, cap: 4 });
+    expect(seen.vehicles).toHaveLength(1);
+    expect(seen.vehicles[0]).toMatchObject({ index: 3, state: 34 });
+    expect(seen.vehicles[0].x).toBeCloseTo(-12.5, 1);
+    expect(seen.vehicles[0].speed).toBeCloseTo(8.5, 1);
+    expect(
+      decodeSnapshot(
+        encodeSnapshot({
+          ...riding,
+          self: { ...riding.self, ride: { vehicle: 3, seat: 0, cap: Infinity } },
+        }),
+      )!.self.ride!.cap,
+    ).toBe(Infinity);
     for (const id of CAMPUS_IDS) {
       const { minX, maxX, minZ, maxZ } = getCampus(id).bounds;
       for (const [x, z] of [

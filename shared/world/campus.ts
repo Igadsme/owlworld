@@ -5,6 +5,7 @@ import { ANCHORS, type CampusAnchors } from './anchors';
 import kennesaw from './data/kennesaw.json' with { type: 'json' };
 import marietta from './data/marietta.json' with { type: 'json' };
 import type { Geographic } from './geo';
+import { getPosts } from '../traffic/fleet';
 import type { BuildingProgram, BuildingStyle, CampusData } from './manifest';
 import {
   insideRing,
@@ -710,6 +711,8 @@ export function buildCampusZone(id: CampusId): Zone {
       radius: mark.radius,
       maxY: campus.height(mark.x, mark.z) + 3,
     });
+  for (const post of getPosts(id))
+    circles.push({ x: post.x, z: post.z, radius: 0.09, maxY: campus.height(post.x, post.z) + 3 });
   const [x, z] = campus.anchors.spawn;
   return {
     id,

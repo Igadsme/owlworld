@@ -13,11 +13,14 @@ import { emptyProgress, type Progress } from '../../shared/activities/quests';
 import type { Inventory } from '../../shared/activities/items';
 import type { FriendsView, GroupsView, Me, NotificationView } from '../../shared/protocol/api';
 import type {
+  BusSpot,
   ChatMessage,
   PublicPlayer,
   ServerMessage,
   ToastKind,
 } from '../../shared/protocol/messages';
+import type { Arrival } from '../../shared/traffic/Traffic';
+import type { VehicleKind } from '../../shared/traffic/kinds';
 import type { CampusId, ZoneId } from '../../shared/world/types';
 
 /**
@@ -65,9 +68,19 @@ export interface Toast {
 
 export interface Prompt {
   id: string;
-  kind: 'interactable' | 'pickup' | 'npc' | 'player';
+  kind: 'interactable' | 'pickup' | 'npc' | 'player' | 'vehicle' | 'leave';
   label: string;
   verb: string;
+}
+
+/** What the player sits in or on. */
+export interface RideInfo {
+  vehicle: number;
+  kind: VehicleKind;
+  driving: boolean;
+  mph: number;
+  /** Where a shuttle stops next. */
+  next: string | null;
 }
 
 export interface Waypoint {
@@ -187,6 +200,9 @@ export interface GameStore {
   waypoint: Waypoint | null;
   followQuest: boolean;
   seated: boolean;
+  ride: RideInfo | null;
+  /** When shuttles come, as last asked. */
+  arrivals: { campus: CampusId; at: number; list: Arrival[]; buses: BusSpot[] } | null;
   /** Set while taking a photo: the lens, the film, and whether the camera drifts by itself. */
   photo: PhotoSettings | null;
 
@@ -253,6 +269,8 @@ export const freshSession = () => ({
   waypoint: null,
   followQuest: true,
   seated: false,
+  ride: null,
+  arrivals: null,
   photo: null,
   chat: [],
   chatOpen: false,

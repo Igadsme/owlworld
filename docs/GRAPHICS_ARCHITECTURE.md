@@ -14,6 +14,8 @@ OwlWorld draws with three.js 0.171 on WebGL 2. This page says how a frame is mad
 
 - Colour, relief, and roughness pictures drive physically based materials on Medium and above. Low uses a cheaper material with the same colours.
 - The sun and sky follow the campus clock and weather. The sky is photographed into an environment map that lights everything and shows in the glass.
+- Weather and season are functions of the clock (`shared/env/clock.ts`), so they need no messages. A year is 32 campus days. Materials share a few numbers for rain, snow, overcast light, dry grass, and fallen leaves: snow settles on whatever faces the sky, grass sinks into it, and deciduous trees lose their leaves in winter.
+- Lightning brightens the sky for a moment and thunder follows after the time sound needs. Reduced motion turns the flash off.
 - Sun shadows follow the player. Soft discs sit under people where real shadows are off.
 - Windows have rooms behind them. The pane's shader follows the view ray into an invented room and draws its walls, ceiling lights, furniture, and blinds, so one flat quad per window is enough. After dark about six rooms in ten are lit. These rooms are not the rooms you walk into.
 - Skin, hair, and cloth share one material. A vertex attribute says which is which, and relief for pores, strands, coils, weave, and folds is worked out from the figure at rest.

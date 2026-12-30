@@ -4,7 +4,7 @@ import { TAU } from '../core/math';
 /**
  * High-frequency traffic is packed binary; everything else is JSON.
  * Input frame:    [1][count][firstSeq u32] then count * [buttons u8][yaw u16]
- * Snapshot frame: [2][header 58 bytes] then count * 10 bytes per nearby entity
+ * Snapshot frame: [2][header 52 bytes] then 10 bytes per nearby person and 12 per nearby vehicle
  */
 export const INPUT_FRAME = 1;
 export const SNAPSHOT_FRAME = 2;
@@ -25,6 +25,9 @@ export const ANIMATIONS = [
   ...EMOTES,
   'sit-eat',
   'sit-wave',
+  'driving',
+  'cycling',
+  'scooting',
 ] as const;
 export type AnimationName = (typeof ANIMATIONS)[number];
 
@@ -92,6 +95,25 @@ export interface EntitySnapshot {
   animation: AnimationName;
 }
 
+export interface VehicleSnapshot {
+  /** Place in the fleet of the campus. */
+  index: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  speed: number;
+  /** Doors, brakes, and indicators, as in `STATE` of the traffic. */
+  state: number;
+}
+
+/** What the player is riding: which vehicle, which seat, and how fast its driver may go. */
+export interface Ride {
+  vehicle: number;
+  seat: number;
+  cap: number;
+}
+
 export interface Snapshot {
   serverTime: number;
   /** Last input sequence applied to the receiving player. */
@@ -106,19 +128,24 @@ export interface Snapshot {
     animation: AnimationName;
     /** Changes whenever the server moves the player for a reason other than their input. */
     epoch: number;
+    ride: Ride | null;
   };
   entities: EntitySnapshot[];
+  vehicles: VehicleSnapshot[];
 }
 
 const MOVEMENTS: MovementState[] = ['idle', 'walking', 'running', 'jumping', 'falling'];
-const HEADER = 48;
+const HEADER = 52;
+const NOBODY = 255;
 /** Map positions are sent in 1/32 m, which reaches 1,023 m either side of a campus origin. */
 const MAP_SCALE = 32;
 const ENTITY = 10;
+const VEHICLE = 12;
 
 export function encodeSnapshot(snapshot: Snapshot): ArrayBuffer {
-  const { self, entities } = snapshot;
-  const buffer = new ArrayBuffer(HEADER + entities.length * ENTITY);
+  const { self, entities, vehicles } = snapshot;
+  const people = HEADER + entities.length * ENTITY;
+  const buffer = new ArrayBuffer(people + vehicles.length * VEHICLE);
   const view = new DataView(buffer);
   view.setUint8(0, SNAPSHOT_FRAME);
   view.setUint8(1, (self.grounded ? 1 : 0) | (self.jumpWasDown ? 2 : 0));
@@ -132,7 +159,11 @@ export function encodeSnapshot(snapshot: Snapshot): ArrayBuffer {
   }
   view.setFloat32(40, self.facing);
   view.setUint8(44, self.epoch & 0xff);
+  view.setUint8(45, vehicles.length);
   view.setUint16(46, entities.length);
+  view.setUint8(48, self.ride?.vehicle ?? NOBODY);
+  view.setUint8(49, self.ride?.seat ?? 0);
+  view.setUint8(50, Math.min(255, Math.floor((self.ride?.cap ?? Infinity) * 10)));
   entities.forEach((entity, i) => {
     const at = HEADER + i * ENTITY;
     view.setUint16(at, entity.id);
@@ -142,6 +173,16 @@ export function encodeSnapshot(snapshot: Snapshot): ArrayBuffer {
     view.setUint8(at + 8, packYaw(entity.facing) >> 8);
     view.setUint8(at + 9, encodeAnimation(entity.animation));
   });
+  vehicles.forEach((vehicle, i) => {
+    const at = people + i * VEHICLE;
+    view.setUint8(at, vehicle.index);
+    view.setUint8(at + 1, vehicle.state);
+    view.setInt16(at + 2, Math.round(vehicle.x * MAP_SCALE));
+    view.setInt16(at + 4, Math.round(vehicle.y * 100));
+    view.setInt16(at + 6, Math.round(vehicle.z * MAP_SCALE));
+    view.setUint16(at + 8, packYaw(vehicle.yaw));
+    view.setInt16(at + 10, Math.round(vehicle.speed * 100));
+  });
   return buffer;
 }
 
@@ -149,7 +190,9 @@ export function decodeSnapshot(data: ArrayBufferView | ArrayBuffer): Snapshot | 
   const view = toView(data);
   if (view.byteLength < HEADER || view.getUint8(0) !== SNAPSHOT_FRAME) return null;
   const count = view.getUint16(46);
-  if (view.byteLength !== HEADER + count * ENTITY) return null;
+  const people = HEADER + count * ENTITY;
+  const wheels = view.getUint8(45);
+  if (view.byteLength !== people + wheels * VEHICLE) return null;
   const flags = view.getUint8(1);
   const entities: EntitySnapshot[] = [];
   for (let i = 0; i < count; i += 1) {
@@ -163,6 +206,21 @@ export function decodeSnapshot(data: ArrayBufferView | ArrayBuffer): Snapshot | 
       animation: decodeAnimation(view.getUint8(at + 9)),
     });
   }
+  const vehicles: VehicleSnapshot[] = [];
+  for (let i = 0; i < wheels; i += 1) {
+    const at = people + i * VEHICLE;
+    vehicles.push({
+      index: view.getUint8(at),
+      state: view.getUint8(at + 1),
+      x: view.getInt16(at + 2) / MAP_SCALE,
+      y: view.getInt16(at + 4) / 100,
+      z: view.getInt16(at + 6) / MAP_SCALE,
+      yaw: unpackYaw(view.getUint16(at + 8)),
+      speed: view.getInt16(at + 10) / 100,
+    });
+  }
+  const vehicle = view.getUint8(48);
+  const cap = view.getUint8(50);
   return {
     serverTime: view.getFloat64(4),
     ack: view.getUint32(12),
@@ -175,8 +233,13 @@ export function decodeSnapshot(data: ArrayBufferView | ArrayBuffer): Snapshot | 
       movement: MOVEMENTS[view.getUint8(2)] ?? 'idle',
       animation: decodeAnimation(view.getUint8(3)),
       epoch: view.getUint8(44),
+      ride:
+        vehicle === NOBODY
+          ? null
+          : { vehicle, seat: view.getUint8(49), cap: cap === 255 ? Infinity : cap / 10 },
     },
     entities,
+    vehicles,
   };
 }
 

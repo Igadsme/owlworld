@@ -1338,6 +1338,52 @@ th[scope='row'] span {
   stroke: var(--paper);
   stroke-width: 1.5;
 }
+.map-stop {
+  fill: var(--paper);
+  stroke: #23303f;
+  stroke-width: 2;
+}
+.map-stop-dot {
+  fill: #23303f;
+}
+.map-bus rect {
+  fill: #e3a92c;
+  stroke: #23303f;
+  stroke-width: 1.4;
+}
+.map-bus path {
+  fill: var(--paper);
+  stroke: #23303f;
+  stroke-width: 1.2;
+}
+.map-shuttles summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.shuttle-times {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.shuttle-times button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shuttle-times button:hover {
+  background: rgb(35 42 69 / 0.08);
+}
 .map-friend-name {
   font: 700 12px var(--body);
   text-anchor: middle;
@@ -1753,6 +1799,22 @@ th[scope='row'] span {
   bottom: 2.2rem;
   left: 50%;
   translate: -50% 0;
+}
+.ride-card {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.9rem;
+  margin: 0 auto 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 12px;
+  background: var(--plate);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+.ride-card strong {
+  font-size: 1.15rem;
 }
 .prompt {
   display: flex;

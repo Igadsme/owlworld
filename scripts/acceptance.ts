@@ -2,7 +2,9 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import config from '../playwright.config';
+import type { Season, WeatherKind } from '../shared/env/clock';
 import type { Vec3 } from '../shared/core/movement';
+import { VEHICLES } from '../shared/traffic/kinds';
 import { getNavGrid } from '../shared/nav/graph';
 import { getCampus } from '../shared/world/campus';
 import { getInterior } from '../shared/world/interiors';
@@ -36,7 +38,8 @@ interface Scene {
   yaw?: number;
   pitch?: number;
   hour?: number;
-  weather?: 'clear' | 'rain';
+  weather?: WeatherKind;
+  season?: Season;
   /** Camera and target, when it is not the player's own camera. */
   eye?: [Vec3, Vec3];
   /** Leave the interface on. */
@@ -58,6 +61,55 @@ const aerial = (name: string, zone: CampusId, at: Vec3, from: Vec3, to: Vec3): S
   at,
   eye: [from, to],
   hour: 11,
+});
+/** Beside a vehicle of a kind near a place, from metres right, up, and ahead of it. */
+const vehicle = (
+  name: string,
+  kind: string,
+  at: Vec3,
+  from: Vec3,
+  to: Vec3,
+  hour = 11,
+  zone: CampusId = 'kennesaw',
+): Scene => ({
+  name,
+  zone,
+  at,
+  hour,
+  before: async (page) => {
+    await page.waitForFunction(
+      (wanted) => window.__owlworld!.vehicles().some((it) => it.kind === wanted),
+      kind,
+    );
+    await page.evaluate(
+      ([wanted, a, b]) => {
+        const it = window.__owlworld!.vehicles().find((one) => one.kind === wanted)!;
+        window.__owlworld!.chase(it.index, a, b);
+      },
+      [kind, from, to] as const,
+    );
+  },
+});
+/** At the wheel, or in a seat, with the player's own camera. */
+const ride = (name: string, kind: string, at: Vec3, hour = 11): Scene => ({
+  name,
+  zone: 'kennesaw',
+  at,
+  hour,
+  ui: true,
+  before: async (page) => {
+    const it = await page.evaluate(
+      (wanted) => window.__owlworld!.vehicles().find((one) => one.kind === wanted)!,
+      kind,
+    );
+    const { x, z, yaw } = it;
+    const out = VEHICLES[it.kind!].width / 2 + 0.6;
+    await place(page, 'kennesaw', [x - Math.cos(yaw) * out, 0, z + Math.sin(yaw) * out], yaw);
+    await page.keyboard.press('KeyE');
+    await page.getByTestId('ride-card').waitFor({ state: 'attached' });
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(2500);
+  },
 });
 /** Looks across the largest room of a kind from one corner. */
 const inside = (name: string, zone: ZoneId, kind: RoomKind, hour = 12): Scene => {
@@ -173,6 +225,38 @@ const SCENES: Scene[] = [
   { name: 'night', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 21.5 },
   front('night-hall', 'kennesaw', [150, 36], [185, 18], 6, 20.5),
   { name: 'rain', zone: 'kennesaw', at: [44, 0, -4], yaw: 1.35, hour: 15, weather: 'rain' },
+  vehicle('shuttle', 'shuttle', [57, 0, 16], [6.5, 2, 9], [0, 1.5, 0]),
+  vehicle('shuttle-night', 'shuttle', [57, 0, 16], [6, 2.2, 10], [0, 1.3, 1], 21),
+  vehicle('car', 'sedan', [57, 0, 16], [4, 1.5, 4.6], [0, 0.7, 0]),
+  vehicle('suv', 'suv', [57, 0, 16], [-4, 1.5, -4.6], [0, 0.8, 0]),
+  vehicle('cart', 'cart', [12, 0, 12], [2.6, 1.6, 3], [0, 0.8, 0]),
+  vehicle('bike', 'bike', [12, 0, 12], [1.7, 1, 0.9], [0, 0.6, 0]),
+  vehicle('scooter', 'scooter', [12, 0, 12], [1.4, 1, 0.9], [0, 0.55, 0]),
+  ride('ride-bike', 'bike', [12, 0, 12]),
+  ride('ride-cart', 'cart', [12, 0, 12]),
+  ride('ride-car', 'sedan', [-5, 0, 76]),
+  { name: 'storm', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 16, weather: 'storm' },
+  {
+    name: 'fog',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    hour: 8,
+    weather: 'fog',
+    season: 'autumn',
+  },
+  {
+    name: 'snow',
+    zone: 'kennesaw',
+    at: [57, 0, 16],
+    yaw: 0.6,
+    hour: 13,
+    weather: 'snow',
+    season: 'winter',
+  },
+  { name: 'spring', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 10, season: 'spring' },
+  { name: 'autumn', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 16.5, season: 'autumn' },
+  { name: 'winter', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 12, season: 'winter' },
   { name: 'map-kennesaw', zone: 'kennesaw', at: [57, 0, 16], ui: true, before: open('map') },
   { name: 'map-marietta', zone: 'marietta', at: [47.5, 0, -236], ui: true, before: open('map') },
   {
@@ -232,9 +316,11 @@ try {
     for (const scene of mine) {
       await page.evaluate((sky) => {
         window.__owlworld!.store().set({ panel: null });
+        window.__owlworld!.unchase();
         window.__owlworld!.eye(undefined);
         window.__owlworld!.weather(sky);
       }, scene.weather ?? 'clear');
+      await page.evaluate((season) => window.__owlworld!.season(season), scene.season ?? 'summer');
       await page.evaluate((hour) => window.__owlworld!.hour(hour), scene.hour ?? 12);
       await place(page, scene.zone, scene.at, scene.yaw ?? 0);
       await onCampus(page);
@@ -255,6 +341,7 @@ try {
         document.head.append(style);
       }, scene.ui ?? false);
       await shoot(page, scene.name);
+      await page.keyboard.up('KeyW');
     }
     await page.context().close();
   }

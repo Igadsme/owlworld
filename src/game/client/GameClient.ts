@@ -33,7 +33,10 @@ import {
   type Route,
   type Target,
 } from './navigation';
-import { Interpolator, Predictor, ServerClock, TICK } from './prediction';
+import { Interpolator, Predictor, ServerClock, TICK, VehicleTrack } from './prediction';
+import { getFleet, type Stop } from '../../../shared/traffic/fleet';
+import { seatPlace, VEHICLES, type VehicleKind } from '../../../shared/traffic/kinds';
+import { milesPerHour, STATE } from '../../../shared/traffic/Traffic';
 
 export type GameSound =
   | {
@@ -50,6 +53,7 @@ export type GameSound =
         | 'goal'
         | 'warning';
     }
+  | { type: 'horn'; kind: VehicleKind; distance: number }
   | { type: 'step'; run: boolean }
   | { type: 'emote'; emote: string };
 
@@ -72,6 +76,9 @@ export class GameClient {
   readonly clock = new ServerClock();
   readonly remotes = new Map<string, RemotePlayer>();
   readonly ball = new Interpolator();
+  /** Everything on wheels nearby, by its number in the fleet of this campus. */
+  readonly vehicles = new Map<number, VehicleTrack>();
+  ride: Snapshot['self']['ride'] = null;
   readonly position: [number, number, number] = [0, 0, 0];
   readonly camera = { yaw: 0, pitch: 0.24 };
   collision: CollisionWorld;
@@ -110,6 +117,8 @@ export class GameClient {
   private wasGrounded = true;
   private stride = 0;
   private standSent = false;
+  private rideTimer = 0;
+  private lastYaw: number | null = null;
   private readonly npcLag = new Map<string, number>();
   private readonly byEntity = new Map<number, string>();
   private disposed = false;
@@ -189,6 +198,7 @@ export class GameClient {
         this.ping();
         this.remotes.clear();
         this.byEntity.clear();
+        this.vehicles.clear();
         for (const player of message.players) this.addRemote(player);
         this.predictor.restartSequence();
         this.outbox = [];
@@ -271,6 +281,27 @@ export class GameClient {
       case 'dialogue':
         set({ dialogue: message, prompt: null });
         this.onSound({ type: 'ui' });
+        return;
+      case 'horn': {
+        const at = this.vehicles.get(message.vehicle)?.newest;
+        const kind = this.kindOf(message.vehicle);
+        if (at && kind)
+          this.onSound({
+            type: 'horn',
+            kind,
+            distance: distance2d(at.x, at.z, this.position[0], this.position[2]),
+          });
+        return;
+      }
+      case 'shuttles':
+        set({
+          arrivals: {
+            campus: message.campus,
+            at: Date.now(),
+            list: message.arrivals,
+            buses: message.buses,
+          },
+        });
         return;
       case 'dialogue-end':
         set({ dialogue: null });
@@ -391,17 +422,25 @@ export class GameClient {
     this.predictor.reset(this.collision, getZone(zone).spawn);
     this.route = null;
     this.routeKey = '';
+    this.vehicles.clear();
+    this.predictor.bodies = [];
     if (changed) this.sceneReady = false;
   }
 
   private onSnapshot(snapshot: Snapshot): void {
     if (this.disposed) return;
     this.clock.seed(snapshot.serverTime, Date.now());
-    const seated = snapshot.self.animation.startsWith('sit');
+    this.onVehicles(snapshot);
+    const seated = !this.ride && snapshot.self.animation.startsWith('sit');
     this.serverAnimation = snapshot.self.animation;
     if (seated !== useGameStore.getState().seated) {
       useGameStore.setState({ seated });
       this.standSent = false;
+    }
+    if (this.ride && !this.predictor.wheel) {
+      this.predictor.follow(snapshot);
+      this.pushEntities(snapshot);
+      return;
     }
     const result = this.predictor.reconcile(snapshot);
     if (result === 'teleport') {
@@ -411,6 +450,10 @@ export class GameClient {
       // Look the way the player was turned, except when they simply sat down.
       if (!seated) this.camera.yaw = snapshot.self.facing;
     }
+    this.pushEntities(snapshot);
+  }
+
+  private pushEntities(snapshot: Snapshot): void {
     for (const entity of snapshot.entities) {
       if (entity.id === BALL_ENTITY) this.ball.push(snapshot.serverTime, entity);
       else {
@@ -418,6 +461,112 @@ export class GameClient {
         if (id) this.remotes.get(id)?.motion.push(snapshot.serverTime, entity);
       }
     }
+  }
+
+  kindOf(vehicle: number): VehicleKind | undefined {
+    return getFleet(campusOf(this.zone)).vehicles[vehicle]?.kind;
+  }
+
+  private onVehicles(snapshot: Snapshot): void {
+    const { predictor } = this;
+    const { ride } = snapshot.self;
+    for (const at of snapshot.vehicles) {
+      let track = this.vehicles.get(at.index);
+      if (!track) {
+        track = new VehicleTrack();
+        this.vehicles.set(at.index, track);
+      }
+      track.push(snapshot.serverTime, at);
+    }
+    for (const [index, track] of this.vehicles)
+      if (snapshot.serverTime - track.latest > 1500) this.vehicles.delete(index);
+    predictor.bodies = snapshot.vehicles.flatMap((at) => {
+      const kind = this.kindOf(at.index);
+      return kind && distance2d(at.x, at.z, this.position[0], this.position[2]) < 14
+        ? [{ kind, x: at.x, y: at.y, z: at.z, yaw: at.yaw }]
+        : [];
+    });
+    const kind = ride ? this.kindOf(ride.vehicle) : undefined;
+    predictor.wheel =
+      ride?.seat === 0 && kind && kind !== 'shuttle' && isOutdoors(this.zone)
+        ? { kind, campus: this.zone, cap: ride.cap }
+        : null;
+    if (ride?.vehicle !== this.ride?.vehicle || ride?.seat !== this.ride?.seat) {
+      this.rideTimer = 0;
+      this.lastYaw = null;
+    }
+    this.ride = ride;
+  }
+
+  /** Where a vehicle is drawn now. The one the player drives is ahead of the server. */
+  vehicleNow(index: number): ReturnType<VehicleTrack['sample']> {
+    const at = this.vehicles.get(index)?.sample(this.remoteTime) ?? null;
+    if (!at || !this.predictor.wheel || this.ride?.vehicle !== index) return at;
+    const [x, y, z] = this.wheelAt;
+    return { ...at, x, y, z, yaw: this.wheelYaw, speed: this.speed };
+  }
+
+  private readonly wheelAt: [number, number, number] = [0, 0, 0];
+  private wheelYaw = 0;
+
+  /** Puts the player on their seat and turns the view with the vehicle. */
+  private updateRide(dt: number): void {
+    const { ride } = this;
+    const store = useGameStore.getState();
+    if (!ride) {
+      if (store.ride) store.set({ ride: null });
+      this.lastYaw = null;
+      return;
+    }
+    const kind = this.kindOf(ride.vehicle);
+    if (!kind) return;
+    if (this.predictor.wheel) {
+      this.wheelAt[0] = this.position[0];
+      this.wheelAt[1] = this.position[1];
+      this.wheelAt[2] = this.position[2];
+      this.wheelYaw = this.facing;
+    }
+    const at = this.vehicleNow(ride.vehicle);
+    if (!at) return;
+    const seat = seatPlace(kind, ride.seat, at);
+    this.position[0] = seat.x;
+    this.position[1] = seat.y;
+    this.position[2] = seat.z;
+    this.facing = seat.facing;
+    this.speed = Math.abs(at.speed);
+    if (this.lastYaw !== null) {
+      this.camera.yaw += wrapAngle(at.yaw - this.lastYaw);
+      // Behind the wheel the view swings back to the road ahead.
+      if (this.predictor.wheel && at.speed > 1.5)
+        this.camera.yaw += wrapAngle(at.yaw - this.camera.yaw) * Math.min(1, dt * 0.9);
+    }
+    this.lastYaw = at.yaw;
+    this.rideTimer -= dt;
+    if (this.rideTimer > 0) return;
+    this.rideTimer = 0.2;
+    const next = kind === 'shuttle' ? this.nextStop(at.x, at.z, at.yaw, at.state) : null;
+    const mph = milesPerHour(Math.abs(at.speed));
+    const { ride: shown } = store;
+    if (shown?.vehicle !== ride.vehicle || shown.mph !== mph || shown.next !== next)
+      store.set({
+        ride: { vehicle: ride.vehicle, kind, driving: this.predictor.wheel !== null, mph, next },
+      });
+  }
+
+  private nextStop(x: number, z: number, yaw: number, state: number): string | null {
+    const { stops, lanes } = getFleet(campusOf(this.zone));
+    const [line] = lanes;
+    let here = 0;
+    let nearest = Infinity;
+    for (let i = 0; i < line.x.length; i += 2) {
+      const distance = distance2d(line.x[i], line.z[i], x, z);
+      if (distance >= nearest || Math.cos(line.yaw[i] - yaw) < 0) continue;
+      nearest = distance;
+      here = i;
+    }
+    const ahead = (stop: Stop): number => (stop.s - here + 2 + line.length) % line.length;
+    const [next] = [...stops].sort((a, b) => ahead(a) - ahead(b));
+    return next ? `${(state & STATE.doors) !== 0 ? '' : 'Next stop: '}${next.name}` : null;
   }
 
   /** Time at which other players are drawn. */
@@ -487,13 +636,14 @@ export class GameClient {
     this.facing = this.predictor.sample(this.accumulator / TICK, clamped, this.position);
     const { velocity, grounded, movement } = this.predictor.state;
     this.speed = Math.hypot(velocity[0], velocity[2]);
+    this.updateRide(clamped);
     this.sinceLanding += clamped;
-    if (!this.wasGrounded && grounded) {
+    if (!this.wasGrounded && grounded && !this.ride) {
       this.sinceLanding = 0;
       this.onSound({ type: 'land' });
     }
     this.wasGrounded = grounded;
-    if (grounded && this.speed > 1) {
+    if (grounded && this.speed > 1 && !this.ride) {
       this.stride += this.speed * clamped;
       const run = movement === 'running';
       if (this.stride > (run ? 1.32 : 0.81)) {
@@ -523,7 +673,12 @@ export class GameClient {
   }
 
   private tick(canMove: boolean): void {
-    const move = canMove ? this.input.movement() : { x: 0, z: 0 };
+    const { wheel } = this.predictor;
+    if (this.ride && !wheel) {
+      this.predictor.hold();
+      return;
+    }
+    const move = !canMove ? { x: 0, z: 0 } : wheel ? this.input.driving() : this.input.movement();
     const jump = canMove && this.input.jump;
     const active = move.x !== 0 || move.z !== 0 || jump;
     const store = useGameStore.getState();
@@ -576,6 +731,7 @@ export class GameClient {
     const { input } = this;
     const store = useGameStore.getState();
     if (input.take('interact')) this.interact();
+    if (input.take('horn') && this.predictor.wheel) this.send({ t: 'horn' });
     if (input.take('plaza')) this.respawn();
     if (input.take('map')) store.openPanel('map');
     if (input.take('journal')) store.openPanel('journal');
@@ -611,7 +767,9 @@ export class GameClient {
   interact(): void {
     const { prompt, openPanel } = useGameStore.getState();
     if (!prompt) return;
-    if (prompt.kind === 'npc') this.send({ t: 'talk', npc: prompt.id });
+    if (prompt.kind === 'leave') this.send({ t: 'stand' });
+    else if (prompt.kind === 'vehicle') this.send({ t: 'board', vehicle: Number(prompt.id) });
+    else if (prompt.kind === 'npc') this.send({ t: 'talk', npc: prompt.id });
     else if (prompt.kind === 'player') openPanel('profile', { id: prompt.id, name: prompt.label });
     else this.send({ t: 'interact', id: prompt.id });
   }
@@ -638,6 +796,16 @@ export class GameClient {
       : getZone(this.zone).name;
     if (place !== store.place) store.set({ place });
     if (!canMove) return;
+    if (this.ride) {
+      const kind = this.kindOf(this.ride.vehicle);
+      const label = kind ? VEHICLES[kind].name : '';
+      const verb =
+        kind === 'bike' || kind === 'scooter' || kind === 'shuttle' ? 'Get off' : 'Get out';
+      const { prompt } = store;
+      if (prompt?.kind !== 'leave')
+        store.set({ prompt: { id: 'leave', kind: 'leave', label, verb } });
+      return;
+    }
     let best: Prompt | null = null;
     let bestScore = Infinity;
     // Prefer what is close and roughly ahead of the character.
@@ -672,6 +840,38 @@ export class GameClient {
           verb: item.kind === 'door' && this.openDoors.has(item.id) ? 'Close' : item.prompt,
         }));
       }
+    for (const [index, track] of this.vehicles) {
+      const at = track.newest;
+      const vehicle = getFleet(campusOf(this.zone)).vehicles[index];
+      if (!at || !vehicle || store.seated || Math.abs(at.y - y) > 2) continue;
+      const { name, length } = VEHICLES[vehicle.kind];
+      if (vehicle.kind === 'shuttle') {
+        if ((at.state & STATE.doors) === 0) continue;
+        for (const forward of [3.95, 0.05]) {
+          const door = {
+            x: at.x + Math.cos(at.yaw) * 1.8 - Math.sin(at.yaw) * forward,
+            z: at.z - Math.sin(at.yaw) * 1.8 - Math.cos(at.yaw) * forward,
+          };
+          consider(door.x, door.z, 2.4, -1.4, () => ({
+            id: String(index),
+            kind: 'vehicle',
+            label: name,
+            verb: 'Board',
+          }));
+        }
+      } else if (vehicle.home && Math.abs(at.speed) < 0.8)
+        consider(at.x, at.z, length / 2 + 1.5, 0.1, () => ({
+          id: String(index),
+          kind: 'vehicle',
+          label: name,
+          verb:
+            vehicle.kind === 'bike' || vehicle.kind === 'scooter'
+              ? 'Ride'
+              : (at.state & STATE.occupied) !== 0
+                ? 'Get in'
+                : 'Drive',
+        }));
+    }
     for (const pickup of this.visiblePickups())
       consider(pickup.x, pickup.z, 2.2, -1.5, () => ({
         id: pickup.id,

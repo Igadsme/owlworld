@@ -4,10 +4,11 @@ import type { Inventory } from '../activities/items';
 import type { Progress } from '../activities/quests';
 import { appearanceSchema, type Appearance } from '../core/appearance';
 import type { WeatherKind } from '../env/clock';
-import type { MinigameId, ZoneId } from '../world/types';
+import type { Arrival } from '../traffic/Traffic';
+import type { CampusId, MinigameId, ZoneId } from '../world/types';
 import { EMOTES } from './binary';
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 /** Larger frames are dropped before parsing. SDP offers are the biggest legitimate message. */
 export const MAX_MESSAGE_BYTES = 16 * 1024;
 
@@ -32,6 +33,11 @@ export const clientMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('choose'), index: z.number().int().min(0).max(8) }),
   z.strictObject({ t: z.literal('end-talk') }),
   z.strictObject({ t: z.literal('stand') }),
+  /** Get into the vehicle with this number, if it is near and has a free seat. */
+  z.strictObject({ t: z.literal('board'), vehicle: z.number().int().min(0).max(254) }),
+  z.strictObject({ t: z.literal('horn') }),
+  /** Asks when the next shuttle comes to each stop. */
+  z.strictObject({ t: z.literal('shuttles') }),
   z.strictObject({ t: z.literal('respawn') }),
   /** Ride the lift the player is standing at. Floors count from 0. */
   z.strictObject({ t: z.literal('lift'), floor: z.number().int().min(0).max(9) }),
@@ -99,6 +105,13 @@ export interface ChatMessage {
 
 export type ToastKind = 'quest' | 'item' | 'achievement' | 'event' | 'info' | 'warning' | 'social';
 
+/** Where a shuttle is, for maps. */
+export interface BusSpot {
+  vehicle: number;
+  x: number;
+  z: number;
+}
+
 export type ServerMessage =
   | {
       t: 'welcome';
@@ -130,6 +143,8 @@ export type ServerMessage =
       choices: string[];
     }
   | { t: 'dialogue-end' }
+  | { t: 'horn'; vehicle: number }
+  | { t: 'shuttles'; campus: CampusId; arrivals: Arrival[]; buses: BusSpot[] }
   | { t: 'notice'; title: string; text: string }
   | { t: 'open'; panel: 'shop' | 'events' }
   | { t: 'open'; panel: 'lift'; floor: number; floors: number }

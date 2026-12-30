@@ -16,6 +16,7 @@ Both sides run `stepCharacter` at 30 steps a second.
 - **Server:** queues inputs, allows a small burst for network jitter, and advances each player by at most the time that has really passed. Sending faster does not move anyone faster.
 - **Server to client:** 15 snapshots a second in binary: the player's exact state, the last input processed, and everyone within 95 metres in the same zone, at most 60.
 - **Prediction:** the client compares the acknowledged state with what it predicted. If they differ it takes the server's state and replays newer inputs, then hides the difference over a few frames.
+- **Vehicles** go in the same snapshots, at most 26 of them. Whoever drives predicts with `stepDrive`; passengers follow the server ([VEHICLE_SYSTEM.md](VEHICLE_SYSTEM.md)).
 - **Teleports** (doors, respawn, being placed) raise an `epoch`; inputs from an older epoch are ignored.
 - **Other players** are drawn 125 ms in the past, between two known positions, so jitter does not show.
 

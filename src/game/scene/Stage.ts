@@ -1,7 +1,17 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Settings } from '../../../shared/core/settings';
-import { weatherAt, worldTime, type WeatherKind } from '../../../shared/env/clock';
+import type { VehicleKind } from '../../../shared/traffic/kinds';
+import {
+  flash,
+  seasonAt,
+  strikeAt,
+  sunHour,
+  weatherAt,
+  worldTime,
+  type Season,
+  type WeatherKind,
+} from '../../../shared/env/clock';
 import { activeEvents } from '../../../shared/env/events';
 import type { Vec3 } from '../../../shared/core/movement';
 import { getNpcs, type Npc } from '../../../shared/npc/npcs';
@@ -34,6 +44,7 @@ import { PhotoRig } from './PhotoRig';
 import { Labels } from './Labels';
 import { BallView, Beacon, BlobShadows, PickupField, RouteRibbon } from './Markers';
 import { People } from './People';
+import { Vehicles } from './Vehicles';
 
 export type StageOptions = Pick<Settings, 'graphicsQuality' | 'shadows' | 'textures'>;
 type Progress = (fraction: number, label: string) => void;
@@ -42,8 +53,34 @@ type Progress = (fraction: number, label: string) => void;
 /** Where test pictures are taken from, such as the air above a campus. */
 export const eyeOverride: { value: { from: Vec3; to: Vec3 } | undefined } = { value: undefined };
 export const weatherOverride: { value: WeatherKind | undefined } = { value: undefined };
+export const seasonOverride: { value: Season | undefined } = { value: undefined };
+const currentSeason = (now: number): Season => seasonOverride.value ?? seasonAt(now);
+/** Straw-coloured lawns, and leaves lying on them. */
+const LAWN: Record<Season, [dry: number, litter: number]> = {
+  spring: [0.08, 0],
+  summer: [0, 0],
+  autumn: [0.3, 1],
+  winter: [0.85, 0.12],
+};
 
 const DRAW_DISTANCE = { low: 460, medium: 720, high: 1150, ultra: 1550 } as const;
+/** How much further back, and higher, the camera sits behind each vehicle. */
+const RIDE_CAMERA: Record<VehicleKind, number> = {
+  shuttle: 7,
+  sedan: 2.6,
+  suv: 2.9,
+  cart: 1.8,
+  bike: 0.4,
+  scooter: 0.2,
+};
+const RIDE_LIFT: Record<VehicleKind, number> = {
+  shuttle: 1.3,
+  sedan: 0.45,
+  suv: 0.45,
+  cart: 0.3,
+  bike: 0,
+  scooter: 0.35,
+};
 const PANORAMA = { low: 0, medium: 256, high: 512, ultra: 1024 } as const;
 /** The view through the windows is taken again after this many hours on campus. */
 const VIEW_AGE = 0.35;
@@ -61,6 +98,7 @@ export class Stage {
   private readonly noise = noiseTexture();
   private readonly sky: SkyRig;
   private readonly people: People;
+  private readonly vehicles: Vehicles;
   private readonly blobs: BlobShadows | null;
   private readonly labels: Labels | null;
   private readonly pickups: PickupField;
@@ -106,6 +144,11 @@ export class Stage {
     this.sky.reach = DRAW_DISTANCE[quality];
     this.blobs = shadows === 'off' ? new BlobShadows() : null;
     this.people = new People(shadows, this.blobs, quality === 'low' ? 7 : 16);
+    this.vehicles = new Vehicles(this.materials, shadows !== 'off');
+    this.people.crankAt = (client, x, z) =>
+      client.position[0] === x && client.ride
+        ? this.vehicles.crankOf(client.ride.vehicle)
+        : this.vehicles.crankNear(client, x, z);
     this.labels = labelLayer ? new Labels(labelLayer) : null;
     this.pickups = new PickupField(this.materials.glow);
     this.beacon = new Beacon(this.materials.glow);
@@ -121,6 +164,7 @@ export class Stage {
     this.scene.add(
       this.sky.group,
       this.people.group,
+      this.vehicles.group,
       this.pickups.group,
       this.beacon.group,
       this.ribbon.mesh,
@@ -260,6 +304,14 @@ export class Stage {
     this.settle = 2;
   }
 
+  /** Puts leaves and lawns in season, and returns the hour the sun keeps. */
+  private dress(campus: CampusScene, hour: number, now: number): number {
+    const season = currentSeason(now);
+    campus.dress(season);
+    [worldUniforms.uDry.value, worldUniforms.uLitter.value] = LAWN[season];
+    return sunHour(hour, season);
+  }
+
   /** Photographs the campus around the building for its windows. */
   private lookOutside(client: GameClient, hour: number, now: number): void {
     const { campus, interior, renderer } = this;
@@ -270,9 +322,10 @@ export class Stage {
     const age = this.viewed ? Math.abs(hour - this.viewed.hour) : Infinity;
     if (this.viewed?.floor === floor && Math.min(age, 24 - age) < VIEW_AGE) return;
     this.viewed = { hour, floor };
+    const light = this.dress(campus, hour, now);
     const weather = weatherAt(now, weatherOverride.value);
     const eye = fromInterior(building, [x, y + 1.7, z]);
-    this.sky.update(hour, weather, eye, eye, false);
+    this.sky.update(light, weather, eye, eye, false);
     this.outside.tint(this.sky.skyColor, this.sky.fill.groundColor);
     if (renderer && this.outside.panoramic) {
       const hidden = this.scene.children.filter(
@@ -284,7 +337,7 @@ export class Stage {
       this.scene.fog = this.sky.fog;
       campus.group.visible = true;
       this.sky.forgetLight();
-      this.sky.light(renderer, this.scene, hour, weather.cloud);
+      this.sky.light(renderer, this.scene, light, weather);
       const { position } = this.camera;
       const back = position.clone();
       position.copy(eye);
@@ -308,6 +361,7 @@ export class Stage {
     worldUniforms.uTime.value += still ? 0 : dt;
     if (this.zone !== id || this.lastClient) {
       this.lastClient = null;
+      this.vehicles.group.visible = false;
       this.people.dispose();
       this.labels?.clear();
       for (const extra of [this.beacon.group, this.ribbon.mesh, this.ball.mesh])
@@ -320,8 +374,9 @@ export class Stage {
     this.focus.set(spawn[0], getCampus(id).height(spawn[0], spawn[1]), spawn[1]);
     // The menu always shows a friendly hour, whatever time it is on campus.
     const weather = weatherAt(0, 'clear');
+    if (this.campus) this.dress(this.campus, 16.4, Date.now());
     this.sky.update(16.4, weather, this.focus, this.camera.position, false);
-    if (this.renderer) this.sky.light(this.renderer, this.scene, 16.4, weather.cloud);
+    if (this.renderer) this.sky.light(this.renderer, this.scene, 16.4, weather);
     this.campus?.update(this.camera, this.camera.position.x, this.camera.position.z);
   }
 
@@ -340,6 +395,7 @@ export class Stage {
     const [x, y, z] = client.position;
     const ceiling = interior ? ceilingAt(client.zone, x, y, z) : null;
     const { photo } = store;
+    const riding = client.ride ? client.kindOf(client.ride.vehicle) : undefined;
     if (photo) {
       this.photo.begin(this.camera);
       const { input } = client;
@@ -361,15 +417,20 @@ export class Stage {
       this.rig.update(
         this.camera,
         client.position,
-        { ...client.camera, distance: settings.cameraDistance },
+        {
+          ...client.camera,
+          distance: settings.cameraDistance + (riding ? RIDE_CAMERA[riding] : 0),
+        },
         client.collision,
         {
           dt,
-          seated: store.seated,
+          seated: store.seated || client.ride !== null,
+          ...(riding ? { lift: RIDE_LIFT[riding] } : {}),
           sprinting: client.predictor.state.movement === 'running' && client.speed > 4,
           reducedMotion: settings.reducedMotion,
           ceiling,
-          view: settings.cameraView,
+          // From inside a car there would be nothing to see but its roof.
+          view: riding === 'sedan' || riding === 'suv' ? 'third' : settings.cameraView,
           side: settings.cameraSide,
           fov: settings.fieldOfView,
         },
@@ -393,8 +454,17 @@ export class Stage {
     this.focus.set(x, y, z);
     this.subject.set(x, y + 1.5, z);
     const weather = weatherAt(now, weatherOverride.value);
-    this.sky.update(hour, weather, this.focus, this.camera.position, interior !== null);
-    if (!interior && this.renderer) this.sky.light(this.renderer, this.scene, hour, weather.cloud);
+    const light = this.campus
+      ? this.dress(this.campus, hour, now)
+      : sunHour(hour, currentSeason(now));
+    // Flashing light can hurt; whoever asked for less motion only hears the thunder.
+    this.sky.strike = settings.reducedMotion
+      ? 0
+      : flash(strikeAt(now, weather.kind === 'storm'), now);
+    this.sky.update(light, weather, this.focus, this.camera.position, interior !== null);
+    if (!interior && this.renderer) this.sky.light(this.renderer, this.scene, light, weather);
+    this.vehicles.update(client, dt, this.camera.position, this.seconds);
+    this.people.wet = !interior && weather.rain > 0.3;
     this.people.update(
       client,
       dt,
@@ -479,6 +549,7 @@ export class Stage {
     this.disposed = true;
     this.labels?.clear();
     this.people.dispose();
+    this.vehicles.dispose();
     this.pickups.dispose();
     this.beacon.dispose();
     this.ribbon.dispose();

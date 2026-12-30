@@ -48,6 +48,8 @@ export const ANCHORS: Record<CampusId, CampusAnchors> = {
     clear: [
       { x: 31.6, z: -5.6, radius: 7 },
       { x: 32, z: -167, radius: 5 },
+      // The service road past the student centre carries the shuttle.
+      { x: 4, z: 1, radius: 3 },
       { x: -193, z: -112, radius: 12 },
       { x: 20.5, z: 3, radius: 3 },
       { x: 20.5, z: -14, radius: 3 },

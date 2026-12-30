@@ -11,6 +11,7 @@ import { useGameStore, type GameStore } from '../../state/store';
 import type { ClipName } from '../character/poses';
 import type { PeopleKit } from '../character/material';
 import type { GameClient } from '../client/GameClient';
+import { ownsUmbrella } from '../character/umbrella';
 import { CharacterView, characterModels } from './CharacterView';
 import type { LabelInput } from './Labels';
 import type { BlobShadows } from './Markers';
@@ -61,13 +62,25 @@ export function npcClip(pose: NpcPose, seed = 0): ClipName {
 }
 
 export function selfClip(client: GameClient, seated: boolean): ClipName {
+  const riding = client.ride ? client.serverAnimation : null;
+  if (riding === 'driving' || riding === 'cycling' || riding === 'scooting') return riding;
+  if (riding) return riding.startsWith('sit') ? riding : 'sitting';
   if (seated) return client.serverAnimation.startsWith('sit') ? client.serverAnimation : 'sitting';
   const { movement, grounded } = client.predictor.state;
   if (!grounded) return movement === 'jumping' ? 'jumping' : 'falling';
   if (client.speed > 0.35) return movement === 'running' ? 'running' : 'walking';
   if (client.sinceLanding < 0.26) return 'landing';
   const busy: AnimationName = client.serverAnimation;
-  const moving: AnimationName[] = ['idle', 'walking', 'running', 'jumping', 'falling'];
+  const moving: AnimationName[] = [
+    'idle',
+    'walking',
+    'running',
+    'jumping',
+    'falling',
+    'driving',
+    'cycling',
+    'scooting',
+  ];
   return moving.includes(busy) || busy.startsWith('sit') ? 'idle' : busy;
 }
 
@@ -82,6 +95,8 @@ export function questBadge(npc: Npc, progress: GameStore['progress']): string | 
     ? '!'
     : undefined;
 }
+
+const RIDING = new Set<AnimationName>(['driving', 'cycling', 'scooting']);
 
 interface NpcEntry {
   view: CharacterView;
@@ -113,6 +128,19 @@ export class People {
   /** Bodies and clothes, once they have arrived. Nobody can be drawn before that. */
   kit: PeopleKit | null = null;
   private fresh = 0;
+
+  /** Turns of the pedals under a rider at a place, or of the player's own bicycle. */
+  crankAt: (client: GameClient, x: number, z: number) => number | undefined = () => undefined;
+
+  /** Raining hard enough outside for umbrellas. */
+  wet = false;
+
+  /** Everyone sees the same people under umbrellas, because it follows from who they are. */
+  private umbrella(clip: ClipName, id: string): { umbrella?: number } {
+    if (!this.wet || (clip !== 'walking' && clip !== 'idle')) return {};
+    const seed = hashString(`umbrella:${id}`);
+    return ownsUmbrella(seed) ? { umbrella: seed } : {};
+  }
 
   /** Tells whether a height is on a storey that is being drawn. */
   shows: (y: number) => boolean = () => true;
@@ -185,27 +213,34 @@ export class People {
     }
     this.self.setLook(store.self.appearance);
     const [x, y, z] = client.position;
+    const clip = selfClip(client, store.seated);
     this.self.update(
       {
         x,
         y,
         z,
         facing: client.facing,
-        clip: selfClip(client, store.seated),
+        clip,
+        ...(this.wet && (clip === 'walking' || clip === 'idle')
+          ? { umbrella: hashString(`umbrella:${store.self.id}`) }
+          : {}),
         speed: client.speed,
-        ground: (gx, gz) => client.collision.groundHeight(gx, gz, y),
+        ...(client.ride
+          ? { crank: this.crankAt(client, x, z) }
+          : { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }),
       },
       dt,
     );
     // A blocked camera ends up inside the head; better to see the room than the inside of a hat.
     this.self.group.visible = cameraDistance > 1.05;
-    if (this.self.group.visible) this.blobs?.add(x, client.collision.groundHeight(x, z, y), z);
+    if (this.self.group.visible && !client.ride)
+      this.blobs?.add(x, client.collision.groundHeight(x, z, y), z);
     if (client.bubble && client.bubble.until < performance.now()) client.bubble = null;
     if (client.bubble)
       this.labels.push({
         key: 'self',
         x,
-        y: y + (store.seated ? 1.55 : 1.95),
+        y: y + (store.seated || client.ride ? 1.55 : 1.95),
         z,
         name: '',
         tone: 'self',
@@ -249,7 +284,11 @@ export class People {
           ...at,
           clip: at.animation,
           speaking: Boolean(store.speakers[id]),
-          ...(distance < 14
+          ...(this.wet && (at.animation === 'walking' || at.animation === 'idle')
+            ? { umbrella: hashString(`umbrella:${id}`) }
+            : {}),
+          ...(at.animation === 'cycling' ? { crank: this.crankAt(client, at.x, at.z) } : {}),
+          ...(distance < 14 && !RIDING.has(at.animation)
             ? { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }
             : {}),
         },
@@ -359,6 +398,7 @@ export class People {
           facing: entry.facing,
           clip: clip === 'walking' && entry.speed > 3 ? 'running' : clip,
           speed: entry.speed,
+          ...this.umbrella(clip, npc.id),
           ...(distance < 14
             ? { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, pose.y) }
             : {}),

@@ -382,11 +382,23 @@ function groundMaterial(
           uniform sampler2D uMask; uniform sampler2D uShade; uniform sampler2D uNoise;
           ${names.map((name) => `uniform sampler2D u_${name};`).join(' ')}
           ${detail ? names.map((name) => `uniform sampler2D u_${name}_n;`).join(' ') : ''}
-          uniform vec2 uOrigin; uniform vec2 uSize; uniform float uWetness;
+          uniform vec2 uOrigin; uniform vec2 uSize; uniform float uWetness; uniform float uRain;
+          uniform float uSnow; uniform float uDry; uniform float uLitter; uniform float uTime;
           varying vec3 vGround;
           vec4 cover;
           float groundWet = 0.0;
-          float puddle = 0.0;`,
+          float puddle = 0.0;
+          float lying = 0.0;
+          // Rings of drops falling into a puddle, as a slope.
+          vec2 ringed(vec2 p, float offset) {
+            vec2 cell = floor(p) + offset;
+            float r = fract(sin(dot(cell, vec2(12.98, 78.23))) * 43758.5);
+            float age = fract(uTime * 1.3 + r * 7.0);
+            vec2 away = fract(p) - 0.5 - (vec2(r, fract(r * 57.0)) - 0.5) * 0.5;
+            float d = length(away);
+            return normalize(away + 1e-4) * sin((d - age * 0.45) * 60.0)
+              * smoothstep(0.07, 0.0, abs(d - age * 0.45)) * (1.0 - age);
+          }`,
         )
         .replace(
           '#include <color_fragment>',
@@ -420,6 +432,22 @@ function groundMaterial(
           float worn = smoothstep(0.02, 0.4, raw.r + raw.g) * smoothstep(0.35, 0.7, fine.g + mid.r * 0.3);
           grass = mix(grass, vec3(0.2, 0.15, 0.095) * (0.7 + fine.r * 0.7), worn * 0.75);
           grass = mix(grass, grass * vec3(1.32, 1.12, 0.78), smoothstep(0.55, 0.85, mid.r) * 0.45);
+          // Bermuda grass sleeps through the winter.
+          float straw = dot(grass, vec3(0.35, 0.5, 0.15));
+          grass = mix(grass, vec3(1.5, 1.24, 0.74) * straw, uDry * (0.7 + 0.3 * mid.g));
+          if (uLitter > 0.0) {
+            vec2 spot = p * 5.0;
+            vec2 at = floor(spot);
+            float pick = fract(sin(dot(at, vec2(41.3, 289.1))) * 43758.5);
+            vec2 off = fract(spot) - 0.5 - (vec2(fract(pick * 31.0), fract(pick * 17.0)) - 0.5) * 0.5;
+            float a = pick * 40.0;
+            off = mat2(cos(a), -sin(a), sin(a), cos(a)) * off;
+            float leafy = 1.0 - smoothstep(0.2, 0.26, length(off * vec2(1.0, 1.9)));
+            float some = step(1.0 - uLitter * smoothstep(0.3, 0.75, mid.r + fine.r * 0.3) * 0.75, fract(pick * 97.0));
+            float far = smoothstep(14.0, 45.0, length(vViewPosition));
+            vec3 fallen = mix(vec3(0.32, 0.12, 0.03), vec3(0.42, 0.25, 0.05), fract(pick * 211.0));
+            grass = mix(grass, fallen, mix(leafy * some, uLitter * 0.2 * smoothstep(0.3, 0.75, mid.r), far));
+          }
           vec3 slab = texture2D(u_concrete, ${metres('concrete')}).rgb * (0.86 + broad.g * 0.2);
           vec2 joint = abs(fract(p / 1.52) - 0.5);
           vec2 jointWidth = fwidth(p / 1.52) + 0.006;
@@ -436,12 +464,16 @@ function groundMaterial(
           puddle = smoothstep(0.52, 0.68, broad.g + mid.r * 0.4 - 0.16) * hard;
           groundWet = uWetness * mix(0.35, 1.0, hard);
           ground *= 1.0 - groundWet * (0.32 + puddle * 0.22);
+          // Snow lies thick on the lawn, thin where people and tyres clear it.
+          float drift = fine.g * 0.35 + mid.g * 0.4 + broad.r * 0.25;
+          lying = smoothstep(1.0 - uSnow * 1.25, 1.3 - uSnow * 1.25, drift + (cover.a + cover.b) * 0.42 - cover.g * 0.3 - cover.r * 0.2);
+          ground = mix(ground, vec3(0.6, 0.64, 0.71) * (0.82 + fine.r * 0.16 + mid.g * 0.14), lying * step(0.001, uSnow));
           diffuseColor.rgb = ground;
           `,
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          `float roughnessFactor = mix(0.96, mix(0.42, 0.06, puddle), groundWet * max(cover.r, cover.g));`,
+          `float roughnessFactor = mix(0.96, mix(0.42, 0.06, puddle), groundWet * max(cover.r, cover.g) * (1.0 - lying * step(0.001, uSnow)));`,
         );
       if (detail)
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -454,6 +486,8 @@ function groundMaterial(
                 + texture2D(u_asphalt_n, ${metres('asphalt')}).xyz * cover.g
                 + texture2D(u_mulch_n, ${metres('mulch')}).xyz * cover.b;
               vec2 lean = (bump.xy / max(0.001, cover.a + cover.r + cover.g + cover.b) - 0.5) * 1.5 * near * (1.0 - groundWet * puddle);
+              if (uRain > 0.0 && puddle > 0.0)
+                lean += (ringed(p * 3.1, 0.0) + ringed(p * 4.3 + 0.4, 9.0)) * 0.22 * uRain * puddle * near;
               normal = normalize(normal + mat3(viewMatrix) * vec3(lean.x, 0.0, -lean.y));
             }
           }`,
@@ -778,11 +812,19 @@ export class GrassField {
       'grass-blades',
       (shader) => {
         shader.vertexShader =
-          `uniform float uTime;\nuniform float uWind;\n${shader.vertexShader}`.replace(
+          `uniform float uTime;\nuniform float uWind;\nuniform float uSnow;\n${shader.vertexShader}`.replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
+          transformed.y *= 1.0 - uSnow * 0.72;
           float phase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.4;
           transformed.x += sin(uTime * 1.9 + phase) * 0.18 * transformed.y * uWind;`,
+          );
+        shader.fragmentShader =
+          `uniform float uSnow; uniform float uDry; uniform float uOvercast;\n${shader.fragmentShader}`.replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5, 1.24, 0.74) * dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), uDry * 0.9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.43, 0.42), uSnow * 0.8);`,
           );
         // Blades are lit like the lawn beneath them, whichever side faces the camera.
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -792,7 +834,7 @@ export class GrassField {
         // The lawn below also gets light from the sky picture, which this simpler material lacks.
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <lights_fragment_end>',
-          '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 2.4;',
+          '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 2.4 + uOvercast * 3.2;',
         );
       },
     );

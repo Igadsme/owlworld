@@ -143,6 +143,14 @@ export class InputManager {
     return { x: axis('right', 'left'), z: axis('back', 'forward') };
   }
 
+  /** Throttle and steering. A stick counts once it is well off centre. */
+  driving(): { x: number; z: number } {
+    const { x, y } = this.pad;
+    if (Math.hypot(x, y) > 0)
+      return { x: Math.abs(x) > 0.3 ? Math.sign(x) : 0, z: Math.abs(y) > 0.3 ? Math.sign(y) : 0 };
+    return this.movement();
+  }
+
   /** How far the stick points away from straight ahead, in radians to the left. */
   get turn(): number {
     const { x, y } = this.pad;

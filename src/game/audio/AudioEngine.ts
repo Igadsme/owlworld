@@ -1,5 +1,13 @@
 import { clamp, lerp } from '../../../shared/core/math';
-import { daylight, weatherAt, worldTime } from '../../../shared/env/clock';
+import {
+  daylight,
+  seasonAt,
+  SOUND_SPEED,
+  strikeAt,
+  sunHour,
+  weatherAt,
+  worldTime,
+} from '../../../shared/env/clock';
 import { activeEvents } from '../../../shared/env/events';
 import { floorAt } from '../../../shared/nav/route';
 import { campusOf, getCampus, isOutdoors, onPath, onRoad } from '../../../shared/world/campus';
@@ -97,7 +105,7 @@ export function roomSound({ zone, x, y, z, crowd }: AudioScene): RoomSound | nul
 /** Loudness of each ambience layer for a place and time. Pure, so it can be checked without audio. */
 export function ambienceMix(scene: AudioScene): Record<Layer, number> {
   const { hour } = worldTime(scene.now);
-  const day = daylight(hour);
+  const day = daylight(sunHour(hour, seasonAt(scene.now)));
   const weather = weatherAt(scene.now);
   const outside = isOutdoors(scene.zone) ? 1 : 0;
   const { landmarks, anchors } = getCampus(campusOf(scene.zone));
@@ -109,10 +117,12 @@ export function ambienceMix(scene: AudioScene): Record<Layer, number> {
   const street = streetDistance(campusOf(scene.zone), scene.x, scene.z);
   const awake = 0.15 + day * 0.85;
   return {
-    wind: (0.12 + weather.cloud * 0.16) * muffled,
+    wind: (0.1 + weather.cloud * 0.06 + weather.wind * 0.26) * muffled * (1 - weather.snow * 0.5),
     rain: weather.rain * (outside ? 0.5 : 0.14),
-    birds: day * (1 - weather.rain) * outside,
-    crickets: (1 - day) * (1 - weather.rain * 0.8) * outside * 0.5,
+    // Snow swallows sound, and crickets wait for warm nights.
+    birds: day * (1 - weather.rain) * (1 - weather.snow) * outside,
+    crickets:
+      seasonAt(scene.now) === 'winter' ? 0 : (1 - day) * (1 - weather.rain * 0.8) * outside * 0.5,
     water:
       Math.max(
         0,
@@ -166,6 +176,7 @@ export class AudioEngine {
   private timers = { birds: 1, crickets: 0, music: 0, room: 2, car: 5 };
   private beat = 0;
   private lastHour = -1;
+  private lastStrike = 0;
   private zone: ZoneId = 'kennesaw';
   private foot = false;
   private disposed = false;
@@ -365,6 +376,7 @@ export class AudioEngine {
         if (mix.traffic > 0.08) this.car(mix.traffic);
       }
       const { hour } = worldTime(scene.now);
+      this.thunder(scene);
       const whole = Math.floor(hour);
       if (this.lastHour >= 0 && whole !== this.lastHour) this.bell(whole % 12 || 12, scene);
       this.lastHour = whole;
@@ -584,6 +596,41 @@ export class AudioEngine {
     this.beat += 1;
   }
 
+  /** Arrives as long after the flash as sound takes, and rolls longer from far away. */
+  private thunder(scene: AudioScene): void {
+    const strike = strikeAt(scene.now, weatherAt(scene.now).kind === 'storm');
+    if (!strike || strike.at === this.lastStrike) return;
+    const wait = (strike.at - scene.now) / 1000 + strike.distance / SOUND_SPEED;
+    if (wait > 1.5) return;
+    this.lastStrike = strike.at;
+    if (wait < -2) return;
+    const out = this.ambience as GainNode;
+    const near = 1 - strike.distance / 4200;
+    const loud = (isOutdoors(scene.zone) ? 1 : 0.4) * (0.35 + near * 0.75);
+    const start = Math.max(0, wait);
+    const pan = strike.side * 0.6;
+    if (near > 0.45)
+      this.hit(out, {
+        type: 'bandpass',
+        frequency: 900,
+        q: 0.4,
+        length: 0.5,
+        gain: loud * near * 0.7,
+        at: start,
+        pan,
+      });
+    for (let i = 0; i < 5; i += 1)
+      this.hit(out, {
+        type: 'lowpass',
+        frequency: 170 - i * 18 + near * 120,
+        length: 2.2 + i * 0.6 + (1 - near) * 1.4,
+        gain: loud * (1.5 - i * 0.22),
+        attack: 0.05 + i * 0.12 + (1 - near) * 0.3,
+        at: start + i * 0.42,
+        pan: pan * (1 - i * 0.15),
+      });
+  }
+
   private bell(count: number, scene: AudioScene): void {
     // The hour strikes over the plaza where people arrive.
     const { plaza } = getCampus(campusOf(scene.zone)).anchors;
@@ -652,6 +699,26 @@ export class AudioEngine {
         this.tone(out, { from: 95, to: 52, at: 0.34, length: 0.2, gain: 0.32 });
         this.hit(out, { type: 'lowpass', frequency: 500, length: 0.13, gain: 0.32, at: 0.34 });
         return;
+      case 'horn': {
+        const near = 1 / (1 + sound.distance / 14);
+        if (sound.kind === 'bike' || sound.kind === 'scooter')
+          for (const at of [0, 0.13])
+            for (const [from, gain] of [
+              [2350, 0.12],
+              [3820, 0.05],
+            ])
+              this.tone(out, { from, at, length: 0.55, gain: gain * near });
+        else
+          for (const from of sound.kind === 'shuttle' ? [262, 330] : [392, 494])
+            this.tone(out, {
+              type: 'sawtooth',
+              from,
+              length: 0.42,
+              gain: 0.07 * near,
+              attack: 0.015,
+            });
+        return;
+      }
       case 'shuttle':
         this.tone(out, {
           type: 'sawtooth',
