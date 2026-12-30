@@ -410,7 +410,7 @@ const SQUARE: Partial<Record<PropKind, [number, number, number]>> = {
   board: [2.2, 0.4, 2.2],
 };
 
-function propColliders(props: readonly Prop[]): {
+export function propColliders(props: readonly Prop[]): {
   circles: CircleCollider[];
   rings: SolidRing[];
 } {

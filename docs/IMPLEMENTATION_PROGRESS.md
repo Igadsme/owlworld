@@ -1,5 +1,22 @@
 # Implementation progress
 
+## 3.0, in progress
+
+| Part                                  | State                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Audit, baseline pictures              | Done                                                                                              |
+| Rendering                             | HDR pipeline done. No screen-space reflections, motion blur, or temporal smoothing                |
+| Asset registry                        | Done                                                                                              |
+| Landmark exteriors                    | 26 designed. Marietta fronts are invented for want of references. The rest follow campus and type |
+| Trees, lawns                          | Done. No seasons yet                                                                              |
+| People: skin, hair, cloth             | Done. Movement and faces not started                                                              |
+| Interiors                             | Raised lecture halls, varied dining. Gyms, labs, and serving areas not started                    |
+| Campus life, vehicles, weather, sound | Not started                                                                                       |
+| Phone, interface, photo mode          | Photo mode has lens and film controls. The rest is not started                                    |
+| Performance on real hardware          | UNVERIFIED: `npm run performance` on a computer with a graphics card                              |
+
+Everything below describes 2.0.
+
 Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PROGRESS_1_0.md](history/PROGRESS_1_0.md). This page tracks 2.0. Whether to launch is answered in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
 
 ## Milestones

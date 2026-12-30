@@ -201,17 +201,17 @@ const ROOMS = `
     }
     float deep = exp(-hit.z * 0.28);
     float day = 1.0 - uNight;
-    float used = step(paneHash(cell + 91.0), mix(0.55, 0.42, uNight));
+    float used = step(paneHash(cell + 91.0), mix(0.55, 0.62, uNight));
     vec3 bulb = mix(vec3(1.0, 0.78, 0.52), vec3(0.92, 0.97, 1.0), step(0.45, seed));
-    vec3 light = vec3(0.5, 0.54, 0.58) * day * (0.1 + 0.55 * deep) + bulb * used * mix(0.16, 0.72, uNight);
-    vec3 room = seen * light + bulb * lamp * used * mix(0.7, 1.6, uNight);
+    vec3 light = vec3(0.5, 0.54, 0.58) * day * (0.1 + 0.55 * deep) + bulb * used * mix(0.16, 1.35, uNight);
+    vec3 room = seen * light + bulb * lamp * used * mix(0.7, 3.0, uNight);
     // Blinds hang in some of the windows, each pulled down to its own height.
     vec2 bay = vec2(floor(at.x / 1.8), cell.y);
     float drop = paneHash(bay + 17.0);
     float edge = drop < 0.6 ? 9.0 : 3.1 - 2.3 * fract(drop * 7.3);
     if (p.y > edge) {
       float slat = 0.8 + 0.2 * sin(at.y * 90.0) * clamp(1.0 - fwidth(at.y) * 25.0, 0.0, 1.0);
-      room = vec3(0.6, 0.57, 0.5) * slat * (0.42 * day + 0.03 + bulb * used * uNight * 0.35);
+      room = vec3(0.6, 0.57, 0.5) * slat * (0.42 * day + 0.03 + bulb * used * uNight * 0.7);
     }
     return room;
   }`;

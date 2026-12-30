@@ -789,6 +789,11 @@ export class GrassField {
           '#include <normal_fragment_begin>',
           'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
         );
+        // The lawn below also gets light from the sky picture, which this simpler material lacks.
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <lights_fragment_end>',
+          '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 2.4;',
+        );
       },
     );
     this.mesh = new THREE.InstancedMesh(blade, material, this.side * this.side);

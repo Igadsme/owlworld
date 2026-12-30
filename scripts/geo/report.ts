@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { designOf, type Evidence } from '../../src/game/world/designs';
 import { CAMPUS_IDS, getCampus } from '../../shared/world/campus';
 import { getInterior } from '../../shared/world/interiors';
 import { toLocal } from '../../shared/world/geo';
@@ -27,6 +28,12 @@ const CLOSED: Record<string, string> = {
   connector: 'Link between buildings',
   small: 'Too small for rooms',
   laboratory: 'Research laboratory, kept closed on purpose',
+};
+
+const EVIDENCE: Record<Evidence, string> = {
+  photograph: 'Read off photographs',
+  description: 'From published text',
+  type: 'Drawn for this building, front invented',
 };
 
 const own = (id: CampusId): Building[] =>
@@ -180,7 +187,7 @@ const coverage = (): string => {
 ${buildings.length} named buildings. All have verified geography and a modelled exterior; ${count(buildings, reviews.exterior)} exteriors have been reviewed by eye. ${inside.length} can be entered; ${count(inside, reviews.interior)} interiors have been reviewed by eye.
 
 ${table(
-  ['Building', 'Status', 'Storeys inside', 'Rooms', 'Exterior seen', 'Interior seen'],
+  ['Building', 'Status', 'Storeys inside', 'Rooms', 'Front', 'Exterior seen', 'Interior seen'],
   buildings.map((one) => {
     const interior = one.interior ? getInterior(one.interior) : null;
     const key = `${id}/${one.id}`;
@@ -189,6 +196,7 @@ ${table(
       status(one),
       interior?.floors ?? '',
       interior?.rooms.filter((room) => room.kind !== 'corridor').length ?? '',
+      EVIDENCE[designOf(one)?.evidence as Evidence] ?? 'By type and campus',
       reviews.exterior[key] ?? '',
       reviews.interior[key] ?? '',
     ];
@@ -203,10 +211,22 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 
 - **Collision tested** means \`tests/unit/world.test.ts\` walked from the front door to every room, seat, desk, and counter that can be used.
 - **Complete** also needs somebody to have looked at the building from outside and inside.
-- Outsides follow the real footprint and height. Materials and windows are our own reading of each building's type, not a survey.
+- Outsides follow the real footprint and height. The Front column says where the design came from: a photograph, a published description, or only the building's type and campus. None is a survey.
 - **Every interior is an approximation.** Floor counts are real where known. Rooms are invented to suit the building's purpose and never copy a floor plan. Private rooms in residences are not drawn: only lobbies, lounges, and corridors with locked doors.
 
 ${parts.join('\n\n')}
+
+## What the designed fronts are based on
+
+Photographs were only looked at. None is copied into the game or its files. Anything not named here is our own guess.
+
+${table(
+  ['Building', 'Evidence', 'Based on'],
+  CAMPUS_IDS.flatMap(own).flatMap((one) => {
+    const design = designOf(one);
+    return design ? [[one.name!, EVIDENCE[design.evidence], design.known]] : [];
+  }),
+)}
 
 ## Not in the game
 

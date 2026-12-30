@@ -38,6 +38,8 @@ vi.mock('three', async (original) => {
     info = {
       render: { calls: 12, triangles: 3400 },
       memory: { geometries: 5, textures: 6 },
+      autoReset: true,
+      reset: () => undefined,
     };
     setClearColor(): void {}
     setPixelRatio(ratio: number): void {

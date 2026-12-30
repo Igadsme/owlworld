@@ -102,6 +102,13 @@ export interface Furniture {
   seatTag?: string;
 }
 
+/** A raised part of a floor, one step above the part in front of it. */
+export interface Riser extends Bounds {
+  floor: number;
+  /** Height above the floor. */
+  height: number;
+}
+
 /** The stair and lift that connect every floor at the same spot. */
 export interface Core {
   bounds: Bounds;
@@ -130,6 +137,7 @@ export interface Interior {
   doors: InteriorDoor[];
   rooms: Room[];
   furniture: Furniture[];
+  risers: Riser[];
   core?: Core;
   /** Spot just inside the front door. */
   entry: Point;

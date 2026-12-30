@@ -1,6 +1,6 @@
 import { distance2d } from '../core/math';
 import { buildingOf, campusExit, campusOf, getCampus, isOutdoors } from '../world/campus';
-import { getInterior } from '../world/interiors';
+import { getInterior, riserHeight } from '../world/interiors';
 import type { CampusId, Point, ZoneId } from '../world/types';
 import { getNavGrid, getWalkGraph, shortestWalk } from './graph';
 import { pathLength, samplePath } from './grid';
@@ -138,8 +138,10 @@ function outside(zone: ZoneId): Point {
 /** Ground height part way along a leg. */
 export function legHeight(part: RouteLeg, x: number, z: number, walked: number): number {
   if (isOutdoors(part.zone)) return getCampus(part.zone).height(x, z);
-  const { floorHeight } = getInterior(part.zone);
-  if (part.toFloor === undefined) return part.floor * floorHeight;
+  const interior = getInterior(part.zone);
+  const { floorHeight } = interior;
+  if (part.toFloor === undefined)
+    return part.floor * floorHeight + riserHeight(interior, part.floor, x, z);
   // The flight itself starts and ends 0.7 m inside the leg.
   const t = Math.max(0, Math.min(1, (walked - 0.7) / (part.length - 1.4)));
   return (part.floor + (part.toFloor - part.floor) * t) * floorHeight;

@@ -91,32 +91,19 @@ const front = (
   up = 4,
   hour = 11,
 ): Scene => {
-  // The player waits behind the viewer, wherever there is room to stand.
+  // The player waits behind the viewer. Eye heights are measured from the ground at the target.
   const back = 3 / Math.hypot(tx - x, tz - z);
-  const at: Vec3 = [x - (tx - x) * back, 0, z - (tz - z) * back];
+  const { height } = getCampus(zone);
+  const y = height(x, z) - height(tx, tz) + 1.75;
   return {
     name,
     zone,
-    at,
+    at: [x - (tx - x) * back, 0, z - (tz - z) * back],
     hour,
-    before: async (page) => {
-      await page.waitForFunction(([px, , pz]) => {
-        const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
-        const { playerX, playerZ } = probe.dataset;
-        return Math.hypot(Number(playerX) - px, Number(playerZ) - pz) < 12;
-      }, at);
-      const standing = await page.evaluate(() => {
-        const probe = document.querySelector<HTMLElement>('[data-testid="player-state"]')!;
-        return [Number(probe.dataset.playerX), Number(probe.dataset.playerZ)] as const;
-      });
-      // Eye heights are measured from the ground at the player.
-      const { height } = getCampus(zone);
-      const y = height(x, z) - height(...standing) + 1.75;
-      await page.evaluate(([from, to]) => window.__owlworld!.eye({ from, to }), [
-        [x, y, z],
-        [tx, y + up, tz],
-      ] as [Vec3, Vec3]);
-    },
+    eye: [
+      [x, y, z],
+      [tx, y + up, tz],
+    ],
   };
 };
 
@@ -144,8 +131,8 @@ const SCENES: Scene[] = [
     hour: 14,
   },
   { name: 'the-commons', zone: 'kennesaw', at: [28, 0, -176], yaw: -1, pitch: -0.02, hour: 13 },
-  { name: 'marietta-library', zone: 'marietta', at: [64, 0, -174.5], yaw: 1.05, hour: 10 },
-  { name: 'marietta-atrium', zone: 'marietta', at: [84, 0, 26], yaw: 1.5, hour: 15 },
+  front('marietta-library', 'marietta', [40, -100], [22, -135], 3, 10),
+  front('marietta-atrium', 'marietta', [88, 34], [44, 14], 4, 10),
   { name: 'road', zone: 'kennesaw', at: [32, 0, -160], yaw: 0.2, pitch: 0.05, hour: 9 },
   { name: 'walking-path', zone: 'marietta', at: [47.5, 0, -236], yaw: 0.2, pitch: 0.1, hour: 18.6 },
   {
@@ -160,7 +147,7 @@ const SCENES: Scene[] = [
       });
       await page.evaluate(
         ([px, pz]) =>
-          window.__owlworld!.eye({ from: [px + 0.35, 1.72, pz - 1.05], to: [px, 1.56, pz] }),
+          window.__owlworld!.eye({ from: [px + 0.28, 1.68, pz - 0.72], to: [px, 1.56, pz] }),
         [x, z] as const,
       );
     },
@@ -184,6 +171,7 @@ const SCENES: Scene[] = [
   inside('court', 'marietta/event-center', 'court', 17),
   inside('residence-lounge', 'marietta/norton-hall', 'lounge', 19),
   { name: 'night', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 21.5 },
+  front('night-hall', 'kennesaw', [150, 36], [185, 18], 6, 20.5),
   { name: 'rain', zone: 'kennesaw', at: [44, 0, -4], yaw: 1.35, hour: 15, weather: 'rain' },
   { name: 'map-kennesaw', zone: 'kennesaw', at: [57, 0, 16], ui: true, before: open('map') },
   { name: 'map-marietta', zone: 'marietta', at: [47.5, 0, -236], ui: true, before: open('map') },

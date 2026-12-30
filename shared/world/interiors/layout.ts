@@ -750,6 +750,7 @@ export function layOut(building: Building): Layout {
     walls,
     doors,
     rooms,
+    risers: [],
     ...(core ? { core } : {}),
     entry: [0, -1.7],
   };

@@ -1,7 +1,7 @@
 {
   "name": "owlworld",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0-alpha.1",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -28,7 +28,8 @@
     "seed": "node --env-file-if-exists=.env --import tsx server/src/main.ts seed",
     "build:e2e": "vite build --mode e2e",
     "assets": "tsx scripts/build-assets.ts",
-    "assets:check": "tsx scripts/build-assets.ts --check",
+    "assets:check": "tsx scripts/build-assets.ts --check && tsx scripts/assets/registry.ts check",
+    "assets:registry": "tsx scripts/assets/registry.ts",
     "assets:fetch": "tsx scripts/assets/fetch.ts",
     "assets:trees": "tsx scripts/assets/trees.ts",
     "assets:furniture": "tsx scripts/assets/furniture.ts",

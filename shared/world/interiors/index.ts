@@ -11,7 +11,7 @@ import type { Interior, WallSegment } from './types';
 
 export * from './types';
 export { DOOR_WIDTH, FLOOR_HEIGHT, WALL_THICKNESS } from './layout';
-export { turnOffset } from './furnish';
+export { TIER, turnOffset } from './furnish';
 
 export const INTERIOR_IDS: readonly ZoneId[] = CAMPUS_IDS.flatMap((id) =>
   getCampus(id).buildings.flatMap((building) => (building.interior ? [building.interior] : [])),
@@ -31,6 +31,20 @@ export function getInterior(zone: ZoneId): Interior {
     interiors.set(zone, interior);
   }
   return interior;
+}
+
+/** Height of the raised seating at a spot, or 0 on the flat floor. */
+export function riserHeight({ risers }: Interior, floor: number, x: number, z: number): number {
+  for (const riser of risers)
+    if (
+      riser.floor === floor &&
+      x >= riser.minX &&
+      x <= riser.maxX &&
+      z >= riser.minZ &&
+      z <= riser.maxZ
+    )
+      return riser.height;
+  return 0;
 }
 
 function wallBox(wall: WallSegment, minY: number, maxY: number): BoxCollider {
@@ -142,6 +156,10 @@ export function buildInteriorZone(id: ZoneId): Zone {
       prompt: door.locked ? 'Knock' : 'Open',
       ...(door.locked ? { text: 'It is locked. This room is private.' } : {}),
     });
+  }
+  for (const { floor, height: rise, ...area } of interior.risers) {
+    const y = floor * height;
+    boxes.push({ ...area, minY: y, maxY: y + rise, seeThrough: true });
   }
   interior.furniture.forEach((piece, index) => {
     const spec = furnitureSpec(piece.kind);
