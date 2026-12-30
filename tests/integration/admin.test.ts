@@ -222,7 +222,7 @@ describe('database', () => {
     expect(socket.of('welcome')[0].zone).toBe('kennesaw');
     await socket.close();
   });
-  it('lets two servers migrate at the same time', async () => {
+  it('lets several servers migrate at the same time', async () => {
     const other = await startHarness();
     await other.database.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     const url = (
@@ -232,10 +232,11 @@ describe('database', () => {
       process.env.TEST_DATABASE_URL ?? (await import('vitest')).inject('databaseUrl'),
     );
     base.pathname = `/${url}`;
-    const second = await openDatabase(base.href);
-    const results = await Promise.all([migrate(other.database), migrate(second)]);
-    expect(results.flat()).toContain('0001_initial');
-    await second.close();
+    const servers = await Promise.all(Array.from({ length: 6 }, () => openDatabase(base.href)));
+    await Promise.all(servers.map((server) => server.query('SELECT 1')));
+    const results = await Promise.all(servers.map(migrate));
+    expect(results.flat().filter((name) => name === '0001_initial')).toHaveLength(1);
+    await Promise.all(servers.map((server) => server.close()));
     await other.close();
   });
   it('runs the same migrations on the embedded development database', async () => {
