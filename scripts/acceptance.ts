@@ -91,7 +91,7 @@ const vehicle = (
   },
 });
 /** At the wheel, or in a seat, with the player's own camera. */
-const ride = (name: string, kind: string, at: Vec3, hour = 11): Scene => ({
+const ride = (name: string, kind: string, at: Vec3, side = 1, hour = 11): Scene => ({
   name,
   zone: 'kennesaw',
   at,
@@ -103,7 +103,7 @@ const ride = (name: string, kind: string, at: Vec3, hour = 11): Scene => ({
       kind,
     );
     const { x, z, yaw } = it;
-    const out = VEHICLES[it.kind!].width / 2 + 0.6;
+    const out = (VEHICLES[it.kind!].width / 2 + 0.6) * side;
     await place(page, 'kennesaw', [x - Math.cos(yaw) * out, 0, z + Math.sin(yaw) * out], yaw);
     await page.keyboard.press('KeyE');
     await page.getByTestId('ride-card').waitFor({ state: 'attached' });
@@ -227,12 +227,12 @@ const SCENES: Scene[] = [
   { name: 'rain', zone: 'kennesaw', at: [44, 0, -4], yaw: 1.35, hour: 15, weather: 'rain' },
   vehicle('shuttle', 'shuttle', [57, 0, 16], [6.5, 2, 9], [0, 1.5, 0]),
   vehicle('shuttle-night', 'shuttle', [57, 0, 16], [6, 2.2, 10], [0, 1.3, 1], 21),
-  vehicle('car', 'sedan', [57, 0, 16], [4, 1.5, 4.6], [0, 0.7, 0]),
+  vehicle('car', 'sedan', [57, 0, 16], [-3.6, 1.5, 4.8], [0, 0.7, 0]),
   vehicle('suv', 'suv', [57, 0, 16], [-4, 1.5, -4.6], [0, 0.8, 0]),
   vehicle('cart', 'cart', [12, 0, 12], [2.6, 1.6, 3], [0, 0.8, 0]),
   vehicle('bike', 'bike', [12, 0, 12], [1.7, 1, 0.9], [0, 0.6, 0]),
   vehicle('scooter', 'scooter', [12, 0, 12], [1.4, 1, 0.9], [0, 0.55, 0]),
-  ride('ride-bike', 'bike', [12, 0, 12]),
+  ride('ride-bike', 'bike', [12, 0, 12], -1),
   ride('ride-cart', 'cart', [12, 0, 12]),
   ride('ride-car', 'sedan', [-5, 0, 76]),
   { name: 'storm', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 16, weather: 'storm' },

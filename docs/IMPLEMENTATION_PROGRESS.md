@@ -38,13 +38,13 @@ Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PR
 
 ## Latest checks
 
-| Check                | Result on 30 December 2026                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| Unit and integration | 406 of 406 pass                                                                              |
-| Coverage             | 92.7% statements, 84.7% branches, 90.6% functions, 94.3% lines. The gate is 90/80/90/90      |
-| Browser tests        | Run in CI in Chromium, Firefox, and WebKit on Linux                                          |
-| Load, 50 players     | All budgets met: tick 0.8 ms and round trip 0.8 ms at the 95th percentile, 5.1 KB/s a player |
-| Deployment stack     | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`  |
+| Check                | Result on 30 December 2026                                                                                |
+| -------------------- | --------------------------------------------------------------------------------------------------------- |
+| Unit and integration | 459 of 459 pass                                                                                           |
+| Coverage             | 93.4% statements, 85.5% branches, 91.1% functions, 95.0% lines. The gate is 90/80/90/90                   |
+| Browser tests        | 40 of 40 pass in Chromium. Firefox and WebKit run in CI                                                   |
+| Load, 50 players     | All budgets met with traffic: tick 3.0 ms and round trip 1.4 ms at the 95th percentile, 8.2 KB/s a player |
+| Deployment stack     | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`               |
 
 ## Problems found and fixed while moving to the real campuses
 

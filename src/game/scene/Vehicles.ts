@@ -413,7 +413,6 @@ class Roadside {
         roughness: 0.45,
         transparent: true,
         alphaTest: 0.5,
-        side: THREE.DoubleSide,
         emissiveMap: texture,
         emissive: '#ffffff',
         emissiveIntensity: 0.08,
@@ -423,7 +422,8 @@ class Roadside {
       this.group.add(mesh);
       return mesh;
     };
-    const stopSign = stopSignTexture();
+    const stopSign = signTexture(true);
+    const signBack = signTexture(false);
     for (const post of getPosts(id)) {
       const y = height(post.x, post.z);
       const { x, z, yaw } = post;
@@ -452,13 +452,16 @@ class Roadside {
         face.position.z += Math.cos(yaw) * depth;
         back.position.x -= Math.sin(yaw) * depth;
         back.position.z -= Math.cos(yaw) * depth;
-        (face.material as THREE.Material).side = THREE.FrontSide;
         this.group.add(back);
       } else if (post.kind === 'halt') {
         metal.cylinder(0.03, 0.03, 2.5, '#8d9296', { x, y, z }, 10);
         const face = flag(stopSign, 0.75, 0.75);
         face.rotation.y = yaw;
         face.position.set(x + Math.sin(yaw) * 0.04, y + 2.2, z + Math.cos(yaw) * 0.04);
+        // From behind it is a plain metal plate.
+        const back = flag(signBack, 0.75, 0.75);
+        back.rotation.y = yaw + Math.PI;
+        back.position.copy(face.position);
       } else if (post.kind === 'signal' && post.signal) {
         const { signal, reach } = post;
         const dx = -Math.cos(yaw);
@@ -526,7 +529,8 @@ class Roadside {
   }
 }
 
-function stopSignTexture(): THREE.Texture {
+/** An eight-sided plate: the red face of a stop sign, or its bare back. */
+function signTexture(front: boolean): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d');
@@ -541,13 +545,15 @@ function stopSignTexture(): THREE.Texture {
       ctx.closePath();
       ctx.fill();
     };
-    octagon(126, '#f4f3ee');
-    octagon(116, '#b3202a');
-    ctx.fillStyle = '#f4f3ee';
-    ctx.font = '800 78px "Bricolage Grotesque Variable", "Trebuchet MS", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('STOP', 128, 134);
+    octagon(126, front ? '#f4f3ee' : '#8b9094');
+    if (front) {
+      octagon(116, '#b3202a');
+      ctx.fillStyle = '#f4f3ee';
+      ctx.font = '800 78px "Bricolage Grotesque Variable", "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('STOP', 128, 134);
+    }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
