@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createPlayer, hold, ORIGIN, place, read, state } from './support/game';
+import { createPlayer, ORIGIN, place, read, state } from './support/game';
 import { BESIDE, close, pair } from './support/pair';
 
 const remote = (page: Page, id: string) =>
@@ -25,10 +25,14 @@ test('two players see each other move, chat, and reconnect', async ({ browser })
   await test.step('see each other move', async () => {
     const before = await remote(ada.page, ben.id);
     await ben.page.evaluate(() => window.__owlworld!.look(0));
-    await hold(ben.page, ['ShiftLeft', 'KeyW'], 1500);
+    // He keeps running until she has seen him go three metres: how long that takes is up to the machine.
+    await ben.page.keyboard.down('ShiftLeft');
+    await ben.page.keyboard.down('KeyW');
     await expect
       .poll(async () => (await remote(ada.page, ben.id))?.z ?? 1e9)
       .toBeLessThan((before?.z ?? 0) - 3);
+    await ben.page.keyboard.up('KeyW');
+    await ben.page.keyboard.up('ShiftLeft');
     // Once Ben stops, both screens agree on where he stands.
     await expect.poll(async () => (await state(ben.page)).movement).toBe('idle');
     await expect
