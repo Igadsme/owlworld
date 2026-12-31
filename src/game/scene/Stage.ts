@@ -12,6 +12,7 @@ import {
   worldTime,
   type Season,
   type WeatherKind,
+  daylight,
 } from '../../../shared/env/clock';
 import { activeEvents } from '../../../shared/env/events';
 import type { Vec3 } from '../../../shared/core/movement';
@@ -39,6 +40,7 @@ import {
   photographTrees,
   type PropMeshes,
 } from '../world/instances';
+import { roomUniforms } from '../render/indoors';
 import { ceilingAt, InteriorScene } from '../world/interior';
 import { fromInterior, OutsideView } from '../world/outside';
 import { SkyRig } from '../world/sky';
@@ -88,6 +90,7 @@ const RIDE_LIFT: Record<VehicleKind, number> = {
 const PANORAMA = { low: 0, medium: 256, high: 512, ultra: 1024 } as const;
 /** The view through the windows is taken again after this many hours on campus. */
 const VIEW_AGE = 0.35;
+const DAYLIGHT = new THREE.Color('#f3f1ea');
 
 /**
  * Owns everything on screen. One campus is in memory at a time, and stays there while the player
@@ -343,6 +346,10 @@ export class Stage {
     const eye = fromInterior(building, [x, y + 1.7, z]);
     this.sky.update(light, weather, eye, eye, false);
     this.outside.tint(this.sky.skyColor, this.sky.fill.groundColor);
+    roomUniforms.uDaylight.value
+      .copy(this.sky.skyColor)
+      .lerp(DAYLIGHT, 0.5)
+      .multiplyScalar(daylight(light) * (0.95 - weather.cloud * 0.35));
     if (renderer && this.outside.panoramic) {
       const hidden = this.scene.children.filter(
         (child) => child !== this.sky.group && child !== campus.group && child.visible,
@@ -352,6 +359,7 @@ export class Stage {
       this.scene.background = null;
       this.scene.fog = this.sky.fog;
       campus.group.visible = true;
+      roomUniforms.uRoom.value.z = 0;
       this.sky.forgetLight();
       this.sky.light(renderer, this.scene, light, weather);
       const { position } = this.camera;
@@ -362,6 +370,7 @@ export class Stage {
       campus.hide(building);
       this.outside.capture(renderer, this.scene, eye, building);
       position.copy(back);
+      roomUniforms.uRoom.value.z = 1;
       campus.group.visible = false;
       this.scene.fog = null;
       this.scene.background = background;

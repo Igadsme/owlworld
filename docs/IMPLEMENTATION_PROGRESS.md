@@ -13,7 +13,8 @@
 | Hair, eyes, cloth          | Done, first pass: 26 styles grown on the head. [How it works](CHARACTER_PIPELINE.md)                          |
 | Character creator, clothes | Saved outfits, light, and close-ups. New clothes: not started                                                 |
 | Vehicles                   | New sedan and SUV. The shuttle keeps its 3.0 body. [How it works](VEHICLE_SYSTEM.md)                          |
-| Everything after           | Interiors, crowds, sound, camera, phone, speed, scaling, security, beta: not started                          |
+| Interiors                  | Lamp and window light, finishes by building and use, things on tables. Every layout is still invented         |
+| Everything after           | Crowds, sound, camera, phone, speed, scaling, security, beta: not started                                     |
 | Speed on real hardware     | UNVERIFIED: `npm run performance` on a computer with a graphics card                                          |
 
 ## 3.0

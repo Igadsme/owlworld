@@ -233,28 +233,74 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .soft(0.06, 0.025, 0.1, '#dfe3e0', { x: -0.34, y: 0.76, z: -0.14 }, 0.01);
     main.soft(0.2, 0.42, 0.42, DARK, { x: 0.48, y: 0.05, z: 0.1 }, 0.01);
   },
-  whiteboard: ({ main }) => {
+  whiteboard: ({ main, rng }) => {
     main
       .box(4, 1.5, 0.06, '#b9c1c2', { y: 0.95 })
       .box(3.86, 1.36, 0.07, '#fbfcf9', { y: 1.02 })
       .box(3.4, 0.04, 0.14, '#b9c1c2', { y: 0.94, z: 0.06 });
-    for (const [x, y, w, c] of [
-      [-1.2, 2.1, 1.1, '#34415a'],
-      [-1.1, 1.9, 1.3, '#59656c'],
-      [-1.25, 1.74, 1, '#59656c'],
-      [-1.15, 1.58, 1.2, '#59656c'],
-      [1.1, 1.3, 1, '#94473a'],
-    ] as const)
-      main.box(w, 0.025, 0.012, c, { x, y, z: 0.036 });
-    main
-      .torus(0.3, 0.012, '#94473a', { x: 0.9, y: 1.78, z: 0.04 }, undefined, 22)
-      .box(0.62, 0.02, 0.012, '#3d5c60', { x: 0.9, y: 1.77, z: 0.04, rz: 0.6 });
+    const ink = ['#34415a', '#94473a', '#3f6652', '#30343a'];
+    /** Something that reads as handwriting from a few steps away, and says nothing. */
+    const write = (x: number, y: number, width: number, tall: number, tint: string): void => {
+      let at = x;
+      while (at < x + width) {
+        const word = 3 + Math.floor(rng() * 6);
+        for (let i = 0; i < word && at < x + width; i += 1) {
+          const high = tall * (rng() < 0.25 ? 1.5 : 0.8 + rng() * 0.3);
+          main.box(0.008, high, 0.004, tint, { x: at, y, z: 0.036, rz: -0.2 + rng() * 0.35 });
+          if (rng() < 0.75)
+            main.box(tall * 0.6, 0.008, 0.004, tint, {
+              x: at + tall * 0.28,
+              y: y + (rng() < 0.5 ? 0 : high * 0.5),
+              z: 0.036,
+              rz: (rng() - 0.5) * 0.8,
+            });
+          at += tall * 0.62;
+        }
+        at += tall * 0.8;
+      }
+    };
+    write(-1.8, 2.16, 1.1, 0.075, ink[0]);
+    main.box(1.15, 0.009, 0.004, ink[0], { x: -1.23, y: 2.12, z: 0.036, rz: 0.01 });
+    for (let i = 0; i < 5; i += 1)
+      write(-1.72 + (i % 2) * 0.08, 1.93 - i * 0.16, 1 + rng() * 0.6, 0.05, ink[i === 3 ? 1 : 3]);
+    if (rng() < 0.5) {
+      // A curve between two axes.
+      main
+        .box(1.2, 0.01, 0.004, ink[3], { x: 1, y: 1.3, z: 0.036 })
+        .box(0.01, 0.85, 0.004, ink[3], { x: 0.5, y: 1.24, z: 0.036 });
+      const curve = (t: number): number => 1.36 + 0.55 * Math.exp(-(((t - 0.55) * 3.4) ** 2));
+      for (let i = 0; i < 22; i += 1) {
+        const [a, b] = [i / 22, (i + 1) / 22];
+        const rise = curve(b) - curve(a);
+        main.box(Math.hypot(1 / 22, rise) + 0.004, 0.012, 0.004, ink[1], {
+          x: 0.52 + (a + b) / 2,
+          y: (curve(a) + curve(b)) / 2,
+          z: 0.037,
+          rz: Math.atan2(rise, 1 / 22),
+        });
+      }
+    } else
+      // Boxes joined by arrows.
+      for (let i = 0; i < 3; i += 1) {
+        const [x, y] = [0.45 + i * 0.55, 1.86 - i * 0.24];
+        for (const [dx, dy, wide, high] of [
+          [0, 0, 0.4, 0.009],
+          [0, 0.2, 0.4, 0.009],
+          [-0.2, 0, 0.009, 0.2],
+          [0.2, 0, 0.009, 0.2],
+        ])
+          main.box(wide, high, 0.004, ink[2], { x: x + dx, y: y + dy, z: 0.036 });
+        write(x - 0.15, y + 0.08, 0.28, 0.04, ink[3]);
+        if (i < 2)
+          main.box(0.22, 0.01, 0.004, ink[1], { x: x + 0.29, y: y - 0.04, z: 0.036, rz: -0.75 });
+      }
     for (const [x, c] of [
       [-0.4, '#94473a'],
       [-0.2, '#34415a'],
       [0, '#56713f'],
     ] as const)
       main.box(0.13, 0.025, 0.025, c, { x, y: 0.98, z: 0.09 });
+    main.soft(0.14, 0.04, 0.05, '#3b4046', { x: 0.35, y: 0.98, z: 0.09 }, 0.008);
   },
   lectern: ({ main, bright }) => {
     main
@@ -523,37 +569,74 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
     }
   },
   painting: ({ main, rng }) => {
-    // Our own prints: blocks of colour and a few circles, in a thin frame with a wide mount.
-    const upright = rng() < 0.4;
+    // Our own prints in a thin frame with a wide mount.
+    const upright = rng() < 0.45;
     const [w, h] = upright ? [0.8, 1.1] : [1.4, 0.95];
     const [pw, ph] = [w - 0.24, h - 0.24];
     const low = 0.62 - h / 2;
+    const foot = low + 0.12;
     main
       .box(w, h, 0.03, rng() < 0.5 ? DARK : WOOD_DARK, { y: low })
       .box(w - 0.05, h - 0.05, 0.034, '#f3f1ea', { y: low + 0.025 });
     const tints = PRINTS[Math.floor(rng() * PRINTS.length)];
-    main.box(pw, ph, 0.036, tints[0], { y: low + 0.12 });
-    let y = 0;
-    for (let i = 1; i < 4; i += 1) {
-      const band = ph * (0.12 + rng() * 0.2);
-      if (y + band > ph) break;
-      main.box(pw, band, 0.036 + i * 0.001, tints[i], { y: low + 0.12 + y });
-      y += band;
+    main.box(pw, ph, 0.036, tints[0], { y: foot });
+    const disc = (x: number, y: number, r: number, tint: string, z: number): void => {
+      main.cylinder(r, r, 0.002, tint, { x, y, z, rx: Math.PI / 2 }, 32);
+    };
+    const kind = Math.floor(rng() * 4);
+    if (kind === 0) {
+      // Ridges behind ridges, under a sun.
+      disc((rng() - 0.5) * pw * 0.5, foot + ph * 0.72, ph * 0.1, tints[4], 0.019);
+      for (let i = 1; i < 4; i += 1)
+        for (let k = 0; k < 14; k += 1) {
+          const x = ((k + 0.5) / 14 - 0.5) * pw;
+          const top =
+            ph * (0.62 - i * 0.14) + Math.sin(k * (0.5 + i * 0.23) + i * 2.1 + w) * ph * 0.07;
+          main.box(pw / 14 + 0.001, top, 0.036 + i * 0.002, tints[i], { x, y: foot });
+        }
+    } else if (kind === 1) {
+      // A grid of squares, some with a circle.
+      const [columns, rows] = upright ? [3, 5] : [5, 3];
+      const size = Math.min(pw / columns, ph / rows);
+      for (let c = 0; c < columns; c += 1)
+        for (let r = 0; r < rows; r += 1) {
+          const x = (c - (columns - 1) / 2) * size;
+          const y = foot + ph / 2 + (r - rows / 2) * size;
+          main.box(size * 0.94, size * 0.94, 0.038, tints[1 + Math.floor(rng() * 3)], { x, y });
+          if (rng() < 0.45)
+            disc(x, y + size * 0.47, size * (0.18 + rng() * 0.2), tints[rng() < 0.4 ? 4 : 0], 0.02);
+        }
+    } else if (kind === 2) {
+      // Stems with round leaves.
+      const stems = upright ? 3 : 5;
+      for (let k = 0; k < stems; k += 1) {
+        const x = ((k + 0.5) / stems - 0.5) * pw * 0.86;
+        const tall = ph * (0.5 + rng() * 0.38);
+        const tint = tints[1 + (k % 3)];
+        main.box(0.008, tall, 0.038, tint, { x, y: foot });
+        for (let y = tall * 0.25; y < tall; y += 0.075)
+          for (const side of [-1, 1])
+            main.box(0.075, 0.03, 0.0385, tint, {
+              x: x + side * 0.036,
+              y: foot + y,
+              rz: side * 0.7,
+            });
+        disc(x, foot + tall, 0.03 + rng() * 0.02, tints[4], 0.0205);
+      }
+    } else {
+      // Large circles that overlap.
+      const base = Math.min(pw, ph);
+      for (let i = 0; i < 4; i += 1) {
+        const r = base * (0.34 - i * 0.055);
+        disc(
+          (rng() - 0.5) * (pw - r * 2),
+          foot + r + rng() * (ph - r * 2),
+          r,
+          tints[1 + (i % 4)],
+          0.019 + i * 0.0015,
+        );
+      }
     }
-    const r = ph * (0.12 + rng() * 0.08);
-    main.cylinder(
-      r,
-      r,
-      0.002,
-      tints[4],
-      {
-        x: (rng() - 0.5) * (pw - r * 2.4),
-        y: low + 0.12 + ph - r * 1.5,
-        z: 0.0195,
-        rx: Math.PI / 2,
-      },
-      28,
-    );
   },
   tv: ({ main, bright }) => {
     main.soft(2, 1.15, 0.08, DARK, { y: 1.15 }, 0.02);
@@ -586,15 +669,70 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
         });
     }
   },
-  workbench: ({ main }) => {
+  workbench: ({ main, bright, rng }) => {
     main.soft(2.2, 0.08, 0.9, WOOD_LIGHT, { y: 0.84 }, 0.015);
     legs(main, 2.1, 0.8, 0.84, METAL, 0.08);
+    main.box(2, 0.04, 0.7, METAL, { y: 0.25 });
+    // A vice at the corner, a mat to cut on, and what the last group left out.
+    main.at(-0.9, 0.92, 0.3, 0, () =>
+      main
+        .box(0.16, 0.035, 0.18, '#3d5a73', {})
+        .box(0.13, 0.12, 0.05, '#3d5a73', { y: 0.035, z: -0.03 })
+        .box(0.13, 0.12, 0.05, '#3d5a73', { y: 0.035, z: 0.07 })
+        .cylinder(0.011, 0.011, 0.2, METAL, { y: 0.09, z: 0.1, rx: Math.PI / 2 }, 8)
+        .cylinder(0.006, 0.006, 0.16, METAL, { x: 0.08, y: 0.09, z: 0.27, rz: Math.PI / 2 }, 6),
+    );
     main
-      .box(2, 0.04, 0.7, METAL, { y: 0.25 })
-      .soft(0.4, 0.2, 0.3, '#94473a', { x: -0.7, y: 0.92 }, 0.03)
-      .box(0.36, 0.03, 0.26, '#56713f', { x: 0.1, y: 0.92 })
-      .cylinder(0.03, 0.03, 0.2, '#c2a04e', { x: 0.7, y: 0.92, z: 0.2 }, 8)
-      .soft(0.3, 0.16, 0.22, DARK, { x: 0.68, y: 0.92, z: -0.15 }, 0.02);
+      .box(0.6, 0.004, 0.42, '#3f6652', { x: 0.05, y: 0.92, z: 0.12 })
+      .box(0.5, 0.004, 0.035, '#c4c9cb', { x: 0.08, y: 0.924, z: 0.24, ry: 0.12 });
+    const pick = rng();
+    if (pick < 0.4) {
+      // A small 3D printer with a piece half done.
+      main.at(0.72, 0.92, -0.08, 0, () => {
+        main
+          .soft(0.42, 0.07, 0.42, DARK, {}, 0.012)
+          .box(0.03, 0.44, 0.03, '#6f767b', { x: -0.17, y: 0.07, z: -0.1 })
+          .box(0.03, 0.44, 0.03, '#6f767b', { x: 0.17, y: 0.07, z: -0.1 })
+          .box(0.37, 0.03, 0.03, '#6f767b', { y: 0.49, z: -0.1 })
+          .box(0.35, 0.02, 0.02, METAL, { y: 0.27, z: -0.085 })
+          .soft(0.07, 0.08, 0.06, '#c9702f', { x: 0.03, y: 0.22, z: -0.05 }, 0.01)
+          .box(0.26, 0.008, 0.26, '#22262a', { y: 0.095, z: 0.02 })
+          .cylinder(0.045, 0.06, 0.09, '#c9702f', { x: 0.03, y: 0.103, z: 0.0 }, 18)
+          .torus(0.07, 0.022, '#c9702f', { x: 0, y: 0.6, z: -0.1, ry: Math.PI / 2 });
+        bright.box(0.09, 0.035, 0.002, '#7fc3d8', { x: 0.11, y: 0.02, z: 0.211, rx: 0 });
+      });
+    } else if (pick < 0.75) {
+      // A cordless drill lying on its side.
+      main.at(0.66, 0.92, 0.12, 0.6, () =>
+        main
+          .cylinder(0.036, 0.036, 0.16, '#d08a2c', { x: 0.08, y: 0.04, rz: Math.PI / 2 }, 14)
+          .cylinder(0.028, 0.018, 0.05, DARK, { x: -0.08, y: 0.04, rz: Math.PI / 2 }, 14)
+          .cylinder(0.004, 0.004, 0.08, METAL, { x: -0.13, y: 0.04, rz: Math.PI / 2 }, 6)
+          .soft(0.045, 0.04, 0.13, DARK, { x: 0.04, y: 0.02, z: 0.085 }, 0.012)
+          .soft(0.08, 0.055, 0.06, DARK, { x: 0.04, y: 0.012, z: 0.17 }, 0.01),
+      );
+    } else {
+      main.at(0.66, 0.92, 0.05, -0.2, () => {
+        main
+          .soft(0.44, 0.14, 0.2, '#8f3a30', {}, 0.012)
+          .soft(0.45, 0.05, 0.21, '#7c2f27', { y: 0.14 }, 0.012)
+          .box(0.05, 0.05, 0.012, METAL, { x: -0.13, y: 0.115, z: 0.104 })
+          .box(0.05, 0.05, 0.012, METAL, { x: 0.13, y: 0.115, z: 0.104 })
+          .box(0.18, 0.018, 0.024, DARK, { y: 0.235 });
+        for (const x of [-0.085, 0.085]) main.box(0.016, 0.05, 0.022, DARK, { x, y: 0.19 });
+      });
+    }
+    ['#c2a04e', '#8f3a30', '#3d5a73'].forEach((tint, i) =>
+      main.at(-0.45 + i * 0.06, 0.92, -0.22 + i * 0.02, 0.3 + rng() * 0.3, () =>
+        main
+          .cylinder(0.014, 0.014, 0.09, tint, { y: 0.014, rx: Math.PI / 2 }, 10)
+          .cylinder(0.004, 0.004, 0.1, METAL, { y: 0.014, z: 0.095, rx: Math.PI / 2 }, 6),
+      ),
+    );
+    main
+      .cylinder(0.05, 0.05, 0.12, '#59646b', { x: -0.62, y: 0.92, z: -0.25 }, 16)
+      .cylinder(0.004, 0.004, 0.19, '#c2a04e', { x: -0.61, y: 0.93, z: -0.26, rz: 0.12 }, 6)
+      .cylinder(0.004, 0.004, 0.18, '#2f4a63', { x: -0.63, y: 0.93, z: -0.23, rz: -0.14 }, 6);
   },
   printer: ({ main, bright }) => {
     main.soft(0.66, 0.6, 0.66, WOOD_DARK, {}, 0.02);
@@ -650,7 +788,7 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
     bright.box(0.5, 0.29, 0.006, '#a9bfd0', { x: -0.7, y: 1.005, z: -0.238 });
     main.soft(0.3, 0.02, 0.22, CREAM, { x: 1.2, y: 1.1, z: 0.2 }, 0.004);
   },
-  'lab-bench': ({ main }) => {
+  'lab-bench': ({ main, rng }) => {
     main
       .soft(3, 0.035, 1.1, '#26292c', { y: 0.885 }, 0.008)
       .box(2.7, 0.78, 0.84, CREAM, { y: 0.1, shade: 0.9 })
@@ -665,11 +803,57 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .box(0.44, 0.006, 0.34, '#9aa1a4', { x: 1.1, y: 0.92 })
       .cylinder(0.012, 0.014, 0.28, METAL, { x: 1.1, y: 0.92, z: -0.22 }, 8)
       .cylinder(0.01, 0.01, 0.14, METAL, { x: 1.1, y: 1.19, z: -0.22, rx: Math.PI / 2 }, 8)
-      .soft(1.7, 0.09, 0.09, '#b9bfc0', { x: -0.2, y: 0.92 }, 0.01)
-      .cylinder(0.05, 0.07, 0.1, '#c9d6da', { x: -0.9, y: 0.92, z: 0.25 }, 12)
-      .cylinder(0.018, 0.018, 0.07, '#c9d6da', { x: -0.9, y: 1.02, z: 0.25 }, 8)
-      .cylinder(0.045, 0.045, 0.13, '#cfdadd', { x: -0.68, y: 0.92, z: 0.3 }, 12)
-      .soft(0.2, 0.3, 0.24, '#d4d7d6', { x: 0.45, y: 0.92, z: -0.28 }, 0.02);
+      .soft(1.7, 0.09, 0.09, '#b9bfc0', { x: -0.2, y: 0.92 }, 0.01);
+    for (const x of [-0.8, -0.4, 0, 0.4])
+      main.box(0.07, 0.045, 0.004, '#5d6468', { x, y: 0.94, z: 0.046 });
+    const glass = '#cfdde0';
+    const liquids = ['#5b8fae', '#a8587a', '#c79a3c', '#5f8d68'];
+    const pour = (): string => liquids[Math.floor(rng() * liquids.length)];
+    // Flasks and beakers, each with something in it.
+    for (const [x, z] of [
+      [-1.15 + rng() * 0.1, 0.3],
+      [-0.2 + rng() * 0.2, -0.32],
+    ])
+      main
+        .cylinder(0.044, 0.062, 0.05, pour(), { x, y: 0.922, z }, 18)
+        .cylinder(0.018, 0.044, 0.055, glass, { x, y: 0.972, z }, 18)
+        .cylinder(0.018, 0.018, 0.045, glass, { x, y: 1.027, z }, 14)
+        .cylinder(0.022, 0.022, 0.006, glass, { x, y: 1.072, z }, 14);
+    for (const [x, z, size] of [
+      [-0.92, 0.34, 1],
+      [-0.8, 0.24, 0.7],
+      [0.05, -0.28, 1.1],
+    ])
+      main
+        .cylinder(0.04 * size, 0.04 * size, 0.045 * size, pour(), { x, y: 0.922, z }, 18)
+        .cylinder(
+          0.04 * size,
+          0.04 * size,
+          0.055 * size,
+          glass,
+          { x, y: 0.922 + 0.045 * size, z },
+          18,
+        );
+    main.at(0.62, 0.92, 0.3, 0.2, () => {
+      main.box(0.26, 0.012, 0.07, WOOD, {}).box(0.26, 0.012, 0.07, WOOD, { y: 0.075 });
+      for (const x of [-0.124, 0.124]) main.box(0.012, 0.09, 0.07, WOOD, { x });
+      for (let i = 0; i < 6; i += 1)
+        main
+          .cylinder(0.009, 0.009, 0.06, pour(), { x: -0.095 + i * 0.038, y: 0.012 }, 8)
+          .cylinder(0.009, 0.009, 0.07, glass, { x: -0.095 + i * 0.038, y: 0.072 }, 8);
+    });
+    // A burner on its gas line, or a scale.
+    if (rng() < 0.5)
+      main
+        .cylinder(0.05, 0.055, 0.016, '#565d61', { x: -0.45, y: 0.92, z: 0.32 }, 18)
+        .cylinder(0.01, 0.01, 0.13, '#b08a4e', { x: -0.45, y: 0.936, z: 0.32 }, 10)
+        .cylinder(0.014, 0.014, 0.02, '#7e8589', { x: -0.45, y: 0.955, z: 0.32 }, 10)
+        .cylinder(0.006, 0.006, 0.2, '#c46b3a', { x: -0.45, y: 0.93, z: 0.12, rx: Math.PI / 2 }, 6);
+    else
+      main
+        .soft(0.2, 0.05, 0.24, '#e4e6e5', { x: -0.45, y: 0.92, z: 0.28 }, 0.012)
+        .cylinder(0.065, 0.065, 0.008, METAL, { x: -0.45, y: 0.975, z: 0.25 }, 22)
+        .box(0.09, 0.004, 0.03, '#26302c', { x: -0.45, y: 0.969, z: 0.36 });
   },
   'fume-hood': ({ main, bright }) => {
     main

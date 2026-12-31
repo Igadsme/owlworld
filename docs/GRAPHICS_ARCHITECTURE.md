@@ -64,3 +64,9 @@ Processor time is not the limit: a frame takes about 4 ms of script on Low ([PER
 
 - `npm run acceptance` takes the same pictures from the same places. [VISUAL_ACCEPTANCE.md](VISUAL_ACCEPTANCE.md) records what a look at them found.
 - `gameplay.spec.ts` keeps one frame on Low under 500 draw calls and 800,000 triangles.
+
+## Light in rooms
+
+`src/game/world/roomlight.ts` works out one small map for each floor when it is built, with half a metre to a cell: how much of the lamps and of the windows reaches a spot, how deep in a corner it lies, and how high the ceiling is. Walls and doors keep light inside its room. `src/game/render/indoors.ts` adds the lookup to every standard material, so walls, furniture, and people share the same light. It costs one texture read for each pixel and nothing else per frame. Low quality does not use it.
+
+The map knows nothing of open doors or of people, and sunlight makes no sharp patches on the floor.

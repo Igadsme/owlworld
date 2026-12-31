@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { roomLit } from '../render/indoors';
 import { loadPicture } from '../render/pictures';
 import { TINT_SCALE } from './build';
 import { loadPeople, type PeopleLibrary } from './library';
@@ -208,8 +209,9 @@ if (any(isnan(outgoingLight)) || any(isinf(outgoingLight))) outgoingLight = usua
 outgoingLight = min(outgoingLight, vec3(12.0));
 #include <opaque_fragment>`,
       );
+    if (rich && !direct) roomLit(shader);
   };
-  material.customProgramCacheKey = () => `person-${rich}`;
+  material.customProgramCacheKey = () => `person-${rich}-${direct}`;
   return material;
 }
 

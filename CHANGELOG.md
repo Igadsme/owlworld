@@ -10,6 +10,7 @@
 - **Character creator.** Keep up to 12 outfits under a name, look at yourself in studio, noon, evening, or night light, and step close to the face.
 - **Cars.** The sedan and the SUV are modelled anew in Blender, with real windows, lamps, door lines, alloy wheels, and paint that mirrors the sky. Every vehicle stands in its own soft shade.
 - **Shadows reach further ahead.** The shadow map now covers what the camera looks at, not what lies behind it.
+- **Rooms with light of their own.** Lamps throw pools, corners grow dark, and daylight falls in from the windows and follows the hour. Walls differ by building and by use: painted, oak, brick, tile, or a coloured band. Chairs take the colour of their building. Laptops, notebooks, cups, and trays lie on tables, and labs, workshops, whiteboards, and prints are drawn anew.
 - `npm run studio` photographs people for review.
 
 ## 3.0.0
