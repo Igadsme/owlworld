@@ -14,6 +14,9 @@ import { Stage } from './Stage';
 const PIXEL_CAP = { low: 1, medium: 1.5, high: 2, ultra: 2 } as const;
 const MENU_FPS = 30;
 const PAUSED_FPS = 12;
+/** Milliseconds. */
+const SLOW_FRAME = 60;
+const MENU_REST = 1200;
 
 export interface FrameStats {
   fps: number;
@@ -80,6 +83,9 @@ export class Viewport {
   private raf = 0;
   private last = 0;
   private lost = false;
+  /** Milliseconds before the view behind the menu is drawn again, and the last frame that set it. */
+  private rest = 0;
+  private menuFrame = 0;
   private disposed = false;
   private appliedRatio = 0;
   private shooting = false;
@@ -301,9 +307,16 @@ export class Viewport {
       this.applyResolution();
       if (client && store.self) {
         if (!this.stage.update(client, dt, { width: this.width, height: this.height })) return;
-      } else if (store.phase !== 'LOADING')
+      } else if (store.phase !== 'LOADING') {
+        // A slow machine draws the view behind the menu less often, so that the menu answers at once.
+        if (this.framesDrawn > this.menuFrame) {
+          this.menuFrame = this.framesDrawn;
+          this.rest = elapsed > SLOW_FRAME ? Math.min(MENU_REST, elapsed * 2) : 0;
+        }
+        this.rest -= elapsed;
+        if (this.rest > 0) return;
         this.stage.updateMenu(dt, store.settings.reducedMotion, store.campus ?? undefined);
-      else return;
+      } else return;
       this.draw();
     } catch (error) {
       this.stop();

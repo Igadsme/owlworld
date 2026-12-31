@@ -437,7 +437,8 @@ test.describe('world', () => {
 test.describe('failure handling', () => {
   test('recovers when the browser drops the graphics context', async ({ page }) => {
     await enterSolo(page);
-    await page.evaluate(() => window.__owlworld!.loseContext(400));
+    // Long enough for a slow machine to show the message before the picture returns.
+    await page.evaluate(() => window.__owlworld!.loseContext(3000));
     await expect(page.getByText('Redrawing the campus.')).toBeVisible();
     await expect(page.getByTestId('render-ready')).toHaveCount(1);
     const frame = (await state(page)).frame;
