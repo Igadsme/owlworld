@@ -10,6 +10,9 @@ OwlWorld draws with three.js 0.171 on WebGL 2. This page says how a frame is mad
 - **Contact shadows** where shoes, benches, and stones meet the ground.
 - **Night sight.** In very dim light colours fade towards blue.
 - **Motion blur**, off unless chosen, and never with reduced motion.
+- **Falling leaves** in autumn and petals in spring: up to 900 small blades in one draw call, moved by the graphics card, around whoever looks (`leaffall.ts`).
+- **Gusts and rainbows.** Wind rises and falls, and a bow stands 42 degrees from the point opposite a low sun after rain.
+- **Rooms** have scanned equipment (`objects.glb`, loaded at the first door), a canvas of 18 readable screens, and small things placed by `decor.ts`.
 - Leaves have shade and variety inside the crown and a truer green.
 
 ## New in 4.0

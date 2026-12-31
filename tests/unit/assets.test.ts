@@ -42,7 +42,7 @@ describe('asset registry', () => {
         expect(triangles[1], id).toBeLessThan(triangles[0]);
       }
       expect(Math.max(...size), id).toBeLessThan(25);
-      expect(Math.max(...size), id).toBeGreaterThan(0.2);
+      expect(Math.max(...size), id).toBeGreaterThan(0.1);
     }
   });
 });

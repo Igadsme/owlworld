@@ -7145,8 +7145,8 @@
    "version": "1.2.0",
    "licence": "CC0-1.0",
    "script": "furniture.ts",
-   "bytes": 421172,
-   "sha256": "155aa5edb07f3fe70fae61de54357decce4f518b78e0dd061d9da149653ea2a0",
+   "bytes": 378608,
+   "sha256": "4e88df90c998edc90835ecea7146e230823b63d4aef1fd05d8d974cf0d2d3529",
    "models": [
     {
      "id": "armchair",
@@ -7205,13 +7205,11 @@
       0.45
      ],
      "triangles": [
-      2212,
-      292
+      2397,
+      310
      ],
      "materials": [
-      "low-shelf-0",
-      "low-shelf-1",
-      "low-shelf-2"
+      "low-shelf-0"
      ],
      "collision": "box"
     },
@@ -7257,30 +7255,12 @@
       0.7
      ],
      "triangles": [
-      8981,
+      8971,
       2280
      ],
      "materials": [
       "plant-0",
-      "plant-1",
-      "plant-2",
-      "plant-3"
-     ],
-     "collision": "box"
-    },
-    {
-     "id": "round-table",
-     "size": [
-      1.16,
-      0.75,
-      1.16
-     ],
-     "triangles": [
-      1599,
-      156
-     ],
-     "materials": [
-      "round-table-0"
+      "plant-1"
      ],
      "collision": "box"
     },
@@ -7292,12 +7272,11 @@
       0.92
      ],
      "triangles": [
-      2698,
+      2700,
       499
      ],
      "materials": [
-      "sofa-0",
-      "sofa-1"
+      "sofa-0"
      ],
      "collision": "box"
     },
@@ -7338,10 +7317,8 @@
     "furniture/painting-1-1.webp",
     "furniture/plant-0-n.webp",
     "furniture/plant-0.webp",
-    "furniture/plant-3-n.webp",
-    "furniture/plant-3.webp",
-    "furniture/round-table-0-n.webp",
-    "furniture/round-table-0.webp",
+    "furniture/plant-1-n.webp",
+    "furniture/plant-1.webp",
     "furniture/sofa-0-n.webp",
     "furniture/sofa-0.webp",
     "furniture/stool-0-n.webp",
@@ -7615,8 +7592,8 @@
    ]
   },
   {
-   "id": "furniture/plant-3-n",
-   "file": "furniture/plant-3-n.webp",
+   "id": "furniture/plant-1-n",
+   "file": "furniture/plant-1-n.webp",
    "source": "npm:fitout-assets",
    "version": "1.2.0",
    "licence": "CC0-1.0",
@@ -7629,42 +7606,14 @@
    ]
   },
   {
-   "id": "furniture/plant-3",
-   "file": "furniture/plant-3.webp",
+   "id": "furniture/plant-1",
+   "file": "furniture/plant-1.webp",
    "source": "npm:fitout-assets",
    "version": "1.2.0",
    "licence": "CC0-1.0",
    "script": "furniture.ts",
    "bytes": 8420,
    "sha256": "39bb7e1607dc0abe63612505f125b8f81b4c7b01b94e98dee0fb8cb62ddc0a6b",
-   "texture": [
-    256,
-    256
-   ]
-  },
-  {
-   "id": "furniture/round-table-0-n",
-   "file": "furniture/round-table-0-n.webp",
-   "source": "npm:fitout-assets",
-   "version": "1.2.0",
-   "licence": "CC0-1.0",
-   "script": "furniture.ts",
-   "bytes": 8698,
-   "sha256": "b54fef20d633e6b7891507edec9e3a30ccc3b5fd014412cddd0624744aac59b4",
-   "texture": [
-    256,
-    256
-   ]
-  },
-  {
-   "id": "furniture/round-table-0",
-   "file": "furniture/round-table-0.webp",
-   "source": "npm:fitout-assets",
-   "version": "1.2.0",
-   "licence": "CC0-1.0",
-   "script": "furniture.ts",
-   "bytes": 4286,
-   "sha256": "063c1aa9614c2aa4cad43b9d9f3ef7a6b61f9bee5e778a82393465bd25326274",
    "texture": [
     256,
     256
@@ -7759,6 +7708,1232 @@
    "script": "motion.ts",
    "bytes": 1287300,
    "sha256": "a5505c321f9574149c4339d042e83e27d87a89a1c68c9abc4de38126c968cb00"
+  },
+  {
+   "id": "objects",
+   "file": "objects.glb",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 870924,
+   "sha256": "a30ad86f5c2497a09463389abefe011348ae16d3d59e70b90f6bb17122d4bb2e",
+   "models": [
+    {
+     "id": "bistro-chair",
+     "size": [
+      0.46,
+      0.86,
+      0.52
+     ],
+     "triangles": [
+      1800,
+      239
+     ],
+     "materials": [
+      "bistro-chair-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "burner",
+     "size": [
+      0.14,
+      0.17,
+      0.14
+     ],
+     "triangles": [
+      1499,
+      134
+     ],
+     "materials": [
+      "burner-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "cake",
+     "size": [
+      0.22,
+      0.1,
+      0.22
+     ],
+     "triangles": [
+      898,
+      151
+     ],
+     "materials": [
+      "cake-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "croissant",
+     "size": [
+      0.2,
+      0.06,
+      0.07
+     ],
+     "triangles": [
+      498,
+      60
+     ],
+     "materials": [
+      "croissant-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "drill-press",
+     "size": [
+      0.33,
+      0.9,
+      0.55
+     ],
+     "triangles": [
+      6023,
+      331
+     ],
+     "materials": [
+      "drill-press-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "extinguisher",
+     "size": [
+      0.25,
+      0.48,
+      0.2
+     ],
+     "triangles": [
+      2596,
+      456
+     ],
+     "materials": [
+      "extinguisher-0",
+      "extinguisher-1",
+      "extinguisher-2"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "fire-alarm",
+     "size": [
+      0.1,
+      0.14,
+      0.03
+     ],
+     "triangles": [
+      900,
+      86
+     ],
+     "materials": [
+      "fire-alarm-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "glassware",
+     "size": [
+      1.08,
+      0.43,
+      0.35
+     ],
+     "triangles": [
+      6497,
+      818
+     ],
+     "materials": [
+      "glassware-0",
+      "glassware-1"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "globe-lamp",
+     "size": [
+      0.43,
+      0.95,
+      0.43
+     ],
+     "triangles": [
+      1495,
+      313
+     ],
+     "materials": [
+      "globe-lamp-0",
+      "globe-lamp-1",
+      "globe-lamp-2"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "lab-stool",
+     "size": [
+      0.4,
+      0.62,
+      0.4
+     ],
+     "triangles": [
+      2000,
+      218
+     ],
+     "materials": [
+      "lab-stool-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "leafy-plant",
+     "size": [
+      0.91,
+      1.09,
+      0.85
+     ],
+     "triangles": [
+      7700,
+      1943
+     ],
+     "materials": [
+      "leafy-plant-0",
+      "leafy-plant-1"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "lounge-chair",
+     "size": [
+      0.86,
+      1,
+      0.94
+     ],
+     "triangles": [
+      3398,
+      460
+     ],
+     "materials": [
+      "lounge-chair-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "microscope",
+     "size": [
+      0.21,
+      0.46,
+      0.5
+     ],
+     "triangles": [
+      3593,
+      442
+     ],
+     "materials": [
+      "microscope-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "ottoman",
+     "size": [
+      0.9,
+      0.42,
+      0.8
+     ],
+     "triangles": [
+      1200,
+      167
+     ],
+     "materials": [
+      "ottoman-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "round-coffee-table",
+     "size": [
+      1.1,
+      0.4,
+      0.96
+     ],
+     "triangles": [
+      1600,
+      196
+     ],
+     "materials": [
+      "round-coffee-table-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "sideboard",
+     "size": [
+      2,
+      0.71,
+      0.45
+     ],
+     "triangles": [
+      3083,
+      270
+     ],
+     "materials": [
+      "sideboard-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "succulent",
+     "size": [
+      0.17,
+      0.27,
+      0.18
+     ],
+     "triangles": [
+      2859,
+      529
+     ],
+     "materials": [
+      "succulent-0",
+      "succulent-1"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "tool-chest",
+     "size": [
+      0.69,
+      0.65,
+      0.41
+     ],
+     "triangles": [
+      2994,
+      376
+     ],
+     "materials": [
+      "tool-chest-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "vice",
+     "size": [
+      0.2,
+      0.28,
+      0.4
+     ],
+     "triangles": [
+      1500,
+      228
+     ],
+     "materials": [
+      "vice-0"
+     ],
+     "collision": "none"
+    },
+    {
+     "id": "wet-floor",
+     "size": [
+      0.3,
+      0.63,
+      0.36
+     ],
+     "triangles": [
+      228,
+      40
+     ],
+     "materials": [
+      "wet-floor-0"
+     ],
+     "collision": "none"
+    }
+   ],
+   "dependencies": [
+    "objects/bistro-chair-0-n.webp",
+    "objects/bistro-chair-0-r.webp",
+    "objects/bistro-chair-0.webp",
+    "objects/burner-0-n.webp",
+    "objects/burner-0-r.webp",
+    "objects/burner-0.webp",
+    "objects/cake-0-n.webp",
+    "objects/cake-0.webp",
+    "objects/croissant-0-n.webp",
+    "objects/croissant-0.webp",
+    "objects/drill-press-0-n.webp",
+    "objects/drill-press-0-r.webp",
+    "objects/drill-press-0.webp",
+    "objects/extinguisher-0-n.webp",
+    "objects/extinguisher-0.webp",
+    "objects/extinguisher-1-n.webp",
+    "objects/extinguisher-1.webp",
+    "objects/extinguisher-2-n.webp",
+    "objects/extinguisher-2.webp",
+    "objects/fire-alarm-0-n.webp",
+    "objects/fire-alarm-0.webp",
+    "objects/glassware-0-n.webp",
+    "objects/glassware-0-r.webp",
+    "objects/glassware-0.webp",
+    "objects/glassware-1.webp",
+    "objects/globe-lamp-0-n.webp",
+    "objects/globe-lamp-0.webp",
+    "objects/lab-stool-0-n.webp",
+    "objects/lab-stool-0-r.webp",
+    "objects/lab-stool-0.webp",
+    "objects/leafy-plant-0-n.webp",
+    "objects/leafy-plant-0.webp",
+    "objects/leafy-plant-1-n.webp",
+    "objects/leafy-plant-1.webp",
+    "objects/lounge-chair-0-n.webp",
+    "objects/lounge-chair-0-r.webp",
+    "objects/lounge-chair-0.webp",
+    "objects/microscope-0-n.webp",
+    "objects/microscope-0-r.webp",
+    "objects/microscope-0.webp",
+    "objects/ottoman-0-n.webp",
+    "objects/ottoman-0-r.webp",
+    "objects/ottoman-0.webp",
+    "objects/round-coffee-table-0-n.webp",
+    "objects/round-coffee-table-0-r.webp",
+    "objects/round-coffee-table-0.webp",
+    "objects/sideboard-0-n.webp",
+    "objects/sideboard-0-r.webp",
+    "objects/sideboard-0.webp",
+    "objects/succulent-0-n.webp",
+    "objects/succulent-0.webp",
+    "objects/tool-chest-0-n.webp",
+    "objects/tool-chest-0-r.webp",
+    "objects/tool-chest-0.webp",
+    "objects/vice-0-n.webp",
+    "objects/vice-0-r.webp",
+    "objects/vice-0.webp",
+    "objects/wet-floor-0-n.webp",
+    "objects/wet-floor-0.webp"
+   ]
+  },
+  {
+   "id": "objects/bistro-chair-0-n",
+   "file": "objects/bistro-chair-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 330,
+   "sha256": "6bc22178c54e155accaa28595f0dc4f625911e22e42a70776b85cbcdda9bc94f",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/bistro-chair-0-r",
+   "file": "objects/bistro-chair-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 10860,
+   "sha256": "8f7be90fa67bc29cde528009913300074ec9770e6e913d84df907bb44a92ac6b",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/bistro-chair-0",
+   "file": "objects/bistro-chair-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 19250,
+   "sha256": "10dbc73352e7ed9da74a3c7eeb6eddd36131cb8eba3400805141a084935971ad",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "objects/burner-0-n",
+   "file": "objects/burner-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 2056,
+   "sha256": "83bee81af56ae6e38c2b17060b4633ba1461cb37f85ed6fe26e73f8878c63e03",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/burner-0-r",
+   "file": "objects/burner-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 4648,
+   "sha256": "c3ddc401dc86156863e78a18aa2c2a5505bc406a2417f8c626931b77139b6e68",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/burner-0",
+   "file": "objects/burner-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 7202,
+   "sha256": "7de68ef8816bf793365590149e7d2733232c4c48aa443a8463be4b4564d909f0",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/cake-0-n",
+   "file": "objects/cake-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 4844,
+   "sha256": "dff82f8554516e08adc2286c71dad6527f0d1c334265f65473a48db12e9ab190",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/cake-0",
+   "file": "objects/cake-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 10354,
+   "sha256": "a2206f7f5ac8d844f5dfa9e0e46eef57596e5b6fd9349d350becdce92a996132",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/croissant-0-n",
+   "file": "objects/croissant-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 4088,
+   "sha256": "c7d073214979ddbd3fae6fa3f19bab996863e875bbe672b44c76a6ffbe9810d2",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/croissant-0",
+   "file": "objects/croissant-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 7602,
+   "sha256": "ee14d6070dc26d0fedcc63e8059fa4442c1228c79793aefbc98968763d56b01c",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/drill-press-0-n",
+   "file": "objects/drill-press-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 2256,
+   "sha256": "ac66638d188896e49a0c6321afda6f65dd35325f39ac3da6197a520f2777989d",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/drill-press-0-r",
+   "file": "objects/drill-press-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 5130,
+   "sha256": "23df6c5174cf3abe38bdacd080900011665b60492a8b9f5098a2f7252b9ca10e",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/drill-press-0",
+   "file": "objects/drill-press-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 8178,
+   "sha256": "994077b828d99e95f151e6842edc6af26d8e2680ffed6a02a5b17fe4ce7903a4",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/extinguisher-0-n",
+   "file": "objects/extinguisher-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 1562,
+   "sha256": "90d3087b08333644ca01265b40753133ac4b0b41a57c8b6b35febafdab488062",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/extinguisher-0",
+   "file": "objects/extinguisher-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 7236,
+   "sha256": "5477f17a28a4d627d24388360738fd181175833a9bb9a2bfe885166a97731cf8",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/extinguisher-1-n",
+   "file": "objects/extinguisher-1-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 880,
+   "sha256": "1b5f10102b48ab838e43cfd26e0fd8eefdbaabf75b72e6695ee1549624be9994",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/extinguisher-1",
+   "file": "objects/extinguisher-1.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 6230,
+   "sha256": "2f62d532d5887af6018e9e7d30acbdab1b65e5c5628b5d174182e659465a001b",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/extinguisher-2-n",
+   "file": "objects/extinguisher-2-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 678,
+   "sha256": "fa3ebdcbec58cf711be417cdfdd6373f74f36a50839ed0ddb18d9bf76211cccd",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/extinguisher-2",
+   "file": "objects/extinguisher-2.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 7270,
+   "sha256": "a9de2e56137fbb7e8f4f32af450775789d25100c6a98414f72ef1f458d76ec83",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/fire-alarm-0-n",
+   "file": "objects/fire-alarm-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 3082,
+   "sha256": "275fb09b156abf70fba028483aa7e0e716e41df7d65ebcd12361aa252ae088d5",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/fire-alarm-0",
+   "file": "objects/fire-alarm-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 10802,
+   "sha256": "02cce94d69fa88de6df3c8fa591f1e73b63c29fe19d96bade4e1389904aae82c",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/glassware-0-n",
+   "file": "objects/glassware-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 1716,
+   "sha256": "32a8a5c252dcc18e70061fb0027c55a72061b4b664bac18d9f21d10e61216eb0",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/glassware-0-r",
+   "file": "objects/glassware-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 6568,
+   "sha256": "090da20155c2e25a20770b30768c01a7b4c692c024a091f07efa0f0c45cd72b0",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/glassware-0",
+   "file": "objects/glassware-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 11090,
+   "sha256": "29d38fe59d1a8516f79e9aefe2e5a5757661ff38c33d8c9630f96478129d51fe",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/glassware-1",
+   "file": "objects/glassware-1.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 11090,
+   "sha256": "29d38fe59d1a8516f79e9aefe2e5a5757661ff38c33d8c9630f96478129d51fe",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/globe-lamp-0-n",
+   "file": "objects/globe-lamp-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 1114,
+   "sha256": "dd6e0297a0703907bad5826670c4d9f2565a4b3f0089b1e20e7d35d2b7321f14",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/globe-lamp-0",
+   "file": "objects/globe-lamp-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 2654,
+   "sha256": "99c9df8ea86856757e344cda03c746126da9bce1cbfaaa28fb0ab0c90e837ebb",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/lab-stool-0-n",
+   "file": "objects/lab-stool-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 1308,
+   "sha256": "dd64b23404d92f27f61b6258332f9f4e9753068fc25fda487fe3848cee8e9fad",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/lab-stool-0-r",
+   "file": "objects/lab-stool-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 4548,
+   "sha256": "2ef3bfab29c6903bfe6d284522340cd83f2940ccfbc1b65cb22abe644a9a781d",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/lab-stool-0",
+   "file": "objects/lab-stool-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 9252,
+   "sha256": "5c948d3e9a93eb6acfb78a36a59a2cd809914a996cbdd0de45b1248762d34539",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/leafy-plant-0-n",
+   "file": "objects/leafy-plant-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 3736,
+   "sha256": "26cacab012bf7c2c4dec70d4d7b573aee146a9bf2d5230152094e5004cbeb4c7",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/leafy-plant-0",
+   "file": "objects/leafy-plant-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 18218,
+   "sha256": "e29d4d0d81eaae57ddb4b4d5feb70727d351483078869a44f027152aedba4b3e",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "objects/leafy-plant-1-n",
+   "file": "objects/leafy-plant-1-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 9582,
+   "sha256": "ea3146cdacbac26213a1e5cf5ba9a891aec1f4dd76a3e5d1f02f96029d9429e3",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/leafy-plant-1",
+   "file": "objects/leafy-plant-1.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 27026,
+   "sha256": "a31d8a81e87a797d49dbe0a82d0b75f0dde241f9e5ee2caf927769483f97b8bf",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "objects/lounge-chair-0-n",
+   "file": "objects/lounge-chair-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 9602,
+   "sha256": "e3295ae0cbff4d96257c78d48267313ed85a0cad6a44eb50da2aa80e3a7bf6d5",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/lounge-chair-0-r",
+   "file": "objects/lounge-chair-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 8812,
+   "sha256": "5161ca4e079c5dc2b0afe7f44de152bf37b99b8778bcc052b255302deccf0721",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/lounge-chair-0",
+   "file": "objects/lounge-chair-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 22328,
+   "sha256": "b4f9d0cddec114158ebcdedfd93004418f0fc9cc7bdbf501e5cbd79ec6bb44bf",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "objects/microscope-0-n",
+   "file": "objects/microscope-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 3892,
+   "sha256": "8afa129ff06d8c1602ee809c762cd8c750258cd611f2b26e6451c4dd3a6b437b",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/microscope-0-r",
+   "file": "objects/microscope-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 6340,
+   "sha256": "7259db0b769acd3395602bcb6fe44be4ccf474d0d0a45f7c2c30fdab5f3fea3a",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/microscope-0",
+   "file": "objects/microscope-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 12284,
+   "sha256": "26a1e61f1385f48855ef43de01a5c81bbb1b85051d5f444166532681a6a7c898",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/ottoman-0-n",
+   "file": "objects/ottoman-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 7720,
+   "sha256": "7f172dcc09d44fe95e3c549eca837ac0029a8a906bdb9ce96e26501ae0d70801",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/ottoman-0-r",
+   "file": "objects/ottoman-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 7730,
+   "sha256": "6acbdd0016938d58abcb7385884ddcf7ba88ea24d698a029f54243847bf12942",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/ottoman-0",
+   "file": "objects/ottoman-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 8718,
+   "sha256": "d6a49bc5e39aea2c56b05a67aa8c5c023c9dcb5a7d55383177d825e365a86aab",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "objects/round-coffee-table-0-n",
+   "file": "objects/round-coffee-table-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 628,
+   "sha256": "4474b694bea71af6ae77b7c69ce706c47cfe20943c17a5d2b473348b2e59e3d3",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/round-coffee-table-0-r",
+   "file": "objects/round-coffee-table-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 13336,
+   "sha256": "e93161249c7fcbdfb8a52041e062e7ea18b907481df1823b61ca89b7204a04ee",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/round-coffee-table-0",
+   "file": "objects/round-coffee-table-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 12140,
+   "sha256": "a59c637f4223ce267001ffa79be4dbbea943cc346b637f616d040401ce926704",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "objects/sideboard-0-n",
+   "file": "objects/sideboard-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 1136,
+   "sha256": "bbdb9b32ca6be468e76dc1b6fd50b296fb8f887a89442c3de5501f94b9ca3462",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/sideboard-0-r",
+   "file": "objects/sideboard-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 7722,
+   "sha256": "abfedd296d992ab34e66dee37d996030301951ad2ae78effdc3792a09cdfcdf6",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/sideboard-0",
+   "file": "objects/sideboard-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 21990,
+   "sha256": "214a9a8f19cd5fec121709f763b2bd28b7c6ef6ea32c7173e98d298bf59e88b6",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "objects/succulent-0-n",
+   "file": "objects/succulent-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 3802,
+   "sha256": "b73d7d3d7c6674cfbc6f0e1947bc76a3d948d6fabfb5c6fc9bac22cf7abc889a",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/succulent-0",
+   "file": "objects/succulent-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 9732,
+   "sha256": "aa43ca0347724e5cf61db63a17e71844fe17bdaf4fcb794570bd1390fbd8b4ef",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/tool-chest-0-n",
+   "file": "objects/tool-chest-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 2136,
+   "sha256": "7d0a8cbcc18aeef714a3f113b84785572b868eaf8c1c53269106fcb4ce629800",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/tool-chest-0-r",
+   "file": "objects/tool-chest-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 4438,
+   "sha256": "9eebc8f28bcb5bfbc5cb5ff8ef43ced60f78ff459739d16ec79a00ebb0c525b7",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/tool-chest-0",
+   "file": "objects/tool-chest-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 6752,
+   "sha256": "bfe1b8768214d55af6e88dcbba50501ee68ffac84880055bbc8b866b8a59bfb4",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/vice-0-n",
+   "file": "objects/vice-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 2546,
+   "sha256": "fc43fea0b685512130d529a43b66c3ce3c0137f138c6dae65abe19c5c4aa8883",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/vice-0-r",
+   "file": "objects/vice-0-r.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 4156,
+   "sha256": "b9475506beb196b7da540de3a489730c374c4d7f51bc8ea46ce7fbeeaf416903",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/vice-0",
+   "file": "objects/vice-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 12016,
+   "sha256": "0e1bb4ff7b126406d40e01ab5ee3713aa608e6ece88d9f0fa3f4f6bad814d9ec",
+   "texture": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "objects/wet-floor-0-n",
+   "file": "objects/wet-floor-0-n.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 2716,
+   "sha256": "6f0fc16e3dbf4a7c7010761a22413049341ab95524f708754df82dc620695482",
+   "texture": [
+    128,
+    128
+   ]
+  },
+  {
+   "id": "objects/wet-floor-0",
+   "file": "objects/wet-floor-0.webp",
+   "source": "https://polyhaven.com (mid_century_lounge_chair, Ottoman_01, coffee_table_round_01, metal_stool_02, potted_plant_02, potted_plant_04, modern_wooden_cabinet, drill_press_01, bench_vice_01, metal_tool_chest, industrial_microscope, chemistry_set, bunsen_burner, fire_alarm, korean_fire_extinguisher_01, croissant, carrot_cake, WetFloorSign_01, modern_ceiling_lamp_01, outdoor_table_chair_set_01)",
+   "version": "sha256 in objects.json",
+   "licence": "CC0-1.0",
+   "script": "objects.py, objects.ts",
+   "bytes": 2532,
+   "sha256": "7004833490a9d8d57c030d31f879aa20057b218bfa298c86d0fe8308e1c22a85",
+   "texture": [
+    256,
+    256
+   ]
   },
   {
    "id": "props",

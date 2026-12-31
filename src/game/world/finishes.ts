@@ -22,6 +22,9 @@ const SCHEMES = [
   { wall: '#e4e7e6', accents: ['#c09a45', '#4b5a68'] },
 ] as const;
 
+export const schemeOf = (interior: Interior): (typeof SCHEMES)[number] =>
+  SCHEMES[hashString(interior.building) % SCHEMES.length];
+
 const SEATS = ['#2b4468', '#33373b', '#2f5a4e', '#6d2e2c', '#2f6470', '#8a6a35'];
 /** Colour of the chairs of a building. */
 export const seatsOf = (interior: Interior): string =>
@@ -50,6 +53,8 @@ const MASONRY: ReadonlySet<RoomKind> = new Set(['dining', 'cafe', 'servery', 'st
 const TILED: ReadonlySet<RoomKind> = new Set(['restroom', 'lockers', 'laundry']);
 const PADDED: ReadonlySet<RoomKind> = new Set(['court', 'arena', 'fitness', 'climbing']);
 
+const WAYS: ReadonlySet<RoomKind> = new Set(['corridor', 'lobby', 'core']);
+
 const known = new Map<string, WallFinish>();
 const band = (surface: SurfaceName, tint: string, low = 0, high = HIGH): WallBand => ({
   surface,
@@ -69,8 +74,7 @@ export function finishOf(
   nx: number,
   nz: number,
 ): WallFinish {
-  const seed = hashString(interior.building);
-  const scheme = SCHEMES[seed % SCHEMES.length];
+  const scheme = schemeOf(interior);
   const kind = room?.kind ?? 'corridor';
   // People come in from the front and face the far wall.
   const far = room !== null && sideOf(nx, nz) === (room.front + 2) % 4;
@@ -101,5 +105,14 @@ function make(
   if (MASONRY.has(kind) && far)
     return [brick ? band('brick-tan', '#d8cdc0') : band('floor-concrete', '#cfcfca')];
   if (ACCENTED.has(kind) && far) return [band('plaster', accent)];
+  // Below the rail, where bags and chairs rub along the wall, the paint is darker.
+  if (WAYS.has(kind)) {
+    const rail = `#${new THREE.Color(accent).lerp(new THREE.Color(wall), 0.45).getHexString()}`;
+    return [
+      band('plaster', rail, 0, 1.02),
+      band('oak', '#d9c2a2', 1.02, 1.09),
+      band('plaster', wall, 1.09),
+    ];
+  }
   return [band('plaster', wall)];
 }

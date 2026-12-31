@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lerp } from '../../../shared/core/math';
+import { clamp, lerp, smoothstep } from '../../../shared/core/math';
 import { daylight, goldenHour, lightDirection, type Weather } from '../../../shared/env/clock';
 import { worldUniforms } from '../render/materials';
 
@@ -7,18 +7,18 @@ const color = (hex: string): THREE.Color => new THREE.Color(hex);
 const PALETTE = {
   zenith: {
     day: color('#38669c'),
-    dusk: color('#4a5a86'),
+    dusk: color('#41598e'),
     night: color('#0c1428'),
     storm: color('#616a73'),
   },
   horizon: {
     day: color('#b9cbd8'),
-    dusk: color('#e2a878'),
+    dusk: color('#f0a55c'),
     night: color('#26304a'),
     storm: color('#8b9296'),
   },
-  sun: { day: color('#fff3e0'), dusk: color('#ffb27a'), night: color('#93a6d2') },
-  fill: { day: color('#c4d6e6'), dusk: color('#b9a9b8'), night: color('#7f90bb') },
+  sun: { day: color('#fff3e0'), dusk: color('#ffa04e'), night: color('#93a6d2') },
+  fill: { day: color('#c4d6e6'), dusk: color('#a9a7b4'), night: color('#7f90bb') },
   bounce: { day: color('#75715c'), dusk: color('#775f4d'), night: color('#3d4355') },
 };
 
@@ -69,6 +69,8 @@ export class SkyRig {
           uCloud: { value: 0 },
           uFog: { value: 0 },
           uGloom: { value: 0 },
+          uBow: { value: 0 },
+          uGold: { value: 0 },
           uNight: worldUniforms.uNight,
           uTime: worldUniforms.uTime,
           uNoise: { value: noise },
@@ -82,7 +84,7 @@ export class SkyRig {
           }`,
         fragmentShader: `
           uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunColor; uniform vec3 uSun; uniform vec3 uGround; uniform float uBounce;
-          uniform float uFog; uniform float uGloom; uniform float uCloud; uniform float uNight; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uClouds;
+          uniform float uFog; uniform float uGloom; uniform float uBow; uniform float uGold; uniform float uCloud; uniform float uNight; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uClouds;
           varying vec3 vDirection;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.98, 78.23, 37.71))) * 43758.5); }
           float billow(vec2 p) {
@@ -100,6 +102,9 @@ export class SkyRig {
             float facing = max(dot(d, uSun), 0.0);
             float clear = 1.0 - uCloud * 0.85;
             sky += uSunColor * (pow(facing, 900.0) * 3.0 + smoothstep(0.9993, 0.9997, facing) * mix(14.0, 2.0, uNight) * smoothstep(0.75, 0.3, uCloud) + pow(facing, 60.0) * 0.12 + pow(facing, 8.0) * 0.13) * clear;
+            // Low sun: the air around it burns, and the far side of the sky turns rose.
+            float low = exp(-up * 5.5);
+            sky += uGold * clear * low * (vec3(1.0, 0.46, 0.1) * pow(facing, 5.0) * 1.1 + vec3(0.13, 0.04, 0.05) * smoothstep(0.1, -0.8, dot(d, uSun)));
             if (uNight > 0.05) {
               vec3 cell = floor(d * 105.0);
               vec3 local = fract(d * 105.0) - 0.5;
@@ -139,6 +144,15 @@ export class SkyRig {
                 lit = mix(uHorizon, lit, smoothstep(0.02, 0.3, d.y));
                 sky = mix(sky, lit, cloud * mix(0.86, 0.96, uCloud) * (1.0 - fair));
               }
+            }
+            if (uBow > 0.01) {
+              // 42 degrees from the point opposite the sun, red outside, with a faint second one.
+              float ring = acos(clamp(dot(d, -uSun), -1.0, 1.0));
+              float band = (ring - 0.7) / 0.05;
+              float second = (0.925 - ring) / 0.07;
+              vec3 hue = clamp(vec3(1.5 - abs(band - 0.95) * 2.6, 1.3 - abs(band - 0.52) * 3.0, 1.4 - abs(band - 0.1) * 2.8), 0.0, 1.0);
+              vec3 hue2 = clamp(vec3(1.5 - abs(second - 0.95) * 2.6, 1.3 - abs(second - 0.52) * 3.0, 1.4 - abs(second - 0.1) * 2.8), 0.0, 1.0);
+              sky += (hue * 0.2 + hue2 * 0.045 + step(ring, 0.7) * 0.025) * uBow * smoothstep(-0.02, 0.12, d.y);
             }
             sky = mix(sky, uHorizon, uFog);
             sky = mix(sky, uGround, smoothstep(0.0, -0.08, d.y) * uBounce);
@@ -289,7 +303,8 @@ export class SkyRig {
     this.environment?.dispose();
     this.environment = target;
     scene.environment = target.texture;
-    scene.environmentIntensity = 1.55;
+    // Low sun lights one side of things and leaves the other to a dimmer sky.
+    scene.environmentIntensity = lerp(1.55, 0.95, goldenHour(hour) * (1 - cloud * 0.8));
   }
 
   /** Makes the next call to `light` start over, after something else lit the scene. */
@@ -330,7 +345,18 @@ export class SkyRig {
     worldUniforms.uOvercast.value = Math.max(weather.cloud > 0.2 ? weather.cloud : 0, weather.fog);
     worldUniforms.uRain.value = indoor ? 0 : weather.rain;
     worldUniforms.uSnow.value = indoor ? 0 : weather.cover;
-    worldUniforms.uWind.value = 0.7 + weather.wind * 1.7;
+    // Wind comes in gusts: two slow waves that hardly ever meet.
+    const time = worldUniforms.uTime.value;
+    const gust = Math.max(0, Math.sin(time * 0.31) * Math.sin(time * 0.113 + 1.7));
+    worldUniforms.uWind.value = 0.7 + weather.wind * (1.45 + gust * 1.1);
+    // After a shower, with the sun low behind you.
+    this.dome.material.uniforms.uBow.value =
+      indoor || day < 0.4
+        ? 0
+        : clamp(weather.wetness * 1.4 - 0.3, 0, 1) *
+          (1 - smoothstep(0.25, 0.6, weather.rain)) *
+          (1 - smoothstep(0.5, 0.9, weather.cloud)) *
+          (1 - smoothstep(0.55, 0.75, this.direction.y));
 
     const blend = (
       target: THREE.Color,
@@ -360,6 +386,7 @@ export class SkyRig {
     const { uniforms } = this.dome.material;
     (uniforms.uSunColor.value as THREE.Color).copy(this.sun.color);
     uniforms.uCloud.value = weather.cloud;
+    uniforms.uGold.value = gold * smoothstep(0.02, 0.35, day);
     uniforms.uFog.value = Math.min(1, weather.fog * 1.1);
     uniforms.uGloom.value = gloom * (1 - this.strike * 0.6);
 
@@ -377,6 +404,7 @@ export class SkyRig {
       const { rich } = this.options;
       this.sun.intensity =
         lerp(rich ? 1.7 : 0.9, rich ? 4.2 : 3.1, day) *
+        (1 + gold * 0.45) *
         (1 - Math.max(weather.cloud * 0.88, weather.fog * 0.82));
       this.fill.intensity = rich
         ? lerp(2.6, 0.35, day)

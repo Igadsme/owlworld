@@ -36,10 +36,13 @@ const LOOKUP = `
       float shade = corner * edge;
       reflectedLight.directDiffuse *= pool * mix(1.0, shade, 0.7);
       reflectedLight.indirectDiffuse *= mix(1.0, pool, 0.7) * shade;
+      // One light stands for all the lamps, and one picture for all the rooms. Their glint on a
+      // polished floor would be a white sun that no lamp explains.
+      reflectedLight.directSpecular *= 0.12;
       // Daylight falls in low and slants down, so the ceiling only gets what the floor throws back.
       float seen = lit.g * 2.0 * mix(1.0, 0.45, smoothstep(0.3, 0.9, -roomFacing.y));
       reflectedLight.indirectDiffuse += material.diffuseColor * uDaylight * seen * shade;
-      reflectedLight.indirectSpecular *= mix(0.55, 1.0, lit.b);
+      reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular * mix(0.55, 1.0, lit.b), vec3(0.16));
     }
   }`;
 

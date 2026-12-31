@@ -7,7 +7,7 @@ import type { Interactable, Zone, ZoneId } from '../types';
 import { furnish, turnOffset } from './furnish';
 import { DOOR_WIDTH, layOut, WALL_THICKNESS } from './layout';
 import { sealUnreachable } from './reach';
-import type { Interior, WallSegment } from './types';
+import type { Furniture, Interior, WallSegment } from './types';
 
 export * from './types';
 export { DOOR_WIDTH, FLOOR_HEIGHT, WALL_THICKNESS } from './layout';
@@ -175,14 +175,15 @@ export function buildInteriorZone(id: ZoneId): Zone {
           piece.y + spec.height,
         ),
       );
-    if (piece.interact)
+    const interact = piece.interact ?? EVERYDAY[piece.kind];
+    if (interact)
       interactables.push({
         id: `${piece.kind}:${index}`,
         x: piece.x,
         y: piece.y,
         z: piece.z,
         radius: usingRadius(piece.kind),
-        ...piece.interact,
+        ...interact,
       });
     spec.seats?.forEach((seat, seatIndex) => {
       const [ox, oz] = turnOffset(seat.x, seat.z, piece.turn);
@@ -242,6 +243,40 @@ export function buildInteriorZone(id: ZoneId): Zone {
     interactables,
   };
 }
+
+/** What the ordinary things in a building do, unless the room gives them a job of their own. */
+const EVERYDAY: Partial<Record<FurnitureKind, NonNullable<Furniture['interact']>>> = {
+  recycling: {
+    kind: 'station',
+    label: 'Recycling bins',
+    prompt: 'Sort your rubbish',
+    tag: 'recycle',
+    text: 'Bottle left, paper middle, the rest right. The lid closes softly.',
+  },
+  trash: {
+    kind: 'station',
+    label: 'Bin',
+    prompt: 'Throw something away',
+    tag: 'recycle',
+    text: 'A receipt from last week. Your pocket feels lighter.',
+  },
+  'water-fountain': {
+    kind: 'station',
+    label: 'Water fountain',
+    prompt: 'Fill your bottle',
+    tag: 'water',
+    text: 'Cold and quick. The counter says 48,213 bottles saved.',
+  },
+  tv: {
+    kind: 'inspect',
+    label: 'Information screen',
+    prompt: 'Read',
+    // It hangs behind the sofas, and is made to be read from there.
+    radius: 5,
+    tag: 'screen',
+    text: 'The front desk keeps lost things until Friday. Quiet hours end at 6 pm. All of it is made up for the game.',
+  },
+};
 
 const SEAT_LABELS: Partial<Record<FurnitureKind, string>> = {
   sofa: 'Sofa',

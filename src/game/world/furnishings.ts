@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { FurnitureKind } from '../../../shared/world/furniture';
+import type { Furniture, Room, RoomKind } from '../../../shared/world/interiors/types';
 import { createRng, hashString } from '../../../shared/core/math';
 import { GeoBuilder, type PartOptions } from '../render/geo';
 
@@ -52,11 +53,15 @@ class WoodRouter extends GeoBuilder {
   }
 }
 
+/** Everything drawn here: the furniture of the shared catalogue, and other shapes for some of it. */
+export type DrawnKind = FurnitureKind | 'task-chair' | 'side-chair';
+
 interface Kit {
   main: GeoBuilder;
   /** Screens, lamps, and signs that stay bright. */
   bright: GeoBuilder;
   accent: string;
+  variant: number;
   rng: () => number;
 }
 
@@ -90,7 +95,51 @@ function longTable(main: GeoBuilder): void {
 }
 
 /** Every piece is drawn facing +Z at the origin, matching its size in the shared catalog. */
-const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
+const DRAW: Partial<Record<DrawnKind, (kit: Kit) => void>> = {
+  // A padded chair on four thin steel legs.
+  'side-chair': ({ main, accent }) => {
+    main
+      .soft(0.47, 0.06, 0.46, accent, { y: 0.425, z: 0.02 }, 0.028)
+      .soft(0.45, 0.3, 0.045, accent, { y: 0.56, z: -0.235, rx: 0.16 }, 0.022);
+    for (const x of [-0.215, 0.215]) {
+      main
+        .cylinder(0.011, 0.011, 0.44, METAL, { x, z: 0.22 }, 10)
+        .cylinder(0.011, 0.011, 0.87, METAL, { x, z: -0.19, rx: -0.09 }, 10)
+        .cylinder(0.009, 0.009, 0.42, METAL, { x, y: 0.415, z: -0.2, rx: Math.PI / 2 }, 8);
+      for (const z of [-0.19, 0.22]) main.cylinder(0.015, 0.015, 0.012, DARK, { x, z }, 10);
+    }
+  },
+  // A light top with a dark edge on a steel column.
+  'round-table': ({ main }) => {
+    main
+      .cylinder(0.578, 0.578, 0.022, WOOD_LIGHT, { y: 0.738 }, 44)
+      .cylinder(0.582, 0.57, 0.024, DARK, { y: 0.713 }, 44)
+      .cylinder(0.24, 0.24, 0.01, DARK, { y: 0.703 }, 24)
+      .cylinder(0.038, 0.038, 0.69, METAL, { y: 0.02 }, 20)
+      .cylinder(0.05, 0.3, 0.02, METAL, { y: 0.012 }, 36)
+      .cylinder(0.3, 0.305, 0.012, METAL, {}, 36);
+  },
+  // Mesh back, five castors, and arms, for people who sit all day.
+  'task-chair': ({ main, accent }) => {
+    main
+      .soft(0.5, 0.075, 0.48, accent, { y: 0.42, z: 0.02 }, 0.035)
+      .cylinder(0.026, 0.03, 0.3, METAL, { y: 0.13 }, 12)
+      .soft(0.26, 0.04, 0.22, DARK, { y: 0.385 }, 0.012)
+      .soft(0.045, 0.34, 0.03, DARK, { y: 0.4, z: -0.25, rx: 0.08 }, 0.01)
+      .soft(0.46, 0.5, 0.035, '#33383d', { y: 0.56, z: -0.235, rx: 0.13 }, 0.016)
+      .soft(0.4, 0.16, 0.05, accent, { y: 0.6, z: -0.222, rx: 0.13 }, 0.02);
+    for (let i = 0; i < 5; i += 1) {
+      const turn = (i * Math.PI * 2) / 5;
+      const [x, z] = [Math.sin(turn), Math.cos(turn)];
+      main
+        .soft(0.045, 0.035, 0.29, DARK, { x: x * 0.15, y: 0.085, z: z * 0.15, ry: turn }, 0.01)
+        .sphere(0.032, '#17191b', { x: x * 0.29, y: 0.032, z: z * 0.29 }, 10);
+    }
+    for (const x of [-0.27, 0.27])
+      main
+        .box(0.022, 0.2, 0.04, DARK, { x, y: 0.44, z: -0.02 })
+        .soft(0.065, 0.028, 0.25, DARK, { x, y: 0.635, z: 0.01 }, 0.012);
+  },
   desk: ({ main }) => {
     main
       .soft(1.4, 0.05, 0.7, WOOD, { y: 0.71 }, 0.015)
@@ -207,27 +256,13 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .box(3.5, 0.08, 0.3, METAL, { y: 1.68, z: 0.36 });
     bright.box(3.3, 0.03, 0.16, '#ffdf9c', { y: 1.655, z: 0.36 });
   },
-  'computer-desk': ({ main, bright, rng }) => {
+  'computer-desk': ({ main }) => {
     main.soft(1.3, 0.04, 0.7, WOOD_LIGHT, { y: 0.72 }, 0.015);
     legs(main, 1.24, 0.64, 0.72, METAL, 0.04);
     main
       .soft(0.62, 0.4, 0.035, DARK, { y: 0.9, z: 0.16 }, 0.012)
       .box(0.06, 0.16, 0.05, DARK, { y: 0.76, z: 0.17 })
       .soft(0.24, 0.015, 0.18, DARK, { y: 0.76, z: 0.17 }, 0.005);
-    // Screens face the seat, which sits on the -Z side of the desk.
-    bright.box(
-      0.57,
-      0.34,
-      0.006,
-      ['#7fc7d6', '#f0dfa8', '#a7d3a0', '#263a56'][Math.floor(rng() * 4)],
-      { y: 0.935, z: 0.14 },
-    );
-    for (let i = 0; i < 5; i += 1)
-      bright.box(0.18 + rng() * 0.26, 0.02, 0.006, '#f8fbf7', {
-        x: -0.05,
-        y: 1.19 - i * 0.05,
-        z: 0.135,
-      });
     main
       .soft(0.44, 0.02, 0.15, '#dfe3e0', { y: 0.76, z: -0.14 }, 0.006)
       .soft(0.06, 0.025, 0.1, '#dfe3e0', { x: -0.34, y: 0.76, z: -0.14 }, 0.01);
@@ -448,13 +483,6 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
     main
       .soft(1, 2, 0.85, '#94473a', { shade: 0.85 }, 0.04)
       .box(0.64, 1.3, 0.02, '#26313a', { x: -0.11, y: 0.55, z: 0.42 });
-    for (let r = 0; r < 5; r += 1)
-      for (let c = 0; c < 5; c += 1)
-        bright.box(0.085, 0.16, 0.012, BOOKS[(r * 3 + c * 5) % BOOKS.length], {
-          x: -0.36 + c * 0.125,
-          y: 0.62 + r * 0.245,
-          z: 0.432,
-        });
     bright.box(0.16, 0.24, 0.012, '#f7e6b4', { x: 0.34, y: 1.25, z: 0.43 });
     main.box(0.6, 0.16, 0.02, DARK, { x: -0.11, y: 0.22, z: 0.42 });
   },
@@ -493,16 +521,7 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .soft(0.8, 0.95, 0.8, '#34415a', { shade: 0.85 }, 0.03)
       .soft(0.8, 0.95, 0.42, '#34415a', { y: 0.92, z: -0.18 }, 0.03)
       .box(0.74, 0.06, 0.4, DARK, { y: 0.95, z: 0.16, rx: 0.2 });
-    bright
-      .box(0.6, 0.46, 0.012, '#6fa39a', { y: 1.1, z: 0.045, rx: -0.12 })
-      .box(0.7, 0.2, 0.012, '#e8c26a', { y: 1.63, z: 0.042 });
-    for (const [x, y] of [
-      [-0.12, 1.32],
-      [0.05, 1.42],
-      [0.16, 1.3],
-      [-0.02, 1.2],
-    ])
-      bright.box(0.07, 0.05, 0.012, '#fff7da', { x, y, z: 0.055 });
+    bright.box(0.7, 0.2, 0.012, '#e8c26a', { y: 1.63, z: 0.042 });
     main
       .cylinder(0.012, 0.012, 0.09, METAL, { x: -0.2, y: 1, z: 0.18 }, 6)
       .sphere(0.03, '#94473a', { x: -0.2, y: 1.1, z: 0.18 }, 8);
@@ -638,24 +657,8 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       }
     }
   },
-  tv: ({ main, bright }) => {
+  tv: ({ main }) => {
     main.soft(2, 1.15, 0.08, DARK, { y: 1.15 }, 0.02);
-    bright
-      .box(1.88, 1.03, 0.012, '#1d2a38', { y: 1.21, z: 0.04 })
-      .box(0.9, 0.07, 0.012, '#dfe6ec', { x: -0.38, y: 2.02, z: 0.043 })
-      .box(1.7, 0.008, 0.012, '#c2a04e', { y: 1.95, z: 0.043 });
-    // A timetable: time, event, room.
-    for (let i = 0; i < 5; i += 1) {
-      const y = 1.82 - i * 0.12;
-      bright
-        .box(0.16, 0.035, 0.012, '#c2a04e', { x: -0.77, y, z: 0.043 })
-        .box([0.72, 0.54, 0.8, 0.62, 0.47][i], 0.035, 0.012, '#aab8c4', {
-          x: -0.6 + [0.72, 0.54, 0.8, 0.62, 0.47][i] / 2,
-          y,
-          z: 0.043,
-        })
-        .box(0.22, 0.035, 0.012, '#7f909e', { x: 0.72, y, z: 0.043 });
-    }
   },
   'server-rack': ({ main, bright, rng }) => {
     main.box(0.8, 2.1, 0.9, DARK);
@@ -669,24 +672,15 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
         });
     }
   },
-  workbench: ({ main, bright, rng }) => {
+  workbench: ({ main, bright, rng, variant }) => {
     main.soft(2.2, 0.08, 0.9, WOOD_LIGHT, { y: 0.84 }, 0.015);
     legs(main, 2.1, 0.8, 0.84, METAL, 0.08);
     main.box(2, 0.04, 0.7, METAL, { y: 0.25 });
-    // A vice at the corner, a mat to cut on, and what the last group left out.
-    main.at(-0.9, 0.92, 0.3, 0, () =>
-      main
-        .box(0.16, 0.035, 0.18, '#3d5a73', {})
-        .box(0.13, 0.12, 0.05, '#3d5a73', { y: 0.035, z: -0.03 })
-        .box(0.13, 0.12, 0.05, '#3d5a73', { y: 0.035, z: 0.07 })
-        .cylinder(0.011, 0.011, 0.2, METAL, { y: 0.09, z: 0.1, rx: Math.PI / 2 }, 8)
-        .cylinder(0.006, 0.006, 0.16, METAL, { x: 0.08, y: 0.09, z: 0.27, rz: Math.PI / 2 }, 6),
-    );
+    // A mat to cut on, and what the last group left out. The vice comes from the model pack.
     main
       .box(0.6, 0.004, 0.42, '#3f6652', { x: 0.05, y: 0.92, z: 0.12 })
       .box(0.5, 0.004, 0.035, '#c4c9cb', { x: 0.08, y: 0.924, z: 0.24, ry: 0.12 });
-    const pick = rng();
-    if (pick < 0.4) {
+    if (variant === 1) {
       // A small 3D printer with a piece half done.
       main.at(0.72, 0.92, -0.08, 0, () => {
         main
@@ -701,7 +695,7 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
           .torus(0.07, 0.022, '#c9702f', { x: 0, y: 0.6, z: -0.1, ry: Math.PI / 2 });
         bright.box(0.09, 0.035, 0.002, '#7fc3d8', { x: 0.11, y: 0.02, z: 0.211, rx: 0 });
       });
-    } else if (pick < 0.75) {
+    } else if (variant === 3) {
       // A cordless drill lying on its side.
       main.at(0.66, 0.92, 0.12, 0.6, () =>
         main
@@ -711,16 +705,6 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
           .soft(0.045, 0.04, 0.13, DARK, { x: 0.04, y: 0.02, z: 0.085 }, 0.012)
           .soft(0.08, 0.055, 0.06, DARK, { x: 0.04, y: 0.012, z: 0.17 }, 0.01),
       );
-    } else {
-      main.at(0.66, 0.92, 0.05, -0.2, () => {
-        main
-          .soft(0.44, 0.14, 0.2, '#8f3a30', {}, 0.012)
-          .soft(0.45, 0.05, 0.21, '#7c2f27', { y: 0.14 }, 0.012)
-          .box(0.05, 0.05, 0.012, METAL, { x: -0.13, y: 0.115, z: 0.104 })
-          .box(0.05, 0.05, 0.012, METAL, { x: 0.13, y: 0.115, z: 0.104 })
-          .box(0.18, 0.018, 0.024, DARK, { y: 0.235 });
-        for (const x of [-0.085, 0.085]) main.box(0.016, 0.05, 0.022, DARK, { x, y: 0.19 });
-      });
     }
     ['#c2a04e', '#8f3a30', '#3d5a73'].forEach((tint, i) =>
       main.at(-0.45 + i * 0.06, 0.92, -0.22 + i * 0.02, 0.3 + rng() * 0.3, () =>
@@ -775,7 +759,7 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .soft(3, 0.02, 2, accent, {}, 0.008)
       .box(2.7, 0.023, 1.7, new THREE.Color(accent).multiplyScalar(1.25));
   },
-  'info-desk': ({ main, bright, accent }) => {
+  'info-desk': ({ main, accent }) => {
     main
       .box(3.6, 0.08, 0.78, DARK, { z: 0.02 })
       .soft(3.5, 0.94, 0.7, WOOD, { y: 0.08 }, 0.015)
@@ -785,10 +769,9 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .soft(0.54, 0.34, 0.03, DARK, { x: -0.7, y: 0.98, z: -0.22 }, 0.01)
       .box(0.05, 0.22, 0.05, METAL, { x: -0.7, y: 0.77, z: -0.24 })
       .soft(0.24, 0.05, 0.18, DARK, { x: 0.6, y: 1.1, z: 0.2 }, 0.012);
-    bright.box(0.5, 0.29, 0.006, '#a9bfd0', { x: -0.7, y: 1.005, z: -0.238 });
     main.soft(0.3, 0.02, 0.22, CREAM, { x: 1.2, y: 1.1, z: 0.2 }, 0.004);
   },
-  'lab-bench': ({ main, rng }) => {
+  'lab-bench': ({ main, rng, variant }) => {
     main
       .soft(3, 0.035, 1.1, '#26292c', { y: 0.885 }, 0.008)
       .box(2.7, 0.78, 0.84, CREAM, { y: 0.1, shade: 0.9 })
@@ -806,6 +789,8 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       .soft(1.7, 0.09, 0.09, '#b9bfc0', { x: -0.2, y: 0.92 }, 0.01);
     for (const x of [-0.8, -0.4, 0, 0.4])
       main.box(0.07, 0.045, 0.004, '#5d6468', { x, y: 0.94, z: 0.046 });
+    // The rest of these benches carry the glassware of the model pack.
+    if (variant === 2) return;
     const glass = '#cfdde0';
     const liquids = ['#5b8fae', '#a8587a', '#c79a3c', '#5f8d68'];
     const pour = (): string => liquids[Math.floor(rng() * liquids.length)];
@@ -1201,75 +1186,24 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
       [1.03, -0.1, 0.46],
     ]) {
       main.box(1.5, 0.014, d, '#e8ecec', { y, z });
-      for (let i = 0; i < 8; i += 1) {
-        const x = -0.63 + i * 0.18;
-        if ((i + Math.round(y * 10)) % 3 === 0)
-          main.torus(
-            0.045,
-            0.024,
-            '#b86f36',
-            { x, y: y + 0.04, z, rx: Math.PI / 2 },
-            undefined,
-            14,
-          );
-        else if ((i + Math.round(y * 10)) % 3 === 1)
-          main.capsule(0.035, 0.1, '#d59a4c', { x, y: y + 0.045, z, rx: Math.PI / 2 });
-        else
+      // Cakes and croissants from the model pack stand between these.
+      for (let i = 0; i < 8; i += 1)
+        if ((i + Math.round(y * 10)) % 2 === 0)
           main
-            .cylinder(0.05, 0.036, 0.055, '#f1e7d6', { x, y: y + 0.014, z }, 12)
-            .sphere(0.055, '#7a4527', { x, y: y + 0.075, z, sy: 0.7 }, 10);
-      }
+            .cylinder(0.05, 0.036, 0.055, '#f1e7d6', { x: -0.63 + i * 0.18, y: y + 0.014, z }, 12)
+            .sphere(0.055, '#7a4527', { x: -0.63 + i * 0.18, y: y + 0.075, z, sy: 0.7 }, 10);
     }
     bright.box(1.48, 0.012, 0.04, '#fff0c9', { y: 1.288, z: 0.2 });
   },
-  'menu-board': ({ main, bright, accent, rng }) => {
+  'menu-board': ({ main, accent }) => {
     main.soft(3, 0.72, 0.06, '#1c1f22', { y: 2.15 }, 0.012);
     for (const x of [-1.3, 1.3]) main.box(0.02, 1, 0.02, DARK, { x, y: 2.86 });
-    for (let c = 0; c < 3; c += 1) {
-      const x = -0.98 + c * 0.98;
-      bright.box(0.5, 0.05, 0.006, '#f6c76a', { x: x - 0.16, y: 2.76, z: 0.034 });
-      for (let i = 0; i < 6; i += 1) {
-        const w = 0.3 + rng() * 0.24;
-        bright
-          .box(w, 0.022, 0.006, '#f1efe8', { x: x - 0.41 + w / 2, y: 2.66 - i * 0.076, z: 0.034 })
-          .box(0.09, 0.022, 0.006, '#b9d6c4', { x: x + 0.34, y: 2.66 - i * 0.076, z: 0.034 });
-      }
-    }
     main.box(3, 0.05, 0.065, accent, { y: 2.12 });
   },
-  'projector-screen': ({ main, bright, rng }) => {
+  'projector-screen': ({ main }) => {
     main
       .soft(3.4, 0.1, 0.12, '#e6e8e8', { y: 2.78 }, 0.03)
       .box(3.2, 0.03, 0.03, '#3a3e42', { y: 0.97 });
-    bright
-      .box(3.2, 1.8, 0.008, '#1f2d3f', { y: 0.99 })
-      .box(1.5, 0.11, 0.01, '#f4f1e8', { x: -0.62, y: 2.45, z: 0.002 })
-      .box(0.9, 0.02, 0.01, '#e9b44c', { x: -0.92, y: 2.38, z: 0.002 });
-    for (let i = 0; i < 5; i += 1) {
-      const w = 0.9 + rng() * 0.45;
-      bright
-        .box(0.03, 0.03, 0.01, '#e9b44c', { x: -1.36, y: 2.13 - i * 0.22, z: 0.002 })
-        .box(w, 0.045, 0.01, '#c9d3dc', { x: -1.26 + w / 2, y: 2.12 - i * 0.22, z: 0.002 });
-    }
-    if (rng() < 0.5)
-      for (let i = 0; i < 6; i += 1) {
-        const h = 0.2 + rng() * 0.75;
-        bright.box(0.12, h, 0.01, i === 4 ? '#e9b44c' : '#6fa7c9', {
-          x: 0.45 + i * 0.18,
-          y: 1.25,
-          z: 0.002,
-        });
-      }
-    else
-      for (let i = 0; i < 3; i += 1)
-        bright.torus(
-          0.16 + i * 0.13,
-          0.016,
-          ['#e9b44c', '#6fa7c9', '#c9d3dc'][i],
-          { x: 0.9, y: 1.78, z: 0.004 },
-          undefined,
-          36,
-        );
   },
   'water-fountain': ({ main, bright }) => {
     // One basin at standing height, one lower for wheelchair users, and a bottle filler above.
@@ -1391,21 +1325,6 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
   },
   'microscope-bench': (k) => {
     DRAW['lab-bench']?.(k);
-    for (const x of [-1.15, -0.25, 0.55])
-      k.main
-        .soft(0.17, 0.03, 0.22, '#2a2d31', { x, y: 0.92, z: 0.3 }, 0.01)
-        .soft(0.05, 0.26, 0.06, '#e9ebea', { x, y: 0.94, z: 0.21 }, 0.015)
-        .box(0.13, 0.012, 0.13, DARK, { x, y: 1.03, z: 0.31 })
-        .cylinder(0.026, 0.02, 0.1, '#e9ebea', { x, y: 1.09, z: 0.3 }, 12)
-        .cylinder(0.02, 0.02, 0.12, DARK, { x, y: 1.18, z: 0.32, rx: 0.7 }, 12)
-        .cylinder(
-          0.028,
-          0.028,
-          0.11,
-          METAL,
-          { x: x + 0.055, y: 1.0, z: 0.21, rz: Math.PI / 2 },
-          12,
-        );
   },
   skeleton: ({ main }) => {
     const bone = '#ece4d0';
@@ -1572,21 +1491,67 @@ const DRAW: Partial<Record<FurnitureKind, (k: Kit) => void>> = {
 
 export type PieceChannel = 'main' | 'bright' | 'oak' | 'walnut';
 
-/** Pieces that come from the photographed models in furniture.glb, with their variants. */
-export const MODELLED: Partial<Record<FurnitureKind, readonly string[]>> = {
-  chair: ['chair'],
-  sofa: ['sofa'],
-  armchair: ['armchair'],
-  stool: ['stool'],
-  'coffee-table': ['coffee-table'],
-  'round-table': ['round-table'],
-  'low-shelf': ['low-shelf'],
-  plant: ['plant'],
+/** Pieces that come from the photographed models in furniture.glb. */
+export const MODELLED: Partial<Record<FurnitureKind, string>> = {
+  chair: 'chair',
+  sofa: 'sofa',
+  armchair: 'armchair',
+  stool: 'stool',
+  'coffee-table': 'coffee-table',
+  'low-shelf': 'low-shelf',
+  plant: 'plant',
 };
+
+const EATING: ReadonlySet<RoomKind> = new Set(['cafe', 'dining', 'servery']);
+const QUIET: ReadonlySet<RoomKind> = new Set([
+  'reading',
+  'study-room',
+  'lounge',
+  'rehearsal',
+  'lecture',
+]);
+const AT_WORK: ReadonlySet<RoomKind> = new Set(['office', 'reception', 'meeting']);
+const PRACTICAL: ReadonlySet<RoomKind> = new Set(['science-lab', 'workshop', 'studio']);
+
+/**
+ * The model that stands for a piece. A room is furnished in one go, so all its chairs are alike,
+ * and buildings differ from each other.
+ */
+export function modelFor(
+  piece: Pick<Furniture, 'kind' | 'x' | 'z'>,
+  room: Room | null,
+  building: string,
+): { model: string } | { drawn: DrawnKind } {
+  const kind = room?.kind ?? 'corridor';
+  const taste = hashString(`${building}:${room?.floor ?? 0}:${room?.index ?? 0}`);
+  const spot = hashString(`${piece.x}:${piece.z}`);
+  const model = MODELLED[piece.kind];
+  if (!model) return { drawn: piece.kind };
+  switch (piece.kind) {
+    case 'chair':
+      if (AT_WORK.has(kind)) return { drawn: 'task-chair' };
+      if (QUIET.has(kind)) return { drawn: 'side-chair' };
+      return { model: EATING.has(kind) && taste % 4 ? 'bistro-chair' : model };
+    case 'armchair':
+      return { model: taste % 5 < 2 ? 'lounge-chair' : model };
+    case 'stool':
+      return { model: PRACTICAL.has(kind) ? 'lab-stool' : model };
+    case 'coffee-table':
+      return {
+        model: taste % 3 === 0 ? 'round-coffee-table' : taste % 3 === 1 ? 'ottoman' : model,
+      };
+    case 'low-shelf':
+      return { model: taste % 2 ? 'sideboard' : model };
+    case 'plant':
+      return { model: spot % 3 === 0 ? 'leafy-plant' : model };
+    default:
+      return { model };
+  }
+}
 
 /** Shapes for a kind drawn here, or null for one that comes from the model library. */
 export function drawPiece(
-  kind: FurnitureKind,
+  kind: DrawnKind,
   accent: string,
   variant: number,
 ): Map<PieceChannel, THREE.BufferGeometry> | null {
@@ -1596,7 +1561,7 @@ export function drawPiece(
   const walnut = new GeoBuilder();
   const bright = new GeoBuilder();
   const main = new WoodRouter(oak, walnut);
-  draw({ main, bright, accent, rng: createRng(hashString(`${kind}:${variant}`)) });
+  draw({ main, bright, accent, variant, rng: createRng(hashString(`${kind}:${variant}`)) });
   const result = new Map<PieceChannel, THREE.BufferGeometry>();
   for (const [channel, part] of [
     ['main', main],

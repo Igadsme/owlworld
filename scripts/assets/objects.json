@@ -1,0 +1,76 @@
+{
+  "mid_century_lounge_chair": {
+    "sha256": "dd5f0532dc29d274067a2444abb593fa76f7050e5fd353ff4d7f702f62985feb"
+  },
+  "Ottoman_01": {
+    "sha256": "5e08df04bc02fd7966b8736662192956e643d4254e71759776463658853a4575"
+  },
+  "coffee_table_round_01": {
+    "sha256": "c770e7bfd6202b86957c7fce370b431e5edc5bfd9db53a772901ef0f1715c06b"
+  },
+  "metal_stool_02": {
+    "pictures": 256,
+    "sha256": "ee9e88bafad9386e32d1d78f024f98493bc8cb835a3b7c8004f0a1e08e53b3b7"
+  },
+  "potted_plant_02": {
+    "sha256": "ae0c355d53640843fa5aa46660a541f6fdb93828740671ff69020ba73b68c82c"
+  },
+  "potted_plant_04": {
+    "pictures": 256,
+    "sha256": "5f299e3bf337e122370ce5093234c6f003ee9eb69501333c94a3fa217fec88e1"
+  },
+  "modern_wooden_cabinet": {
+    "sha256": "5f2f8a53a2610b72ed9d424ea78ed199e59f148d0144a3d0e8399d67de9bfac1"
+  },
+  "drill_press_01": {
+    "pictures": 256,
+    "sha256": "ab781ac1f87a4c6a4e3bc79eaf5350af43bd4cadd015126bbcbf8ffe4965e33f"
+  },
+  "bench_vice_01": {
+    "pictures": 256,
+    "sha256": "98b1686406de6d51515629aa287b3854f92eabaefa08b6aed2d2abc43571c8e2"
+  },
+  "metal_tool_chest": {
+    "pictures": 256,
+    "sha256": "7743c623cc12bafb7dc58d764f688c88f8ebfc43843424389bb2a3e7aac48e33"
+  },
+  "industrial_microscope": {
+    "pictures": 256,
+    "sha256": "0eb7f2f05f3802e59d5e56793735555d2bd0a0fe62c425ff1792bbf25fd2702d"
+  },
+  "chemistry_set": {
+    "pictures": 256,
+    "sha256": "989a4b07d1a14a7fcd00a359b26e4d78ad1105030c725fa6f3e820d43b52ea33"
+  },
+  "bunsen_burner": {
+    "pictures": 256,
+    "sha256": "108beda0eca5a5e8b75455d83d9b00e4af112bfa79294bdba007ba8d49dc9cea"
+  },
+  "fire_alarm": {
+    "pictures": 256,
+    "sha256": "a7f074453374694ed4bc156626d333cd9b8568b89185b4b24c4079fc30c667d8"
+  },
+  "korean_fire_extinguisher_01": {
+    "pictures": 256,
+    "sha256": "4bb28148feadefff155f7a8bc04dd571cf90de58d9297e819297590c84975fc5"
+  },
+  "croissant": {
+    "pictures": 256,
+    "sha256": "ae97cd14e04848b31f96ed5520f3b4e103cde5119e604b612516cbc445e3cb41"
+  },
+  "carrot_cake": {
+    "pictures": 256,
+    "sha256": "2c6c5e33475dc9363eb21ac83711d88acc64736d85eed7c4b6c9e8c99508e73a"
+  },
+  "WetFloorSign_01": {
+    "pictures": 256,
+    "sha256": "a30b91aaec4b03e34e5de8dae5d3fffce87581d7d807b80c223270ccfc1c315f"
+  },
+  "modern_ceiling_lamp_01": {
+    "pictures": 256,
+    "sha256": "e1479029c0c32edb998ef934366c46173907691d24b7fb2c790b7f741e0749a9"
+  },
+  "outdoor_table_chair_set_01": {
+    "sha256": "6fbb656344e1f4eb64ec9619a7b140905f3381b5bfab32b29d76cfce4f98f0ef"
+  }
+}

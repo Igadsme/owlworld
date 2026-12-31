@@ -19,12 +19,13 @@ import type { Point, ZoneId } from '../../../shared/world/types';
 import { roomUniforms } from '../render/indoors';
 import { GeoBuilder } from '../render/geo';
 import type { WorldMaterials } from '../render/materials';
-import { MesherSet, type V3 } from '../render/mesher';
+import { MesherSet, type Mesher, type V3 } from '../render/mesher';
 import type { SurfaceName } from '../render/textures';
-import { drawPiece, MODELLED, type PieceChannel } from './furnishings';
+import { decorate } from './decor';
+import { drawPiece, modelFor, type DrawnKind, type PieceChannel } from './furnishings';
 import type { PropMeshes } from './instances';
 import { drawFixtures } from './fixtures';
-import { finishOf, seatsOf, type WallFinish } from './finishes';
+import { finishOf, schemeOf, seatsOf, type WallFinish } from './finishes';
 import {
   leaveRooms,
   lightTexture,
@@ -34,6 +35,7 @@ import {
   type Lamp,
 } from './roomlight';
 import { signedArea } from './shape';
+import { LAPTOP, SCREENS, screenMaterial, ScreenWall } from './screens';
 import { scatter, drawThing } from './things';
 
 /** Height of the hung ceiling in ordinary rooms. Halls go all the way up. */
@@ -49,12 +51,45 @@ const PAINT = tone('#ece9e2');
 const BASE = tone('#3f4246');
 const FRAME = tone('#5b6065');
 const ALUMINIUM = tone('#a9aeb1');
-const PANEL_LIGHT = tone('#ffffff').multiplyScalar(1.35);
+const PANEL_LIGHT = tone('#fff4e4').multiplyScalar(1.35);
+/** Field and accent colours of carpet tiles, one pair per building. */
+const CARPETS = [
+  ['#7d858c', '#4c6a80'],
+  ['#77787a', '#a58a58'],
+  ['#8a8279', '#5e5148'],
+  ['#737d7b', '#4f7a70'],
+  ['#80828a', '#59607a'],
+  ['#86807c', '#97604c'],
+].map((pair) => pair.map(tone));
+const LINEAR: ReadonlySet<RoomKind> = new Set([
+  'corridor',
+  'lobby',
+  'reading',
+  'stacks',
+  'gallery',
+]);
+const BAFFLED: ReadonlySet<RoomKind> = new Set(['reading', 'lounge', 'lobby']);
+/** Rooms that show what goes on inside, where a corridor passes them. */
+const SHOWN: ReadonlySet<RoomKind> = new Set([
+  'meeting',
+  'study-room',
+  'computer-lab',
+  'reading',
+  'lounge',
+  'cafe',
+  'exercise',
+  'fitness',
+  'games',
+  'workshop',
+  'classroom',
+]);
+const PASSED: ReadonlySet<RoomKind> = new Set(['corridor', 'lobby']);
+const GLASS_TOP = 2.5;
 
 const FLOORS: Record<FloorFinish, { surface: SurfaceName; tint: string }> = {
   carpet: { surface: 'carpet', tint: '#a9b0b6' },
   tile: { surface: 'terrazzo', tint: '#cfcac0' },
-  wood: { surface: 'oak', tint: '#f0e4d2' },
+  wood: { surface: 'oak', tint: '#d6cdc2' },
   concrete: { surface: 'floor-concrete', tint: '#e6e6e4' },
   rubber: { surface: 'floor-concrete', tint: '#5c6064' },
   court: { surface: 'oak', tint: '#ffe9c8' },
@@ -62,7 +97,7 @@ const FLOORS: Record<FloorFinish, { surface: SurfaceName; tint: string }> = {
 /** Muted colours that upholstery and trim are drawn from, one per building. */
 const ACCENTS = ['#46596b', '#6e5143', '#56624f', '#7b6d55', '#5d626b', '#4a5f63'];
 
-type Channel = SurfaceName | 'main' | 'bright' | 'view';
+type Channel = SurfaceName | 'main' | 'bright' | 'view' | 'pane';
 
 /** Room whose floor covers a spot. */
 export function roomAt(interior: Interior, floor: number, x: number, z: number): Room | null {
@@ -114,11 +149,20 @@ interface FurnitureSet {
   levels: THREE.InstancedMesh[][];
 }
 
+interface LiftDoors {
+  leaves: [THREE.Mesh, THREE.Mesh];
+  /** Where the doors meet, on the floor. */
+  base: THREE.Matrix4;
+  /** 0 when shut, 1 when open. */
+  open: number;
+}
+
 interface FloorView {
   group: THREE.Group;
   doors: { id: string; index: number; angle: number; base: THREE.Matrix4 }[];
   leaves: THREE.InstancedMesh | null;
   models: FurnitureSet[];
+  lift: LiftDoors | null;
   /** Turns this floor's lamps on for everything that is drawn. */
   light: () => void;
   dispose: () => void;
@@ -138,6 +182,16 @@ export class InteriorScene {
   private readonly floors = new Map<number, FloorView>();
   private readonly accent: string;
   private readonly bright = new THREE.MeshBasicMaterial({ vertexColors: true });
+  private readonly pane = new THREE.MeshStandardMaterial({
+    color: '#dce8ea',
+    transparent: true,
+    opacity: 0.14,
+    roughness: 0.05,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  /** Seconds that the lift stays open for somebody who has just come up or down. */
+  private arrived = 0;
   private readonly pieces = new Map<string, Map<PieceChannel, THREE.BufferGeometry> | null>();
   private readonly leaf: THREE.BufferGeometry;
   private readonly at = new THREE.Vector3(Infinity, 0, 0);
@@ -162,7 +216,14 @@ export class InteriorScene {
     return floor >= this.lowest && floor <= this.highest;
   }
 
-  update(x: number, y: number, z: number, openDoors: ReadonlySet<string>, dt: number): void {
+  update(
+    x: number,
+    y: number,
+    z: number,
+    openDoors: ReadonlySet<string>,
+    dt: number,
+    called = false,
+  ): void {
     const { floorHeight, floors, core } = this.interior;
     const level = y / floorHeight;
     const floor = Math.max(0, Math.min(floors - 1, Math.floor(level + 0.05)));
@@ -183,6 +244,8 @@ export class InteriorScene {
         this.at.x = Infinity;
       }
     this.floors.get(floor)!.light();
+    this.arrived =
+      called || Math.abs(y - this.at.y) > 2 ? LIFT_WAIT : Math.max(0, this.arrived - dt);
     const moved = Math.hypot(x - this.at.x, y - this.at.y, z - this.at.z) > 0.8;
     if (moved) this.at.set(x, y, z);
     for (const [i, view] of this.floors) {
@@ -190,6 +253,7 @@ export class InteriorScene {
       if (!view.group.visible) continue;
       if (moved) this.arrange(view, i === floor);
       this.swing(view, openDoors, dt);
+      if (view.lift) slide(view.lift, i === floor && this.arrived > 0, dt);
     }
   }
 
@@ -244,7 +308,7 @@ export class InteriorScene {
     drawFloors(interior, floor, y0, parts, metal, lamps);
     drawPartitions(interior, floor, y0, parts);
     drawOuterWalls(interior, floor, y0, parts, signs, windows);
-    drawCore(interior, floor, y0, parts, metal, signs);
+    const shaft = drawCore(interior, floor, y0, parts, metal, signs);
     // Small things near the ceiling would throw shadows the size of a table.
     const small = new GeoBuilder();
     drawFixtures(interior, floor, y0, small, (room) => ceilingOf(interior, room));
@@ -271,7 +335,9 @@ export class InteriorScene {
             ? this.bright
             : channel === 'view'
               ? this.assets.view
-              : materials.surface(channel);
+              : channel === 'pane'
+                ? this.pane
+                : materials.surface(channel);
       add(part.build(), material, channel === 'plaster');
     }
 
@@ -323,6 +389,20 @@ export class InteriorScene {
       group.add(made.mesh);
     }
     const models = this.furnish(floor, group, trash);
+    let lift: LiftDoors | null = null;
+    if (shaft) {
+      const half = new GeoBuilder()
+        .box(LIFT_WIDTH / 2, LIFT_HEIGHT, 0.035, '#aab0b3')
+        .box(0.012, LIFT_HEIGHT, 0.038, '#6b7175', { x: LIFT_WIDTH / 4 - 0.006 })
+        .build();
+      lift = {
+        leaves: [add(half, materials.main, true), add(half, materials.main, true)],
+        base: shaft,
+        open: 0,
+      };
+      lift.leaves[1].userData.flip = true;
+      place(lift);
+    }
     const map = mapLight(interior, floor, lamps, windows, (x, z) =>
       ceilingOf(interior, roomAt(interior, floor, x, z)),
     );
@@ -334,6 +414,7 @@ export class InteriorScene {
       doors,
       leaves,
       models,
+      lift,
       dispose: () => {
         trash.forEach((item) => item.dispose());
         group.removeFromParent();
@@ -347,52 +428,66 @@ export class InteriorScene {
     group: THREE.Group,
     trash: { dispose: () => void }[],
   ): FurnitureSet[] {
-    const sets = new Map<string, { kind: Furniture['kind']; variant: number; list: Furniture[] }>();
-    for (const piece of this.interior.furniture) {
-      if (piece.floor !== floor) continue;
-      const variants = MODELLED[piece.kind]?.length ?? VARIED[piece.kind] ?? 1;
-      const variant = hashString(`${piece.x}:${piece.z}`) % variants;
-      const key = `${piece.kind}:${variant}`;
-      const set = sets.get(key) ?? { kind: piece.kind, variant, list: [] };
-      set.list.push(piece);
-      sets.set(key, set);
-    }
-    const models: FurnitureSet[] = [];
+    const { interior } = this;
     const { materials, furniture } = this.assets;
     const { shadows } = this.options;
-    for (const [key, { kind, variant, list }] of sets) {
-      const matrices = list.map((piece) =>
-        new THREE.Matrix4()
-          .makeRotationY((piece.turn * Math.PI) / 2)
-          .setPosition(piece.x, piece.y + (LIFTED[piece.kind] ?? 0), piece.z),
+    const models: FurnitureSet[] = [];
+    const spread = (name: string, matrices: readonly THREE.Matrix4[]): void => {
+      const levels = [0, 1].map((level) =>
+        (furniture.get(`${name}_LOD${level}`) ?? []).map((source) => {
+          const mesh = new THREE.InstancedMesh(source.geometry, source.material, matrices.length);
+          mesh.userData.local = source.matrixWorld;
+          mesh.castShadow = shadows && level === 0;
+          mesh.receiveShadow = true;
+          mesh.frustumCulled = false;
+          mesh.count = 0;
+          trash.push(mesh);
+          group.add(mesh);
+          return mesh;
+        }),
       );
-      const model = MODELLED[kind]?.[variant];
-      if (model) {
-        const levels = [0, 1].map((level) =>
-          (furniture.get(`${model}_LOD${level}`) ?? []).map((source) => {
-            const mesh = new THREE.InstancedMesh(source.geometry, source.material, list.length);
-            mesh.userData.local = source.matrixWorld;
-            mesh.castShadow = shadows && level === 0;
-            mesh.receiveShadow = true;
-            mesh.frustumCulled = false;
-            mesh.count = 0;
-            trash.push(mesh);
-            group.add(mesh);
-            return mesh;
-          }),
-        );
-        models.push({
-          levels,
-          pieces: list.map((piece, i) => ({ x: piece.x, z: piece.z, matrix: matrices[i] })),
-        });
+      models.push({
+        levels,
+        pieces: matrices.map((matrix) => ({
+          x: matrix.elements[12],
+          z: matrix.elements[14],
+          matrix,
+        })),
+      });
+    };
+    const scanned = new Map<string, THREE.Matrix4[]>();
+    const drawn = new Map<string, { kind: DrawnKind; variant: number; list: THREE.Matrix4[] }>();
+    const screens = new ScreenWall();
+    for (const piece of interior.furniture) {
+      if (piece.floor !== floor) continue;
+      const matrix = new THREE.Matrix4()
+        .makeRotationY((piece.turn * Math.PI) / 2)
+        .setPosition(piece.x, piece.y + (LIFTED[piece.kind] ?? 0), piece.z);
+      (SCREENS[piece.kind] ?? []).forEach((screen, i) =>
+        screens.add(screen, matrix, `${interior.building}:${piece.x}:${piece.z}:${i}`),
+      );
+      const look = modelFor(piece, roomAt(interior, floor, piece.x, piece.z), interior.building);
+      if ('model' in look) {
+        const list = scanned.get(look.model) ?? [];
+        list.push(matrix);
+        scanned.set(look.model, list);
         continue;
       }
-      let drawn = this.pieces.get(key);
-      if (drawn === undefined) {
-        drawn = drawPiece(kind, this.accent, variant);
-        this.pieces.set(key, drawn);
+      const variant = variantOf(piece.kind, piece.x, piece.z);
+      const key = `${look.drawn}:${variant}`;
+      const set = drawn.get(key) ?? { kind: look.drawn, variant, list: [] };
+      set.list.push(matrix);
+      drawn.set(key, set);
+    }
+    for (const [model, matrices] of scanned) spread(model, matrices);
+    for (const [model, matrices] of decorate(interior, floor, variantOf)) spread(model, matrices);
+    for (const [key, { kind, variant, list }] of drawn) {
+      let made = this.pieces.get(key);
+      if (made === undefined) {
+        made = drawPiece(kind, this.accent, variant);
+        this.pieces.set(key, made);
       }
-      for (const [channel, geometry] of drawn ?? []) {
+      for (const [channel, geometry] of made ?? []) {
         const material =
           channel === 'bright'
             ? this.bright
@@ -400,7 +495,7 @@ export class InteriorScene {
               ? materials.main
               : materials.surface(channel);
         const mesh = new THREE.InstancedMesh(geometry, material, list.length);
-        matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+        list.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
         mesh.castShadow = shadows && channel !== 'bright';
         mesh.receiveShadow = true;
         trash.push(mesh);
@@ -409,6 +504,10 @@ export class InteriorScene {
     }
     // What people have left on the tables.
     for (const [thing, spots] of scatter(this.interior, floor)) {
+      if (thing === 'laptop')
+        spots.forEach(({ matrix }) =>
+          screens.add(LAPTOP, matrix, `${matrix.elements[12]}:${matrix.elements[14]}`),
+        );
       const { main, bright } = drawThing(thing);
       for (const [geometry, material] of [
         [main, materials.main],
@@ -425,6 +524,11 @@ export class InteriorScene {
         group.add(mesh);
       }
     }
+    if (!screens.empty) {
+      const geometry = screens.build();
+      trash.push(geometry);
+      group.add(new THREE.Mesh(geometry, screenMaterial()));
+    }
     return models;
   }
 
@@ -436,6 +540,7 @@ export class InteriorScene {
       for (const geometry of drawn?.values() ?? []) geometry.dispose();
     this.leaf.dispose();
     this.bright.dispose();
+    this.pane.dispose();
     this.group.removeFromParent();
   }
 }
@@ -457,8 +562,34 @@ const VARIED: Partial<Record<Furniture['kind'], number>> = {
   'notice-board': 3,
 };
 
+const variantOf = (kind: Furniture['kind'], x: number, z: number): number =>
+  hashString(`${x}:${z}`) % (VARIED[kind] ?? 1);
+
 /** Pictures hang at eye level. */
 const LIFTED: Partial<Record<Furniture['kind'], number>> = { painting: 1.15 };
+
+const LIFT_WIDTH = 1.16;
+/** Seconds that the doors stay open. */
+const LIFT_WAIT = 3;
+const LIFT_HEIGHT = 2.26;
+
+function place({ leaves, base, open }: LiftDoors): void {
+  leaves.forEach((leaf, i) => {
+    const side = i === 0 ? -1 : 1;
+    leaf.matrix
+      .makeRotationY(leaf.userData.flip ? Math.PI : 0)
+      .setPosition(side * (LIFT_WIDTH / 4 + (open * LIFT_WIDTH) / 2), 0, -0.05)
+      .premultiply(base);
+    leaf.matrixWorldNeedsUpdate = true;
+  });
+}
+
+function slide(lift: LiftDoors, open: boolean, dt: number): void {
+  const goal = open ? 0.8 : 0;
+  if (Math.abs(goal - lift.open) < 0.002) return;
+  lift.open += (goal - lift.open) * Math.min(1, dt * 4);
+  place(lift);
+}
 
 function doorLeaf(): THREE.BufferGeometry {
   const width = DOOR_WIDTH - 0.14;
@@ -557,7 +688,7 @@ function drawFloors(
     for (const patch of room.patches) {
       for (const piece of below) {
         const area = clip(patch, piece);
-        if (area) sheet(parts, surface, area, y0, true, colour);
+        if (area) pave(parts, interior, room, surface, area, y0, colour);
       }
       for (const piece of above) {
         const area = clip(patch, piece);
@@ -572,9 +703,16 @@ function drawFloors(
           );
       }
       if (!bare)
-        lights(parts, core && floor < floors - 1 ? core.stairs : null, patch, top, hall, (x, z) =>
-          lamps.push({ x, z, height: top - y0, power: 1 }),
+        lights(
+          parts,
+          core && floor < floors - 1 ? core.stairs : null,
+          patch,
+          top,
+          hall ? 'hall' : LINEAR.has(room.kind) ? 'linear' : 'panel',
+          (x, z) => lamps.push({ x, z, height: top - y0, power: 1 }),
         );
+      if (BAFFLED.has(room.kind) && !hall)
+        baffles(parts, core && floor < floors - 1 ? core.stairs : null, patch, top, interior);
     }
     if (bare) services(parts, metal, interior, room, y0, lamps);
     if (hall) trusses(parts, room, top);
@@ -595,20 +733,97 @@ function drawFloors(
   if (floor < floors - 1) rim(y0 + CEILING, y0 + floorHeight);
 }
 
+/** Carpet tiles in the colours of the building, and a darker edge along halls of stone. */
+function pave(
+  parts: MesherSet<Channel>,
+  interior: Interior,
+  room: Room,
+  surface: SurfaceName,
+  area: Bounds,
+  y0: number,
+  colour: THREE.Color,
+): void {
+  const carpet = room.finish === 'carpet';
+  if (!carpet && !(room.finish === 'tile' && LINEAR.has(room.kind)))
+    return sheet(parts, surface, area, y0, true, colour);
+  const seed = hashString(`floor:${interior.building}`);
+  const pattern = seed % 3;
+  const [field, accent] = CARPETS[seed % CARPETS.length];
+  const edge = (x: number, z: number): boolean =>
+    [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].some(([dx, dz]) => roomAt(interior, room.floor, x + dx, z + dz) !== room);
+  const tint = new THREE.Color();
+  for (let x = Math.floor(area.minX); x < area.maxX; x += 1)
+    for (let z = Math.floor(area.minZ); z < area.maxZ; z += 1) {
+      const cell = clip(area, { minX: x, maxX: x + 1, minZ: z, maxZ: z + 1 });
+      if (!cell) continue;
+      const roll = (hashString(`${x}:${z}`) % 100) / 100;
+      if (carpet) {
+        const special =
+          pattern === 0
+            ? roll < 0.12
+            : pattern === 1
+              ? (((x + z) % 5) + 5) % 5 === 0
+              : ((x % 6) + 6) % 6 === 0 && roll < 0.7;
+        tint.copy(special ? accent : field).multiplyScalar(0.93 + roll * 0.14);
+      } else tint.copy(colour);
+      if (edge(x + 0.5, z + 0.5)) tint.multiplyScalar(carpet ? 0.88 : 0.82);
+      sheet(parts, surface, cell, y0, true, tint);
+    }
+}
+
+/** Felt fins that hang in groups under the ceiling and swallow the noise of a big room. */
+function baffles(
+  parts: MesherSet<Channel>,
+  hole: Bounds | null,
+  { minX, maxX, minZ, maxZ }: Bounds,
+  top: number,
+  interior: Interior,
+): void {
+  const [w, d] = [maxX - minX, maxZ - minZ];
+  if (Math.min(w, d) < 5) return;
+  const [columns, rows] = [Math.floor(w / 5), Math.floor(d / 5)];
+  const felt = [tone(schemeOf(interior).accents[0]), tone('#8d9093')];
+  for (let c = 0; c < columns; c += 1)
+    for (let r = 0; r < rows; r += 1) {
+      const [x, z] = [minX + ((c + 0.5) / columns) * w, minZ + ((r + 0.5) / rows) * d];
+      if (hole && x > hole.minX - 3 && x < hole.maxX + 3 && z > hole.minZ - 3 && z < hole.maxZ + 3)
+        continue;
+      for (let i = 0; i < 5; i += 1)
+        parts
+          .on('main')
+          .box([x + (i - 2) * 0.42, top - 0.34, z], [0.045, 0.26, 2.3], 0, felt[(c + r) % 2], {
+            bottom: true,
+          });
+    }
+}
+
 function lights(
   parts: MesherSet<Channel>,
   hole: Bounds | null,
   { minX, maxX, minZ, maxZ }: Bounds,
   top: number,
-  hall: boolean,
+  style: 'hall' | 'linear' | 'panel',
   lit: (x: number, z: number) => void,
 ): void {
   const [w, d] = [maxX - minX, maxZ - minZ];
   if (w < 1.9 || d < 1.9) return;
+  const hall = style === 'hall';
   const step = hall ? 5.5 : 2.9;
   const columns = Math.max(1, Math.round(w / step));
   const rows = Math.max(1, Math.round(d / step));
-  const [long, wide] = hall ? [1.3, 1.3] : [1.2, 0.58];
+  // Lines of light run the long way, so that a corridor pulls the eye along.
+  const [long, wide] = hall
+    ? [1.3, 1.3]
+    : style === 'panel'
+      ? [1.2, 0.58]
+      : w >= d
+        ? [w / columns - 0.35, 0.11]
+        : [0.11, d / rows - 0.35];
   const drop = hall ? 1.3 : 0.012;
   for (let c = 0; c < columns; c += 1)
     for (let r = 0; r < rows; r += 1) {
@@ -794,6 +1009,61 @@ function courtLines(parts: MesherSet<Channel>, room: Room, y0: number): void {
   }
 }
 
+interface Stretch {
+  from: number;
+  to: number;
+  glass: boolean;
+}
+
+/** Cuts a wall into solid stretches and stretches of glass. Collision is the same for both. */
+function stretches(
+  interior: Interior,
+  floor: number,
+  alongX: boolean,
+  start: number,
+  end: number,
+  line: number,
+): Stretch[] {
+  const solid = [{ from: start, to: end, glass: false }];
+  const modern = interior.style === 'glass' || interior.style === 'brick-glass';
+  if (!modern && hashString(`glass:${interior.building}`) % 2) return solid;
+  const spot = (s: number, d: number): [number, number] => (alongX ? [s, line + d] : [line + d, s]);
+  const clear = (s: number): boolean => {
+    const [one, two] = [-0.5, 0.5].map((d) => roomAt(interior, floor, ...spot(s, d)));
+    const [way, room] = one && PASSED.has(one.kind) ? [one, two] : [two, one];
+    if (!way || !room || room.locked || !PASSED.has(way.kind) || !SHOWN.has(room.kind))
+      return false;
+    const [x, z] = spot(s, 0);
+    if (
+      interior.doors.some(
+        (door) => door.floor === floor && Math.hypot(door.x - x, door.z - z) < DOOR_WIDTH / 2 + 1,
+      )
+    )
+      return false;
+    // Nothing hangs on glass, and nobody wants to see the back of a bookcase.
+    return !interior.furniture.some((piece) => {
+      const { width, depth, height } = furnitureSpec(piece.kind);
+      if (piece.floor !== floor || height < 1.15 || piece.kind === 'plant') return false;
+      const [w, d] = piece.turn % 2 === 0 ? [width, depth] : [depth, width];
+      return Math.abs(piece.x - x) < w / 2 + 0.6 && Math.abs(piece.z - z) < d / 2 + 0.6;
+    });
+  };
+  const count = Math.round(end - start);
+  if (count < 2) return solid;
+  const step = (end - start) / count;
+  const result: Stretch[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const [from, to] = [start + i * step, start + (i + 1) * step];
+    const glass = clear((from + to) / 2);
+    const last = result.at(-1);
+    if (last && last.glass === glass) last.to = to;
+    else result.push({ from, to, glass });
+  }
+  return result.length === 1 && !result[0].glass
+    ? solid
+    : result.map((each) => ({ ...each, glass: each.glass && each.to - each.from > 1.5 }));
+}
+
 function drawPartitions(
   interior: Interior,
   floor: number,
@@ -805,7 +1075,14 @@ function drawPartitions(
   const wall = parts.on('plaster');
   const base = parts.on('main');
   /** Paints one side of a partition, in stretches that belong to one room. */
-  const face = (alongX: boolean, from: number, to: number, at: number, side: 1 | -1): void => {
+  const face = (
+    alongX: boolean,
+    from: number,
+    to: number,
+    at: number,
+    side: 1 | -1,
+    foot: number,
+  ): void => {
     const steps = Math.max(1, Math.round(to - from));
     const spot = (i: number): number => from + ((to - from) * i) / steps;
     const finishAt = (i: number): WallFinish => {
@@ -827,10 +1104,14 @@ function drawPartitions(
       const corner = (s: number, y: number): V3 => (alongX ? [s, y0 + y, d] : [d, y0 + y, s]);
       const [a, b] = alongX === side > 0 ? [s0, s1] : [s1, s0];
       for (const { surface, tint, low, high } of finish) {
-        const top = Math.min(h, high);
+        const [bottom, top] = [Math.max(low, foot), Math.min(h, high)];
+        if (top - bottom < 0.01) continue;
         parts
           .on(surface)
-          .quad(corner(a, low), corner(b, low), corner(b, top), corner(a, top), tint, [a, low]);
+          .quad(corner(a, bottom), corner(b, bottom), corner(b, top), corner(a, top), tint, [
+            a,
+            bottom,
+          ]);
       }
       i = end;
     }
@@ -838,16 +1119,47 @@ function drawPartitions(
   for (const { x1, z1, x2, z2, floor: level } of interior.walls) {
     if (level !== floor) continue;
     const alongX = z1 === z2;
-    const length = Math.abs(alongX ? x2 - x1 : z2 - z1);
-    const centre: V3 = [(x1 + x2) / 2, y0, (z1 + z2) / 2];
-    const size = (extra: number, height: number): V3 =>
-      alongX ? [length, height, WALL_THICKNESS + extra] : [WALL_THICKNESS + extra, height, length];
-    wall.box(centre, size(0, h), 0, PAINT);
-    base.box(centre, size(0.024, 0.1), 0, BASE);
-    const [from, to] = alongX
+    const line = alongX ? z1 : x1;
+    const [start, end] = alongX
       ? [Math.min(x1, x2), Math.max(x1, x2)]
       : [Math.min(z1, z2), Math.max(z1, z2)];
-    for (const side of [-1, 1] as const) face(alongX, from, to, alongX ? z1 : x1, side);
+    for (const { from, to, glass } of stretches(interior, floor, alongX, start, end, line)) {
+      const slab = (
+        on: Mesher,
+        s0: number,
+        s1: number,
+        low: number,
+        high: number,
+        thick: number,
+        tint: THREE.Color,
+      ): void =>
+        on.box(
+          alongX ? [(s0 + s1) / 2, y0 + low, line] : [line, y0 + low, (s0 + s1) / 2],
+          alongX ? [s1 - s0, high - low, thick] : [thick, high - low, s1 - s0],
+          0,
+          tint,
+          { bottom: low > 0 },
+        );
+      slab(wall, from, to, glass ? GLASS_TOP : 0, h, WALL_THICKNESS, PAINT);
+      for (const side of [-1, 1] as const)
+        face(alongX, from, to, line, side, glass ? GLASS_TOP : 0);
+      if (!glass) {
+        slab(base, from, to, 0, 0.1, WALL_THICKNESS + 0.024, BASE);
+        continue;
+      }
+      slab(base, from, to, 0, 0.09, 0.07, FRAME);
+      slab(base, from, to, GLASS_TOP - 0.06, GLASS_TOP, 0.09, FRAME);
+      const bays = Math.max(1, Math.round((to - from) / 1.25));
+      for (let i = 0; i <= bays; i += 1) {
+        const s = from + 0.025 + ((to - from - 0.05) * i) / bays;
+        slab(base, s - 0.025, s + 0.025, 0.09, GLASS_TOP - 0.06, 0.07, FRAME);
+      }
+      const at = (s: number, y: number): V3 => (alongX ? [s, y0 + y, line] : [line, y0 + y, s]);
+      parts.on('pane').quad(at(from, 0.09), at(to, 0.09), at(to, 2.44), at(from, 2.44), WHITE);
+      // Dots at eye level keep people from walking into the glass.
+      for (let s = from + 0.12; s < to - 0.08; s += 0.16)
+        slab(base, s - 0.02, s + 0.02, 1.48, 1.52, 0.012, WHITE);
+    }
   }
   for (const door of interior.doors) {
     if (door.floor !== floor) continue;
@@ -1081,8 +1393,8 @@ function drawCore(
   parts: MesherSet<Channel>,
   metal: GeoBuilder,
   signs: Sign[],
-): void {
-  if (!core) return;
+): THREE.Matrix4 | null {
+  if (!core) return null;
   const { stairs, axis, lift, liftFront, liftFacing = 0 } = core;
   const alongX = axis === 'x';
   const run = alongX ? stairs.maxX - stairs.minX : stairs.maxZ - stairs.minZ;
@@ -1147,17 +1459,53 @@ function drawCore(
     });
   if (floor === 0 && climbs)
     place(() => metal.box(0.08, floorHeight - 0.4, wide, '#e4e1da', { x: run - 0.04 }));
-  if (!lift || !liftFront) return;
+  if (!lift || !liftFront) return null;
   const [lx, lz] = [(lift.minX + lift.maxX) / 2, (lift.minZ + lift.maxZ) / 2];
   const [w, d] = [lift.maxX - lift.minX, lift.maxZ - lift.minZ];
-  parts.on('plaster').box([lx, y0, lz], [w, floorHeight, d], 0, PAINT);
   const [fx, fz] = [Math.sin(liftFacing), Math.cos(liftFacing)];
-  const out = Math.abs(fx) > 0.5 ? w / 2 : d / 2;
+  const across = Math.abs(fx) > 0.5 ? d : w;
+  const deep = Math.abs(fx) > 0.5 ? w : d;
+  const out = deep / 2;
+  /** A box in the frame of the lift: across, up, and in from its front. */
+  const shaft = (
+    channel: Channel,
+    [x0, x1]: [number, number],
+    [low, high]: [number, number],
+    [near, far]: [number, number],
+    tint: THREE.Color,
+  ): void => {
+    const [s, inward] = [(x0 + x1) / 2, out - (near + far) / 2];
+    parts
+      .on(channel)
+      .box(
+        [lx + fz * s + fx * inward, y0 + low, lz - fx * s + fz * inward],
+        [x1 - x0, high - low, far - near],
+        liftFacing,
+        tint,
+        { bottom: low > 0 },
+      );
+  };
+  const [side, jamb] = [across / 2, LIFT_WIDTH / 2];
+  shaft('plaster', [-side, -jamb], [0, floorHeight], [0, 0.14], PAINT);
+  shaft('plaster', [jamb, side], [0, floorHeight], [0, 0.14], PAINT);
+  shaft('plaster', [-jamb, jamb], [LIFT_HEIGHT, floorHeight], [0, 0.14], PAINT);
+  shaft('plaster', [-side, 0.08 - side], [0, floorHeight], [0.14, deep], PAINT);
+  shaft('plaster', [side - 0.08, side], [0, floorHeight], [0.14, deep], PAINT);
+  shaft('plaster', [0.08 - side, side - 0.08], [0, floorHeight], [deep - 0.08, deep], PAINT);
+  // The cabin: steel walls, a rail, a rubber floor, and a lit ceiling.
+  const [left, right] = [0.12 - side, side - 0.12];
+  const steel = tone('#a3a9ac');
+  shaft('main', [left - 0.03, left], [0, 2.4], [0.16, deep - 0.1], steel);
+  shaft('main', [right, right + 0.03], [0, 2.4], [0.16, deep - 0.1], steel);
+  shaft('oak', [left, right], [0, 2.4], [deep - 0.13, deep - 0.1], tone('#d9c2a2'));
+  shaft('main', [left, right], [0.9, 0.95], [deep - 0.2, deep - 0.16], ALUMINIUM);
+  shaft('main', [left, right], [0, 0.008], [0.1, deep - 0.1], tone('#3a3e41'));
+  shaft('bright', [left, right], [2.4, 2.42], [0.16, deep - 0.1], PANEL_LIGHT);
   metal.at(lx + fx * out, y0, lz + fz * out, liftFacing, () => {
-    metal.box(1.36, 2.36, 0.06, '#73797d', {});
-    for (const x of [-0.285, 0.285])
-      metal.box(0.56, 2.24, 0.03, '#b3b9bc', { x, y: 0.02, z: 0.03 });
+    for (const x of [-jamb - 0.045, jamb + 0.045])
+      metal.box(0.09, LIFT_HEIGHT + 0.09, 0.05, '#73797d', { x });
     metal
+      .box(LIFT_WIDTH, 0.09, 0.05, '#73797d', { y: LIFT_HEIGHT })
       .box(0.09, 0.22, 0.02, '#d5d8d9', { x: 0.86, y: 1.02, z: 0.01 })
       .cylinder(0.022, 0.022, 0.02, '#f1e3b4', { x: 0.86, y: 1.16, z: 0.025, rx: Math.PI / 2 }, 12);
   });
@@ -1178,6 +1526,9 @@ function drawCore(
     ry: liftFacing,
     tone: 'lift',
   });
+  return new THREE.Matrix4()
+    .makeRotationY(liftFacing)
+    .setPosition(lx + fx * out, y0, lz + fz * out);
 }
 
 interface Sign {

@@ -7,6 +7,7 @@ shared/world/data/
 docs/CAMPUS_INVENTORY.md
 docs/BUILDING_COVERAGE.md
 docs/REFERENCES.md
+docs/INTERIOR_COVERAGE.md
 # Written by scripts/npcs.ts
 shared/npc/data/
 # Written by scripts/assets/registry.ts

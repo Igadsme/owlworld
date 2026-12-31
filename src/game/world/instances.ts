@@ -88,10 +88,13 @@ function pictureFiles(parser: GLTFParser): GLTFLoaderPlugin {
 }
 
 /** Furniture keeps the photographed materials it was made with. */
-export async function loadFurniture(rich: boolean): Promise<PropMeshes> {
+export async function loadFurniture(
+  rich: boolean,
+  pack: 'furniture' | 'objects',
+): Promise<PropMeshes> {
   const loader = new GLTFLoader().register(pictureFiles);
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync('/assets/furniture.glb');
+  const gltf = await loader.loadAsync(`/assets/${pack}.glb`);
   gltf.scene.updateMatrixWorld(true);
   const plain = new Map<THREE.Material, THREE.Material>();
   const result: PropMeshes = new Map();
@@ -109,6 +112,8 @@ export async function loadFurniture(rich: boolean): Promise<PropMeshes> {
             color: source.color,
             alphaTest: source.alphaTest,
             side: source.side,
+            transparent: source.transparent,
+            opacity: source.opacity,
           });
           plain.set(source, simple);
         }

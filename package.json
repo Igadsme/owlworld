@@ -34,6 +34,7 @@
     "assets:trees": "tsx scripts/assets/trees.ts",
     "assets:cars": "tsx scripts/assets/cars.ts",
     "assets:furniture": "tsx scripts/assets/furniture.ts",
+    "assets:objects": "python3 scripts/assets/objects.py && tsx scripts/assets/objects.ts",
     "assets:textures": "python3 scripts/assets/textures.py",
     "assets:lawn": "python3 scripts/assets/lawn.py",
     "assets:photographs": "python3 scripts/assets/photographs.py",

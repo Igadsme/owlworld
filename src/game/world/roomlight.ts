@@ -188,7 +188,7 @@ export function mapLight(
     const mean = sum[p] / count[p];
     const even = mean > 0 ? lamp[at] / mean : 0.8;
     // Light thrown about by walls and floor fills the gaps between the lamps.
-    const level = 0.34 + 0.66 * Math.min(1.9, even);
+    const level = 0.34 + 0.66 * Math.min(1.3, even ** 0.75);
     data[at * 4] = Math.min(255, level * 127.5);
     data[at * 4 + 1] = Math.min(255, day[at] * 127.5);
     data[at * 4 + 2] = Math.max(0, open[at]) * 255;
