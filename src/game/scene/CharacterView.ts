@@ -19,12 +19,13 @@ import { isDuet } from '../../../shared/protocol/binary';
 import { makeProp, type Prop } from '../character/props';
 import { handAt, reachFor } from '../character/reach';
 import { makeUmbrella } from '../character/umbrella';
+import { Sway } from '../character/sway';
 import type { Expression, Mouth } from '../character/face';
 import {
   BONE,
-  BONES,
   createSkeleton,
   FIRST_SLIDING,
+  LAST_SLIDING,
   PARENT,
   placeBones,
   rebind,
@@ -115,6 +116,8 @@ export interface CharacterFrame {
   umbrella?: number;
   /** Turns of the cranks, for somebody on a bicycle. */
   crank?: number;
+  /** In a car, where the floor is close under the seat. */
+  car?: boolean;
 }
 
 export type Detail = 0 | 1 | 2;
@@ -140,6 +143,7 @@ export class CharacterView {
     { yaw: 0, step: 1, from: 0 },
     { yaw: 0, step: 1, from: 0 },
   ];
+  private readonly sway = new Sway();
   private settling = 0;
   private detail: Detail = 0;
   private owed = 0;
@@ -203,17 +207,19 @@ export class CharacterView {
     this.hold(HOLDS[frame.clip]);
     animator.mouth = frame.mouth ?? null;
     animator.feeling = frame.feeling ?? {};
+    animator.lowFloor = frame.car ?? false;
     this.carry(frame, this.owed);
     animator.attention = this.watching(frame);
     const pose = animator.update(this.owed, frame.speed, frame.crank);
     this.feel(frame, this.owed);
     this.pivot(frame, pose, this.owed);
+    const passed = this.owed;
     this.owed = 0;
     const hips = plantFeet(pose, this.build, this.lifts(pose));
     for (let i = 0; i < FIRST_SLIDING; i += 1)
       this.bones[i].rotation.set(pose[i * 3], pose[i * 3 + 1], pose[i * 3 + 2]);
     const { joints } = model;
-    for (let i = FIRST_SLIDING; i < BONES.length; i += 1) {
+    for (let i = FIRST_SLIDING; i <= LAST_SLIDING; i += 1) {
       const up = PARENT[i] * 3;
       const at = i * 3;
       this.bones[i].position.set(
@@ -223,11 +229,23 @@ export class CharacterView {
       );
     }
     this.bones[0].position.set(joints[0] + pose[HIP], hips, joints[2] + pose[HIP + 2]);
+    this.swing(passed);
     this.meet(frame.clip);
     this.steady(frame.clip);
     if (frame.selfie && frame.watch) this.film(frame.watch);
     if (frame.ball) this.cradle(frame.ball);
     else this.shelter(frame.umbrella);
+  }
+
+  /** Long hair follows the head late, and streams behind somebody who runs. */
+  private swing(dt: number): void {
+    if (this.detail > 1) {
+      this.sway.reset();
+      return;
+    }
+    const mane = this.bones[BONE.mane];
+    this.bones[BONE.head].updateWorldMatrix(true, false);
+    this.sway.update(mane, dt);
   }
 
   /** Momentum: from how the body really moved since the last time its bones were set. */

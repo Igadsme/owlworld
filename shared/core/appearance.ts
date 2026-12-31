@@ -100,6 +100,9 @@ export const TOP_STYLES = [
   'jacket',
   'tank',
   'varsity',
+  // New in 4.0.
+  'fitted-tee',
+  'raglan',
 ] as const;
 export const BOTTOM_STYLES = [
   'jeans',
@@ -111,6 +114,9 @@ export const BOTTOM_STYLES = [
   'cargo-pants',
   'dress',
   'long-dress',
+  // New in 4.0.
+  'leggings',
+  'denim-shorts',
 ] as const;
 export const SHOE_STYLES = ['sneakers', 'high-tops', 'boots', 'sandals'] as const;
 export const HEADWEAR = [
@@ -228,6 +234,8 @@ export function randomAppearance(seed: number): Appearance {
     chinos: [13, 12, 9, 1, 2],
     joggers: [1, 2, 9],
     'cargo-pants': [13, 6, 1, 2],
+    'denim-shorts': [9, 8, 9],
+    leggings: [1, 1, 2, 9],
   };
   const free = <T extends string>(list: readonly T[]): T =>
     pick(list.filter((item) => !(item in LOCKED_WEARABLES)));
@@ -243,7 +251,9 @@ export function randomAppearance(seed: number): Appearance {
       : HAIR_STYLES.slice(1);
   const natural = skin >= 5 ? [0, 0, 1, 1, 2] : [0, 1, 2, 3, 4, 5, 6];
   const bottom = pick(
-    womanly ? BOTTOM_STYLES : BOTTOM_STYLES.filter((style) => !/skirt|dress/.test(style)),
+    womanly
+      ? BOTTOM_STYLES
+      : BOTTOM_STYLES.filter((style) => !/skirt|dress|leggings|denim/.test(style)),
   );
   const facial = womanly
     ? (['none', 'freckles', 'blush'] as const)
@@ -263,7 +273,7 @@ export function randomAppearance(seed: number): Appearance {
     detail: rng() < 0.5 ? 'none' : pick(facial),
     hair: pick(styles),
     hairColor: rng() < 0.93 ? pick(natural) : 7 + Math.floor(rng() * 5),
-    top: pick(TOP_STYLES),
+    top: pick(womanly ? TOP_STYLES : TOP_STYLES.filter((style) => style !== 'fitted-tee')),
     topColor: color(),
     accentColor: color(),
     bottom,

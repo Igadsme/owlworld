@@ -71,6 +71,8 @@ Every key can be changed in the game under Settings, Controls. A game controller
 | `npm run performance`      | Measures frame rate in the Chrome on your computer and prints a table       |
 | `npm run acceptance`       | Takes the review pictures from fixed places                                 |
 | `npm run demo`             | Films short pieces of play, frame by frame                                  |
+| `npm run film`             | Films one visit of more than five minutes without a cut                     |
+| `npm run studio`           | Photographs people against a plain background                               |
 | `npm run screenshots`      | Retakes the pictures in `docs/images`                                       |
 
 ## Read more
@@ -83,6 +85,7 @@ Every key can be changed in the game under Settings, Controls. A game controller
 - [Picture review](docs/VISUAL_ACCEPTANCE.md) with known differences from the real campuses
 - [Sound](docs/AUDIO_ARCHITECTURE.md), [people of the campus](docs/NPC_SIMULATION.md), [animation](docs/ANIMATION_SYSTEM.md), and [vehicles](docs/VEHICLE_SYSTEM.md)
 - [Security and threat model](docs/SECURITY.md)
-- [Deployment and operations](docs/DEPLOYMENT.md)
+- [Deployment and operations](docs/DEPLOYMENT.md), and [running a private beta](docs/PRIVATE_BETA.md)
 - [Production readiness](docs/PRODUCTION_READINESS.md), [progress](docs/IMPLEMENTATION_PROGRESS.md), [roadmap](ROADMAP.md), and [changelog](CHANGELOG.md)
 - [Assets and licences](docs/ASSET_LICENSES.md), and [how they are made](docs/ASSET_PIPELINE.md)
+- [How to photograph a building for the game](docs/PHOTOGRAMMETRY_PIPELINE.md)

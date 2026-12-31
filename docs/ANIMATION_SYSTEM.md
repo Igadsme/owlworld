@@ -25,8 +25,9 @@ In the game `poses.ts` mixes an upright and a slouching walk differently for eve
 | 6. Turning on the spot | `CharacterView.pivot`   | Feet stay where they stand. When a leg is twisted by 24 degrees that foot takes a small step    |
 | 7. Ground              | `poses.ts`, `plantFeet` | Legs bend to reach steps, slopes, pedals, and the floor in front of a chair                     |
 | 8. Hands               | `character/reach.ts`    | Two-bone reach brings a hand to a point in the world: another hand, an ear, the lips            |
+| 9. Hair                | `character/sway.ts`     | Hair below the ears hangs from a bone of its own that swings late behind the head               |
 
-Steps 6 and 8 are skipped for people who are far away.
+Steps 6, 8, and 9 are skipped for people who are far away.
 
 ## Gestures for two
 
@@ -53,11 +54,11 @@ An expression is six numbers: smile, open, wide, brows, doubt, and squint. Clips
 
 ## Checked by
 
-`tests/unit/client/people.test.ts` measures foot sliding, planted feet while turning, leaning, skin that follows the face bones, and hands that meet for people of different heights. `tests/unit/gestures.test.ts` tries gestures from far away, on blocked and busy players, and in floods.
+`tests/unit/client/sway.test.ts` runs, stops, and shakes a head of long hair. `tests/unit/client/people.test.ts` measures foot sliding, planted feet while turning, leaning, skin that follows the face bones, and hands that meet for people of different heights. `tests/unit/gestures.test.ts` tries gestures from far away, on blocked and busy players, and in floods.
 
 ## Limits
 
-- Cloth and hair do not swing.
+- Cloth does not swing. Long hair does, as one piece about the head.
 - Fingers curl but do not wrap round exact shapes.
 - Only walking, running, laughing, and sitting down are recorded. Gestures and work are written by hand, so they are plainer.
 - Toes and fingers were not recorded. Toes follow figures from gait studies.

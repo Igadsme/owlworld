@@ -15,7 +15,7 @@ npm run assets:people                             # writes public/assets/people.
 `scripts/assets/people.py` does the picking and packing:
 
 - reduces each piece to three levels of detail, keeping the edge where head and body meet
-- fits 32 bones to the body and gives every vertex up to four of them; the game adds four more for brows and mouth corners
+- fits 32 bones to the body and gives every vertex up to four of them; the game adds four more for brows and mouth corners, and one that long hair hangs from
 - packs skins, cloth, hair, eyes, and brows into one 4096 px picture
 - paints eyes, and locks of straight, wavy, curly, coiled, and braided hair strand by strand (`strands.py`)
 - repaints shoe pictures and shirt prints, so no brand mark ships, and paints over skin that clothes always cover

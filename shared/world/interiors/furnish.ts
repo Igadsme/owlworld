@@ -1,6 +1,6 @@
 import { hashString } from '../../core/math';
 import { furnitureSpec, type FurnitureKind } from '../furniture';
-import { FLOOR_HEIGHT, type Layout } from './layout';
+import { FLOOR_HEIGHT, WALL_THICKNESS, type Layout } from './layout';
 import type { Bounds } from '../../core/movement';
 import type { Furniture, Room } from './types';
 import { usesOf } from './uses';
@@ -904,6 +904,85 @@ const PICTURED: ReadonlySet<Room['kind']> = new Set([
   'games',
 ]);
 
+/** Rooms that only get pictures on walls the furniture leaves bare. */
+const BARE_ROOMS: ReadonlySet<Room['kind']> = new Set([
+  'corridor',
+  'servery',
+  'workshop',
+  'studio',
+  'stacks',
+  'lobby',
+  'reception',
+  'gallery',
+]);
+/** The least bare wall that gets a picture, and the room left between two. */
+const BARE = 4;
+const APART = 7;
+
+/**
+ * Pictures on whatever long wall between rooms is still bare. A room of an odd shape is furnished
+ * as a rectangle, so its outer parts are missed until here.
+ */
+function dressWalls(layout: Layout, list: Furniture[]): void {
+  const { width, depth } = furnitureSpec('painting');
+  const offset = WALL_THICKNESS / 2 + depth / 2 + 0.01;
+  for (const wall of layout.walls) {
+    const across = wall.z1 === wall.z2;
+    const [from, to] = across
+      ? [Math.min(wall.x1, wall.x2), Math.max(wall.x1, wall.x2)]
+      : [Math.min(wall.z1, wall.z2), Math.max(wall.z1, wall.z2)];
+    if (to - from < BARE) continue;
+    const count = Math.max(1, Math.floor((to - from) / APART));
+    for (const side of [1, -1])
+      for (let i = 0; i < count; i += 1) {
+        const along = from + ((i + 0.5) * (to - from)) / count;
+        const out = (across ? wall.z1 : wall.x1) + side * offset;
+        const [x, z] = (across ? [along, out] : [out, along]).map((v) => Math.round(v * 100) / 100);
+        const [ax, az] = across ? [0, side] : [side, 0];
+        const inRoom = (reach: number, slip: number): boolean => {
+          const px = x + ax * reach + az * slip;
+          const pz = z + az * reach + ax * slip;
+          return layout.rooms.some(
+            (room) =>
+              room.floor === wall.floor &&
+              !room.locked &&
+              (PICTURED.has(room.kind) || BARE_ROOMS.has(room.kind)) &&
+              room.patches.some(
+                (patch) => px > patch.minX && px < patch.maxX && pz > patch.minZ && pz < patch.maxZ,
+              ),
+          );
+        };
+        if (![-width / 2, 0, width / 2].every((slip) => inRoom(0.6, slip))) continue;
+        const crowded = list.some((piece) => {
+          if (piece.floor !== wall.floor) return false;
+          const spec = furnitureSpec(piece.kind);
+          const near = HUNG.has(piece.kind) ? 2.4 : 0.1;
+          const [w, d] = piece.turn % 2 === 0 ? [spec.width, spec.depth] : [spec.depth, spec.width];
+          const [pw, pd] = across ? [width, depth] : [depth, width];
+          return (
+            Math.abs(piece.x - x) < (w + pw) / 2 + (across ? near : 0.1) &&
+            Math.abs(piece.z - z) < (d + pd) / 2 + (across ? 0.1 : near)
+          );
+        });
+        const door = layout.doors.some(
+          (each) => each.floor === wall.floor && Math.hypot(each.x - x, each.z - z) < 1.9,
+        );
+        if (crowded || door) continue;
+        const turn = across ? (side > 0 ? 0 : 2) : side > 0 ? 1 : 3;
+        const step = layout.risers.find(
+          (each) =>
+            each.floor === wall.floor &&
+            x + ax * 0.3 >= each.minX &&
+            x + ax * 0.3 <= each.maxX &&
+            z + az * 0.3 >= each.minZ &&
+            z + az * 0.3 <= each.maxZ,
+        );
+        const y = wall.floor * FLOOR_HEIGHT + (step?.height ?? 0);
+        list.push({ kind: 'painting', x, z, turn, y, floor: wall.floor });
+      }
+  }
+}
+
 /** What a teaching lab is fitted out for, by the building it is in. */
 function labOf({ name, building }: Layout, room: Room): 'chemistry' | 'biology' | 'care' {
   if (/health|nursing/i.test(name)) return room.index % 3 === 0 ? 'biology' : 'care';
@@ -919,6 +998,7 @@ export function furnish(layout: Layout): Furniture[] {
     FURNISHERS[room.kind]?.(placer, layout);
     if (PICTURED.has(room.kind)) placer.pictures(room.kind === 'fitness' ? 6 : 4.2);
   }
+  dressWalls(layout, list);
   // A seeded shuffle of wall art keeps neighbouring corridors from looking stamped.
   for (const piece of list)
     if (

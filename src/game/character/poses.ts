@@ -829,6 +829,9 @@ const LID_SHUT = 0.5;
 
 /** Seconds it takes to sit down. */
 const SIT_DOWN = 1.6;
+/** Knees a little above the seat, and heels a hand's width below it. */
+const LOW_FLOOR = { thigh: -1.8, shin: 0.75, foot: 0.3 } as const;
+
 const sits = (clip: ClipName): boolean => clip.startsWith('sit') || clip === 'sleep';
 
 /** Plays one clip at a time and crossfades from wherever the body actually was. */
@@ -858,6 +861,8 @@ export class Animator {
   private readonly shown = calm();
   /** Where the head should turn, relative to the body: left and up, in radians. */
   attention: { yaw: number; pitch: number } | null = null;
+  /** In a car the floor is close under the seat, so the legs reach forward and not down. */
+  lowFloor = false;
   private readonly look = { yaw: 0, pitch: 0 };
 
   /** `offset` desynchronises crowds so nobody breathes in unison. */
@@ -919,6 +924,7 @@ export class Animator {
       this.current[i] = this.from[i] + (this.target[i] - this.from[i]) * k;
     this.current[CRANK] = this.target[CRANK];
     this.out.set(this.current);
+    if (this.lowFloor) this.reachForward();
     this.carry();
     this.face(dt);
     return this.out;
@@ -938,6 +944,14 @@ export class Animator {
     seat[HIP + 2] = (ahead + 0.56) * leg;
     seat[SEATED] = clamp((1.04 - up) / 0.36, 0, 1);
     for (let i = 0; i < HIP + 6; i += 1) target[i] = seat[i] + (target[i] - seat[i]) * k;
+  }
+
+  private reachForward(): void {
+    for (const side of ['L', 'R'] as const) {
+      this.out[BONE[`thigh${side}`] * 3] = LOW_FLOOR.thigh;
+      this.out[BONE[`shin${side}`] * 3] = LOW_FLOOR.shin;
+      this.out[BONE[`foot${side}`] * 3] = LOW_FLOOR.foot;
+    }
   }
 
   /** Lets the body follow its own momentum, and the hips the way it is really going. */

@@ -8,7 +8,7 @@ import {
 import { clamp } from '../../../shared/core/math';
 import { GeoBuilder } from '../render/geo';
 import { dressUp, hatLine, type Figure } from './accessories';
-import { FADED, growHair } from './groom';
+import { FADED, growHair, TIED } from './groom';
 import type { PartData, PeopleLibrary } from './library';
 import { BONE, BONES } from './rig';
 import { findJoints, mixShapes, morphBody, settlePoint, standStraight } from './shape';
@@ -221,6 +221,8 @@ function outfit(look: Appearance): { top: Garment[]; bottom: Garment[]; shoes: G
     tee: [{ part: 'tee', color: top, puff: 0.006 }],
     tank: [{ part: 'tank', tile: 'tee', color: top, puff: 0.006 }],
     'long-sleeve': [{ part: 'sleeves', color: top, puff: 0.006 }],
+    'fitted-tee': [{ part: 'fitted-tee', color: top, puff: 0.004 }],
+    raglan: [{ part: 'sleeves', color: top, puff: 0.006, sleeve: accent }],
     'button-up': [{ part: 'shirt', color: top, puff: 0.006 }],
     hoodie: [{ part: 'sleeves', tile: 'knit', color: top, puff: 0.014 }],
     sweater: [{ part: 'sleeves', tile: 'knit', color: top, puff: 0.009 }],
@@ -234,6 +236,8 @@ function outfit(look: Appearance): { top: Garment[]; bottom: Garment[]; shoes: G
   };
   const bottoms: Record<Appearance['bottom'], Garment[]> = {
     jeans: [{ part: 'jeans', color: bottom }],
+    'denim-shorts': [{ part: 'denim-shorts', color: bottom, puff: 0.004 }],
+    leggings: [{ part: 'leggings', color: bottom, puff: 0.006, rough: 0.6 }],
     chinos: [{ part: 'trousers', color: bottom }],
     joggers: [{ part: 'trousers', color: bottom, puff: 0.006 }],
     shorts: [{ part: 'shorts', color: bottom, puff: 0.008, hem: -3.1 }],
@@ -710,6 +714,7 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
   const neckY = joints[BONE.head * 3 + 1];
   const chestY = joints[BONE.armL * 3 + 1];
   const hairTint = scaleRgb(hairColor, 1 / HAIR_LIGHT);
+  const tied = TIED.includes(look.hair);
   for (let level = 0; level < LODS; level += 1)
     for (const { tile, position, normal, uv, shade, index } of growHair(figure, level)) {
       const place = library.tiles[tile];
@@ -726,11 +731,13 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
           out.normal[to * 4 + axis] = Math.round(normal[v * 3 + axis] * 127);
         out.uv[to * 2] = Math.round((place[0] + uv[v * 2] * place[2]) * 65535);
         out.uv[to * 2 + 1] = Math.round((place[1] + uv[v * 2 + 1] * place[3]) * 65535);
-        // Hair on the head moves with the head; long hair settles onto the shoulders.
+        // Hair on the head moves with the head; long hair swings, and settles onto the shoulders.
         const low = smooth(neckY - 0.01 * k, chestY - 0.04 * k, points[v * 3 + 1]);
-        const chest = Math.round(low * 0.75 * 255);
-        out.bones.set([BONE.head, BONE.chest, 0, 0], to * 4);
-        out.weights.set([255 - chest, chest, 0, 0], to * 4);
+        const chest = Math.round(low * (tied ? 0.2 : 0.7) * 255);
+        const free = smooth(neckY + 0.02 * k, neckY - 0.14 * k, points[v * 3 + 1]);
+        const mane = Math.round((255 - chest) * free * 0.95);
+        out.bones.set([BONE.head, BONE.chest, BONE.mane, 0], to * 4);
+        out.weights.set([255 - chest - mane, chest, mane, 0], to * 4);
         out.paint(to, {
           tint: scaleRgb(hairTint, shade[v]),
           surface: [coiled ? 0.9 : 0.55, 0, 0.5, card ? 1 : 0],

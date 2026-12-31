@@ -504,8 +504,14 @@ function crowdSchedule(
   const anchor = weekly ?? event;
   const hub = pick(venues[anchor?.venue ?? pick(['study', 'lounge', 'class', 'dining', 'green'])]);
   const [hubX, hubZ] = outsideOf(hub);
-  const near = (spots: Spot[]): Spot[] =>
-    spots.filter((spot) => distance2d(...outsideOf(spot), hubX, hubZ) < PATCH);
+  const found = new Map<Spot[], Spot[]>();
+  const near = (spots: Spot[]): Spot[] => {
+    const known = found.get(spots);
+    if (known) return known;
+    const close = spots.filter((spot) => distance2d(...outsideOf(spot), hubX, hubZ) < PATCH);
+    found.set(spots, close);
+    return close;
+  };
   const day: [Venue, NpcActivity][] =
     role === 'faculty'
       ? [

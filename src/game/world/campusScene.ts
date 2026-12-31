@@ -123,7 +123,7 @@ export class CampusScene {
         this.material(channel),
       );
       mesh.name = 'distant buildings';
-      mesh.castShadow = opaque(channel);
+      mesh.castShadow = casts(channel);
       mesh.receiveShadow = true;
       this.distant.push(mesh);
       this.group.add(mesh);
@@ -180,7 +180,7 @@ export class CampusScene {
     for (const [channel, part] of buildExterior(building, height, true).parts) {
       if (part.empty) continue;
       const mesh = new THREE.Mesh(part.build(), this.material(channel));
-      mesh.castShadow = opaque(channel);
+      mesh.castShadow = casts(channel);
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
@@ -269,8 +269,8 @@ export class CampusScene {
   }
 }
 
-const opaque = (channel: BuildingChannel): boolean =>
-  channel !== 'glass' && channel !== 'pane' && channel !== 'glow';
+/** Glass counts too: the rooms behind it are only painted, and sun must not shine through them. */
+const casts = (channel: BuildingChannel): boolean => channel !== 'glow';
 
 function showFar(block: Block, visible: boolean): void {
   for (const { mesh, at } of block.far) mesh.setVisibleAt(at, visible);
