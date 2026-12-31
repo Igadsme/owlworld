@@ -466,7 +466,7 @@ function groundMaterial(
           float web = abs(texture2D(uNoise, p * 0.021 + fine.rg * 0.012).b - 0.5);
           float age = smoothstep(0.45, 0.7, texture2D(uNoise, p * 0.0043 + 0.3).g);
           float crack = (1.0 - smoothstep(0.0, 0.006 + fwidth(web), web)) * age;
-          tar *= 1.0 - crack * 0.5;
+          tar *= 1.0 - crack * 0.28;
           vec3 bark = texture2D(u_mulch, ${metres('mulch')}).rgb * (0.7 + mid.g * 0.55);
 
           vec3 ground = grass * cover.a + slab * cover.r + tar * cover.g + bark * cover.b;

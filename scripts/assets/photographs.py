@@ -78,8 +78,8 @@ def surface(name, asset, colour, contrast=1.0, saturation=0.8, size=1024, flat=9
 
 def bricks():
     # The rose-buff brick most of the Kennesaw campus is built in, and the red of Marietta.
-    surface("brick-tan", "brick_wall_09", "#b58f77", 1.15, 0.8)
-    surface("brick", "red_brick", "#8d5242", 1.0, 0.45)
+    surface("brick-tan", "brick_wall_09", "#b9987f", 1.15, 0.7)
+    surface("brick", "red_brick", "#9a6f61", 1.0, 0.4)
 
 
 def streets():

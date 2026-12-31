@@ -4,8 +4,8 @@ import { insideRing, ringDistance } from '../../../shared/world/polygon';
 import type { Building, Point } from '../../../shared/world/types';
 import { MesherSet, type V3 } from '../render/mesher';
 import type { SurfaceName } from '../render/textures';
-import { designOf, lookOf, wallMode, type Look, type WallMode } from './designs';
-import { addMonuments } from './monuments';
+import { designOf, lookOf, wallRun, type Look, type Mass, type WallMode } from './designs';
+import { addMonuments, type Shell } from './monuments';
 import { hipRoof } from './roofs';
 import { fillRing, growRing, orientedBox, signedArea } from './shape';
 import { balcony, deckCar, downpipe, porch, portal, type Pen } from './trimmings';
@@ -45,7 +45,6 @@ function faceOf(a: Point, b: Point, sign: number): Face {
  * materials, and roofs follow its design in `designs.ts`, which says what each one is based on.
  */
 class Exterior {
-  readonly parts: BuildingParts = new MesherSet<BuildingChannel>();
   private readonly rng: () => number;
   private readonly look: Look;
   private readonly wall: THREE.Color;
@@ -62,6 +61,8 @@ class Exterior {
   private readonly top: number;
   private readonly storey: number;
   private readonly pen: Pen;
+  /** What the wall being drawn is made of, when it is not the building's own. */
+  private made: { surface: SurfaceName; tint: THREE.Color } | null = null;
   /** A house or a hall of residence, with a porch and balconies. */
   private readonly home: boolean;
   /** A university hall without a front of its own. */
@@ -71,10 +72,12 @@ class Exterior {
     private readonly building: Building,
     private readonly ground: (x: number, z: number) => number,
     private readonly detailed: boolean,
+    readonly parts: BuildingParts,
+    private readonly mass?: Mass,
   ) {
     const { base, height, floors } = building;
     this.rng = createRng(hashString(`exterior:${building.id}`));
-    this.look = lookOf(building);
+    this.look = lookOf(building, mass);
     const pick = (from: string[]): THREE.Color =>
       new THREE.Color(from[Math.floor(this.rng() * from.length)]);
     this.wall = pick(this.look.tints);
@@ -87,8 +90,9 @@ class Exterior {
     this.frame = new THREE.Color(this.look.frame);
     this.ring = building.ring;
     this.pen = { parts: this.parts, bar: this.bar.bind(this) };
-    const own = !building.context && designOf(building) === undefined;
-    this.home = own && ['residence', 'siding', 'house'].includes(building.style);
+    const design = designOf(building);
+    const own = !building.context && design === undefined;
+    this.home = design?.home ?? (own && ['residence', 'siding', 'house'].includes(building.style));
     this.hall = own && ['brick', 'brick-glass'].includes(building.style) && height > 5;
     this.sign = signedArea(this.ring);
     this.top = base + height;
@@ -105,22 +109,26 @@ class Exterior {
     else {
       this.walls();
       this.roof();
-      if (designOf(this.building))
-        addMonuments(this.building, this.parts, this.ground, {
-          eaves: this.building.base + this.building.floors * this.storey,
-          top: this.top,
-          detailed: this.detailed,
-          wall: this.look.wall,
-          tint: this.wall,
-          trim: this.trim,
-          frame: this.frame,
-          glazing: this.glazing,
-        });
     }
     return this.parts;
   }
 
+  /** What this block lends to the parts that rise above it. */
+  get shell(): Shell {
+    return {
+      eaves: this.building.base + this.building.floors * this.storey,
+      top: this.top,
+      detailed: this.detailed,
+      wall: this.look.wall,
+      tint: this.wall,
+      trim: this.trim,
+      frame: this.frame,
+      glazing: this.glazing,
+    };
+  }
+
   private wallAt(floor: number): { surface: SurfaceName; tint: THREE.Color } {
+    if (this.made) return this.made;
     const { lower, upper, wall } = this.look;
     if (lower && floor < lower.floors) return { surface: lower.wall, tint: this.lower };
     return upper && floor >= upper.from && this.building.floors > upper.from
@@ -185,16 +193,22 @@ class Exterior {
     );
     let entrance: { face: Face; u: number } | null = null;
     let nearest = 1.2;
-    const faces: { face: Face; low: number; mode: WallMode }[] = [];
+    const faces: { face: Face; low: number; mode: WallMode; made: Exterior['made'] }[] = [];
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % ring.length];
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) return;
+      const [, , mode, made] = wallRun(building, i, this.mass);
+      if (mode === 'none' || Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) return;
       const face = faceOf(a, b, this.sign);
       const steps = Math.max(1, Math.ceil(face.length / 4));
       let low = base;
       for (let k = 0; k <= steps; k += 1)
         low = Math.min(low, this.ground(...face.middle((face.length * k) / steps)));
-      faces.push({ face, low: low - 0.4, mode: wallMode(building, i) });
+      faces.push({
+        face,
+        low: low - 0.4,
+        mode,
+        made: made ? { surface: made[0], tint: new THREE.Color(made[1]) } : null,
+      });
       if (!hasDoor) return;
       const origin = face.middle(0);
       const end = face.middle(face.length);
@@ -212,9 +226,11 @@ class Exterior {
       }
     });
     const eaves = base + floors * this.storey;
-    for (const { face, low, mode } of faces) {
+    for (const { face, low, mode, made } of faces) {
       const { length } = face;
-      this.panel(face, 'concrete', FOUNDATION, 0, length, low, base + 0.12, 0.03);
+      this.made = made;
+      if (!this.mass?.lift)
+        this.panel(face, 'concrete', FOUNDATION, 0, length, low, base + 0.12, 0.03);
       const isEntrance = entrance !== null && (entrance as { face: Face }).face === face;
       let sections: [number, number][] = [[0, length]];
       let doorway: [number, number] | null = null;
@@ -278,6 +294,7 @@ class Exterior {
         this.bar(face, 'precast', this.trim, 0, length, y - 0.1, y + 0.08, 0, 0.07);
       }
     }
+    this.made = null;
   }
 
   /** Rain pipes, at the ends of long walls and in between. */
@@ -419,6 +436,12 @@ class Exterior {
     const h = Math.min(height, this.storey - sill - 0.35);
     // Small square windows come in pairs that shift from floor to floor.
     const w = Math.min(width, (u1 - u0) * (width > 3 ? 0.86 : 0.72));
+    if (kind === 'slot') {
+      // Tall slots that step sideways from floor to floor.
+      const at = u0 + 0.35 + ((bay * 5 + floor * 3) % 4) * Math.max(0, (u1 - u0 - w - 0.7) / 3);
+      this.opening(face, surface, tint, [u0, u1], [at, at + w], y, sill, this.storey - 0.5);
+      return;
+    }
     const slide = kind === 'square' ? (((bay + floor * 2) % 3) - 1) * (u1 - u0 - w) * 0.24 : 0;
     const middle = (u0 + u1) / 2 + slide;
     this.opening(face, surface, tint, [u0, u1], [middle - w / 2, middle + w / 2], y, sill, h);
@@ -1157,8 +1180,35 @@ class Exterior {
 }
 
 /** Builds one exterior in campus coordinates. `detailed` adds window reveals, frames, and trim. */
-export const buildExterior = (
+export function buildExterior(
   building: Building,
   ground: (x: number, z: number) => number,
   detailed: boolean,
-): BuildingParts => new Exterior(building, ground, detailed).build();
+): BuildingParts {
+  const parts: BuildingParts = new MesherSet<BuildingChannel>();
+  const whole = new Exterior(building, ground, detailed, parts);
+  const design = designOf(building);
+  if (design?.masses)
+    for (const mass of design.masses) {
+      const corners = mass.ring.map((at) => (typeof at === 'number' ? building.ring[at] : at));
+      const ring = mass.inset ? growRing(corners, -mass.inset) : corners;
+      const [xs, zs] = [ring.map(([x]) => x), ring.map(([, z]) => z)];
+      const block: Building = {
+        ...building,
+        ring,
+        bounds: {
+          minX: Math.min(...xs),
+          maxX: Math.max(...xs),
+          minZ: Math.min(...zs),
+          maxZ: Math.max(...zs),
+        },
+        base: building.base + (mass.lift ?? 0),
+        floors: mass.floors,
+        height: mass.height,
+      };
+      new Exterior(block, ground, detailed, parts, mass).build();
+    }
+  else whole.build();
+  if (design) addMonuments(building, parts, ground, whole.shell);
+  return parts;
+}

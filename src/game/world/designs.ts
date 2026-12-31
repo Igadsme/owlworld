@@ -1,4 +1,4 @@
-import type { Building, CampusId } from '../../../shared/world/types';
+import type { Building, CampusId, Point } from '../../../shared/world/types';
 import type { SurfaceName } from '../render/textures';
 
 /** How one wall of a building is laid out. */
@@ -13,7 +13,9 @@ export type WallMode =
   | 'ribbon'
   /** Shop-height glass below, windows above. */
   | 'open-ground'
-  | 'blank';
+  | 'blank'
+  /** Shared with a taller neighbour, so never seen. */
+  | 'none';
 
 /**
  * How well a design is known. `photograph` means the listed features were read off a photograph of
@@ -34,7 +36,7 @@ export interface Look {
   /** Tint of the panes: how much of each colour comes through. */
   glazing: string;
   bay: number;
-  window: { width: number; height: number; sill: number; kind?: 'plain' | 'square' };
+  window: { width: number; height: number; sill: number; kind?: 'plain' | 'square' | 'slot' };
   /** Share of long walls given over to glass from floor to roof. */
   curtain: number;
   bands: boolean;
@@ -53,8 +55,31 @@ export interface Design extends Partial<Look> {
   /** What the design is based on, for the coverage report. */
   known: string;
   /** Edges of the footprint by position in its outline, first and last, and how each is built. */
-  walls?: [from: number, to: number, mode: WallMode][];
+  walls?: WallRun[];
   /** Wall mode of every edge not listed. */
+  otherwise?: WallMode;
+  /** A place to live: balconies, a porch, and rain pipes. */
+  home?: boolean;
+  /** Parts of different heights. Without them the whole footprint rises as one block. */
+  masses?: Mass[];
+}
+
+/** Which edges, how they are built, and what of when it is not the wall around them. */
+export type WallRun = [from: number, to: number, mode: WallMode, made?: [SurfaceName, string]];
+
+/** One volume of a building that is not a plain block. */
+export interface Mass {
+  /** Corners: a number is that corner of the mapped footprint, a pair is a point on the campus. */
+  ring: (number | Point)[];
+  floors: number;
+  height: number;
+  /** Metres above the ground floor where it starts. */
+  lift?: number;
+  look?: Partial<Look>;
+  /** Metres the walls stand back from the ring. */
+  inset?: number;
+  /** Edges are counted along this ring. */
+  walls?: WallRun[];
   otherwise?: WallMode;
 }
 
@@ -161,37 +186,485 @@ const CAMPUS_BRICK: Record<CampusId, Partial<Look>> = {
 };
 
 const PHOTO = 'Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0)';
+const SITE = 'Photographs on kennesaw.edu, looked at and not copied';
+/** The same design for several buildings of one group. */
+const group = (campus: CampusId, ids: readonly string[], design: Design): Record<string, Design> =>
+  Object.fromEntries(ids.map((id) => [`${campus}/${id}`, design]));
+const numbered = (name: string, numbers: readonly number[]): string[] =>
+  numbers.map((n) => `${name}-${n}`);
+const hundreds = (count: number): number[] =>
+  Array.from({ length: count }, (_, i) => (i + 1) * 100);
+
 const VILLAGE: Design = {
   evidence: 'photograph',
-  known: `Dark brick below, cream walls above, deep cornice. ${PHOTO}, one block of the group`,
+  known: `Golden brick below, cream walls with white cornices above, long brown roofs. ${SITE}, seen from one side of the group`,
+  home: true,
+  wall: 'brick-tan',
+  tints: ['#e9b684', '#dcaa7c', '#c98f6c'],
+  upper: { from: 3, wall: 'precast', tints: ['#f0dfb4', '#ecd9ae', '#efe3c4'] },
+  trim: '#efe6cf',
+  frame: '#f1ede1',
+  window: { width: 1.9, height: 1.75, sill: 0.8 },
+  bay: 3.3,
+  bands: true,
+  roof: 'pitched',
+  roofTint: '#5f5046',
+};
+const SUITES: Design = {
+  ...VILLAGE,
+  known: `Dark red brick for two storeys, cream above, brown roofs. ${SITE}. Which blocks of the village are the suites is our reading`,
   wall: 'brick',
-  tints: ['#a98a86', '#b39088', '#a08480'],
-  upper: { from: 3, wall: 'precast', tints: ['#efe3c8', '#e9dcc0'] },
-  trim: '#e8dcc2',
-  frame: '#efe9da',
-  window: { width: 1.5, height: 1.7, sill: 0.85 },
-  bay: 3.4,
+  tints: ['#a88a86', '#b09490'],
+  upper: { from: 2, wall: 'precast', tints: ['#efe1c2'] },
+};
+const HORNET: Design = {
   roof: 'flat',
-  crown: 'cornice',
+  upper: undefined,
+  roofTint: '#c9c8c4',
+  evidence: 'photograph',
+  known: `Dark red brick with grey-brown panels between, white window frames in groups, thin roof edges. ${SITE}`,
+  wall: 'brick',
+  tints: ['#c9a79d'],
+  trim: '#dcdad4',
+  frame: '#eceae4',
+  glazing: '#a9bcb8',
+  window: { width: 2.2, height: 1.9, sill: 0.7 },
+  bay: 3.6,
+  bands: false,
+  crown: 'plate',
+};
+
+const COLUMNS: Design = {
+  evidence: 'photograph',
+  known: `Red brick houses with white gables and white columns at the doors. ${SITE}, two houses of the group`,
+  home: true,
+  wall: 'brick',
+  tints: ['#e6d0c6', '#d9c2b8', '#efe0d8'],
+  trim: '#f4f2ec',
+  frame: '#f4f2ec',
+  window: { width: 1.1, height: 1.7, sill: 0.7 },
+  bay: 3,
+  bands: false,
+  roof: 'pitched',
+  roofTint: '#8b7f73',
 };
 
 /** Fronts drawn for one building each. */
 export const DESIGNS: Record<string, Design> = {
   'kennesaw/kennesaw-hall': {
     evidence: 'photograph',
-    known: `Round front of glass and grey metal under a thin white roof, tan-rose brick wings with small square windows. ${PHOTO}`,
+    known: `Sand-coloured tower with open corners on the top floor under a dark barrel roof, long tan brick wings with a strip of glass on top, a low round pavilion of glass. ${SITE}`,
     wall: 'brick-tan',
-    tints: ['#f7e0d2'],
-    trim: '#d9cbb0',
-    frame: '#8d979b',
-    glazing: '#a9c9c6',
-    window: { width: 1.5, height: 1.5, sill: 1.05, kind: 'square' },
-    bay: 3.6,
+    tints: ['#ffe9d2'],
+    trim: '#e3cfa9',
+    frame: '#2e3336',
+    glazing: '#8fa9ae',
+    window: { width: 2.7, height: 2.1, sill: 0.95 },
+    bay: 4.1,
+    bands: false,
+    masses: [
+      {
+        ring: [
+          [201, -16.3],
+          [246.5, -16.5],
+          [246.7, 7.2],
+          [201, 7.4],
+        ],
+        floors: 4,
+        height: 16.2,
+        look: {
+          wall: 'precast',
+          tints: ['#e6cfae'],
+          trim: '#e4d2b4',
+          window: { width: 3.2, height: 2.3, sill: 0.8 },
+          bay: 4,
+          bands: true,
+        },
+      },
+      {
+        ring: [32, 0, 1, 4, 5, 6, 7, 8, 9, 10],
+        floors: 2,
+        height: 9,
+        walls: [
+          [9, 9, 'none'],
+          [0, 0, 'open-ground'],
+        ],
+      },
+      {
+        ring: [32, 0, 1, 4, 5, 6, 7, 8, 9, 10],
+        inset: 1.6,
+        lift: 8.2,
+        floors: 1,
+        height: 4,
+        look: { wall: 'metal', tints: ['#8d9396'], crown: 'plate', roofTint: '#74797c' },
+        walls: [[9, 9, 'none']],
+        otherwise: 'curtain',
+      },
+      {
+        ring: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+        floors: 1,
+        height: 5.4,
+        look: { crown: 'plate', trim: '#dedfdc', roofTint: '#d9d8d3' },
+        walls: [[17, 17, 'none']],
+        otherwise: 'curtain',
+      },
+    ],
+  },
+  'kennesaw/bagwell-education-building': {
+    evidence: 'photograph',
+    known: `Round front of silver metal and glass with rows of metal sunshades, tan brick wings with paired windows. ${SITE}`,
+    wall: 'brick-tan',
+    tints: ['#ffe6cd'],
+    trim: '#cfd3d4',
+    frame: '#8b9599',
+    glazing: '#9cc0c8',
+    window: { width: 1.3, height: 1.7, sill: 1 },
+    bay: 3.2,
+    bands: false,
+    masses: [
+      {
+        ring: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 0, 1],
+        floors: 4,
+        height: 15.6,
+        walls: [
+          [13, 13, 'none'],
+          [12, 12, 'curtain'],
+        ],
+      },
+      {
+        ring: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        floors: 4,
+        height: 17,
+        look: { wall: 'panel', tints: ['#c3c9cb'] },
+        walls: [
+          [0, 6, 'bands'],
+          [7, 7, 'open-ground'],
+        ],
+      },
+    ],
+  },
+  'kennesaw/burruss-building': {
+    evidence: 'photograph',
+    known: `Tan brick with two cream bands, a long front wing with rounded ends and slits of glass, a stepped block behind, and a glazed hall under a barrel roof between them. ${SITE}`,
+    wall: 'brick-tan',
+    tints: ['#ffe8cf'],
+    trim: '#f1e6cf',
+    frame: '#3b4246',
+    glazing: '#94aeb8',
+    window: { width: 1.7, height: 1.8, sill: 1 },
+    bay: 4.2,
+    bands: true,
+    crown: 'cornice',
+    masses: [
+      {
+        ring: [
+          ...[46, 47, 48, 49, 50, 51, 52, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+          ...[17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+        ],
+        floors: 4,
+        height: 16.4,
+        look: { window: { width: 1.5, height: 1.9, sill: 0.9 } },
+        walls: [
+          [38, 38, 'none'],
+          [18, 18, 'curtain'],
+        ],
+      },
+      {
+        ring: [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45],
+        floors: 3,
+        height: 13.2,
+        look: { window: { width: 2.6, height: 1.9, sill: 0.9 } },
+        walls: [[13, 13, 'none']],
+      },
+      {
+        ring: [31, 32, 45, 46],
+        floors: 4,
+        height: 17,
+        look: { bands: false, frame: '#6d7579' },
+        walls: [
+          [1, 1, 'none'],
+          [3, 3, 'none'],
+        ],
+        otherwise: 'curtain',
+      },
+    ],
+  },
+  'kennesaw/social-sciences-building': {
+    evidence: 'photograph',
+    known: `Red-brown brick on a tan base, pairs of small square windows, a long box window with a pale frame on the third floor, a tall glazed stair at the corner under a thin roof. ${SITE}`,
+    wall: 'brick',
+    tints: ['#d9bcb2'],
+    lower: { floors: 1, wall: 'brick-tan', tints: ['#f0cfb4'] },
+    trim: '#c9b49c',
+    frame: '#4c5559',
+    glazing: '#8fb0cc',
+    window: { width: 1.05, height: 1.05, sill: 1.35, kind: 'square' },
+    bay: 2.9,
+    curtain: 0,
+    bands: false,
+    walls: [
+      [0, 1, 'curtain'],
+      [2, 2, 'windows', ['brick-tan', '#f0cfb4']],
+      [18, 19, 'curtain'],
+      [17, 17, 'open-ground'],
+    ],
+  },
+  'kennesaw/academic-learning-center': {
+    evidence: 'photograph',
+    known: `Golden brick over a dark recessed base, narrow slots of window that shift from floor to floor, a glass corner on the roof, a dark block beside the door. ${SITE}`,
+    wall: 'brick-tan',
+    tints: ['#ffdcb0'],
+    lower: { floors: 1, wall: 'stone', tints: ['#6a6560'] },
+    trim: '#d9b787',
+    frame: '#2b2f31',
+    glazing: '#7f979d',
+    window: { width: 1.1, height: 3.4, sill: 0.25, kind: 'slot' },
+    bay: 2.6,
+    bands: false,
+    crown: 'cap',
+    walls: [
+      [9, 9, 'open-ground'],
+      [7, 8, 'blank', ['stone', '#6a6560']],
+      [10, 11, 'curtain'],
+      [5, 6, 'blank', ['stone', '#6a6560']],
+    ],
+  },
+  'kennesaw/the-commons': {
+    evidence: 'photograph',
+    known: `Round cream entrance with tall columns and a wide curved eave under a steel ring, tan-rose brick walls on a stone base. ${SITE}. Terraces from the builder's project page`,
+    wall: 'brick-tan',
+    tints: ['#f5d6c1'],
+    trim: '#ecdfc4',
+    frame: '#3f4649',
+    glazing: '#9db7bd',
+    window: { width: 2.8, height: 2.8, sill: 0.7 },
+    bay: 5,
     bands: false,
     crown: 'plate',
+    masses: [
+      {
+        ring: [
+          ...[11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+          ...[32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 0, 1, 2, 3, 4],
+        ],
+        floors: 2,
+        height: 10.6,
+        walls: [
+          [37, 37, 'none'],
+          [3, 17, 'curtain'],
+        ],
+      },
+      {
+        ring: [4, 5, 6, 7, 8, 9, 10, 11],
+        floors: 2,
+        height: 12,
+        walls: [
+          [7, 7, 'none'],
+          [0, 6, 'curtain'],
+        ],
+      },
+    ],
+  },
+  'kennesaw/prillaman-health-sciences': {
+    evidence: 'photograph',
+    known: `Orange-tan brick hall, a curved glass end with metal sunshades, and a brick box on columns with a strip of glass under a deep flat roof. ${SITE}`,
+    wall: 'brick-tan',
+    tints: ['#f8d3b6'],
+    trim: '#dfdfda',
+    frame: '#4b5458',
+    glazing: '#93b0b8',
+    window: { width: 3.4, height: 1.7, sill: 1 },
+    bay: 4.4,
+    bands: false,
+    crown: 'plate',
+    masses: [
+      {
+        ring: [
+          ...[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+          ...[30, 31, 32, 2],
+        ],
+        floors: 5,
+        height: 19.4,
+        walls: [
+          [25, 25, 'none'],
+          [3, 3, 'open-ground'],
+        ],
+      },
+      {
+        ring: [2, 3, 4, 5, 6, 7, 8],
+        floors: 4,
+        height: 16.5,
+        walls: [[6, 6, 'none']],
+        otherwise: 'bands',
+      },
+      {
+        ring: [32, 33, 34, 0, 1, 2],
+        floors: 3,
+        height: 12.4,
+        look: { clerestory: true },
+        walls: [
+          [5, 5, 'none'],
+          [0, 4, 'open-ground'],
+        ],
+      },
+    ],
+  },
+  'marietta/atrium-building': {
+    evidence: 'photograph',
+    known: `Rose brick with cream bands, wide windows in groups, and square towers either side of the entrance whose tops stand open to the sky. ${SITE}`,
+    wall: 'brick',
+    tints: ['#ffe6dc'],
+    trim: '#ecdcc8',
+    frame: '#2f4a4e',
+    glazing: '#8fb3b6',
+    window: { width: 3, height: 1.8, sill: 0.95 },
+    bay: 4,
+    bands: true,
+    crown: 'cap',
+    masses: [
+      {
+        ring: [...[0, 1, 2, 3, 4, 7, 8, 11, 12, 13, 14, 15, 16, 17, 20, 21, 24, 25, 26]],
+        floors: 3,
+        height: 12.2,
+        walls: [
+          [5, 5, 'ribbon'],
+          [14, 14, 'ribbon'],
+        ],
+      },
+      {
+        ring: [4, 5, 6, [39.4, 8.8], [39.4, -1.4]],
+        floors: 4,
+        height: 15.4,
+      },
+      {
+        ring: [9, 10, 11, [38.2, 35.8], [38.2, 26.1]],
+        floors: 3,
+        height: 12.4,
+      },
+      { ring: [22, 23, 24, [17, -1.7], [17, 9.2]], floors: 3, height: 12.4 },
+      { ring: [18, 19, 20, [17, 25.5], [17, 35.8]], floors: 3, height: 12.4 },
+    ],
+  },
+  'marietta/johnson-library': {
+    evidence: 'photograph',
+    known: `Large plain walls of red brick and a dark recessed entrance under a white beam. ${SITE}, the entrance only. The long curved wall is ours`,
+    wall: 'brick',
+    tints: ['#ecd3c9'],
+    trim: '#e5dfd2',
+    frame: '#41484b',
+    glazing: '#93aaa9',
+    bands: false,
+    bay: 5.2,
+    window: { width: 1.3, height: 2.6, sill: 0.6 },
     walls: [
-      [13, 29, 'bands'],
-      [10, 12, 'ribbon'],
+      [7, 13, 'windows'],
+      [4, 4, 'blank'],
+      [3, 3, 'blank'],
+      [5, 6, 'blank'],
+    ],
+    crown: 'cap',
+  },
+  'marietta/wilson-student-center': {
+    evidence: 'photograph',
+    known: `Low red brick, a wide entrance porch under a curved gable of white ribbed metal, green-tinted windows. ${SITE}`,
+    wall: 'brick',
+    tints: ['#f0cdbf'],
+    trim: '#efe9dc',
+    frame: '#f0efea',
+    glazing: '#8fb5a6',
+    curtain: 0,
+    bands: false,
+    bay: 4.4,
+    window: { width: 2.8, height: 1.5, sill: 1.2 },
+    crown: 'cap',
+    masses: [
+      {
+        ring: Array.from({ length: 24 }, (_, i) => i),
+        floors: 1,
+        height: 5.2,
+        walls: [
+          [21, 21, 'open-ground'],
+          [6, 8, 'open-ground'],
+        ],
+      },
+      {
+        ring: Array.from({ length: 24 }, (_, i) => i),
+        inset: 7,
+        lift: 4,
+        floors: 1,
+        height: 4.4,
+        look: { wall: 'metal', tints: ['#eef0ee'] },
+        otherwise: 'blank',
+      },
+    ],
+  },
+  'marietta/engineering-technology-center': {
+    evidence: 'photograph',
+    known: `Two storeys of glass in a white frame, resting on a base of dark brick that steps down the slope. ${SITE}`,
+    wall: 'brick',
+    tints: ['#9c8279'],
+    trim: '#eceeed',
+    frame: '#dfe2e2',
+    glazing: '#b4cbcf',
+    bands: false,
+    bay: 5.4,
+    window: { width: 4, height: 1.9, sill: 1 },
+    crown: 'plate',
+    masses: [
+      {
+        ring: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        floors: 2,
+        height: 8.4,
+        walls: [
+          [3, 3, 'open-ground'],
+          [4, 5, 'ribbon'],
+        ],
+      },
+      {
+        ring: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        lift: 7.6,
+        floors: 2,
+        height: 9.4,
+        look: { wall: 'panel', tints: ['#eceeed'] },
+        otherwise: 'curtain',
+      },
+    ],
+  },
+  'marietta/stingers': {
+    evidence: 'photograph',
+    known: `Red brick corner tower with a glass corner under a white roof that sweeps up, long low windows beside it. ${SITE}. The curved dining room follows the footprint`,
+    wall: 'brick',
+    tints: ['#f3c8b9'],
+    trim: '#ecebe5',
+    frame: '#dcdedd',
+    glazing: '#9fbcb9',
+    curtain: 0,
+    bands: false,
+    window: { width: 2.6, height: 2.5, sill: 0.6 },
+    bay: 4.2,
+    crown: 'plate',
+    masses: [
+      {
+        ring: [0, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+        floors: 1,
+        height: 6,
+        walls: [
+          [0, 0, 'curtain'],
+          [1, 1, 'none'],
+          [2, 12, 'curtain'],
+        ],
+      },
+      {
+        ring: [1, 2, 3, 4],
+        floors: 2,
+        height: 8.6,
+        look: { crown: 'cap' },
+        walls: [
+          [3, 3, 'blank'],
+          [0, 1, 'curtain'],
+          [2, 2, 'windows'],
+        ],
+      },
     ],
   },
   'kennesaw/carmichael-student-center': {
@@ -207,39 +680,6 @@ export const DESIGNS: Record<string, Design> = {
     crown: 'cornice',
     walls: [[17, 25, 'ribbon']],
   },
-  'kennesaw/burruss-building': {
-    evidence: 'photograph',
-    known: `Tan brick with cream bands, a top storey of glass, and a stepped tower with a lantern over the middle. ${PHOTO}`,
-    wall: 'brick-tan',
-    tints: ['#ffecd8'],
-    trim: '#efe4cc',
-    frame: '#55606a',
-    glazing: '#9dbbd6',
-    window: { width: 1.7, height: 1.8, sill: 1 },
-    bay: 3.9,
-    clerestory: true,
-    crown: 'cornice',
-  },
-  'kennesaw/social-sciences-building': {
-    evidence: 'photograph',
-    known: `Red-brown brick on a tan base, rows of small square windows, a tall glazed stair with a thin roof that overhangs. ${PHOTO}`,
-    wall: 'brick',
-    tints: ['#ffe2d4'],
-    lower: { floors: 1, wall: 'brick-tan', tints: ['#ffeee2'] },
-    trim: '#d8c3ab',
-    frame: '#6f7a80',
-    glazing: '#8fb0cc',
-    window: { width: 1.05, height: 1.05, sill: 1.35, kind: 'square' },
-    bay: 2.9,
-    curtain: 0,
-    bands: false,
-    walls: [
-      [18, 1, 'curtain'],
-      [17, 17, 'open-ground'],
-      [15, 15, 'ribbon'],
-      [6, 9, 'open-ground'],
-    ],
-  },
   'kennesaw/sturgis-library': {
     evidence: 'photograph',
     known: `Plain tan brick with long strips of window and a glazed corner. Seen in one photograph believed to show it. ${PHOTO}`,
@@ -252,48 +692,6 @@ export const DESIGNS: Record<string, Design> = {
     bay: 8.4,
     bands: false,
     otherwise: 'windows',
-  },
-  'kennesaw/academic-learning-center': {
-    evidence: 'description',
-    known:
-      'Five storeys of brick, glass, and metal panels under a plant room. Brasfield & Gorrie project page',
-    wall: 'brick-tan',
-    tints: ['#f2ddcf'],
-    upper: { from: 4, wall: 'panel', tints: ['#c9cdcf'] },
-    trim: '#c8ccce',
-    frame: '#3c4346',
-    glazing: '#a8c4c8',
-    window: { width: 2.3, height: 2.5, sill: 0.7 },
-    bay: 3.4,
-    piers: true,
-    bands: false,
-    crown: 'plate',
-    walls: [
-      [7, 10, 'curtain'],
-      [20, 21, 'bands'],
-      [14, 16, 'curtain'],
-    ],
-  },
-  'kennesaw/the-commons': {
-    evidence: 'description',
-    known: 'Stone, brick, stucco, and glass, with terraces on the upper floor. Choate project page',
-    wall: 'brick-tan',
-    tints: ['#fbe9da'],
-    lower: { floors: 1, wall: 'stone', tints: ['#f7efe2'] },
-    trim: '#e9dfca',
-    frame: '#4b4f50',
-    glazing: '#b6ccc8',
-    window: { width: 3, height: 2.9, sill: 0.55 },
-    bay: 4.6,
-    piers: true,
-    bands: true,
-    crown: 'plate',
-    walls: [
-      [5, 13, 'curtain'],
-      [0, 3, 'curtain'],
-      [29, 30, 'curtain'],
-      [43, 43, 'open-ground'],
-    ],
   },
   'kennesaw/siegel-recreation-center': {
     evidence: 'photograph',
@@ -336,17 +734,6 @@ export const DESIGNS: Record<string, Design> = {
       [4, 7, 'curtain'],
     ],
   },
-  'kennesaw/prillaman-health-sciences': {
-    evidence: 'type',
-    known: 'Chosen by type',
-    wall: 'brick-tan',
-    tints: ['#f3ddcf'],
-    trim: '#d9cfbd',
-    piers: true,
-    curtain: 0.3,
-    glazing: '#a6c0c6',
-    crown: 'plate',
-  },
   'kennesaw/english-building': {
     evidence: 'description',
     known: 'Brick with many windows. Clio walking tour',
@@ -354,79 +741,6 @@ export const DESIGNS: Record<string, Design> = {
     tints: ['#fdeada'],
     window: { width: 1.9, height: 2, sill: 0.9 },
     bay: 3.1,
-  },
-  'marietta/atrium-building': {
-    evidence: 'type',
-    known: 'Long brick wings either side of a tall glass hall, after its name',
-    wall: 'brick',
-    tints: ['#f3ddcf'],
-    trim: '#d9d2c4',
-    frame: '#454b4e',
-    glazing: '#aac6c4',
-    window: { width: 2.2, height: 1.9, sill: 0.95 },
-    bay: 3.6,
-    piers: true,
-    bands: false,
-    curtain: 0,
-    crown: 'cornice',
-    walls: [
-      [4, 10, 'curtain'],
-      [17, 23, 'curtain'],
-    ],
-  },
-  'marietta/johnson-library': {
-    evidence: 'type',
-    known: 'Curved wall drawn as glass bands to follow the footprint',
-    wall: 'brick',
-    tints: ['#eed8ca'],
-    trim: '#d8d0c0',
-    frame: '#50575a',
-    glazing: '#a9c2c0',
-    bands: false,
-    piers: true,
-    bay: 4.2,
-    window: { width: 1.5, height: 2.4, sill: 0.7 },
-    walls: [
-      [7, 13, 'bands'],
-      [4, 4, 'open-ground'],
-    ],
-    crown: 'plate',
-  },
-  'marietta/wilson-student-center': {
-    evidence: 'type',
-    known: 'Chosen by type',
-    wall: 'brick',
-    tints: ['#f7e3d6'],
-    lower: { floors: 1, wall: 'stone', tints: ['#e9ddcb'] },
-    trim: '#dcd3c2',
-    glazing: '#b1c7c5',
-    curtain: 0.25,
-    bay: 4.4,
-    window: { width: 2.8, height: 2.6, sill: 0.6 },
-    crown: 'plate',
-    walls: [
-      [21, 21, 'curtain'],
-      [7, 8, 'curtain'],
-    ],
-  },
-  'marietta/engineering-technology-center': {
-    evidence: 'type',
-    known: 'Size and three storeys from Tradeline. The front is chosen by type',
-    wall: 'brick',
-    tints: ['#efd9cb'],
-    upper: { from: 3, wall: 'panel', tints: ['#b9bfc2'] },
-    trim: '#b7bdc0',
-    frame: '#3a4144',
-    glazing: '#9fbcc6',
-    bands: false,
-    bay: 4,
-    window: { width: 3, height: 1.9, sill: 1 },
-    crown: 'plate',
-    walls: [
-      [2, 5, 'curtain'],
-      [8, 8, 'ribbon'],
-      [9, 9, 'curtain'],
-    ],
   },
   'marietta/architecture-building': {
     evidence: 'type',
@@ -461,24 +775,6 @@ export const DESIGNS: Record<string, Design> = {
     crown: 'plate',
     walls: [[13, 13, 'curtain']],
   },
-  'marietta/stingers': {
-    evidence: 'type',
-    known: 'Round dining room drawn as glass to follow the footprint',
-    wall: 'brick',
-    tints: ['#fae7da'],
-    lower: { floors: 1, wall: 'stone', tints: ['#efe4d3'] },
-    trim: '#e2d9c8',
-    glazing: '#b8cbc6',
-    curtain: 0,
-    bands: false,
-    window: { width: 2.6, height: 2.5, sill: 0.6 },
-    bay: 4.2,
-    crown: 'plate',
-    walls: [
-      [4, 12, 'curtain'],
-      [0, 0, 'open-ground'],
-    ],
-  },
   'marietta/engineering-hornet-hub': {
     evidence: 'type',
     known: 'Chosen by type',
@@ -492,18 +788,161 @@ export const DESIGNS: Record<string, Design> = {
     bands: false,
     crown: 'plate',
   },
-  ...Object.fromEntries(
-    ['deck-hall', 'east', 'gate', 'north', 'south', 'tower', 'west'].map((name) => [
-      `kennesaw/university-village-${name}`,
-      VILLAGE,
-    ]),
+  'marietta/howell-hall': {
+    roof: 'flat',
+    upper: undefined,
+    roofTint: '#c9c8c4',
+    evidence: 'photograph',
+    known: `Cream concrete frame of four storeys with brown strips, wide windows, and pierced screens beside the door. ${SITE}`,
+    wall: 'precast',
+    tints: ['#efe5cd'],
+    trim: '#f3ead4',
+    frame: '#2f3130',
+    window: { width: 2.7, height: 1.6, sill: 1 },
+    bay: 3.4,
+    piers: true,
+    bands: true,
+    crown: 'plate',
+  },
+  'marietta/norton-hall': {
+    roof: 'flat',
+    upper: undefined,
+    roofTint: '#c9c8c4',
+    evidence: 'type',
+    known: 'Drawn like Howell Hall next to it, which was photographed',
+    wall: 'precast',
+    tints: ['#e6dcc6'],
+    trim: '#ece3cf',
+    frame: '#34363a',
+    window: { width: 2.5, height: 1.6, sill: 1 },
+    bay: 3.3,
+    piers: true,
+    crown: 'cap',
+  },
+  'kennesaw/summit-south': {
+    roof: 'flat',
+    upper: undefined,
+    roofTint: '#c9c8c4',
+    evidence: 'photograph',
+    known: `Dark tan brick over a glass ground floor, white metal panels framing big windows at the end. ${SITE}`,
+    wall: 'brick-tan',
+    tints: ['#d2b394'],
+    lower: { floors: 1, wall: 'brick-tan', tints: ['#ffe2b4'] },
+    trim: '#e9e3d6',
+    frame: '#2c3033',
+    glazing: '#8fa8b0',
+    window: { width: 1.7, height: 2, sill: 0.8 },
+    bay: 3.4,
+    bands: false,
+    crown: 'cap',
+    masses: [
+      {
+        ring: [0, 1, 2, 3, 4, 5, 6, 7],
+        floors: 5,
+        height: 17.4,
+        walls: [
+          [3, 3, 'open-ground', ['panel', '#f1f2f1']],
+          [0, 1, 'open-ground', ['panel', '#f1f2f1']],
+          [7, 7, 'open-ground'],
+          [2, 2, 'open-ground'],
+        ],
+      },
+    ],
+  },
+  'marietta/hornet-village-100': {
+    ...HORNET,
+    walls: [
+      [1, 1, 'windows', ['panel', '#8f8a83']],
+      [3, 3, 'windows', ['panel', '#8f8a83']],
+      [5, 5, 'curtain'],
+      [11, 12, 'windows', ['panel', '#d8ccb4']],
+      [14, 14, 'windows', ['panel', '#8f8a83']],
+    ],
+  },
+  'marietta/hornet-village-200': {
+    ...HORNET,
+    walls: [
+      [1, 1, 'windows', ['panel', '#8f8a83']],
+      [3, 3, 'windows', ['panel', '#8f8a83']],
+      [8, 8, 'curtain'],
+    ],
+  },
+  ...group('marietta', numbered('commons', hundreds(6)), {
+    evidence: 'photograph',
+    known: `Golden-orange brick of three storeys on a darker base, white windows in threes, cream balconies, low dark roof. ${SITE}, one block of the group`,
+    home: true,
+    wall: 'brick-tan',
+    tints: ['#ffdbae'],
+    lower: { floors: 1, wall: 'brick-tan', tints: ['#efbd90'] },
+    trim: '#f0e6d2',
+    frame: '#f2efe6',
+    window: { width: 2.4, height: 1.75, sill: 0.75 },
+    bay: 3.7,
+    bands: false,
+    roof: 'pitched',
+    roofTint: '#4b4744',
+  }),
+  ...group('marietta', numbered('courtyard', [1000, 2000, 3000]), {
+    evidence: 'photograph',
+    known: `Red brick for two storeys, light orange brick above, white balconies, long hipped roofs. ${SITE}, one block of the group`,
+    home: true,
+    wall: 'brick',
+    tints: ['#f4dcd2'],
+    upper: { from: 2, wall: 'brick-tan', tints: ['#ffd3ac'] },
+    trim: '#efe9dc',
+    frame: '#f1eee6',
+    window: { width: 1.5, height: 1.8, sill: 0.75 },
+    bay: 3.6,
+    bands: false,
+    roof: 'pitched',
+    roofTint: '#6b6058',
+  }),
+  ...group('marietta', numbered('university-columns', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), COLUMNS),
+  ...group('kennesaw', numbered('ksu-place', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), {
+    evidence: 'photograph',
+    known: `Beige siding, white windows, dark stair openings, hipped taupe roofs. ${SITE}, from the air`,
+    home: true,
+    wall: 'siding',
+    tints: ['#d6cfbd', '#d1c9b4'],
+    trim: '#f1eee5',
+    frame: '#f3f1ea',
+    window: { width: 1.1, height: 1.5, sill: 0.85 },
+    bay: 3.4,
+    bands: false,
+    roof: 'pitched',
+    roofTint: '#a39482',
+  }),
+  ...group('kennesaw', numbered('austin-residence-complex', hundreds(14)), {
+    evidence: 'photograph',
+    known: `Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. ${SITE}, one side of the group`,
+    home: true,
+    wall: 'brick',
+    tints: ['#eed8cd'],
+    upper: { from: 2, wall: 'siding', tints: ['#d9ceb2', '#bccfc4', '#cf9f58', '#efe9da'] },
+    trim: '#f3f1ea',
+    frame: '#f3f1ea',
+    window: { width: 1.3, height: 1.65, sill: 0.8 },
+    bay: 3.2,
+    bands: false,
+    roof: 'pitched',
+    roofTint: '#57585b',
+  }),
+  ...group(
+    'kennesaw',
+    ['deck-hall', 'east', 'north', 'tower', 'west'].map((name) => `university-village-${name}`),
+    VILLAGE,
+  ),
+  ...group(
+    'kennesaw',
+    ['gate', 'south'].map((name) => `university-village-${name}`),
+    SUITES,
   ),
 };
 
 export const designOf = ({ campus, id }: Building): Design | undefined =>
   DESIGNS[`${campus}/${id}`];
 
-export function lookOf(building: Building): Look {
+export function lookOf(building: Building, mass?: Mass): Look {
   const { style, campus, context, id } = building;
   const base = LOOKS[style] ?? LOOKS.brick;
   const local = !context && base.wall === 'brick' ? CAMPUS_BRICK[campus] : {};
@@ -518,13 +957,15 @@ export function lookOf(building: Building): Look {
           bands: odd % 4 !== 1,
         }
       : {};
-  return { ...base, ...local, ...varied, ...designOf(building) };
+  return { ...base, ...local, ...varied, ...designOf(building), ...mass?.look };
 }
 
-/** Mode of the wall that starts at this corner of the outline. */
-export function wallMode(building: Building, edge: number): WallMode {
-  const design = designOf(building);
-  for (const [from, to, mode] of design?.walls ?? [])
-    if (from <= to ? edge >= from && edge <= to : edge >= from || edge <= to) return mode;
-  return design?.otherwise ?? 'windows';
+/** How the wall that starts at this corner of the outline is built. */
+export function wallRun(building: Building, edge: number, mass?: Mass): WallRun {
+  const design = mass ?? designOf(building);
+  for (const run of design?.walls ?? []) {
+    const [from, to] = run;
+    if (from <= to ? edge >= from && edge <= to : edge >= from || edge <= to) return run;
+  }
+  return [edge, edge, design?.otherwise ?? 'windows'];
 }

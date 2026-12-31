@@ -15,23 +15,23 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 
 | Building | Status | Storeys inside | Rooms | Front | Exterior seen | Interior seen |
 | --- | --- | --- | --- | --- | --- | --- |
-| Austin Residence Complex 100 | Complete | 4 | 134 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 200 | Complete | 4 | 136 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 300 | Complete | 4 | 145 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 400 | Complete | 4 | 133 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 500 | Complete | 4 | 133 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 600 | Complete | 4 | 152 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 700 | Complete | 4 | 73 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 800 | Complete | 4 | 72 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 900 | Complete | 4 | 78 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 1000 | Complete | 4 | 80 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 1100 | Complete | 4 | 106 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 1200 | Complete | 4 | 372 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 1300 | Complete | 4 | 221 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex 1400 | Complete | 4 | 261 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 100 | Complete | 4 | 134 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 200 | Complete | 4 | 136 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 300 | Complete | 4 | 145 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 400 | Complete | 4 | 133 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 500 | Complete | 4 | 133 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 600 | Complete | 4 | 152 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 700 | Complete | 4 | 73 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 800 | Complete | 4 | 72 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 900 | Complete | 4 | 78 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 1000 | Complete | 4 | 80 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 1100 | Complete | 4 | 106 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 1200 | Complete | 4 | 372 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 1300 | Complete | 4 | 221 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex 1400 | Complete | 4 | 261 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Austin Residence Complex Town Hall | Complete | 2 | 23 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Auxillary Services & Programs | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Bagwell Education Building | Complete | 3 | 114 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Bagwell Education Building | Complete | 3 | 114 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Bailey Athletic Complex | Complete | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Bailey Performance Center | Complete | 1 | 8 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Burruss Building | Complete | 4 | 139 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
@@ -53,29 +53,29 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | Hospitality House | Complete | 2 | 23 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Joel A. Katz Music and Entertainment Business Program | Complete | 1 | 20 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Kennesaw Hall | Complete | 5 | 402 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 1 | Complete | 3 | 53 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 2 | Complete | 3 | 42 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 3 | Complete | 3 | 42 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 4 | Complete | 3 | 45 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 5 | Complete | 3 | 46 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 6 | Complete | 3 | 45 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 7 | Complete | 3 | 42 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 8 | Complete | 3 | 47 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 9 | Complete | 3 | 41 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 10 | Complete | 3 | 40 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| KSU Place 11 | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
+| KSU Place 1 | Complete | 3 | 53 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 2 | Complete | 3 | 42 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 3 | Complete | 3 | 42 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 4 | Complete | 3 | 45 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 5 | Complete | 3 | 46 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 6 | Complete | 3 | 45 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 7 | Complete | 3 | 42 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 8 | Complete | 3 | 47 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 9 | Complete | 3 | 41 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 10 | Complete | 3 | 40 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place 11 | Exterior visually reviewed |  |  | Read off photographs | Seen from the ground 2026-12-30 |  |
 | KSU Place Apartments Club House | Complete | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Legacy Gazebo | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Leo Delle and Lex Jolley Lodge | Complete | 2 | 24 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Mathematics & Statistics Building | Complete | 3 | 46 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Mickey Dunn Stadium Grandstand | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Morgan and Bailey Academic Learning Center | Complete | 5 | 209 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Morgan and Bailey Academic Learning Center | Complete | 5 | 209 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Music Building | Complete | 1 | 11 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | North Parking Deck | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Office of Alumni Affairs and Alumni Association | Complete | 2 | 39 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Onyx Theater | Complete | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Pilcher Building | Complete | 2 | 27 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Prillaman Health Sciences | Complete | 5 | 408 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Prillaman Health Sciences | Complete | 5 | 408 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Public Safety Building | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | School of Conflict Management | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Science Building | Complete | 5 | 294 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
@@ -85,8 +85,8 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | Summit II | Complete | 1 | 73 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Technology Annex | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Technology Services | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| The Commons Dining Hall | Complete | 2 | 69 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| The Summit | Complete | 4 | 398 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| The Commons Dining Hall | Complete | 2 | 69 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| The Summit | Complete | 4 | 398 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Hall | Complete | 2 | 30 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Village Deck Hall | Complete | 4 | 290 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Village East | Complete | 5 | 637 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
@@ -111,56 +111,56 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | Academic Building | Complete | 3 | 119 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Administration Building | Complete | 1 | 43 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Architecture Building | Complete | 3 | 141 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Atrium Building | Complete | 3 | 174 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Atrium Building | Complete | 3 | 174 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Baptist Union Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Civil and Environmental Engineering | Complete | 1 | 20 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Civil Engineering Soils Lab | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Commons 100 | Complete | 3 | 74 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Commons 200 | Complete | 3 | 75 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Commons 300 | Complete | 3 | 68 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Commons 400 | Complete | 3 | 49 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Commons 500 | Complete | 3 | 106 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Commons 600 | Complete | 3 | 94 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Commons 100 | Complete | 3 | 74 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Commons 200 | Complete | 3 | 75 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Commons 300 | Complete | 3 | 68 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Commons 400 | Complete | 3 | 49 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Commons 500 | Complete | 3 | 106 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Commons 600 | Complete | 3 | 94 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Community Center | Complete | 1 | 5 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Courtyard 1000 | Complete | 4 | 386 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Courtyard 2000 | Complete | 4 | 263 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Courtyard 3000 | Complete | 4 | 269 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Courtyard 1000 | Complete | 4 | 386 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Courtyard 2000 | Complete | 4 | 263 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Courtyard 3000 | Complete | 4 | 269 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Crawford Lab Building | Complete | 2 | 47 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Design I Building | Complete | 2 | 46 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Design II Building | Complete | 3 | 92 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Design Link | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Engineering Hornet Hub | Complete | 3 | 66 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Engineering Technology Center | Complete | 4 | 194 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Engineering Technology Center | Complete | 4 | 194 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Event Center | Complete | 1 | 6 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Grounds Storage Building | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Heatherington Engineering Lab | Complete | 2 | 40 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Hornet Village 1 | Complete | 4 | 244 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Hornet Village 2 | Complete | 4 | 278 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Hornet Village 1 | Complete | 4 | 244 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Hornet Village 2 | Complete | 4 | 278 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Housing Center | Complete | 1 | 13 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Howell Residence Hall | Complete | 4 | 197 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Joe Mack Wilson Student Center | Complete | 2 | 113 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Lawrence V. Johnson Library | Complete | 3 | 95 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Howell Residence Hall | Complete | 4 | 197 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Joe Mack Wilson Student Center | Complete | 2 | 113 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Lawrence V. Johnson Library | Complete | 3 | 95 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Library Rotunda | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Mathematics Building | Complete | 2 | 50 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Norton Residence Hall | Complete | 4 | 217 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Norton Residence Hall | Complete | 4 | 217 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | P60 Parking Deck | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Pump House | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Recreation and Wellness Center | Complete | 1 | 14 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Resident Community Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Robin and Doug Shore Innovation Center | Complete | 2 | 162 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Science Lab Annex | Complete | 2 | 15 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Stingers Dining Hall | Complete | 2 | 22 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Stingers Dining Hall | Complete | 2 | 22 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Student Competition Team Building | Complete | 1 | 14 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 1 | Complete | 2 | 13 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 2 | Complete | 2 | 15 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 3 | Complete | 2 | 13 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 4 | Complete | 2 | 15 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 5 | Complete | 2 | 15 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 6 | Complete | 2 | 14 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 7 | Complete | 2 | 14 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 8 | Complete | 2 | 17 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 9 | Complete | 2 | 16 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Columns 10 | Complete | 2 | 16 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 1 | Complete | 2 | 13 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 2 | Complete | 2 | 15 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 3 | Complete | 2 | 13 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 4 | Complete | 2 | 15 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 5 | Complete | 2 | 15 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 6 | Complete | 2 | 14 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 7 | Complete | 2 | 14 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 8 | Complete | 2 | 17 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 9 | Complete | 2 | 16 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Columns 10 | Complete | 2 | 16 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Columns Activity Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | W. Claire Harris Textile Center | Complete | 2 | 68 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Wilder Communications Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
@@ -171,32 +171,82 @@ Photographs were only looked at. None is copied into the game or its files. Anyt
 
 | Building | Evidence | Based on |
 | --- | --- | --- |
-| Burruss Building | Read off photographs | Tan brick with cream bands, a top storey of glass, and a stepped tower with a lantern over the middle. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0) |
+| Austin Residence Complex 100 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 200 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 300 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 400 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 500 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 600 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 700 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 800 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 900 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 1000 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 1100 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 1200 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 1300 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex 1400 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Bagwell Education Building | Read off photographs | Round front of silver metal and glass with rows of metal sunshades, tan brick wings with paired windows. Photographs on kennesaw.edu, looked at and not copied |
+| Burruss Building | Read off photographs | Tan brick with two cream bands, a long front wing with rounded ends and slits of glass, a stepped block behind, and a glazed hall under a barrel roof between them. Photographs on kennesaw.edu, looked at and not copied |
 | Carmichael Student Center | Read off photographs | Low tan walls with cream bands, a gate of cream columns and grey steel arches, a round tower, a barrel roof. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0) |
 | English Building | From published text | Brick with many windows. Clio walking tour |
 | Horace W. Sturgis Library | Read off photographs | Plain tan brick with long strips of window and a glazed corner. Seen in one photograph believed to show it. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0) |
-| Kennesaw Hall | Read off photographs | Round front of glass and grey metal under a thin white roof, tan-rose brick wings with small square windows. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0) |
-| Morgan and Bailey Academic Learning Center | From published text | Five storeys of brick, glass, and metal panels under a plant room. Brasfield & Gorrie project page |
-| Prillaman Health Sciences | Drawn for this building, front invented | Chosen by type |
+| Kennesaw Hall | Read off photographs | Sand-coloured tower with open corners on the top floor under a dark barrel roof, long tan brick wings with a strip of glass on top, a low round pavilion of glass. Photographs on kennesaw.edu, looked at and not copied |
+| KSU Place 1 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 2 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 3 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 4 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 5 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 6 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 7 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 8 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 9 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 10 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| KSU Place 11 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
+| Morgan and Bailey Academic Learning Center | Read off photographs | Golden brick over a dark recessed base, narrow slots of window that shift from floor to floor, a glass corner on the roof, a dark block beside the door. Photographs on kennesaw.edu, looked at and not copied |
+| Prillaman Health Sciences | Read off photographs | Orange-tan brick hall, a curved glass end with metal sunshades, and a brick box on columns with a strip of glass under a deep flat roof. Photographs on kennesaw.edu, looked at and not copied |
 | Siegel Student Recreation & Activities Center | Read off photographs | Tan brick piers with glass between them under a row of tilted roofs. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), seen from a distance |
-| Social Sciences Building | Read off photographs | Red-brown brick on a tan base, rows of small square windows, a tall glazed stair with a thin roof that overhangs. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0) |
-| The Commons Dining Hall | From published text | Stone, brick, stucco, and glass, with terraces on the upper floor. Choate project page |
-| University Village Deck Hall | Read off photographs | Dark brick below, cream walls above, deep cornice. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), one block of the group |
-| University Village East | Read off photographs | Dark brick below, cream walls above, deep cornice. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), one block of the group |
-| University Village Gate Hall | Read off photographs | Dark brick below, cream walls above, deep cornice. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), one block of the group |
-| University Village North | Read off photographs | Dark brick below, cream walls above, deep cornice. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), one block of the group |
-| University Village South | Read off photographs | Dark brick below, cream walls above, deep cornice. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), one block of the group |
-| University Village Suites | Read off photographs | Dark brick below, cream walls above, deep cornice. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), one block of the group |
-| University Village West | Read off photographs | Dark brick below, cream walls above, deep cornice. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), one block of the group |
+| Social Sciences Building | Read off photographs | Red-brown brick on a tan base, pairs of small square windows, a long box window with a pale frame on the third floor, a tall glazed stair at the corner under a thin roof. Photographs on kennesaw.edu, looked at and not copied |
+| The Commons Dining Hall | Read off photographs | Round cream entrance with tall columns and a wide curved eave under a steel ring, tan-rose brick walls on a stone base. Photographs on kennesaw.edu, looked at and not copied. Terraces from the builder's project page |
+| The Summit | Read off photographs | Dark tan brick over a glass ground floor, white metal panels framing big windows at the end. Photographs on kennesaw.edu, looked at and not copied |
+| University Village Deck Hall | Read off photographs | Golden brick below, cream walls with white cornices above, long brown roofs. Photographs on kennesaw.edu, looked at and not copied, seen from one side of the group |
+| University Village East | Read off photographs | Golden brick below, cream walls with white cornices above, long brown roofs. Photographs on kennesaw.edu, looked at and not copied, seen from one side of the group |
+| University Village Gate Hall | Read off photographs | Dark red brick for two storeys, cream above, brown roofs. Photographs on kennesaw.edu, looked at and not copied. Which blocks of the village are the suites is our reading |
+| University Village North | Read off photographs | Golden brick below, cream walls with white cornices above, long brown roofs. Photographs on kennesaw.edu, looked at and not copied, seen from one side of the group |
+| University Village South | Read off photographs | Dark red brick for two storeys, cream above, brown roofs. Photographs on kennesaw.edu, looked at and not copied. Which blocks of the village are the suites is our reading |
+| University Village Suites | Read off photographs | Golden brick below, cream walls with white cornices above, long brown roofs. Photographs on kennesaw.edu, looked at and not copied, seen from one side of the group |
+| University Village West | Read off photographs | Golden brick below, cream walls with white cornices above, long brown roofs. Photographs on kennesaw.edu, looked at and not copied, seen from one side of the group |
 | Zuckerman Museum of Art | From published text | Black block below, white metal panels above, a glass corner at the entrance. Architect Magazine |
 | Architecture Building | Drawn for this building, front invented | Exposed concrete frame, chosen by type |
-| Atrium Building | Drawn for this building, front invented | Long brick wings either side of a tall glass hall, after its name |
+| Atrium Building | Read off photographs | Rose brick with cream bands, wide windows in groups, and square towers either side of the entrance whose tops stand open to the sky. Photographs on kennesaw.edu, looked at and not copied |
+| Commons 100 | Read off photographs | Golden-orange brick of three storeys on a darker base, white windows in threes, cream balconies, low dark roof. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
+| Commons 200 | Read off photographs | Golden-orange brick of three storeys on a darker base, white windows in threes, cream balconies, low dark roof. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
+| Commons 300 | Read off photographs | Golden-orange brick of three storeys on a darker base, white windows in threes, cream balconies, low dark roof. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
+| Commons 400 | Read off photographs | Golden-orange brick of three storeys on a darker base, white windows in threes, cream balconies, low dark roof. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
+| Commons 500 | Read off photographs | Golden-orange brick of three storeys on a darker base, white windows in threes, cream balconies, low dark roof. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
+| Commons 600 | Read off photographs | Golden-orange brick of three storeys on a darker base, white windows in threes, cream balconies, low dark roof. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
+| Courtyard 1000 | Read off photographs | Red brick for two storeys, light orange brick above, white balconies, long hipped roofs. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
+| Courtyard 2000 | Read off photographs | Red brick for two storeys, light orange brick above, white balconies, long hipped roofs. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
+| Courtyard 3000 | Read off photographs | Red brick for two storeys, light orange brick above, white balconies, long hipped roofs. Photographs on kennesaw.edu, looked at and not copied, one block of the group |
 | Design II Building | From published text | Brick laid as a patterned rain screen, set into a slope. Cooper Carry project page. Openings are ours |
 | Engineering Hornet Hub | Drawn for this building, front invented | Chosen by type |
-| Engineering Technology Center | Drawn for this building, front invented | Size and three storeys from Tradeline. The front is chosen by type |
-| Joe Mack Wilson Student Center | Drawn for this building, front invented | Chosen by type |
-| Lawrence V. Johnson Library | Drawn for this building, front invented | Curved wall drawn as glass bands to follow the footprint |
-| Stingers Dining Hall | Drawn for this building, front invented | Round dining room drawn as glass to follow the footprint |
+| Engineering Technology Center | Read off photographs | Two storeys of glass in a white frame, resting on a base of dark brick that steps down the slope. Photographs on kennesaw.edu, looked at and not copied |
+| Hornet Village 1 | Read off photographs | Dark red brick with grey-brown panels between, white window frames in groups, thin roof edges. Photographs on kennesaw.edu, looked at and not copied |
+| Hornet Village 2 | Read off photographs | Dark red brick with grey-brown panels between, white window frames in groups, thin roof edges. Photographs on kennesaw.edu, looked at and not copied |
+| Howell Residence Hall | Read off photographs | Cream concrete frame of four storeys with brown strips, wide windows, and pierced screens beside the door. Photographs on kennesaw.edu, looked at and not copied |
+| Joe Mack Wilson Student Center | Read off photographs | Low red brick, a wide entrance porch under a curved gable of white ribbed metal, green-tinted windows. Photographs on kennesaw.edu, looked at and not copied |
+| Lawrence V. Johnson Library | Read off photographs | Large plain walls of red brick and a dark recessed entrance under a white beam. Photographs on kennesaw.edu, looked at and not copied, the entrance only. The long curved wall is ours |
+| Norton Residence Hall | Drawn for this building, front invented | Drawn like Howell Hall next to it, which was photographed |
+| Stingers Dining Hall | Read off photographs | Red brick corner tower with a glass corner under a white roof that sweeps up, long low windows beside it. Photographs on kennesaw.edu, looked at and not copied. The curved dining room follows the footprint |
+| University Columns 1 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 2 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 3 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 4 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 5 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 6 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 7 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 8 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 9 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
+| University Columns 10 | Read off photographs | Red brick houses with white gables and white columns at the doors. Photographs on kennesaw.edu, looked at and not copied, two houses of the group |
 
 ## Not in the game
 

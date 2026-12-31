@@ -87,7 +87,7 @@ const SPECIES: Record<string, Species> = {
     height: 9.5,
     bark: 'oak',
     leaf: 'oak',
-    seeds: [30895, 88],
+    seeds: [30895, 4117],
     leaves: [2000, 480],
     branches: [1300, 220],
     adjust: ({ branch, leaves }) => {
