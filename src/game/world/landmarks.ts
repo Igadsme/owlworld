@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLOWING } from '../render/materials';
 import { getCampus, type Campus } from '../../../shared/world/campus';
 import type { Building, CampusId, Landmark } from '../../../shared/world/types';
 import { GeoBuilder } from '../render/geo';
@@ -318,7 +319,7 @@ export function createLampGlow(id: CampusId, uNight: { value: number }): THREE.G
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...GLOWING,
       uniforms: { uNight },
       vertexShader: vertex,
       fragmentShader: `

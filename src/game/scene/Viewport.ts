@@ -346,7 +346,8 @@ export class Viewport {
     this.shooting = larger;
     try {
       if (larger) this.resolve(ratio);
-      this.draw();
+      // A new size starts from nothing, so the picture is given time to settle.
+      for (let i = larger ? (this.pipeline?.settling ?? 1) : 1; i > 0; i -= 1) this.draw();
       return await new Promise((done) => this.canvas.toBlob(done, 'image/png'));
     } finally {
       this.shooting = false;

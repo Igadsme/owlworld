@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Pickup } from '../../../shared/activities/pickups';
 import type { Point } from '../../../shared/nav/grid';
 import { GeoBuilder } from '../render/geo';
-import { worldUniforms } from '../render/materials';
+import { GLOWING, worldUniforms } from '../render/materials';
 
 const GOLD = '#f0b73a';
 
@@ -125,7 +125,7 @@ export class Beacon {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
+        ...GLOWING,
         vertexShader:
           'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader:

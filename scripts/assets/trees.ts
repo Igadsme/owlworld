@@ -71,7 +71,7 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'oak',
     seeds: [35729, 1204],
-    leaves: [2200, 520],
+    leaves: [3200, 620],
     branches: [1700, 280],
     adjust: ({ branch, leaves }) => {
       branch.start[1] = 0.36;
@@ -88,7 +88,7 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'oak',
     seeds: [30895, 4117],
-    leaves: [2000, 480],
+    leaves: [2900, 580],
     branches: [1300, 220],
     adjust: ({ branch, leaves }) => {
       branch.start[1] = 0.26;
@@ -118,7 +118,7 @@ const SPECIES: Record<string, Species> = {
     bark: 'pine',
     leaf: 'pine',
     seeds: [13977, 402],
-    leaves: [1900, 460],
+    leaves: [2600, 540],
     branches: [1300, 190],
     adjust: (options) => {
       const { branch, leaves } = options;
@@ -185,7 +185,9 @@ function thin(data: MeshData, keep: number, centre: [number, number, number], re
         root[axis] += data.position[(from + v) * 3 + axis] / CARD;
     const out = root.map((value, axis) => value - centre[axis]);
     const depth = Math.min(1, Math.hypot(...out) / reach);
-    const shade = 0.55 + 0.45 * depth ** 1.4 + Math.max(0, out[1] / reach) * 0.1;
+    // Sprays differ, and those deep inside or low down stand in the shade of the rest.
+    const own = 0.8 + 0.4 * ((n * 0.7548776662) % 1);
+    const shade = Math.min(1, (0.36 + 0.5 * depth ** 1.8 + (out[1] / reach) * 0.16) * own * 1.12);
     for (let v = 0; v < CARD; v += 1) {
       const to = n * CARD + v;
       const at = [0, 1, 2].map((axis) => {
@@ -196,7 +198,7 @@ function thin(data: MeshData, keep: number, centre: [number, number, number], re
       // Mostly the outward direction of the crown, so it is lit as one soft volume.
       const n3 = at.map(
         (value, axis) =>
-          ((value - centre[axis]) / reach) * 1.5 + data.normal[(from + v) * 3 + axis] * 0.25,
+          ((value - centre[axis]) / reach) * 1.5 + data.normal[(from + v) * 3 + axis] * 0.7,
       );
       n3[1] += 0.3;
       const length = Math.hypot(...n3) || 1;

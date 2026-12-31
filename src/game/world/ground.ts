@@ -507,9 +507,9 @@ function groundMaterial(
           ground *= (1.0 - drop * 0.5) * (1.0 - gutter * 0.22);
           ground *= mix(0.4, 1.0, texture2D(uShade, maskUv).r);
           float hard = max(cover.r, cover.g);
-          puddle = smoothstep(0.52, 0.68, broad.g + mid.r * 0.4 - 0.16) * hard;
+          puddle = smoothstep(0.52, 0.66, broad.g + mid.r * 0.4 - 0.16 + 0.1 * uWetness) * hard;
           groundWet = uWetness * mix(0.35, 1.0, hard);
-          ground *= 1.0 - groundWet * (0.32 + puddle * 0.22);
+          ground *= 1.0 - groundWet * (0.36 + puddle * 0.26);
           // Snow lies thick on the lawn, thin where people and tyres clear it.
           float drift = fine.g * 0.35 + mid.g * 0.4 + broad.r * 0.25;
           lying = smoothstep(1.0 - uSnow * 1.25, 1.3 - uSnow * 1.25, drift + (cover.a + cover.b) * 0.42 - cover.g * 0.3 - cover.r * 0.2);
@@ -519,7 +519,7 @@ function groundMaterial(
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          `float roughnessFactor = mix(0.96, mix(0.42, 0.06, puddle), groundWet * max(cover.r, cover.g) * (1.0 - lying * step(0.001, uSnow)));`,
+          `float roughnessFactor = mix(0.96, mix(0.3, 0.05, puddle), groundWet * max(cover.r, cover.g) * (1.0 - lying * step(0.001, uSnow)));`,
         );
       if (detail)
         shader.fragmentShader = shader.fragmentShader.replace(

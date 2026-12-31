@@ -91,14 +91,20 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             />
             <Select
               label="Light effects"
-              hint="Shading in corners, glow around bright things, haze, and film colours."
+              hint="Shading in corners, glow, and haze. The highest adds sunbeams, reflections of what is on screen, and calmer edges."
               value={settings.effects}
               options={[
                 { value: 'off', label: 'Off' },
                 { value: 'low', label: 'On' },
-                { value: 'high', label: 'On, with sunbeams' },
+                { value: 'high', label: 'On, with reflections' },
               ]}
               onChange={(effects) => set({ effects })}
+            />
+            <Toggle
+              label="Motion blur"
+              hint="Smears the picture a little while the camera turns fast. Needs light effects."
+              checked={settings.motionBlur}
+              onChange={(motionBlur) => set({ motionBlur })}
             />
             <Select
               label="Crowd"

@@ -39,6 +39,7 @@
     "assets:photographs": "python3 scripts/assets/photographs.py",
     "assets:sounds": "python3 scripts/assets/sounds.py",
     "assets:motion": "tsx scripts/assets/motion.ts",
+    "renderers": "tsx scripts/renderers.ts",
     "studio": "tsx scripts/studio.ts",
     "assets:avatars": "tsx scripts/assets/avatars.ts",
     "assets:basis": "tsx scripts/assets/basis.ts",

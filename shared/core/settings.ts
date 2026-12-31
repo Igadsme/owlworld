@@ -7,6 +7,8 @@ export const settingsSchema = z.object({
   textures: z.enum(['low', 'high']),
   /** Corner shading, glow, haze, and film colours. */
   effects: z.enum(['off', 'low', 'high']),
+  /** Smears the picture a little while the camera turns fast. */
+  motionBlur: z.boolean(),
   dynamicResolution: z.boolean(),
   resolutionScale: z.number().min(0.5).max(1),
   frameLimit: z.union([z.literal(30), z.literal(60), z.literal(0)]),
@@ -87,6 +89,7 @@ export const QUALITY_PRESETS: Record<
 export const DEFAULT_SETTINGS: Settings = {
   graphicsQuality: 'high',
   ...QUALITY_PRESETS.high,
+  motionBlur: false,
   frameLimit: 60,
   mouseSensitivity: 0.85,
   invertY: false,
