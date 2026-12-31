@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import type { Appearance } from '../../../shared/core/appearance';
 import { clamp, damp, wrapAngle } from '../../../shared/core/math';
-import { buildPerson, LODS, type PersonModel } from '../character/build';
-import type { PeopleLibrary } from '../character/library';
+import { likeness } from '../../../shared/core/people';
+import { accessorise } from '../character/accessorise';
+import { dressAvatar, frameOf, type Dress, type Frame } from '../character/avatars';
+import { LODS } from '../character/wear';
 import type { PeopleKit } from '../character/material';
 import {
   Animator,
   drinking,
   HIP,
+  LID_REST,
+  LID_SHUT,
   measure,
   PLANTED,
   plantFeet,
@@ -16,6 +20,7 @@ import {
   type Pose,
 } from '../character/poses';
 import { isDuet } from '../../../shared/protocol/binary';
+import type { Sex } from '../character/motion';
 import { makeProp, type Prop } from '../character/props';
 import { handAt, reachFor } from '../character/reach';
 import { makeUmbrella } from '../character/umbrella';
@@ -28,8 +33,15 @@ import {
   LAST_SLIDING,
   PARENT,
   placeBones,
-  rebind,
 } from '../character/rig';
+
+/** Somebody's measures, known at once, and what they are drawn with, which arrives a little later. */
+interface PersonModel {
+  frame: Frame;
+  /** Head, outfit, and accessories. Empty until the files are here. */
+  dresses: Dress[];
+  ready: Promise<void>;
+}
 
 /** Same look, same body: crowds and repeat visits share buffers instead of rebuilding them. */
 class ModelCache {
@@ -39,21 +51,46 @@ class ModelCache {
     return this.entries.has(JSON.stringify(look));
   }
 
-  acquire(look: Appearance, library: PeopleLibrary): { key: string; model: PersonModel } {
+  acquire(look: Appearance, kit: PeopleKit): { key: string; model: PersonModel } {
     const key = JSON.stringify(look);
-    const entry = this.entries.get(key) ?? { model: buildPerson(library, look), users: 0 };
+    const entry = this.entries.get(key) ?? { model: this.make(key, look, kit), users: 0 };
     entry.users += 1;
     this.entries.set(key, entry);
     return { key, model: entry.model };
   }
 
-  release(key: string): void {
+  private make(key: string, look: Appearance, kit: PeopleKit): PersonModel {
+    const frame = frameOf(kit.wardrobe, look);
+    const model: PersonModel = { frame, dresses: [], ready: Promise.resolve() };
+    model.ready = dressAvatar(kit.wardrobe, look, frame, kit.direct).then(({ head, body }) => {
+      // Whoever has left in the meantime needs no clothes.
+      if (this.entries.get(key)?.model !== model) {
+        this.undress(look, [head, body], kit);
+        return;
+      }
+      model.dresses.push(head, body, ...accessorise(kit, look, frame, head, body));
+    });
+    model.ready.catch((error: unknown) => console.error(error));
+    return model;
+  }
+
+  release(key: string, kit: PeopleKit): void {
     const entry = this.entries.get(key);
     if (!entry) return;
     entry.users -= 1;
     if (entry.users > 0) return;
-    for (const geometry of entry.model.lods) geometry.dispose();
     this.entries.delete(key);
+    const { dresses } = entry.model;
+    if (dresses.length) this.undress(JSON.parse(key) as Appearance, dresses, kit);
+  }
+
+  private undress(look: Appearance, [head, body, extra]: Dress[], kit: PeopleKit): void {
+    const { person, outfit } = likeness(look);
+    head.material.dispose();
+    body.material.dispose();
+    for (const lod of extra?.lods ?? []) lod.dispose();
+    kit.wardrobe.giveBack(person, 'head');
+    kit.wardrobe.giveBack(outfit, 'body');
   }
 
   get size(): number {
@@ -86,6 +123,27 @@ const HOLDS: Partial<Record<ClipName, Prop>> = {
   'sit-write': 'pen',
 };
 
+/** The order in which scripts/assets/avatars.py stores them. */
+export const SHAPES = [
+  'open',
+  'aa',
+  'ee',
+  'oh',
+  'oo',
+  'press',
+  'teeth',
+  'smile',
+  'frown',
+  'blink',
+  'squint',
+  'raise-left',
+  'raise-right',
+  'raise',
+  'lower',
+] as const;
+type ShapeName = (typeof SHAPES)[number];
+
+const IDENTITY = new THREE.Matrix4();
 const GOAL = new THREE.Vector3();
 const TURN = new THREE.Quaternion();
 const BODY = new THREE.Quaternion();
@@ -127,8 +185,12 @@ export class CharacterView {
   readonly group = new THREE.Group();
   readonly animator: Animator;
   private readonly bones: THREE.Bone[];
-  private readonly skeleton: THREE.Skeleton;
-  private readonly mesh: THREE.SkinnedMesh;
+  private skeletons: THREE.Skeleton[] = [];
+  private meshes: THREE.SkinnedMesh[] = [];
+  private worn: Dress[] = [];
+  /** How much of each expression shows; shared by every mesh that has them. */
+  private readonly expression: number[] = SHAPES.map(() => 0);
+  private casts: boolean;
   private readonly steps: [number, number] = [0, 0];
   private readonly at = new THREE.Vector3();
   private readonly attention = { yaw: 0, pitch: 0 };
@@ -154,46 +216,93 @@ export class CharacterView {
     private readonly shadows: boolean,
     seed = 0,
   ) {
-    const { key, model } = characterModels.acquire(look, kit.library);
+    const { key, model } = characterModels.acquire(look, kit);
     this.key = key;
     this.model = model;
-    this.build = measure(model.joints);
-    const rig = createSkeleton(model.joints);
+    this.casts = shadows;
+    this.build = measure(model.frame.joints);
+    const rig = createSkeleton(model.frame.joints);
     this.bones = rig.bones;
-    this.skeleton = rig.skeleton;
-    this.animator = new Animator(seed, this.build);
-    this.mesh = new THREE.SkinnedMesh(model.lods[0], kit.material);
-    this.mesh.add(rig.root);
-    this.mesh.bind(this.skeleton);
-    this.mesh.castShadow = shadows;
-    this.mesh.receiveShadow = shadows;
-    // Bones move vertices outside the rest bounds; a fixed generous sphere keeps culling correct.
-    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
-    this.group.add(this.mesh);
+    this.animator = new Animator(seed, this.build, likeness(look).person[0] as Sex);
+    this.group.add(rig.root);
+    this.wear(model);
+  }
+
+  /** Puts on whatever has arrived. Until then nobody is there to be seen. */
+  private wear(model: PersonModel): void {
+    if (model.dresses.length === 0) {
+      void model.ready.then(
+        () => {
+          if (this.key && this.model === model && model.dresses.length) this.wear(model);
+        },
+        () => undefined,
+      );
+      return;
+    }
+    this.undress();
+    this.worn = model.dresses;
+    const known = new Map<THREE.Matrix4[], THREE.Skeleton>();
+    for (const { lods, material, inverses } of model.dresses) {
+      let skeleton = known.get(inverses);
+      if (!skeleton) {
+        skeleton = new THREE.Skeleton(this.bones, inverses);
+        known.set(inverses, skeleton);
+      }
+      const mesh = new THREE.SkinnedMesh(lods[this.detail], material);
+      mesh.bind(skeleton, IDENTITY);
+      mesh.morphTargetInfluences = this.expression;
+      mesh.castShadow = this.casts;
+      mesh.receiveShadow = this.shadows;
+      // Bones move vertices outside the rest bounds; a fixed generous sphere keeps culling correct.
+      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
+      this.meshes.push(mesh);
+      this.group.add(mesh);
+    }
+    this.skeletons = [...known.values()];
+  }
+
+  private undress(): void {
+    for (const mesh of this.meshes) mesh.removeFromParent();
+    for (const skeleton of this.skeletons) skeleton.dispose();
+    this.meshes = [];
+    this.skeletons = [];
+  }
+
+  /** Settles once the person can be seen. */
+  get ready(): Promise<void> {
+    return this.model.ready;
   }
 
   /** Eye height above the ground when standing, in metres. */
   get height(): number {
-    return this.model.height;
+    return this.model.frame.height;
   }
 
   setLook(look: Appearance): void {
     if (JSON.stringify(look) === this.key) return;
-    const { key, model } = characterModels.acquire(look, this.kit.library);
-    characterModels.release(this.key);
+    const { key, model } = characterModels.acquire(look, this.kit);
+    const before = this.key;
     this.key = key;
     this.model = model;
-    this.build = measure(model.joints);
-    this.animator.resize(this.build);
-    this.mesh.geometry = model.lods[this.detail];
-    placeBones(this.bones, model.joints);
-    rebind(this.skeleton, model.joints);
+    this.build = measure(model.frame.joints);
+    this.animator.resize(this.build, likeness(look).person[0] as Sex);
+    const change = (): void => {
+      // The old clothes stay on until the new ones are here.
+      characterModels.release(before, this.kit);
+      if (this.key !== key) return;
+      placeBones(this.bones, model.frame.joints);
+      this.wear(model);
+    };
+    if (model.dresses.length) change();
+    else void model.ready.then(change, change);
   }
 
   setDetail(detail: Detail): void {
     if (detail === this.detail) return;
     this.detail = Math.min(detail, LODS - 1) as Detail;
-    this.mesh.geometry = this.model.lods[this.detail];
+    this.meshes.forEach((mesh, i) => {
+      mesh.geometry = this.worn[i].lods[this.detail];
+    });
   }
 
   /** `skip` leaves the bones alone this frame; the skipped time is made up on the next one. */
@@ -202,7 +311,7 @@ export class CharacterView {
     this.group.rotation.y = frame.facing + Math.PI;
     this.owed += dt;
     if (skip) return;
-    const { animator, model } = this;
+    const { animator } = this;
     animator.play(frame.clip);
     this.hold(HOLDS[frame.clip]);
     animator.mouth = frame.mouth ?? null;
@@ -218,7 +327,7 @@ export class CharacterView {
     const hips = plantFeet(pose, this.build, this.lifts(pose));
     for (let i = 0; i < FIRST_SLIDING; i += 1)
       this.bones[i].rotation.set(pose[i * 3], pose[i * 3 + 1], pose[i * 3 + 2]);
-    const { joints } = model;
+    const { joints } = this.model.frame;
     for (let i = FIRST_SLIDING; i <= LAST_SLIDING; i += 1) {
       const up = PARENT[i] * 3;
       const at = i * 3;
@@ -230,11 +339,42 @@ export class CharacterView {
     }
     this.bones[0].position.set(joints[0] + pose[HIP], hips, joints[2] + pose[HIP + 2]);
     this.swing(passed);
+    if (this.detail === 0) this.express(pose);
     this.meet(frame.clip);
     this.steady(frame.clip);
     if (frame.selfie && frame.watch) this.film(frame.watch);
     if (frame.ball) this.cradle(frame.ball);
     else this.shelter(frame.umbrella);
+  }
+
+  /** Faces up close move by the artist's own shapes: vowels for the voice, and moods. */
+  private express(pose: Pose): void {
+    if (this.meshes.length === 0) return;
+    const { mood } = this.animator;
+    const talk = clamp(mood.open, 0, 1);
+    const wide = clamp(mood.wide, -1, 1);
+    const lids = clamp((pose[BONE.lidL * 3] - LID_REST) / LID_SHUT, 0, 1);
+    const left = clamp(mood.brows + mood.doubt, -1, 1);
+    const right = clamp(mood.brows - mood.doubt, -1, 1);
+    const up = clamp(mood.brows, 0, 1);
+    const values: Record<ShapeName, number> = {
+      open: talk * 0.25,
+      aa: talk * (1 - Math.abs(wide)) * 0.9,
+      ee: Math.max(0, wide) * Math.min(1, talk * 1.6) * 0.9,
+      oh: Math.max(0, -wide) * talk * 0.8,
+      oo: Math.max(0, -wide) * Math.min(1, talk * 1.6) * 0.6,
+      press: mood.speaking * (1 - Math.min(1, talk * 5)) * 0.6,
+      teeth: 0,
+      smile: clamp(mood.smile, 0, 1) * 0.75,
+      frown: clamp(-mood.smile, 0, 1) * 0.7,
+      blink: lids,
+      squint: clamp(mood.squint, 0, 1) * 0.8,
+      'raise-left': Math.max(0, left) * 0.6,
+      'raise-right': Math.max(0, right) * 0.6,
+      raise: up * 0.5,
+      lower: Math.max(0, -Math.min(left, right)) * 0.7,
+    };
+    SHAPES.forEach((name, i) => (this.expression[i] = values[name]));
   }
 
   /** Long hair follows the head late, and streams behind somebody who runs. */
@@ -380,7 +520,7 @@ export class CharacterView {
   private hold(wanted: Prop | undefined): void {
     for (const [kind, prop] of this.props) prop.visible = kind === wanted && this.detail < 2;
     if (!wanted || this.props.has(wanted)) return;
-    const { joints } = this.model;
+    const { joints } = this.model.frame;
     const [hand, knuckle] = [BONE.handR, BONE.knuckleR];
     const reach = new THREE.Vector3().fromArray(joints, knuckle * 3);
     reach.sub(new THREE.Vector3().fromArray(joints, hand * 3));
@@ -402,7 +542,7 @@ export class CharacterView {
     if (this.umbrella) return;
     this.umbrella = makeUmbrella(seed);
     const chest = this.bones[BONE.chest];
-    this.mesh.updateWorldMatrix(true, true);
+    this.group.updateWorldMatrix(true, true);
     this.bones[BONE.knuckleR].getWorldPosition(this.umbrella.position);
     chest.worldToLocal(this.umbrella.position);
     this.umbrella.rotation.z = 0.05;
@@ -417,7 +557,7 @@ export class CharacterView {
     (['footL', 'footR'] as const).forEach((bone, i) => {
       let height = 0;
       if (ground) {
-        const side = this.model.joints[BONE[bone] * 3];
+        const side = this.model.frame.joints[BONE[bone] * 3];
         const x = frame.x + Math.cos(turn) * side + Math.sin(turn) * 0.05;
         const z = frame.z - Math.sin(turn) * side + Math.cos(turn) * 0.05;
         height = clamp(ground(x, z) - frame.y, -0.24, 0.24);
@@ -440,18 +580,19 @@ export class CharacterView {
     // Someone behind your back goes unnoticed.
     if (Math.abs(yaw) > 1.9) return null;
     this.attention.yaw = yaw;
-    this.attention.pitch = Math.atan2(watch[1] - y - this.model.height, Math.hypot(dx, dz));
+    this.attention.pitch = Math.atan2(watch[1] - y - this.model.frame.height, Math.hypot(dx, dz));
     return this.attention;
   }
 
   setShadow(cast: boolean): void {
-    this.mesh.castShadow = cast && this.shadows;
+    this.casts = cast && this.shadows;
+    for (const mesh of this.meshes) mesh.castShadow = this.casts;
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    this.skeleton.dispose();
-    characterModels.release(this.key);
+    this.undress();
+    characterModels.release(this.key, this.kit);
     this.key = '';
   }
 }

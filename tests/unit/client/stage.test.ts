@@ -323,7 +323,7 @@ describe('CharacterView', () => {
     vi.restoreAllMocks();
   });
 
-  it('shares geometry between lookalikes and frees it with the last one', () => {
+  it('shares geometry between lookalikes and frees it with the last one', async () => {
     const [a, b] = [0, 1].map((seed) => new CharacterView(DEFAULT_APPEARANCE, kit, true, seed));
     expect(characterModels.size).toBe(1);
     a.setLook({ ...DEFAULT_APPEARANCE, bottom: 'skirt' });
@@ -333,7 +333,8 @@ describe('CharacterView', () => {
     b.setLook({ ...DEFAULT_APPEARANCE, bottom: 'shorts' });
     a.dispose();
     b.dispose();
-    expect(characterModels.size).toBe(0);
+    // Clothes that were still on their way are let go once they arrive.
+    await vi.waitFor(() => expect(characterModels.size).toBe(0));
   });
 
   it('animates every clip with finite poses', () => {

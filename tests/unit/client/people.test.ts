@@ -1,28 +1,37 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  AGES,
   appearanceSchema,
-  BOTTOM_STYLES,
+  BACKWEAR,
   completeLook,
   DEFAULT_APPEARANCE,
-  HAIR_STYLES,
+  EYEWEAR,
+  FRAMES,
   HEADWEAR,
+  KEEPS,
   WRISTWEAR,
   randomAppearance,
-  SHOE_STYLES,
-  TOP_STYLES,
   type Appearance,
 } from '../../../shared/core/appearance';
+import {
+  likeness,
+  PEOPLE,
+  PERSON_IDS,
+  personCard,
+  type PersonId,
+} from '../../../shared/core/people';
 import { wrapAngle } from '../../../shared/core/math';
 import type { Duet } from '../../../shared/protocol/binary';
 import { DUET_GAP } from '../../../shared/sim/WorldSim';
 import { getNpcs } from '../../../shared/npc/npcs';
-import { buildPerson, LODS } from '../../../src/game/character/build';
-import { readPeople } from '../../../src/game/character/library';
+import { repertoire, teachActs, writeTurn } from '../../../src/game/character/acts';
+import { paintOf } from '../../../src/game/character/avatars';
 import { openPeople, type PeopleKit } from '../../../src/game/character/material';
-import type { ClipName } from '../../../src/game/character/poses';
+import { Animator, createPose, type ClipName } from '../../../src/game/character/poses';
 import { BONE, BONES, PARENT } from '../../../src/game/character/rig';
-import { CharacterView, type CharacterFrame } from '../../../src/game/scene/CharacterView';
+import { CharacterView, SHAPES, type CharacterFrame } from '../../../src/game/scene/CharacterView';
 import { serveAssets } from './support';
 
 let kit: PeopleKit;
@@ -37,80 +46,238 @@ afterAll(() => {
 
 const dressed = (patch: Partial<Appearance>): Appearance => ({ ...DEFAULT_APPEARANCE, ...patch });
 
-describe('people file', () => {
-  it('names the same bones in the same order as the game', () => {
-    expect(kit.library.bones.map((bone) => bone.name)).toEqual(BONES);
+describe('the people', () => {
+  interface Card {
+    id: string;
+    triangles: number[];
+  }
+  const cards = JSON.parse(readFileSync('public/assets/avatars/index.json', 'utf8')) as Card[];
+
+  it('are the same in the list and in the files, and few enough triangles for a crowd', () => {
+    expect(cards.map(({ id }) => id).sort()).toEqual([...PERSON_IDS].sort());
+    expect(PEOPLE.map(({ id }) => id)).toEqual(PERSON_IDS);
+    for (const { id, triangles } of cards) {
+      expect(triangles[0], id).toBeLessThan(16_000);
+      expect(triangles[1], id).toBeLessThan(triangles[0] * 0.6);
+      expect(triangles[2], id).toBeLessThan(triangles[1] * 0.6);
+    }
     PARENT.forEach((parent, bone) => expect(parent).toBeLessThan(bone));
   });
 
-  it('shares every vertex out completely, so skin never creases', () => {
-    const { boneWeight } = kit.library;
-    for (let i = 0; i < boneWeight.length; i += 4)
-      expect(boneWeight[i] + boneWeight[i + 1] + boneWeight[i + 2] + boneWeight[i + 3]).toBe(255);
+  /** Everything drawn on somebody, as they stand. */
+  const measure = async (look: Appearance) => {
+    const view = new CharacterView(look, kit, false);
+    await view.ready;
+    await Promise.resolve();
+    view.group.updateMatrixWorld(true);
+    let low = Infinity;
+    let high = -Infinity;
+    let sum = 0;
+    const at = new THREE.Vector3();
+    const meshes = view.group.children.filter((child) => child instanceof THREE.SkinnedMesh);
+    for (const mesh of meshes) {
+      const { skinIndex, skinWeight, position } = mesh.geometry.attributes;
+      mesh.skeleton.update();
+      for (let i = 0; i < position.count; i += 3) {
+        let weight = 0;
+        for (let k = 0; k < 4; k += 1) {
+          weight += skinWeight.getComponent(i, k);
+          if (skinIndex.getComponent(i, k) >= BONES.length)
+            throw new Error('A vertex follows no bone.');
+        }
+        if (Math.abs(weight - 1) > 1e-3) throw new Error(`Weights add up to ${weight}.`);
+        mesh.getVertexPosition(i, at);
+        if (!Number.isFinite(at.y)) throw new Error('A vertex is nowhere.');
+        low = Math.min(low, at.y);
+        high = Math.max(high, at.y);
+        sum += Math.abs(at.x) + Math.abs(at.z);
+      }
+    }
+    view.dispose();
+    return { low, high, sum, meshes: meshes.length };
+  };
+
+  it('all stand on the ground in their own clothes and in those of others', async () => {
+    for (const [i, person] of PERSON_IDS.entries()) {
+      const { cut } = personCard(person);
+      const others = PERSON_IDS.filter((id) => personCard(id).cut === cut);
+      for (const outfit of [person, others[(i * 5 + 3) % others.length]]) {
+        const { low, high, meshes } = await measure(dressed({ person, outfit, back: 'none' }));
+        expect(meshes, person).toBe(2);
+        expect(Math.abs(low), `${person} in ${outfit}`).toBeLessThan(0.04);
+        expect(high, person).toBeGreaterThan(1.5);
+        expect(high, person).toBeLessThan(2.1);
+      }
+    }
+  }, 60_000);
+
+  it('wear every hat, bag, and watch there is', async () => {
+    const plain = { head: 'none', eyewear: 'none', back: 'none', wrist: 'none' } as const;
+    const wear = async (patch: Partial<Appearance>): Promise<void> => {
+      for (const person of ['f-adult-14', 'm-adult-04'] as const) {
+        const { meshes, high } = await measure(
+          dressed({ person, outfit: person, ...plain, ...patch }),
+        );
+        expect(meshes, JSON.stringify(patch)).toBe(3);
+        expect(high).toBeLessThan(2.35);
+      }
+    };
+    for (const head of HEADWEAR.slice(1)) await wear({ head });
+    for (const eyewear of EYEWEAR.slice(1)) await wear({ eyewear });
+    for (const back of BACKWEAR.slice(1)) await wear({ back });
+    for (const wrist of WRISTWEAR.slice(1)) await wear({ wrist });
+  }, 60_000);
+
+  it('come in the build that was asked for', async () => {
+    const sizes: number[] = [];
+    for (const body of ['slim', 'average', 'broad'] as const)
+      sizes.push((await measure(dressed({ body, back: 'none' }))).sum);
+    expect(sizes[0]).toBeLessThan(sizes[1]);
+    expect(sizes[1]).toBeLessThan(sizes[2]);
+    expect((await measure(dressed({ height: 1.08 }))).high).toBeGreaterThan(
+      (await measure(dressed({ height: 0.92 }))).high + 0.2,
+    );
   });
 
-  it('refuses anything else', async () => {
-    await expect(readPeople(new ArrayBuffer(64))).rejects.toThrow('not a people file');
+  it('dye what was asked for and leave the rest as it was photographed', () => {
+    const { wardrobe } = kit;
+    const own = paintOf(wardrobe, dressed({ keep: [...KEEPS] }));
+    for (const part of [own.head, own.body]) {
+      part.skin.forEach((v) => expect(v).toBeCloseTo(part === own.head ? 1 : v, 1));
+      expect([part.hair, part.eyes, part.top, part.bottom, part.shoes]).toEqual(
+        Array(5).fill(null),
+      );
+    }
+    const dyed = paintOf(
+      wardrobe,
+      dressed({ keep: ['bottom'], skin: 9, topColor: 8, head: 'cap' }),
+    );
+    expect(dyed.body.top).not.toBeNull();
+    expect(dyed.body.bottom).toBeNull();
+    expect(dyed.head.hair).not.toBeNull();
+    expect(dyed.head.hat).not.toBeNull();
+    expect(dyed.head.skin[0]).toBeLessThan(0.7);
+  });
+
+  it('hang long hair from its own bone, and leave short hair on the head', async () => {
+    const { wardrobe } = kit;
+    const loose = async (id: PersonId): Promise<number> => {
+      const { lods } = await wardrobe.borrow(id, 'head');
+      const { skinIndex, skinWeight } = lods[0].attributes;
+      let most = 0;
+      for (let i = 0; i < skinIndex.count; i += 1) {
+        let whole = 0;
+        for (let k = 0; k < 4; k += 1) {
+          whole += skinWeight.getComponent(i, k);
+          if (skinIndex.getComponent(i, k) === BONE.mane)
+            most = Math.max(most, skinWeight.getComponent(i, k));
+        }
+        expect(whole).toBeCloseTo(1, 1);
+      }
+      wardrobe.giveBack(id, 'head');
+      return most;
+    };
+    expect(await loose('f-adult-14')).toBeGreaterThan(0.6);
+    expect(await loose('m-adult-20')).toBeLessThan(0.05);
+  });
+
+  it('share their files and let go of them after a while', async () => {
+    const views = PERSON_IDS.slice(0, 14).map(
+      (person) => new CharacterView(dressed({ person, outfit: person }), kit, false),
+    );
+    await Promise.all(views.map((view) => view.ready));
+    const twin = new CharacterView(
+      dressed({ person: PERSON_IDS[0], outfit: PERSON_IDS[0] }),
+      kit,
+      false,
+    );
+    await twin.ready;
+    expect(kit.wardrobe.size).toBeGreaterThanOrEqual(28);
+    for (const view of [...views, twin]) view.dispose();
+    expect(kit.wardrobe.size).toBeLessThanOrEqual(10);
+  });
+
+  it('find a likeness for every look saved before they existed', () => {
+    for (const skin of [0, 4, 9])
+      for (const frame of FRAMES)
+        for (const age of AGES) {
+          const look = { ...dressed({ skin, frame, age }), person: undefined, outfit: undefined };
+          const { person, outfit } = likeness(look);
+          expect(personCard(person).cut).toBe(personCard(outfit).cut);
+          expect(personCard(person).age).toBe(age);
+          if (age === 'young')
+            expect(Math.abs(personCard(person).skin - skin)).toBeLessThanOrEqual(4);
+        }
   });
 });
 
-describe('buildPerson', () => {
-  const check = (look: Appearance): void => {
-    const person = buildPerson(kit.library, look);
-    expect(person.lods).toHaveLength(LODS);
-    const triangles = person.lods.map((geometry) => geometry.index!.count / 3);
-    expect(triangles[0]).toBeLessThan(45_000);
-    expect(triangles[1]).toBeLessThan(triangles[0] * 0.6);
-    expect(triangles[2]).toBeLessThan(triangles[1]);
-    const { position, skinWeight, skinIndex } = person.lods[0].attributes;
-    let low = Infinity;
-    let high = -Infinity;
-    for (const at of person.lods[0].index!.array) {
-      const y = position.getY(at);
-      if (!Number.isFinite(y)) throw new Error('A vertex is nowhere.');
-      low = Math.min(low, y);
-      high = Math.max(high, y);
-      if (skinIndex.getX(at) >= BONES.length) throw new Error('A vertex follows no bone.');
-      const sum =
-        skinWeight.getX(at) + skinWeight.getY(at) + skinWeight.getZ(at) + skinWeight.getW(at);
-      if (Math.abs(sum - 1) > 1e-6) throw new Error(`Weights add up to ${sum}.`);
+describe('recorded motion', () => {
+  const pose = () => createPose();
+
+  it('reads turns back as the smallest angles that make them', () => {
+    const out = pose();
+    const q = new THREE.Quaternion();
+    for (const [x, y, z] of [
+      [0.3, -0.4, 0.2],
+      [-2.2, 0.1, -0.1],
+      [1.9, 0.2, 0.3],
+    ]) {
+      writeTurn(out, 7, q.setFromEuler(new THREE.Euler(x, y, z, 'YXZ')));
+      [x, y, z].forEach((v, i) => expect(out[21 + i]).toBeCloseTo(v, 4));
     }
-    // Soles on the ground, and the size of a person.
-    expect(Math.abs(low)).toBeLessThan(0.02);
-    expect(high).toBeGreaterThan(1.4);
-    expect(high).toBeLessThan(2.35);
-    for (const geometry of person.lods) geometry.dispose();
-  };
+  });
 
-  it('dresses people in everything there is', () => {
-    for (const hair of HAIR_STYLES) check(dressed({ hair }));
-    for (const top of TOP_STYLES) check(dressed({ top, frame: 'feminine' }));
-    for (const bottom of BOTTOM_STYLES) check(dressed({ bottom, frame: 'masculine' }));
-    for (const shoes of SHOE_STYLES) check(dressed({ shoes, age: 'older' }));
-    for (const head of HEADWEAR) check(dressed({ head }));
-    for (const wrist of WRISTWEAR) check(dressed({ wrist, top: 'tee' }));
-    for (let seed = 0; seed < 12; seed += 1) check(randomAppearance(seed));
-  }, 60_000);
+  it('knows something to do for every moment, and moves no joint further than it goes', () => {
+    const known = repertoire()!;
+    for (const sex of ['f', 'm'] as const)
+      for (const kind of ['idle', 'talk', 'listen', 'phone', 'call', 'wave', 'sit'] as const) {
+        const acts = known.of(kind, sex);
+        expect(acts.length, kind).toBeGreaterThan(0);
+        for (const act of acts)
+          for (let t = 0; t < act.seconds; t += 0.7) {
+            const out = pose();
+            known.write(out, act, t);
+            // Knees and elbows bend one way only.
+            expect(out[BONE.shinL * 3]).toBeGreaterThan(-0.15);
+            expect(out[BONE.shinR * 3]).toBeGreaterThan(-0.15);
+            expect(Math.abs(out[BONE.head * 3 + 1])).toBeLessThan(1.4);
+          }
+      }
+  });
 
-  it('gives each face, frame, and age its own shape', () => {
-    const shape = (patch: Partial<Appearance>): string => {
-      const person = buildPerson(kit.library, dressed(patch));
-      const { array } = person.lods[0].attributes.position;
-      let sum = 0;
-      for (let i = 0; i < array.length; i += 1) sum += array[i] * ((i % 7) + 1);
-      return sum.toFixed(3);
-    };
-    const shapes = [
-      {},
-      { frame: 'feminine' },
-      { frame: 'masculine' },
-      { age: 'older' },
-      { face: 5 },
-      { face: 11 },
-      { body: 'broad' },
-      { nose: 'broad' },
-    ] as Partial<Appearance>[];
-    expect(new Set(shapes.map(shape)).size).toBe(shapes.length);
+  it('goes on without a jolt from one thing to the next, for minutes', () => {
+    for (const clip of ['idle', 'talk', 'sitting', 'sit-talk'] as const) {
+      const animator = new Animator(4.2, null, 'f');
+      const turn = (out: Float32Array, bone: number): THREE.Quaternion =>
+        new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(out[bone * 3], out[bone * 3 + 1], out[bone * 3 + 2], 'YXZ'),
+        );
+      animator.play(clip);
+      for (let i = 0; i < 30; i += 1) animator.update(1 / 30);
+      const bones = [BONE.chest, BONE.armL, BONE.armR, BONE.foreR, BONE.thighL];
+      let before = bones.map((bone) => turn(animator.update(1 / 30), bone));
+      let still = 0;
+      for (let i = 0; i < 30 * 100; i += 1) {
+        const now = animator.update(1 / 30);
+        const next = bones.map((bone) => turn(now, bone));
+        const most = Math.max(...next.map((q, k) => q.angleTo(before[k])));
+        expect(most, clip).toBeLessThan(0.5);
+        if (most < 1e-5) still += 1;
+        before = next;
+      }
+      expect(still).toBeLessThan(30);
+    }
+  });
+
+  it('still moves people when the recordings did not arrive', () => {
+    const file = readFileSync('public/assets/motion.bin');
+    teachActs(null);
+    const animator = new Animator(1);
+    animator.play('wave');
+    const first = animator.update(0.5).slice();
+    expect(animator.update(0.3)).not.toEqual(first);
+    teachActs(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer);
+    expect(repertoire()).not.toBeNull();
   });
 });
 
@@ -193,7 +360,8 @@ describe('movement', () => {
     const right = turn([2, 1.6, -2]);
     const left = turn([-2, 1.6, -2]);
     expect(Math.abs(right - left)).toBeGreaterThan(0.4);
-    expect(Math.abs(turn([0.1, 1.6, 4]))).toBeLessThan(0.35);
+    // Whatever they were recorded doing, they do not turn round for somebody behind them.
+    expect(Math.abs(turn([0.1, 1.6, 4]))).toBeLessThan(0.8);
     view.dispose();
   });
 
@@ -256,38 +424,36 @@ describe('movement', () => {
     view.dispose();
   });
 
-  it('smiles, speaks, and raises its brows with the skin, not only the bones', () => {
+  it('smiles, speaks, and blinks with the shapes the artist made', async () => {
     const view = new CharacterView(DEFAULT_APPEARANCE, kit, false);
-    const mesh = view.group.children[0] as THREE.SkinnedMesh;
-    const { skinIndex, skinWeight } = mesh.geometry.attributes;
-    const shareOf = (bone: number): number => {
-      let sum = 0;
-      for (let i = 0; i < skinIndex.count; i += 1)
-        for (let k = 0; k < 4; k += 1)
-          if (skinIndex.getComponent(i, k) === bone) sum += skinWeight.getComponent(i, k);
-      return sum;
-    };
-    for (const bone of ['browL', 'browR', 'cornerL', 'cornerR'] as const)
-      expect(shareOf(BONE[bone]), bone).toBeGreaterThan(8);
-    const place = (name: string): THREE.Vector3 =>
-      view.group.getObjectByName(name)!.position.clone();
-    const hold = (frame: Partial<CharacterFrame>): void => {
-      for (let i = 0; i < 90; i += 1)
+    await view.ready;
+    await Promise.resolve();
+    const mesh = view.group.children.find(
+      (child): child is THREE.SkinnedMesh =>
+        child instanceof THREE.SkinnedMesh && Boolean(child.geometry.morphAttributes.position),
+    )!;
+    expect(mesh.geometry.morphAttributes.position).toHaveLength(SHAPES.length);
+    const shows = (shape: (typeof SHAPES)[number]): number =>
+      mesh.morphTargetInfluences![SHAPES.indexOf(shape)];
+    let blinked = 0;
+    const hold = (frame: Partial<CharacterFrame>, seconds = 1.5): void => {
+      for (let i = 0; i < seconds * 60; i += 1) {
         view.update({ x: 0, y: 0, z: 0, facing: 0, clip: 'idle', speed: 0, ...frame }, 1 / 60);
+        blinked = Math.max(blinked, shows('blink'));
+      }
     };
-    hold({});
-    const [corner, brow] = [place('cornerL'), place('browL')];
+    hold({}, 8);
+    expect(blinked).toBeGreaterThan(0.8);
+    expect(shows('smile')).toBeLessThan(0.05);
     hold({ feeling: { smile: 1, brows: 1 } });
-    expect(place('cornerL').y - corner.y).toBeGreaterThan(0.007);
-    expect(place('cornerL').x).toBeGreaterThan(corner.x);
-    expect(place('cornerR').x).toBeLessThan(-corner.x + 0.004);
-    expect(place('browL').y - brow.y).toBeGreaterThan(0.004);
-    const jaw = view.group.getObjectByName('jaw')!;
+    expect(shows('smile')).toBeGreaterThan(0.6);
+    expect(shows('raise-left')).toBeGreaterThan(0.4);
     hold({ mouth: { open: 1, wide: -1 } });
-    expect(jaw.rotation.x).toBeGreaterThan(0.12);
-    expect(place('cornerL').x).toBeLessThan(corner.x);
+    expect(shows('oh')).toBeGreaterThan(0.5);
+    hold({ mouth: { open: 1, wide: 0 } });
+    expect(shows('aa')).toBeGreaterThan(0.6);
     hold({ mouth: null });
-    expect(jaw.rotation.x).toBeLessThan(0.02);
+    expect(shows('aa')).toBeLessThan(0.05);
     view.dispose();
   });
 
@@ -341,9 +507,8 @@ describe('appearance', () => {
     for (const look of looks) expect(appearanceSchema.safeParse(look).success).toBe(true);
     const kinds = (key: keyof Appearance): number => new Set(looks.map((look) => look[key])).size;
     expect(kinds('skin')).toBe(10);
-    expect(kinds('hair')).toBeGreaterThan(12);
-    expect(kinds('face')).toBe(16);
-    expect(kinds('frame')).toBe(3);
+    expect(kinds('person')).toBeGreaterThan(28);
+    expect(kinds('outfit')).toBeGreaterThan(26);
     expect(kinds('body')).toBe(5);
     for (const npc of getNpcs())
       expect(appearanceSchema.safeParse(npc.appearance).success).toBe(true);

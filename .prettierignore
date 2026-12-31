@@ -11,3 +11,8 @@ shared/npc/data/
 # Written by scripts/assets/registry.ts
 assets/registry.json
 public/assets/sounds/clips.json
+# Shipped as it came
+public/assets/basis/
+# Written by scripts/assets
+public/assets/avatars/
+src/game/character/motion.json

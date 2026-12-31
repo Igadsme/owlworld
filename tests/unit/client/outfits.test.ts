@@ -27,6 +27,19 @@ describe('outfits', () => {
     });
   });
 
+  it('puts the same outfit on, but only on a body it was cut for', () => {
+    const worn = { ...DEFAULT_APPEARANCE, person: 'f-adult-05', outfit: 'f-adult-13' } as const;
+    const [outfit] = keepOutfit([], 'Waistcoat', { ...worn, keep: ['top', 'hair'] });
+    const friend = { ...DEFAULT_APPEARANCE, person: 'f-adult-01', outfit: 'f-adult-01' } as const;
+    expect(wearOutfit({ ...friend, keep: ['skin', 'shoes'] }, outfit, {})).toMatchObject({
+      person: 'f-adult-01',
+      outfit: 'f-adult-13',
+      keep: ['skin', 'top'],
+    });
+    const other = wearOutfit(DEFAULT_APPEARANCE, outfit, {});
+    expect(other).toMatchObject({ outfit: DEFAULT_APPEARANCE.outfit });
+  });
+
   it('leaves out pieces that this character does not own', () => {
     const [outfit] = keepOutfit([], 'Rainy day', rainy);
     const worn = wearOutfit(DEFAULT_APPEARANCE, outfit, {});

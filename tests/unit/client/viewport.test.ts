@@ -7,7 +7,6 @@ import { EVENTS } from '../../../shared/env/events';
 import { createMaterials } from '../../../src/game/render/materials';
 import { SURFACE_NAMES, TextureLibrary } from '../../../src/game/render/textures';
 import { DISTANCE, PITCH } from '../../../src/game/scene/CameraRig';
-import { loadPeople } from '../../../src/game/character/library';
 import { Preview } from '../../../src/game/scene/Preview';
 import { weatherOverride } from '../../../src/game/scene/Stage';
 import {
@@ -330,7 +329,6 @@ describe('Preview', () => {
 
   it('turns, poses, moves in on the face, and cleans up', async () => {
     serveAssets();
-    await loadPeople();
     vi.useFakeTimers();
     const canvas = document.createElement('canvas');
     const preview = new Preview(canvas, DEFAULT_APPEARANCE, true);

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { appearanceSchema, LOCKED_WEARABLES, type Appearance } from '../../shared/core/appearance';
+import {
+  appearanceSchema,
+  LOCKED_WEARABLES,
+  type Appearance,
+  type Keep,
+} from '../../shared/core/appearance';
+import { likeness, personCard } from '../../shared/core/people';
 
 /** Everything that is put on, as opposed to what a person looks like. */
 const clothesSchema = appearanceSchema.pick({
@@ -14,6 +20,8 @@ const clothesSchema = appearanceSchema.pick({
   eyewear: true,
   back: true,
   wrist: true,
+  outfit: true,
+  keep: true,
 });
 export type Clothes = z.infer<typeof clothesSchema>;
 
@@ -56,6 +64,8 @@ export function writeOutfits(outfits: readonly Outfit[]): void {
   }
 }
 
+const WORN: readonly Keep[] = ['top', 'bottom', 'shoes'];
+
 export const clothesOf = (look: Appearance): Clothes => clothesSchema.strip().parse(look);
 
 /** Keeps an outfit under a name. The same name replaces what was there. */
@@ -83,5 +93,19 @@ export function wearOutfit(
       return !item || Boolean(inventory[item]);
     }),
   );
-  return { ...look, ...owned };
+  const outfit = owned.outfit as Appearance['outfit'];
+  const mine = likeness(look);
+  // Kept under another build, or before 5.0: only the colours and the extras can be used.
+  const fits = outfit && personCard(outfit).cut === personCard(mine.person).cut;
+  return {
+    ...look,
+    ...owned,
+    ...mine,
+    outfit: fits ? outfit : mine.outfit,
+    // Skin and hair are not part of what somebody wears.
+    keep: [
+      ...look.keep.filter((part) => !WORN.includes(part)),
+      ...clothes.keep.filter((part) => WORN.includes(part)),
+    ],
+  };
 }

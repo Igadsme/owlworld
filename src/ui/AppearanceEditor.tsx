@@ -1,30 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AGES,
   BACKWEAR,
   BODY_TYPES,
-  BOTTOM_STYLES,
-  BROW_SHAPES,
   CLOTH_COLORS,
   EYE_COLORS,
-  EYE_SHAPES,
   EYEWEAR,
-  FACE_DETAILS,
-  FACES,
-  FRAMES,
   HAIR_COLORS,
-  HAIR_STYLES,
   WRISTWEAR,
   HEADWEAR,
   LOCKED_WEARABLES,
-  MOUTH_SHAPES,
-  NOSE_SHAPES,
   randomAppearance,
-  SHOE_STYLES,
   SKIN_TONES,
-  TOP_STYLES,
   type Appearance,
+  type Keep,
 } from '../../shared/core/appearance';
+import { likeness, PEOPLE, personCard, type PersonId } from '../../shared/core/people';
 import type { Inventory } from '../../shared/activities/items';
 import type { ClipName } from '../game/character/poses';
 import { Preview, type PreviewLight } from '../game/scene/Preview';
@@ -96,19 +86,33 @@ function Swatches({
   names,
   value,
   onChange,
+  asIs,
 }: {
   label: string;
   colors: readonly string[];
   names: readonly string[];
   value: number;
   onChange: (value: number) => void;
+  /** Lets somebody keep the colour in the photograph. */
+  asIs?: { kept: boolean; keep: () => void };
 }) {
   return (
     <fieldset className="choice">
       <legend>
-        {label} <span>{names[value]}</span>
+        {label} <span>{asIs?.kept ? 'Natural' : names[value]}</span>
       </legend>
       <div className="swatches">
+        {asIs && (
+          <label className="swatch is-natural" title="Natural">
+            <input
+              type="radio"
+              name={label}
+              checked={asIs.kept}
+              onChange={asIs.keep}
+              aria-label="Natural"
+            />
+          </label>
+        )}
         {colors.map((color, i) => (
           <label
             key={color}
@@ -119,7 +123,7 @@ function Swatches({
             <input
               type="radio"
               name={label}
-              checked={value === i}
+              checked={!asIs?.kept && value === i}
               onChange={() => onChange(i)}
               aria-label={names[i]}
             />
@@ -173,14 +177,66 @@ function Choices<T extends string>({
   );
 }
 
-type Section = 'body' | 'face' | 'hair' | 'clothes' | 'extras';
+/** Photographs of everybody, eleven to a row, in the order of PEOPLE. */
+const ACROSS = 11;
+function Portraits({
+  label,
+  kind,
+  people,
+  value,
+  onChange,
+}: {
+  label: string;
+  kind: 'face' | 'outfit';
+  people: readonly PersonId[];
+  value: PersonId;
+  onChange: (value: PersonId) => void;
+}) {
+  const down = Math.ceil(PEOPLE.length / ACROSS);
+  return (
+    <fieldset className="choice">
+      <legend>
+        {label} <span>{personCard(value)[kind]}</span>
+      </legend>
+      <div className={`portraits is-${kind}`}>
+        {people.map((id) => {
+          const at = PEOPLE.findIndex((person) => person.id === id);
+          return (
+            <label key={id} className="portrait" title={personCard(id)[kind]}>
+              <input
+                type="radio"
+                name={label}
+                checked={value === id}
+                onChange={() => onChange(id)}
+                aria-label={personCard(id)[kind]}
+              />
+              <span
+                style={{
+                  backgroundPosition: `${((at % ACROSS) / (ACROSS - 1)) * 100}% ${
+                    (Math.floor(at / ACROSS) / (down - 1)) * 100
+                  }%`,
+                }}
+              />
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+type Section = 'face' | 'body' | 'clothes' | 'extras';
 const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'face', label: 'Face and hair' },
   { id: 'body', label: 'Body' },
-  { id: 'face', label: 'Face' },
-  { id: 'hair', label: 'Hair' },
   { id: 'clothes', label: 'Clothes' },
   { id: 'extras', label: 'Extras' },
 ];
+const FITS: Record<'f' | 'm', readonly PersonId[]> = {
+  f: PEOPLE.filter(({ cut }) => cut === 'f').map(({ id }) => id),
+  m: PEOPLE.filter(({ cut }) => cut === 'm').map(({ id }) => id),
+};
+const EVERYBODY = PEOPLE.map(({ id }) => id);
 const LIGHTS: { id: PreviewLight; label: string }[] = [
   { id: 'studio', label: 'Studio' },
   { id: 'noon', label: 'Noon' },
@@ -279,7 +335,7 @@ export function AppearanceEditor({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const preview = useRef<Preview | null>(null);
-  const [section, setSection] = useState<Section>('body');
+  const [section, setSection] = useState<Section>('face');
   const [broken, setBroken] = useState(false);
   const initial = useRef(look);
   useEffect(() => {
@@ -299,12 +355,20 @@ export function AppearanceEditor({
     };
   }, []);
   useEffect(() => preview.current?.setLook(look), [look]);
-  const [close, setClose] = useState(false);
+  const [close, setClose] = useState(true);
   const [light, setLight] = useState<PreviewLight>('studio');
-  useEffect(() => setClose(section === 'face' || section === 'hair'), [section]);
+  useEffect(() => setClose(section === 'face'), [section]);
   useEffect(() => preview.current?.setFocus(close ? 'face' : 'body'), [close]);
   useEffect(() => preview.current?.setLight(light), [light]);
-  const set = (patch: Partial<Appearance>): void => onChange({ ...look, ...patch });
+  // Looks from before 5.0 name nobody. The first change settles who they are.
+  const { person, outfit } = likeness(look);
+  const set = (patch: Partial<Appearance>): void => onChange({ ...look, person, outfit, ...patch });
+  const keep = (part: Keep): void => set({ keep: [...new Set([...look.keep, part])] });
+  /** Picks a colour for one part, which then no longer keeps its own. */
+  const dye = (part: Keep, patch: Partial<Appearance>): void =>
+    set({ ...patch, keep: look.keep.filter((each) => each !== part) });
+  const asIs = (part: Keep) => ({ kept: look.keep.includes(part), keep: () => keep(part) });
+  const { cut } = personCard(person);
 
   return (
     <div className="editor">
@@ -373,27 +437,50 @@ export function AppearanceEditor({
       <div className="editor-options">
         {children}
         <Tabs label="Character options" tabs={SECTIONS} value={section} onChange={setSection}>
-          {section === 'body' && (
+          {section === 'face' && (
             <>
+              <Portraits
+                label="Face"
+                kind="face"
+                people={EVERYBODY}
+                value={person}
+                onChange={(next) =>
+                  set({
+                    person: next,
+                    // Clothes are cut for one build, so a new build brings its own.
+                    outfit: personCard(next).cut === cut ? outfit : next,
+                    keep: [...new Set<Keep>([...look.keep, 'skin', 'hair', 'eyes'])],
+                  })
+                }
+              />
               <Swatches
                 label="Skin tone"
                 colors={SKIN_TONES}
                 names={COLOR_NAMES.skin}
                 value={look.skin}
-                onChange={(skin) => set({ skin })}
+                onChange={(skin) => dye('skin', { skin })}
+                asIs={asIs('skin')}
               />
-              <Choices
-                label="Frame"
-                options={FRAMES}
-                value={look.frame}
-                onChange={(frame) => set({ frame })}
+              <Swatches
+                label="Hair color"
+                colors={HAIR_COLORS}
+                names={COLOR_NAMES.hair}
+                value={look.hairColor}
+                onChange={(hairColor) => dye('hair', { hairColor })}
+                asIs={asIs('hair')}
               />
-              <Choices
-                label="Age"
-                options={AGES}
-                value={look.age}
-                onChange={(age) => set({ age })}
+              <Swatches
+                label="Eye color"
+                colors={EYE_COLORS}
+                names={COLOR_NAMES.eye}
+                value={look.eyeColor}
+                onChange={(eyeColor) => dye('eyes', { eyeColor })}
+                asIs={asIs('eyes')}
               />
+            </>
+          )}
+          {section === 'body' && (
+            <>
               <Choices
                 label="Build"
                 options={BODY_TYPES}
@@ -406,126 +493,53 @@ export function AppearanceEditor({
                 min={0.92}
                 max={1.08}
                 step={0.01}
-                format={(value) => `${Math.round(value * 170)} cm`}
+                format={(value) => `${Math.round(value * (cut === 'f' ? 172 : 180))} cm`}
                 onChange={(height) => set({ height })}
-              />
-            </>
-          )}
-          {section === 'face' && (
-            <>
-              <Slider
-                label="Face shape"
-                value={look.face + 1}
-                min={1}
-                max={FACES}
-                step={1}
-                format={(value) => `${value} of ${FACES}`}
-                onChange={(value) => set({ face: value - 1 })}
-              />
-              <Choices
-                label="Eyes"
-                options={EYE_SHAPES}
-                value={look.eyes}
-                onChange={(eyes) => set({ eyes })}
-              />
-              <Swatches
-                label="Eye color"
-                colors={EYE_COLORS}
-                names={COLOR_NAMES.eye}
-                value={look.eyeColor}
-                onChange={(eyeColor) => set({ eyeColor })}
-              />
-              <Choices
-                label="Brows"
-                options={BROW_SHAPES}
-                value={look.brows}
-                onChange={(brows) => set({ brows })}
-              />
-              <Choices
-                label="Nose"
-                options={NOSE_SHAPES}
-                value={look.nose}
-                onChange={(nose) => set({ nose })}
-              />
-              <Choices
-                label="Mouth"
-                options={MOUTH_SHAPES}
-                value={look.mouth}
-                onChange={(mouth) => set({ mouth })}
-              />
-              <Choices
-                label="Details"
-                options={FACE_DETAILS}
-                value={look.detail}
-                onChange={(detail) => set({ detail })}
-              />
-            </>
-          )}
-          {section === 'hair' && (
-            <>
-              <Choices
-                label="Hairstyle"
-                options={HAIR_STYLES}
-                value={look.hair}
-                onChange={(hair) => set({ hair })}
-              />
-              <Swatches
-                label="Hair color"
-                colors={HAIR_COLORS}
-                names={COLOR_NAMES.hair}
-                value={look.hairColor}
-                onChange={(hairColor) => set({ hairColor })}
               />
             </>
           )}
           {section === 'clothes' && (
             <>
-              <Outfits look={look} onChange={onChange} inventory={inventory} />
-              <Choices
-                label="Top"
-                options={TOP_STYLES}
-                value={look.top}
-                onChange={(top) => set({ top })}
+              <Outfits
+                look={{ ...look, person, outfit }}
+                onChange={onChange}
+                inventory={inventory}
+              />
+              <Portraits
+                label="Outfit"
+                kind="outfit"
+                people={FITS[cut]}
+                value={outfit}
+                onChange={(next) =>
+                  set({
+                    outfit: next,
+                    keep: [...new Set<Keep>([...look.keep, 'top', 'bottom', 'shoes'])],
+                  })
+                }
               />
               <Swatches
                 label="Top color"
                 colors={CLOTH_COLORS}
                 names={COLOR_NAMES.cloth}
                 value={look.topColor}
-                onChange={(topColor) => set({ topColor })}
-              />
-              <Swatches
-                label="Accent color"
-                colors={CLOTH_COLORS}
-                names={COLOR_NAMES.cloth}
-                value={look.accentColor}
-                onChange={(accentColor) => set({ accentColor })}
-              />
-              <Choices
-                label="Bottom"
-                options={BOTTOM_STYLES}
-                value={look.bottom}
-                onChange={(bottom) => set({ bottom })}
+                onChange={(topColor) => dye('top', { topColor })}
+                asIs={asIs('top')}
               />
               <Swatches
                 label="Bottom color"
                 colors={CLOTH_COLORS}
                 names={COLOR_NAMES.cloth}
                 value={look.bottomColor}
-                onChange={(bottomColor) => set({ bottomColor })}
-              />
-              <Choices
-                label="Shoes"
-                options={SHOE_STYLES}
-                value={look.shoes}
-                onChange={(shoes) => set({ shoes })}
+                onChange={(bottomColor) => dye('bottom', { bottomColor })}
+                asIs={asIs('bottom')}
               />
               <Swatches
                 label="Shoe color"
                 colors={CLOTH_COLORS}
                 names={COLOR_NAMES.cloth}
                 value={look.shoeColor}
-                onChange={(shoeColor) => set({ shoeColor })}
+                onChange={(shoeColor) => dye('shoes', { shoeColor })}
+                asIs={asIs('shoes')}
               />
             </>
           )}
@@ -557,6 +571,13 @@ export function AppearanceEditor({
                 options={WRISTWEAR}
                 value={look.wrist}
                 onChange={(wrist) => set({ wrist })}
+              />
+              <Swatches
+                label="Color of hats and bags"
+                colors={CLOTH_COLORS}
+                names={COLOR_NAMES.cloth}
+                value={look.accentColor}
+                onChange={(accentColor) => set({ accentColor })}
               />
               <p className="field-hint">
                 Dimmed pieces are sold at the campus bookstore or earned from journal entries.

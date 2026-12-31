@@ -292,8 +292,8 @@ describe('menu', () => {
     expect(screen.getByLabelText('Character name')).toHaveAttribute('aria-invalid', 'true');
     type('Character name', 'Wrenna');
     fireEvent.click(screen.getByRole('tab', { name: 'Clothes' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Skirt' }));
-    for (const tab of ['Face', 'Hair', 'Extras', 'Body'])
+    fireEvent.click(screen.getByRole('radio', { name: 'Grey jacket and jeans' }));
+    for (const tab of ['Face and hair', 'Extras', 'Body'])
       fireEvent.click(screen.getByRole('tab', { name: tab }));
     click('Surprise me');
     click('Save character');
@@ -468,7 +468,7 @@ describe('panels', () => {
 
   it('keeps outfits under a name and changes back into them', () => {
     localStorage.clear();
-    let look = { ...DEFAULT_APPEARANCE, top: 'tank' as (typeof DEFAULT_APPEARANCE)['top'] };
+    let look = DEFAULT_APPEARANCE;
     const onChange = vi.fn((next: typeof look) => {
       look = next;
       view.rerender(<AppearanceEditor look={look} onChange={onChange} inventory={{}} />);
@@ -478,10 +478,10 @@ describe('panels', () => {
     expect(screen.getByRole('button', { name: 'Keep outfit' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Outfit name'), { target: { value: 'Gym' } });
     fireEvent.click(screen.getByRole('button', { name: 'Keep outfit' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Hoodie' }));
-    expect(look.top).toBe('hoodie');
+    fireEvent.click(screen.getByRole('radio', { name: 'Layered hoodie and trousers' }));
+    expect(look.outfit).toBe('m-adult-04');
     fireEvent.click(screen.getByRole('button', { name: 'Gym' }));
-    expect(look.top).toBe('tank');
+    expect(look.outfit).toBe(DEFAULT_APPEARANCE.outfit);
     fireEvent.click(screen.getByRole('button', { name: 'Remove outfit Gym' }));
     expect(screen.queryByRole('button', { name: 'Gym' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close up' }));
@@ -502,7 +502,7 @@ describe('panels', () => {
     const view = render(<AppearanceEditor look={look} onChange={onChange} inventory={{}} />);
     expect(screen.getByText(/preview needs WebGL/)).toBeInTheDocument();
     const changed = new Set<string>();
-    for (const tab of ['Body', 'Face', 'Hair', 'Clothes', 'Extras']) {
+    for (const tab of ['Face and hair', 'Body', 'Clothes', 'Extras']) {
       fireEvent.click(screen.getByRole('tab', { name: tab }));
       const groups = screen
         .getAllByRole('group')
@@ -514,7 +514,8 @@ describe('panels', () => {
           .filter((item) => within(item).queryAllByRole('radio').length > 0)[i];
         const other = within(group)
           .getAllByRole<HTMLInputElement>('radio')
-          .find((radio) => !radio.checked && !radio.disabled);
+          .filter((radio) => !radio.checked && !radio.disabled)
+          .at(-1);
         if (!other) continue;
         const old = look;
         fireEvent.click(other);
@@ -525,11 +526,16 @@ describe('panels', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Body' }));
     fireEvent.change(screen.getByLabelText('Height'), { target: { value: '1.05' } });
     expect(look.height).toBe(1.05);
-    fireEvent.click(screen.getByRole('tab', { name: 'Face' }));
-    fireEvent.change(screen.getByLabelText('Face shape'), { target: { value: '7' } });
-    expect(look.face).toBe(6);
-    for (const key of Object.keys(DEFAULT_APPEARANCE))
-      if (!['height', 'face', 'version', 'v'].includes(key)) expect(changed, key).toContain(key);
+    for (const key of [
+      ...['person', 'outfit', 'keep', 'body', 'head', 'eyewear', 'back', 'wrist', 'accentColor'],
+      ...['skin', 'hairColor', 'eyeColor', 'topColor', 'bottomColor', 'shoeColor'],
+    ])
+      expect(changed, key).toContain(key);
+    // A face with another build brings clothes that fit.
+    fireEvent.click(screen.getByRole('tab', { name: 'Face and hair' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Black curls and beard' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Black bob' }));
+    expect(look).toMatchObject({ person: 'f-adult-05', outfit: 'f-adult-05' });
     fireEvent.click(screen.getByRole('tab', { name: 'Extras' }));
     const locked = screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => radio.disabled);
     expect(locked.length).toBeGreaterThan(0);
@@ -613,9 +619,9 @@ describe('panels', () => {
     });
     openPanel('wardrobe');
     fireEvent.click(screen.getByRole('tab', { name: 'Clothes' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Skirt' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Grey jacket and jeans' }));
     click('Wear this');
-    expect(sent.at(-1)).toMatchObject({ t: 'appearance', appearance: { bottom: 'skirt' } });
+    expect(sent.at(-1)).toMatchObject({ t: 'appearance', appearance: { outfit: 'm-adult-07' } });
     await waitFor(() => expect(store().toasts.at(-1)?.title).toBe('That look was not saved'));
   });
 

@@ -1,30 +1,47 @@
 # People
 
-Everyone in the game, players and crowd, is one morphing body dressed at run time. There are no stored characters, only shapes, clothes, and hair that combine.
+44 people made by artists: 22 women and 22 men, between about 20 and 70 years old. Each has a sculpted head and photographed skin, hair, and clothes. Any head can wear any outfit of the same cut, in its own colours or in dye, on a body of any height and build.
 
-## Where it comes from
+## Where they come from
 
-The body, its shapes, skins, and clothes are MakeHuman data under CC0, taken from the npm package `ara3d-data`. Hair and eyes are our own. Walking, running, laughing, and sitting down come from recordings of real people; see [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+The [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), under the MIT licence. Our scripts take 44 of its adults, leave out uniforms and costumes, and paint over every print, logo, and brand mark.
 
 ```sh
-npm run assets:fetch                              # downloads the pinned package into .cache
+git clone --filter=blob:none https://github.com/microsoft/microsoft-rocketbox <folder>
 pip install -r scripts/assets/requirements.txt
-npm run assets:people                             # writes public/assets/people.bin and people.webp
+python scripts/assets/avatars.py <folder>      # bones, shapes, and pictures, into .cache
+python scripts/assets/avatar_paint.py          # masks: what is skin, hair, cloth, iris
+npm run assets:avatars                         # detail levels, compression, into public/assets
+npm run assets:portraits                       # the pictures in the character creator
+npm run assets:registry
 ```
 
-`scripts/assets/people.py` does the picking and packing:
+| Step              | What it does                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `avatars.py`      | Reads the artist's file in Blender. Joins finger and spine bones into our 37. Keeps 15 shapes of the face                                                                              |
+| `avatar_paint.py` | Works out from colour and position which part of a picture is skin, hair, top, trousers, shoes, or iris, so that each can be dyed by itself. Adds a strip of neck skin to every outfit |
+| `avatars.ts`      | Splits head and outfit, makes three levels of detail, and packs shapes with meshopt and pictures as KTX2, plus a small WebP for simple graphics                                        |
+| `basis.ts`        | Copies the KTX2 unpacker from three.js without its two uses of `new Function`, which our security policy forbids                                                                       |
 
-- reduces each piece to three levels of detail, keeping the edge where head and body meet
-- fits 32 bones to the body and gives every vertex up to four of them; the game adds four more for brows and mouth corners, and one that long hair hangs from
-- packs skins, cloth, hair, eyes, and brows into one 4096 px picture
-- paints eyes, and locks of straight, wavy, curly, coiled, and braided hair strand by strand (`strands.py`)
-- repaints shoe pictures and shirt prints, so no brand mark ships, and paints over skin that clothes always cover
+One person takes at most 1.9 MB, and all take 62 MB on disk. The game downloads a person when somebody who looks like them comes near, and lets go of them later.
 
-## Hair
+## A look
 
-`src/game/character/groom.ts` grows hair on each head when a person is built. A style in `STYLES` says how it is combed, how long it is, and how far it stands off. From evenly spread roots a card then grows piece by piece: it follows the comb, bends under its own weight, and is held off the skull, the face, and the shoulders. Braids, locs, and cornrows are cords along the same kind of path, and coiled hair is a cushion with loose coils in its outline. Nothing is stored, so hair fits every face and hat.
+`shared/core/appearance.ts` holds it: `person` is the head, `outfit` is whose clothes, and `keep` lists the parts that keep their photographed colours. Looks from before 5.0 have neither. `likeness` in `shared/core/people.ts` picks the same nearest person for them every time, so nobody loses a character and the crowd stays the same for every player.
 
-To add a style, name it in `HAIR_STYLES` in `shared/core/appearance.ts`, give it an entry in `STYLES`, and run `npm run npcs`.
+## Files
+
+| File                                   | What it does                                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `public/assets/avatars`                | One mesh and ten pictures a person, `index.json`, and two sheets of portraits            |
+| `src/game/character/avatars.ts`        | Fetches, shares, and lets go of people. Puts any head on any outfit, whatever the height |
+| `src/game/character/avatarMaterial.ts` | Skin, hair, eyes, and dye                                                                |
+| `src/game/character/shape.ts`          | Turns height and build into bones                                                        |
+| `src/game/character/accessories.ts`    | Hats, glasses, bags, watches, and headphones, modelled to the measured body              |
+| `src/game/character/wear.ts`           | Mesh and material for those                                                              |
+| `src/game/scene/CharacterView.ts`      | One person in the scene                                                                  |
+
+How they move is in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
 ## Looking at people
 
@@ -32,39 +49,23 @@ To add a style, name it in `HAIR_STYLES` in `shared/core/appearance.ts`, give it
 npm run studio -- out.png sheet.json
 ```
 
-photographs any number of figures in chosen clothes, poses, and moments against a plain background, in a few seconds. The sheet's format is in `scripts/studio.ts`.
-
-## Files
-
-| File                                | What it does                                                                                  |
-| ----------------------------------- | --------------------------------------------------------------------------------------------- |
-| `public/assets/people.bin`          | gzip of `OWLP`, a header length, a JSON header, and typed arrays (body, shapes, parts, bones) |
-| `src/game/character/library.ts`     | Reads that file                                                                               |
-| `src/game/character/shape.ts`       | Turns a look into body shape, finds the joints, and stands the body straight                  |
-| `src/game/character/build.ts`       | Fits clothes, tints, and joins everything into one skinned mesh per level                     |
-| `src/game/character/accessories.ts` | Hats, glasses, bags, hoods, and sandals, modelled to the measured body                        |
-| `src/game/character/groom.ts`       | Grows hair                                                                                    |
-| `src/game/character/material.ts`    | One material for skin, hair, eyes, and cloth                                                  |
-| `src/game/character/poses.ts`       | All movement ([how](ANIMATION_SYSTEM.md))                                                     |
-| `src/game/scene/CharacterView.ts`   | One person in the scene; lookalikes share their mesh                                          |
-
-## Movement
-
-See [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+photographs any number of figures in chosen clothes, poses, and moments against a plain background in a few seconds. The sheet's format is in `scripts/studio.ts`.
 
 ## Cost
 
-About 25,000 triangles close up, 10,000 at middle distance, and 4,000 far away, in one draw call each. Assembling a new look took 15 to 40 ms on the cloud machine; at most one stranger is assembled per frame. Speed on a real graphics card is UNVERIFIED.
+On average 7,900 triangles close up, 3,300 at middle distance, and 1,060 far away, against 25,000, 10,000, and 4,000 in 4.0. A person takes two draw calls, or three with a bag, hat, or glasses; 4.0 took one. Pictures stay compressed on the graphics card. Speed on a real graphics card is UNVERIFIED.
 
 ## Adding something
 
-- **Something worn on the wrist, or a pocket:** model it in `Dresser` in `accessories.ts`. It binds to one bone and is left out of the lowest level.
-- **Clothes from the package:** add it to the tables in `people.py`, name it in `shared/core/appearance.ts`, and map it in `build.ts`.
+- **Another person:** add the name to `avatars.py`, run the steps above, add a card to `shared/core/people.ts`, and run `npm run npcs`.
 - **An accessory:** add a method in `accessories.ts`. Measure the body, never assume its size.
-- **A pose:** add a clip in `poses.ts`.
 
-`tests/unit/client/people.test.ts` checks every option on real data: finite vertices, soles on the ground, whole weights, level sizes, and foot sliding.
+`tests/unit/client/people.test.ts` checks every person on the real files.
 
 ## Honest limits
 
-These people are believable at play distance. They are not scanned or hand-sculpted, and up close cloth does not fold as people move, and lips follow the sound of a voice without forming words. Studio quality would need commissioned or licensed models.
+- The library is from 2020 and was made for real-time crowds. Faces hold up at conversation distance. They are below the heroes of a current big-budget game, which come from scans with many times the detail.
+- Hair is modelled with the head, so it cannot be changed apart from the face. A new hairstyle means choosing another head.
+- An outfit is one piece: top and trousers can be dyed apart, but not swapped apart.
+- Clothes have photographed and sculpted folds, which do not change as people move.
+- Everybody is an adult without a visible disability. The library has nobody else in everyday clothes.

@@ -14,6 +14,8 @@ export default tseslint.config(
       'playwright-report',
       'test-results',
       '.cache',
+      // Written by others and shipped as it came: the unpacker for compressed pictures.
+      'public/assets/basis',
     ],
   },
   js.configs.recommended,

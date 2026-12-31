@@ -17,10 +17,13 @@ import { ready } from './glb';
 
 const ROOT = 'public/assets';
 const OUTPUT = 'assets/registry.json';
-/** Kilobytes for one file, and for everything together. */
-const LIMIT = { file: 3_200, all: 12_000, texture: 4096 };
+/**
+ * Kilobytes for one file, for everything that every visit needs, for one person, and for all people
+ * together. Somebody's files are only fetched when that person comes into view.
+ */
+const LIMIT = { file: 3_200, all: 12_000, person: 1_900, people: 72_000, texture: 4096 };
 
-type Licence = 'CC0-1.0' | 'MIT' | 'project';
+type Licence = 'CC0-1.0' | 'MIT' | 'Apache-2.0' | 'project';
 interface Origin {
   source: string;
   version: string;
@@ -72,10 +75,27 @@ const PHOTOGRAPHED: Record<string, string> = {
 const DRAWN =
   /^(stone|panel|concrete|mulch|precast|siding|metal|shingle|ceiling|vinyl|water)(_n)?\.webp$/;
 
+/** The commit that people and their movements were taken from. */
+const rocketbox = (script: string): Origin => ({
+  source: 'https://github.com/microsoft/Microsoft-Rocketbox',
+  version: '0943055db6ec570bcef9f2c8b41c9e5467c808f9',
+  licence: 'MIT',
+  script,
+});
+
 function originOf(file: string): Origin {
   const name = path.basename(file);
   if (file.startsWith('furniture')) return from('fitout-assets', 'CC0-1.0', 'furniture.ts');
-  if (name.startsWith('people')) return from('ara3d-data', 'CC0-1.0', 'people.py');
+  if (file.startsWith('avatars/'))
+    return rocketbox(name.endsWith('.jpg') ? 'portraits.ts' : 'avatars.ts');
+  if (name === 'motion.bin') return rocketbox('motion.ts');
+  if (file.startsWith('basis/'))
+    return {
+      source: 'https://github.com/BinomialLLC/basis_universal (from npm:three)',
+      version: 'three 0.171.0',
+      licence: 'Apache-2.0',
+      script: 'basis.ts',
+    };
   if (file.startsWith('sounds/'))
     return {
       source: 'https://opengameart.org (pages listed in sounds.py)',
@@ -135,7 +155,10 @@ async function modelsOf(file: string): Promise<{ models: Model[]; pictures: stri
   const scene = document.getRoot().listScenes()[0];
   const nodes = scene.listChildren().sort((a, b) => a.getName().localeCompare(b.getName()));
   for (const node of nodes) {
-    const id = node.getName().replace(/_LOD\d$/, '');
+    const person = file.startsWith('avatars/') ? `${path.basename(file, '.glb')}/` : '';
+    const id =
+      person +
+      node.getName().replace(/(_LOD|-)\d$/, (level) => (person || level[0] === '_' ? '' : level));
     let triangles = 0;
     const materials = new Set<string>();
     node.traverse((child) => {
@@ -150,9 +173,13 @@ async function modelsOf(file: string): Promise<{ models: Model[]; pictures: stri
       continue;
     }
     const { min, max } = getBounds(node);
+    // People are stored in whole steps of this size: see STEP in avatars.ts.
+    const scale = person ? 1 / 16384 : 1;
     models.set(id, {
       id,
-      size: [0, 1, 2].map((i) => Math.round((max[i] - min[i]) * 100) / 100) as Model['size'],
+      size: [0, 1, 2].map(
+        (i) => Math.round((max[i] - min[i]) * scale * 100) / 100,
+      ) as Model['size'],
       triangles: [triangles],
       materials: [...materials].filter(Boolean).sort(),
       collision: collisionOf(id),
@@ -174,10 +201,13 @@ const files = fs
   .sort();
 const problems: string[] = [];
 let total = 0;
+const people = new Map<string, number>();
 const entries = [];
 for (const file of files) {
   const data = fs.readFileSync(path.join(ROOT, file));
-  total += data.length;
+  const person = /^avatars\/([a-z]+-[a-z]+-\d+)/.exec(file)?.[1];
+  if (person) people.set(person, (people.get(person) ?? 0) + data.length);
+  else total += data.length;
   if (data.length > LIMIT.file * 1024) problems.push(`${file} is over ${LIMIT.file} KB.`);
   const texture = file.endsWith('.webp') ? pictureSize(data) : undefined;
   if (texture && Math.max(...texture) > LIMIT.texture)
@@ -202,6 +232,12 @@ for (const file of files) {
   });
 }
 if (total > LIMIT.all * 1024) problems.push(`All files together are over ${LIMIT.all} KB.`);
+let crowd = 0;
+for (const [person, bytes] of people) {
+  crowd += bytes;
+  if (bytes > LIMIT.person * 1024) problems.push(`${person} is over ${LIMIT.person} KB.`);
+}
+if (crowd > LIMIT.people * 1024) problems.push(`People are over ${LIMIT.people} KB.`);
 const text = `${JSON.stringify({ $comment: 'Written by npm run assets:registry.', files: entries }, null, 1)}\n`;
 if (process.argv.includes('check')) {
   if (!fs.existsSync(OUTPUT) || fs.readFileSync(OUTPUT, 'utf8') !== text)
@@ -209,4 +245,6 @@ if (process.argv.includes('check')) {
 } else fs.writeFileSync(OUTPUT, text);
 for (const problem of problems) console.error(problem);
 if (problems.length > 0) process.exit(1);
-console.log(`${entries.length} files, ${(total / 1024).toFixed(0)} KB, all accounted for`);
+console.log(
+  `${entries.length} files, ${((total + crowd) / 1024).toFixed(0)} KB, all accounted for`,
+);

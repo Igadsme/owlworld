@@ -789,10 +789,10 @@ function Credits() {
           Fronts of buildings are our interpretation, and every room layout is invented.
         </p>
         <p>
-          People: MakeHuman, CC0. Furniture and surface photographs: Poly Haven, CC0. Trees: grown
-          with ez-tree by Daniel Greenheck, MIT License. Movement: recorded by the CMU Graphics Lab
-          Motion Capture Database, created with funding from NSF EIA-0196217, and our own. Sounds:
-          CC0 recordings from OpenGameArt and our own.
+          People and their recorded movement: Microsoft Rocketbox Avatar Library, © Microsoft
+          Corporation, MIT License. Furniture and surface photographs: Poly Haven, CC0. Trees: grown
+          with ez-tree by Daniel Greenheck, MIT License. Sounds: CC0 recordings from OpenGameArt and
+          our own.
         </p>
         <p>
           Typefaces: Bricolage Grotesque by Mathieu Triay and Figtree by Erik Kennedy, both under

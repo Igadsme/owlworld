@@ -5,6 +5,7 @@ import { damp, lerp } from '../../../shared/core/math';
 import type { ClipName } from '../character/poses';
 import { openPeople, type PeopleKit } from '../character/material';
 import { GeoBuilder } from '../render/geo';
+import { ResolutionGovernor } from './governor';
 import { CharacterView } from './CharacterView';
 
 /** How the figure is lit: evenly, or as at an hour on campus. */
@@ -80,6 +81,11 @@ export class Preview {
   private revertAt = 0;
   private raf = 0;
   private last = 0;
+  /** Fewer pixels, then fewer pictures, when drawing takes so long that the page stops answering. */
+  private readonly governor = new ResolutionGovernor(0.4);
+  private drew = false;
+  private rest = 0;
+  private idle = 0;
   private dragX: number | null = null;
   private readonly stopDrag = (): void => {
     this.dragX = null;
@@ -103,7 +109,7 @@ export class Preview {
     pmrem.dispose();
     this.scene.environment = this.room.texture;
     this.scene.environmentIntensity = 0.55;
-    openPeople({ rich: true, direct: true })
+    openPeople({ rich: shadows, direct: true, renderer: this.renderer })
       .then((kit) => {
         if (this.gone) {
           kit.dispose();
@@ -112,7 +118,7 @@ export class Preview {
         this.kit = kit;
         this.view = new CharacterView(this.look, kit, shadows);
         this.scene.add(this.view.group);
-        this.canvas.dataset.ready = 'true';
+        void this.view.ready.then(() => (this.canvas.dataset.ready = 'true'));
       })
       .catch((error: unknown) => {
         if (!this.gone) console.error(error);
@@ -193,7 +199,7 @@ export class Preview {
     const box = (this.canvas.parentElement ?? this.canvas).getBoundingClientRect();
     const width = Math.max(1, box.width);
     const height = Math.max(1, box.height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * this.governor.scale);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -201,7 +207,21 @@ export class Preview {
 
   private readonly frame = (now: number): void => {
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.1, (now - (this.last || now)) / 1000);
+    // What passed since a picture was drawn is what it cost, up to the next refresh of the screen.
+    const cost = now - (this.last || now);
+    if (this.drew) {
+      if (this.governor.observe(cost, 34)) this.resize();
+      this.rest = cost > 90 ? 4 : 0;
+    }
+    this.drew = this.rest <= 0;
+    if (!this.drew) {
+      this.rest -= 1;
+      this.last = now;
+      this.idle += cost;
+      return;
+    }
+    const dt = Math.min(0.1, (cost + this.idle) / 1000);
+    this.idle = 0;
     this.last = now;
     if (this.clip !== 'idle' && now > this.revertAt) this.clip = 'idle';
     this.shownYaw = lerp(this.shownYaw, this.yaw, damp(14, dt));
