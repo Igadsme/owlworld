@@ -12,7 +12,7 @@ import type { CampusId, Prop, PropKind } from '../../../shared/world/types';
 import { loadPicture } from '../render/pictures';
 import type { WorldMaterials } from '../render/materials';
 import type { LeafName } from '../render/textures';
-import { parkedCar } from './vehicles';
+import type { Cars } from './cars';
 
 export type PropMeshes = Map<string, THREE.Mesh[]>;
 
@@ -43,20 +43,23 @@ export async function loadPropMeshes(onProgress?: (fraction: number) => void): P
   return result;
 }
 
-/** Parked cars close by get the same bodies as the ones that drive. */
-export function parkCars(library: PropMeshes): void {
+/** Parked cars get the same bodies as the ones that drive; the simplest model stays for far away. */
+export function parkCars(library: PropMeshes, cars: Cars): void {
   for (const kind of ['sedan', 'suv'] as const) {
-    const key = `car-${kind}_LOD0`;
-    const old = library.get(key);
-    if (!old) continue;
-    library.set(
-      key,
-      [...parkedCar(kind)].map(([part, geometry]) => {
-        const material = new THREE.MeshStandardMaterial();
-        material.name = part;
-        return new THREE.Mesh(geometry, material);
-      }),
-    );
+    const key = `car-${kind}_LOD`;
+    const old = library.get(`${key}0`);
+    const far = library.get(`${key}1`);
+    if (!old || !far) continue;
+    library.set(`${key}2`, far);
+    for (const level of [0, 1] as const)
+      library.set(
+        `${key}${level}`,
+        [...cars.parked(kind, level)].map(([part, geometry]) => {
+          const material = new THREE.MeshStandardMaterial();
+          material.name = part;
+          return new THREE.Mesh(geometry, material);
+        }),
+      );
     disposeMeshes(new Map([[key, old]]));
   }
 }
@@ -236,6 +239,8 @@ interface Placement {
 }
 
 interface Range {
+  /** Where the middle one of three detail levels begins. */
+  close?: number;
   near: number;
   far: number;
   radius: number;
@@ -247,7 +252,8 @@ const range = (kind: PropKind): Range => {
   if (kind === 'tree-pine') return { near: 24, far: 80, radius: 11, height: 10 };
   if (isTree(kind)) return { near: 24, far: 80, radius: 8, height: 6 };
   if (kind === 'lamp') return { near: 30, far: 190, radius: 4, height: 2 };
-  if (kind === 'car' || kind === 'goal' || kind === 'bus-shelter')
+  if (kind === 'car') return { close: 9, near: 30, far: 260, radius: 5, height: 1 };
+  if (kind === 'goal' || kind === 'bus-shelter')
     return { near: 34, far: 260, radius: 5, height: 1 };
   if (kind === 'bush') return { near: 18, far: 130, radius: 1.6, height: 0.6 };
   return { near: 24, far: 130, radius: 2.5, height: 1 };
@@ -523,40 +529,50 @@ export class PropField {
       const reach = range(kind);
       const placements = props.map((prop) => this.place(id, prop, reach));
       // Few copies are ever close, so the detailed levels hold only what can be near at once.
-      const levels = [0, 1].map((level) =>
-        (library.get(`${model}_LOD${level}`) ?? []).map((source) => {
-          const name = (source.material as THREE.Material).name;
-          const leaf = name.startsWith('leaf-');
-          const plant = leaf || name.startsWith('bark-');
-          const material = leaf
-            ? materials.leaf(name as LeafName)
-            : plant
-              ? materials.bark(name as 'bark-oak')
-              : name === 'glow'
-                ? materials.glow
-                : name === 'tint'
-                  ? materials.tint
-                  : name === 'glass'
-                    ? materials.glass
-                    : materials.main;
-          const mesh = new THREE.InstancedMesh(source.geometry, material, placements.length);
-          // Quantised positions are stored under a node scale, so it is folded into each matrix.
-          mesh.userData.scale = source.getWorldScale(new THREE.Vector3()).x;
-          mesh.userData.tinted = name === 'tint' || leaf;
-          mesh.userData.leaf = leaf;
-          if (mesh.userData.tinted)
-            mesh.instanceColor = new THREE.InstancedBufferAttribute(
-              new Float32Array(placements.length * 3),
-              3,
-            );
-          mesh.count = 0;
-          mesh.frustumCulled = false;
-          mesh.castShadow = options.shadows && name !== 'glow' && (level === 0 || isTree(kind));
-          mesh.receiveShadow = options.shadows;
-          this.group.add(mesh);
-          return mesh;
-        }),
-      );
+      const levels = [0, 1, 2].flatMap((level) => {
+        const sources = library.get(`${model}_LOD${level}`);
+        if (!sources) return [];
+        return [
+          sources.map((source) => {
+            const name = (source.material as THREE.Material).name;
+            const leaf = name.startsWith('leaf-');
+            const plant = leaf || name.startsWith('bark-');
+            const material = leaf
+              ? materials.leaf(name as LeafName)
+              : plant
+                ? materials.bark(name as 'bark-oak')
+                : name === 'glow'
+                  ? materials.glow
+                  : name === 'tint'
+                    ? materials.tint
+                    : name === 'shade'
+                      ? materials.shade
+                      : name === 'glass'
+                        ? materials.glass
+                        : materials.main;
+            const mesh = new THREE.InstancedMesh(source.geometry, material, placements.length);
+            // Quantised positions are stored under a node scale, so it is folded into each matrix.
+            mesh.userData.scale = source.getWorldScale(new THREE.Vector3()).x;
+            mesh.userData.tinted = name === 'tint' || leaf;
+            mesh.userData.leaf = leaf;
+            if (mesh.userData.tinted)
+              mesh.instanceColor = new THREE.InstancedBufferAttribute(
+                new Float32Array(placements.length * 3),
+                3,
+              );
+            mesh.count = 0;
+            mesh.frustumCulled = false;
+            mesh.castShadow =
+              options.shadows &&
+              name !== 'glow' &&
+              name !== 'shade' &&
+              (level === 0 || isTree(kind) || (level === 1 && kind === 'car'));
+            mesh.receiveShadow = options.shadows;
+            this.group.add(mesh);
+            return mesh;
+          }),
+        ];
+      });
       this.sets.push({ kind, range: reach, tree: isTree(kind), model, placements, levels });
     }
     if (photos) {
@@ -635,8 +651,10 @@ export class PropField {
     let cards = 0;
     this.visible = 0;
     for (const set of this.sets) {
-      const counts = [0, 0];
+      const counts = set.levels.map(() => 0);
       const near = set.range.near * reach;
+      const close = (set.range.close ?? 0) * reach;
+      const last = set.levels.length - 1;
       const middle = set.range.far * (set.tree ? reach : Math.min(1.2, reach));
       const size = this.photos?.sizes.get(set.model);
       const limit = set.tree ? far : middle;
@@ -661,7 +679,7 @@ export class PropField {
           cards += 1;
           continue;
         }
-        const level = distance < near ? 0 : 1;
+        const level = distance >= near ? last : last < 2 || distance < close ? 0 : 1;
         for (const mesh of set.levels[level]) {
           const s = mesh.userData.scale as number;
           mesh.setMatrixAt(counts[level], scaled.copy(item.matrix).scale(scale.set(s, s, s)));
@@ -669,7 +687,7 @@ export class PropField {
         }
         counts[level] += 1;
       }
-      this.visible += counts[0] + counts[1];
+      this.visible += counts.reduce((sum, count) => sum + count, 0);
       set.levels.forEach((meshes, level) => {
         for (const mesh of meshes) {
           mesh.count = counts[level];

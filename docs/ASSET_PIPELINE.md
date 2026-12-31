@@ -15,6 +15,7 @@ npm packages (CC0, MIT)      our own scripts
 
 | Kind                                              | Made by                                            | Command                      |
 | ------------------------------------------------- | -------------------------------------------------- | ---------------------------- |
+| Sedan and SUV                                     | `scripts/assets/cars.py`, our own, in Blender      | `npm run assets:cars`        |
 | Trees, leaves, bark                               | `scripts/assets/trees.ts`, from ez-tree            | `npm run assets:trees`       |
 | Furniture that needs scanned detail               | `scripts/assets/furniture.ts`, from Poly Haven     | `npm run assets:furniture`   |
 | Bodies, faces, hair, clothes                      | `scripts/assets/people.py`, from MakeHuman         | see the script's first lines |

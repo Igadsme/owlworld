@@ -250,6 +250,9 @@ export class SkyRig {
     this.group.add(this.dome, this.sun, this.sun.target, this.fill, this.rain, this.snow);
   }
 
+  private readonly across = new THREE.Vector3();
+  private readonly along = new THREE.Vector3();
+
   private get shadowMap(): { size: number; reach: number } {
     if (this.shadowMode !== 'high') return { size: 2048, reach: 42 };
     return this.options.ultra ? { size: 4096, reach: 110 } : { size: 4096, reach: 72 };
@@ -315,6 +318,8 @@ export class SkyRig {
     focus: THREE.Vector3,
     eye: THREE.Vector3,
     indoor: boolean,
+    /** Level direction of view, shorter when looking up or down. */
+    ahead?: THREE.Vector3,
   ): void {
     const day = daylight(hour);
     const gold = goldenHour(hour) * (1 - weather.cloud * 0.6);
@@ -381,13 +386,22 @@ export class SkyRig {
     this.ground.copy(this.fill.groundColor).multiplyScalar(lerp(0.4, 0.75, day));
     this.sun.target.position.copy(focus);
     if (this.shadowMode !== 'off') {
-      // Snap to whole shadow texels so edges do not crawl while walking.
-      const texel = (this.shadowMap.reach * 2) / this.shadowMap.size;
-      this.sun.target.position.set(
-        Math.round(focus.x / texel) * texel,
-        Math.round(focus.y),
-        Math.round(focus.z / texel) * texel,
-      );
+      // Outdoors most of the map lies ahead of the camera: shadows behind it are never seen.
+      const { reach, size } = this.shadowMap;
+      const centre = this.sun.target.position;
+      if (ahead && !indoor)
+        centre
+          .copy(eye)
+          .setY(focus.y)
+          .addScaledVector(ahead, reach * 0.62);
+      // Snap to whole shadow texels, as the sun sees them, so edges do not crawl.
+      const texel = (reach * 2) / size;
+      this.across.set(this.direction.z, 0, -this.direction.x).normalize();
+      this.along.crossVectors(this.direction, this.across);
+      for (const axis of [this.across, this.along]) {
+        const at = centre.dot(axis);
+        centre.addScaledVector(axis, Math.round(at / texel) * texel - at);
+      }
     }
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.direction, 160);
     this.sun.target.updateMatrixWorld();

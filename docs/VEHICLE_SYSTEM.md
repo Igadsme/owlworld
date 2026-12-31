@@ -11,7 +11,9 @@ Shuttles, cars, carts, bicycles, and scooters on both campuses. Routes, stop nam
 | `shared/traffic/fleet.ts`    | The plan for each campus: lanes, stops, traffic lights, stop signs, and where things park |
 | `shared/traffic/Traffic.ts`  | Drives everything that has no player at the wheel                                         |
 | `shared/traffic/drive.ts`    | One step at the wheel, run by the server and predicted by the client                      |
-| `src/game/world/vehicles.ts` | Models, built in code                                                                     |
+| `scripts/assets/cars.py`     | Models the sedan and the SUV in Blender; `cars.ts` next to it packs them                  |
+| `src/game/world/cars.ts`     | Loads the cars, paints them, and makes the parked copies                                  |
+| `src/game/world/vehicles.ts` | Shuttle, cart, bicycle, and scooter, built in code                                        |
 | `src/game/scene/Vehicles.ts` | Wheels, doors, lamps, and lights on screen, and everything beside the road                |
 
 ## Who decides
@@ -33,9 +35,22 @@ The driver's client predicts with the same `stepDrive` as the server, so steerin
 
 The campus map shows stops, shuttles, and when the next one comes. Times are estimates from the distance left and the stops between, refreshed every five seconds.
 
+## The cars
+
+Both cars are our own designs with no maker and no badge. Blender shapes the skin, cuts the windows and wheel openings, and lays lamps, grille, door lines, and handles on it. `npm run assets:cars` needs a Python with `bpy`; set `PYTHON` to point at it.
+
+| Distance, for parked cars | Triangles with wheels |
+| ------------------------- | --------------------- |
+| Up to 9 m, and any driven | about 25,000          |
+| Up to 30 m                | about 7,300           |
+| Further                   | the simple prop       |
+
+Paint has a clear coat that mirrors the sky. Each car, cart, and shuttle has a soft dark patch under it, so that it stands on the road also where the sun's shadow ends.
+
 ## Limits
 
 - 255 vehicles for each campus, 26 in one snapshot.
 - Players cannot take a vehicle to the other campus. The long-distance shuttle at The Commons still does that.
 - Collisions between vehicles push apart; nothing dents.
+- The windows of the two cars are dark: nobody can be seen inside, and there is no dashboard.
 - Cars that are part of the scenery in parking lots cannot be driven.

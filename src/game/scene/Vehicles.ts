@@ -9,6 +9,7 @@ import type { CampusId } from '../../../shared/world/types';
 import { BIKE } from '../character/poses';
 import type { GameClient } from '../client/GameClient';
 import { GeoBuilder } from '../render/geo';
+import type { Cars } from '../world/cars';
 import { textTexture, worldUniforms, type WorldMaterials } from '../render/materials';
 import {
   buildVehicle,
@@ -113,7 +114,12 @@ class VehicleView {
       this.cranks = group;
     }
     if (kind !== 'bike' && kind !== 'scooter') {
-      const { length } = VEHICLES[kind];
+      const { length, width } = VEHICLES[kind];
+      const shade = new THREE.Mesh(kit.pool, kit.world.shade);
+      shade.position.y = 0.04;
+      shade.scale.set(width + 0.65, 1, length + 0.65);
+      shade.renderOrder = 1;
+      this.group.add(shade);
       const pool = new THREE.Mesh(kit.pool, kit.beam);
       pool.position.set(0, 0.07, -length / 2 - 6.4);
       pool.scale.set(kind === 'shuttle' ? 6.4 : 5, 1, 13);
@@ -248,6 +254,8 @@ export class Vehicles {
   private readonly views = new Map<number, VehicleView>();
   private readonly kit: VehicleKit;
   private readonly textures: THREE.Texture[];
+  /** The modelled cars. None appear before they have loaded. */
+  cars: Cars | null = null;
   private roadside: Roadside | null = null;
   private campus: CampusId | null = null;
 
@@ -291,11 +299,15 @@ export class Vehicles {
     };
   }
 
-  private model(kind: VehicleKind, paint: string): VehicleModel {
+  private model(kind: VehicleKind, paint: string): VehicleModel | null {
+    const car = kind === 'sedan' || kind === 'suv';
+    if (car && !this.cars) return null;
     const key = kind === 'shuttle' ? kind : `${kind}:${paint}`;
     let model = this.models.get(key);
     if (!model) {
-      model = buildVehicle(kind, paint);
+      model = car
+        ? this.cars!.model(kind, paint, this.world.rich ? 0 : 1)
+        : buildVehicle(kind, paint);
       this.models.set(key, model);
     }
     return model;
@@ -334,12 +346,9 @@ export class Vehicles {
               : vehicle.kind === 'scooter'
                 ? '#2f7f86'
                 : CAR_PAINT[Math.floor(vehicle.paint * CAR_PAINT.length)];
-        view = new VehicleView(
-          vehicle.kind,
-          this.model(vehicle.kind, paint),
-          this.kit,
-          this.shadows,
-        );
+        const model = this.model(vehicle.kind, paint);
+        if (!model) continue;
+        view = new VehicleView(vehicle.kind, model, this.kit, this.shadows);
         view.group.name = `vehicle:${index}`;
         this.views.set(index, view);
         this.group.add(view.group);

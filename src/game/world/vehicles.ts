@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VEHICLES, type VehicleKind } from '../../../shared/traffic/kinds';
 import { GeoBuilder } from '../render/geo';
 
@@ -226,7 +225,12 @@ const collect = (parts: Partial<Record<VehiclePart, GeoBuilder>>): VehicleModel[
     ),
   );
 
-const corners = (half: number, y: number, front: number, rear = front): VehicleModel['wheels'] =>
+export const corners = (
+  half: number,
+  y: number,
+  front: number,
+  rear = front,
+): VehicleModel['wheels'] =>
   [front, -rear].flatMap((forward, i) =>
     [-1, 1].map((side) => ({
       at: [side * half, y, -forward] as [number, number, number],
@@ -234,139 +238,6 @@ const corners = (half: number, y: number, front: number, rear = front): VehicleM
       mirrored: side < 0,
     })),
   );
-
-function car(kind: 'sedan' | 'suv', paint: string, coarse = false): VehicleModel {
-  const suv = kind === 'suv';
-  const lift = suv ? 0.12 : 0;
-  const [body, trim, glass, white, red, amber] = Array.from({ length: 6 }, () => new GeoBuilder());
-  const axle = suv ? 0.37 : 0.335;
-  const arch = axle + 0.065;
-  body.add(
-    hull(
-      [
-        [-2.33, 0.7, 0.42 + lift, 0.86 + lift * 1.4, 4],
-        [-2.24, 0.83, 0.3 + lift, 0.97 + lift * 1.4, 5],
-        [-1.7, 0.905, 0.22 + lift, 1.0 + lift * 1.4, 5],
-        [-0.8, 0.925, 0.2 + lift, 0.975 + lift * 1.4, 5.5],
-        [0.4, 0.925, 0.2 + lift, 0.955 + lift * 1.4, 5.5],
-        [1.1, 0.915, 0.2 + lift, 0.93 + lift * 1.4, 5],
-        [1.75, 0.885, 0.23 + lift, 0.86 + lift * 1.4, 4.5],
-        [2.15, 0.82, 0.27 + lift, 0.76 + lift * 1.3, 4],
-        [2.33, 0.68, 0.34 + lift, 0.64 + lift * 1.2, 3.5],
-      ],
-      [1.375, -1.375].map((forward) => ({ forward, y: axle, radius: arch })),
-      coarse,
-    ),
-    paint,
-  );
-  const sill = 0.9 + lift * 1.4;
-  const cabin: Section[] = suv
-    ? [
-        [-2.12, 0.7, sill, sill + 0.04, 5],
-        [-1.95, 0.72, sill, 1.5, 5],
-        [-1.6, 0.73, sill, 1.69, 5],
-        [-0.6, 0.73, sill, 1.72, 5],
-        [0.2, 0.72, sill, 1.68, 5],
-        [0.62, 0.71, sill, 1.46, 4.5],
-        [1.2, 0.68, sill, sill + 0.04, 4],
-      ]
-    : [
-        [-1.95, 0.66, sill, sill + 0.04, 5],
-        [-1.35, 0.7, sill, 1.24, 4.5],
-        [-0.85, 0.71, sill, 1.41, 4.5],
-        [-0.3, 0.71, sill, 1.45, 4.5],
-        [0.2, 0.71, sill, 1.4, 4.5],
-        [0.6, 0.7, sill, 1.24, 4.5],
-        [1.22, 0.67, sill, sill + 0.03, 4],
-      ];
-  glass.add(hull(cabin, [], coarse), '#0c1114');
-  // Roof skin, pillars, and door lines go over the glass.
-  const roof = cabin
-    .slice(1, -1)
-    .map(([f, half, , high, square]): Section => [
-      f * (f > 0 ? 0.86 : 0.93),
-      half - 0.055,
-      high - 0.13,
-      high + 0.012,
-      square,
-    ]);
-  body.add(hull(roof, [], coarse), paint);
-  const top = suv ? 1.6 : 1.36;
-  for (const side of [-1, 1]) {
-    const pillar = (from: number, to: number, wide: number, high = top): void =>
-      bar(body, [side * 0.79, sill - 0.02, -from], [side * 0.655, high, -to], wide, paint);
-    pillar(1.1, 0.42, 0.024);
-    pillar(-0.42, -0.42, 0.026);
-    pillar(suv ? -1.95 : -1.75, suv ? -1.78 : -1.0, 0.032, suv ? 1.55 : 1.34);
-    trim.box(0.012, 0.012, 1.5, DARK, { x: side * 0.931, y: sill - 0.09, z: 0.1 });
-    for (const f of [0.92, -0.42, -1.45])
-      trim.box(0.01, sill - 0.42 - lift, 0.012, DARK, { x: side * 0.924, y: 0.34 + lift, z: -f });
-    for (const f of [-0.1, -1.18])
-      body.soft(0.03, 0.03, 0.2, paint, { x: side * 0.935, y: sill - 0.16, z: -f }, 0.012);
-    // Mirrors.
-    body.soft(0.2, 0.13, 0.1, paint, { x: side * 1.0, y: sill - 0.02, z: -0.78 }, 0.04);
-    trim.box(0.16, 0.09, 0.01, '#5d666c', { x: side * 1.0, y: sill, z: -0.725 });
-    for (const f of [1.375, -1.375])
-      body.torus(
-        arch,
-        0.014,
-        suv ? '#24272a' : paint,
-        { x: side * 0.905, y: axle, z: -f, ry: Math.PI / 2 },
-        Math.PI,
-        26,
-      );
-    trim.box(0.05, 0.1, 1.95, DARK, { x: side * 0.88, y: 0.2 + lift, z: 0 });
-    white.soft(
-      0.34,
-      0.1,
-      0.12,
-      '#f2f5f7',
-      { x: side * 0.56, y: 0.6 + lift * 1.3, z: -2.235, ry: side * -0.32 },
-      0.04,
-    );
-    amber.soft(
-      0.1,
-      0.06,
-      0.05,
-      '#e08a1a',
-      { x: side * 0.76, y: 0.62 + lift * 1.3, z: -2.13, ry: side * -0.6 },
-      0.02,
-    );
-    red.soft(
-      0.34,
-      0.13,
-      0.08,
-      '#a3161a',
-      { x: side * 0.55, y: 0.72 + lift * 1.6, z: suv ? 2.335 : 2.32, ry: side * 0.2 },
-      0.03,
-    );
-  }
-  // Dark inside the wheel openings and under the floor.
-  trim.box(1.3, 0.3, 4.2, '#0b0c0d', { y: 0.26 + lift });
-  for (const f of [1.375, -1.375]) trim.box(1.6, 0.52, 0.8, '#0b0c0d', { y: 0.3 + lift, z: -f });
-  trim.soft(0.72, 0.14, 0.05, '#101113', { y: 0.42 + lift, z: -2.315 }, 0.02);
-  for (let i = 0; i < 4; i += 1)
-    trim.box(0.66, 0.012, 0.06, '#575c61', { y: 0.445 + lift + i * 0.03, z: -2.32 });
-  trim.soft(1.3, 0.12, 0.12, DARK, { y: 0.27 + lift, z: -2.22 }, 0.03);
-  trim.soft(1.4, 0.14, 0.12, DARK, { y: 0.3 + lift, z: 2.25 }, 0.03);
-  trim.box(0.32, 0.16, 0.015, '#e8e6da', { y: 0.52 + lift, z: 2.335 });
-  for (const f of [0.95, 0.55])
-    bar(
-      trim,
-      [-0.1 * (f > 0.6 ? 1 : -4), sill + 0.05, -1.2],
-      [f > 0.6 ? -0.62 : -0.1, sill + 0.09, -1.08],
-      0.008,
-      DARK,
-      5,
-    );
-  return {
-    body: collect({ paint: body, trim, glass, white, red, amber }),
-    wheel: roadWheel(axle, 0.21, suv ? 6 : 5),
-    wheels: corners(0.8, axle, 1.375),
-    radius: axle,
-    doors: [],
-  };
-}
 
 function seatRow(g: GeoBuilder, x: number, y: number, forward: number, turn = 0): void {
   g.at(x, y, -forward, turn, () => {
@@ -730,7 +601,11 @@ function scooter(paint: string): VehicleModel {
   };
 }
 
-export function buildVehicle(kind: VehicleKind, paint: string): VehicleModel {
+/** Everything on wheels that is not a car: those are modelled, see `cars.ts`. */
+export function buildVehicle(
+  kind: Exclude<VehicleKind, 'sedan' | 'suv'>,
+  paint: string,
+): VehicleModel {
   switch (kind) {
     case 'shuttle':
       return shuttle();
@@ -740,32 +615,7 @@ export function buildVehicle(kind: VehicleKind, paint: string): VehicleModel {
       return bike(paint);
     case 'scooter':
       return scooter(paint);
-    default:
-      return car(kind, paint);
   }
-}
-
-/** A car that stands still, in one piece, with white paint for others to colour. It points to +Z. */
-export function parkedCar(
-  kind: 'sedan' | 'suv',
-): Map<'tint' | 'main' | 'glass', THREE.BufferGeometry> {
-  const model = car(kind, '#ffffff', true);
-  const main = [...model.body].flatMap(([part, geometry]) =>
-    part === 'paint' || part === 'glass' ? [] : [geometry],
-  );
-  for (const { at, mirrored } of model.wheels) {
-    const wheel = model.wheel.clone();
-    if (mirrored) wheel.rotateY(Math.PI);
-    main.push(wheel.translate(...at));
-  }
-  const parts = new Map([
-    ['tint', model.body.get('paint')!],
-    ['main', mergeGeometries(main)],
-    ['glass', model.body.get('glass')!],
-  ] as const);
-  for (const geometry of parts.values()) geometry.rotateY(Math.PI);
-  for (const geometry of [...main, model.wheel]) geometry.dispose();
-  return parts;
 }
 
 export function disposeVehicle(model: VehicleModel): void {

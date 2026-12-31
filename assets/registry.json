@@ -2,6 +2,104 @@
  "$comment": "Written by npm run assets:registry.",
  "files": [
   {
+   "id": "cars",
+   "file": "cars.glb",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "cars.py",
+   "bytes": 293084,
+   "sha256": "79155d2bd62a7824644824f2ebeea54e0ff39a6038e4aa70c61496b795e65ea2",
+   "models": [
+    {
+     "id": "car-sedan",
+     "size": [
+      2.17,
+      1.28,
+      4.7
+     ],
+     "triangles": [
+      16378,
+      5314
+     ],
+     "materials": [
+      "amber",
+      "glass",
+      "line",
+      "metal",
+      "paint",
+      "plate",
+      "red",
+      "trim",
+      "white"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-sedan-wheel",
+     "size": [
+      0.21,
+      0.67,
+      0.67
+     ],
+     "triangles": [
+      2200,
+      480
+     ],
+     "materials": [
+      "line",
+      "metal",
+      "plate",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv",
+     "size": [
+      2.17,
+      1.45,
+      4.7
+     ],
+     "triangles": [
+      16702,
+      5480
+     ],
+     "materials": [
+      "amber",
+      "glass",
+      "line",
+      "metal",
+      "paint",
+      "plate",
+      "red",
+      "trim",
+      "white"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv-wheel",
+     "size": [
+      0.21,
+      0.74,
+      0.74
+     ],
+     "triangles": [
+      2240,
+      496
+     ],
+     "materials": [
+      "line",
+      "metal",
+      "plate",
+      "trim"
+     ],
+     "collision": "box"
+    }
+   ]
+  },
+  {
    "id": "clouds",
    "file": "clouds.webp",
    "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",

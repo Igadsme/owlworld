@@ -124,6 +124,24 @@ export function patch<T extends THREE.Material>(
   return material;
 }
 
+/** White in the middle, fading to black at the rim, as a soft box. */
+function duskTexture(): THREE.DataTexture {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  const fade = (i: number): number => {
+    const away = Math.abs((i + 0.5) / size - 0.5) * 2;
+    const t = Math.min(1, Math.max(0, (1 - away) / 0.34));
+    return t * t * (3 - 2 * t);
+  };
+  for (let y = 0; y < size; y += 1)
+    for (let x = 0; x < size; x += 1)
+      data.fill(fade(x) * fade(y) * 255, (y * size + x) * 4, (y * size + x) * 4 + 4);
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** Lays snow on whatever faces the sky. */
 const snowed = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
   shader.fragmentShader = `uniform float uSnow;\n${shader.fragmentShader}`.replace(
@@ -152,6 +170,8 @@ export interface WorldMaterials {
   glow: Solid;
   /** Car paint: multiplied by a colour for each instance. */
   tint: Glossy;
+  /** The soft dark under a parked or driving vehicle, on a flat square. */
+  shade: THREE.Material;
   water: Glossy;
   /** Textured surface; vertex colours tint it. Coordinates are in metres. */
   surface: (name: SurfaceName) => Solid;
@@ -381,15 +401,31 @@ export function createMaterials(options: {
     `glow-${rich}`,
     nightGlow('vColor.rgb', '2.2'),
   );
-  const tint = patch(
-    glossy(
-      { vertexColors: true },
-      { roughness: 0.32, metalness: 0.25, envMapIntensity: 1.1 },
-      { shininess: 60, specular: '#444444' },
-    ),
+  const tint = patch<Glossy>(
+    rich
+      ? new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness: 0.4,
+          metalness: 0.3,
+          clearcoat: 1,
+          clearcoatRoughness: 0.07,
+          envMapIntensity: 1.1,
+        })
+      : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#444444' }),
     `tint-${rich}`,
     snowed,
   );
+  const dusk = duskTexture();
+  const shade = new THREE.MeshBasicMaterial({
+    color: '#05070a',
+    alphaMap: dusk,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
   const water = patch(
     glossy(
       { color: '#31474a', transparent: true, opacity: 0.9 },
@@ -545,12 +581,15 @@ export function createMaterials(options: {
     pane: window,
     glow,
     tint,
+    shade,
     water,
     surface,
     leaf,
     bark,
     dispose: () => {
       for (const material of made) material.dispose();
+      shade.dispose();
+      dusk.dispose();
       textures.dispose();
     },
   };

@@ -32,6 +32,7 @@
     "assets:registry": "tsx scripts/assets/registry.ts",
     "assets:fetch": "tsx scripts/assets/fetch.ts",
     "assets:trees": "tsx scripts/assets/trees.ts",
+    "assets:cars": "tsx scripts/assets/cars.ts",
     "assets:furniture": "tsx scripts/assets/furniture.ts",
     "assets:textures": "python3 scripts/assets/textures.py",
     "assets:lawn": "python3 scripts/assets/lawn.py",

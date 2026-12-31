@@ -12,7 +12,8 @@
 | Movement                   | Recorded walk, jog, run, laugh, and sitting down. [How it works](ANIMATION_SYSTEM.md)                         |
 | Hair, eyes, cloth          | Done, first pass: 26 styles grown on the head. [How it works](CHARACTER_PIPELINE.md)                          |
 | Character creator, clothes | Saved outfits, light, and close-ups. New clothes: not started                                                 |
-| Everything after           | Interiors, vehicles, crowds, sound, camera, phone, speed, scaling, security, beta: not started                |
+| Vehicles                   | New sedan and SUV. The shuttle keeps its 3.0 body. [How it works](VEHICLE_SYSTEM.md)                          |
+| Everything after           | Interiors, crowds, sound, camera, phone, speed, scaling, security, beta: not started                          |
 | Speed on real hardware     | UNVERIFIED: `npm run performance` on a computer with a graphics card                                          |
 
 ## 3.0
