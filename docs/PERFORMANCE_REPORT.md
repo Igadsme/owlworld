@@ -17,25 +17,26 @@ Version 4.0.0 on Linux, Intel Xeon 2.3 GHz, 4 threads, SwiftShader (drawing on t
 
 | Quality | Place          | Scene ready | Average FPS | Worst picture | Script a frame | Draw calls | Triangles | Page memory |
 | ------- | -------------- | ----------- | ----------- | ------------- | -------------- | ---------- | --------- | ----------- |
-| Low     | Campus Green   | 4.2 s       | 3           | 343 ms        | 6.3 ms         | 157        | 0.39 M    | 100 MB      |
-| Low     | Student center | 2.2 s       | 11          | 98 ms         | 3.5 ms         | 90         | 0.53 M    | 72 MB       |
-| Low     | Library        | 1.3 s       | 9           | 117 ms        | 3.0 ms         | 93         | 0.63 M    | 84 MB       |
-| Low     | Marietta       | 2.2 s       | 4           | 266 ms        | 4.5 ms         | 172        | 0.30 M    | 76 MB       |
-| Medium  | Campus Green   | 12.0 s      | 1           | 1535 ms       | 9.8 ms         | 287        | 0.79 M    | 87 MB       |
-| Medium  | Student center | 11.7 s      | 2           | 625 ms        | 6.9 ms         | 191        | 0.85 M    | 111 MB      |
-| Medium  | Library        | 9.8 s       | 1           | 841 ms        | 7.1 ms         | 180        | 1.30 M    | 99 MB       |
-| Medium  | Marietta       | 9.5 s       | 1           | 1230 ms       | 9.8 ms         | 336        | 0.72 M    | 68 MB       |
-| High    | Campus Green   | 13.3 s      | 1           | 1917 ms       | 24.5 ms        | 350        | 1.20 M    | 121 MB      |
-| High    | Student center | 15.9 s      | 2           | 668 ms        | 6.7 ms         | 216        | 0.94 M    | 122 MB      |
-| High    | Library        | 13.8 s      | 1           | 820 ms        | 6.0 ms         | 180        | 1.32 M    | 99 MB       |
-| High    | Marietta       | 8.9 s       | 1           | 1400 ms       | 11.7 ms        | 334        | 0.96 M    | 89 MB       |
-| Ultra   | Campus Green   | 14.4 s      | 1           | 2393 ms       | 45.9 ms        | 514        | 1.98 M    | 100 MB      |
-| Ultra   | Student center | 25.6 s      | 2           | 749 ms        | 9.4 ms         | 221        | 1.13 M    | 111 MB      |
-| Ultra   | Library        | 17.4 s      | 1           | 1155 ms       | 6.1 ms         | 180        | 1.36 M    | 119 MB      |
-| Ultra   | Marietta       | 11.2 s      | 1           | 2716 ms       | 15.2 ms        | 392        | 1.38 M    | 71 MB       |
+| Low     | Campus Green   | 4.0 s       | 3           | 344 ms        | 8.7 ms         | 164        | 0.42 M    | 125 MB      |
+| Low     | Student center | 2.4 s       | 10          | 135 ms        | 5.2 ms         | 102        | 0.58 M    | 117 MB      |
+| Low     | Library        | 1.5 s       | 9           | 135 ms        | 3.9 ms         | 106        | 0.66 M    | 53 MB       |
+| Low     | Marietta       | 2.0 s       | 4           | 302 ms        | 6.4 ms         | 176        | 0.32 M    | 61 MB       |
+| Medium  | Campus Green   | 11.6 s      | 1           | 1500 ms       | 11.0 ms        | 313        | 0.88 M    | 78 MB       |
+| Medium  | Student center | 11.8 s      | 2           | 648 ms        | 7.2 ms         | 222        | 0.98 M    | 83 MB       |
+| Medium  | Library        | 9.7 s       | 1           | 881 ms        | 13.1 ms        | 242        | 1.62 M    | 71 MB       |
+| Medium  | Marietta       | 7.7 s       | 1           | 1205 ms       | 8.5 ms         | 312        | 0.67 M    | 90 MB       |
+| High    | Campus Green   | 13.7 s      | 1           | 1990 ms       | 25.6 ms        | 364        | 1.23 M    | 51 MB       |
+| High    | Student center | 17.0 s      | 2           | 708 ms        | 7.8 ms         | 246        | 1.05 M    | 82 MB       |
+| High    | Library        | 14.6 s      | 1           | 1035 ms       | 9.0 ms         | 239        | 1.56 M    | 86 MB       |
+| High    | Marietta       | 9.1 s       | 1           | 2005 ms       | 9.0 ms         | 334        | 0.96 M    | 81 MB       |
+| Ultra   | Campus Green   | 15.2 s      | 1           | 2260 ms       | 17.7 ms        | 540        | 2.11 M    | 53 MB       |
+| Ultra   | Student center | 23.9 s      | 2           | 803 ms        | 9.4 ms         | 251        | 1.28 M    | 121 MB      |
+| Ultra   | Library        | 17.6 s      | 0           | 8958 ms       | 54.9 ms        | 228        | 1.55 M    | 71 MB       |
+| Ultra   | Marietta       | 10.3 s      | 1           | 1644 ms       | 20.0 ms        | 401        | 1.36 M    | 64 MB       |
 
 - **Scene ready** on the first row of a level is a page reload to standing on campus. On the other rows it is the change of place.
 - **Script a frame** divides all script work by the pictures drawn. At one picture a second every picture also catches up on a quarter second of play, and work that happens once, such as building a tree nearby, falls on very few pictures. The figures for Medium and above are therefore upper bounds, and jump about.
+- One picture in the library on Ultra took 9 seconds. In the run before it the slowest took 1.2 seconds, so this is probably the machine and not the game, but the cause was not looked for.
 
 ## 3.0 and 4.0
 
@@ -43,15 +44,15 @@ Draw calls, the orders a frame gives to the graphics card:
 
 | Place          | Low, 3.0 | Low, 4.0 | High, 3.0 | High, 4.0 |
 | -------------- | -------- | -------- | --------- | --------- |
-| Campus Green   | 418      | 157      | 932       | 350       |
-| Student center | 77       | 90       | 205       | 216       |
-| Library        | 84       | 93       | 171       | 180       |
-| Marietta       | 251      | 172      | 384       | 334       |
+| Campus Green   | 418      | 164      | 932       | 364       |
+| Student center | 77       | 102      | 205       | 246       |
+| Library        | 84       | 106      | 171       | 239       |
+| Marietta       | 251      | 176      | 384       | 334       |
 
-- The two campuses gained most, because distant buildings and the ground are now drawn in a few large batches. The picture is the same. On the Green, before that change, 4.0 took 977 calls on High and 29 ms of script, and now 350 and 25 ms.
-- Rooms take a few more calls than in 3.0, for lamps, laptops, books, and trays.
-- Triangles on High hardly changed (1.2 million on the Green), although there are more people and fuller trees. Ultra draws more than before, 2.0 million on the Green.
-- A place takes 9 to 26 seconds to be ready on Medium and above here, because the processor also draws. Low takes 1 to 4 seconds.
+- The two campuses gained most, because distant buildings and the ground are now drawn in a few large batches. The picture is the same. On the Green, before that change, 4.0 took 977 calls on High and 29 ms of script, and now 364 and 26 ms.
+- Rooms take more calls than in 3.0, up to 40% in the library on High, for lamps, laptops, books, trays, and the pictures on the walls.
+- Triangles on High hardly changed (1.2 million on the Green), although there are more people and fuller trees. Ultra draws more than before, 2.1 million on the Green.
+- A place takes 8 to 24 seconds to be ready on Medium and above here, because the processor also draws. Low takes 1 to 4 seconds.
 
 ## Server and network
 

@@ -62,7 +62,7 @@ The fourth look, with rooms, streets, and the other buildings, found and fixed: 
 
 The fifth look, with 4.0's grounds, buildings, and people, found and fixed: tree crowns that hid the player, bark that lost its grain on thick trunks, neon leaves in spring, hair that stood on the shoulders like a shelf, light specks in hair in the creator, triangles of hair across a face, knees that twisted in recorded steps, and brick that turned orange in the sun.
 
-The sixth look, with everything in 4.0, found and fixed: long bare walls in libraries, workshops, and the food hall, a driver's shoe that hung out under the car, and four pictures without the player because an earlier one had left the view from the driver's seat on.
+The sixth look, with everything in 4.0, found and fixed: long bare walls in libraries, workshops, and the food hall, a driver's shoe that hung out under the car, and four pictures without the player because an earlier one had left the view from the driver's seat on. The film showed one more: low sun shone through whole buildings and left bright patches on the lawn behind them.
 
 Seen and left as it is: hoods that sit thick around the neck, plain straps on backpacks, box braids that stand off the face, hands that look large, and labs with few people in them.
 

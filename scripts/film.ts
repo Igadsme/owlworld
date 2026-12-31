@@ -105,7 +105,9 @@ async function walk(to: Waypoint, within = 1.2, run = false): Promise<void> {
     pitch += (0.05 - pitch) * 0.05;
     if (zone !== to.zone && leg.toFloor === undefined && leg.length - walked < 1.2) {
       const door = findRoute({ zone, x: at.x, z: at.z, floor }, to);
-      if (door && door.legs[0].length < 2 && door.legs[1]?.zone !== zone) {
+      // Whoever stands in the doorway would be talked to instead.
+      const talks = (await page.getByText('Talk', { exact: true }).count()) > 0;
+      if (!talks && door && door.legs[0].length < 2 && door.legs[1]?.zone !== zone) {
         await page.keyboard.press('KeyE');
         await through(zone);
         leg = null;

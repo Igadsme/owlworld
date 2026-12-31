@@ -25,7 +25,7 @@ It still falls short of the goal in ways that code will not fix. 62 of 142 build
 | People on campus               | 262                     | 412, who answer waves and horns                                                  |
 | Sound                          | All synthesised         | Recorded steps, doors, dishes, rain, birds, crickets                             |
 | Screen                         | One layout              | Everything, only what matters, or nothing, at any size                           |
-| Draw calls, Campus Green, High | 932                     | 350                                                                              |
+| Draw calls, Campus Green, High | 932                     | 364                                                                              |
 | Largest world tried            | 100 simulated players   | 200 simulated players. The limit stays 50                                        |
 | Private test                   | Not possible            | Invitation codes, consent, feedback, fault reports                               |
 
@@ -100,13 +100,18 @@ Two browsers see each other move, chat, shake hands, become friends, block, and 
 
 ## 17. Tests
 
-TESTS_TABLE
+| Kind                 | Result                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit and integration | 594 of 594 pass. 94 of them play against the real server on a real PostgreSQL                                                            |
+| Browser              | 42 scenarios in Chromium. 39 of them in Firefox and 36 in WebKit. The rest need tools or voice support that those browsers lack on Linux |
+| Load                 | 50, 100, and 200 simulated players, all inside the limits                                                                                |
+| Deployment           | The Docker stack starts, backs up, restores, and rolls back in CI. It cannot run on the development machine, which has no Docker         |
 
 No test was skipped and no limit was lowered.
 
 ## 18. Coverage
 
-COVERAGE_LINE
+93.6% of statements, 86.0% of branches, 91.3% of functions, and 95.1% of lines. The gate is 90/80/90/90, as in 3.0. No source folder is left out.
 
 ## 19. Security
 
@@ -114,7 +119,7 @@ Every change to the server, the rules, and the protocol was read against the [th
 
 ## 20. Browsers
 
-BROWSERS_LINE WebKit on Linux is close to Safari but is not Safari, which nobody has tried.
+GitHub plays the whole game in Chromium, Firefox, and WebKit on Linux on every pull request, and nothing is merged until all pass. WebKit on Linux is close to Safari but is not Safari, which nobody has tried.
 
 ## 21. Speed on real hardware
 
@@ -144,7 +149,12 @@ The server is still one process. Worlds on several machines, rolling updates, an
 
 ## 24. Films
 
-FILM_LINE
+Two films were handed to the owner. They are not in the repository, because of their size.
+
+- One visit of 5 minutes and 2 seconds in a single take on High: across Campus Green, a seat in the Sturgis Library, the Carmichael Student Center, and a drive around the Kennesaw Campus. It ends at a crossing, where the script cut a corner and stands nose to nose with another car. `npm run film` makes it again.
+- A clip of 29 seconds with five places.
+
+A script holds the same keys as a player. The films are recorded picture by picture on a clock of their own, at 20 pictures a second and 960 by 540, without sound. They show how the game looks and moves and **say nothing about how fast it runs**. The clock is not filmed while a building loads. At the door of the student center somebody of the campus stood in the way, and a few seconds of closing their chat are missing. The films were made before low sun was stopped from shining through buildings, so bright patches lie on the lawn near the end.
 
 ## 25. What is left
 
@@ -176,7 +186,7 @@ The game is ready for it and no beta has run. The [guide](../PRIVATE_BETA.md) ha
 
 ## 29. Where the work is
 
-PULLS_LINE The version is 4.0.0.
+Pull requests [11](https://github.com/Igadsme/owlworld/pull/11), [12](https://github.com/Igadsme/owlworld/pull/12), and [13](https://github.com/Igadsme/owlworld/pull/13). Each was merged only after all 15 checks passed. The version is 4.0.0.
 
 ## 30. Decision
 
