@@ -10,6 +10,7 @@ import {
   type Appearance,
   type Keep,
 } from '../../../shared/core/appearance';
+import { clamp } from '../../../shared/core/math';
 import { likeness, type PersonId } from '../../../shared/core/people';
 import { loadPicture } from '../render/pictures';
 import { COVERS } from './accessories';
@@ -63,6 +64,44 @@ function metres(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   const { position } = geometry.morphAttributes;
   if (position) geometry.morphAttributes.position = position.map(convert);
   return geometry;
+}
+
+const HAIR = 2;
+/**
+ * Lets hair below the ears hang from its own bone. The artist tied it to the head and the back,
+ * which looks like a helmet when somebody runs. Further down it follows more, and near the face less.
+ */
+function loosen(geometry: THREE.BufferGeometry, joints: number[]): void {
+  const { position, _zone: zone, skinIndex, skinWeight } = geometry.attributes;
+  const mane = BONE.mane * 3;
+  const bones = new Uint8Array(position.count * 4);
+  const shares = new Uint8Array(position.count * 4);
+  for (let i = 0; i < position.count; i += 1) {
+    const list = [0, 1, 2, 3].map((k) => ({
+      bone: skinIndex.getComponent(i, k),
+      share: skinWeight.getComponent(i, k),
+    }));
+    if (zone.getX(i) === HAIR) {
+      const below = joints[mane + 1] - 0.02 - position.getY(i);
+      const behind = joints[mane + 2] + 0.07 - position.getZ(i);
+      const free = clamp(below / 0.1, 0, 1) * clamp(behind / 0.05, 0, 1);
+      list.sort((a, b) => b.share - a.share);
+      list[3] = { bone: BONE.mane, share: free };
+      const rest = list[0].share + list[1].share + list[2].share;
+      for (const each of list.slice(0, 3)) each.share *= (1 - free) / rest;
+    }
+    // Rounded one after the other, so that they still add up to a whole.
+    let sum = 0;
+    let given = 0;
+    list.forEach(({ bone, share }, k) => {
+      sum += share * 255;
+      bones[i * 4 + k] = bone;
+      shares[i * 4 + k] = Math.round(sum) - given;
+      given += shares[i * 4 + k];
+    });
+  }
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(bones, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(shares, 4, true));
 }
 
 /** Fetches people the first time they are wanted, shares them, and lets go of who has left. */
@@ -133,6 +172,7 @@ export class Wardrobe {
       const mesh = scene.getObjectByName(`${layer}-${level}`) as THREE.Mesh;
       return metres(mesh.geometry.clone());
     });
+    if (layer === 'head') loosen(lods[0], this.card(id).joints);
     // All three levels show the same corners.
     for (const lod of lods.slice(1))
       for (const name of Object.keys(lod.attributes))

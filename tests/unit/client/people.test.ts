@@ -15,7 +15,13 @@ import {
   randomAppearance,
   type Appearance,
 } from '../../../shared/core/appearance';
-import { likeness, PEOPLE, PERSON_IDS, personCard } from '../../../shared/core/people';
+import {
+  likeness,
+  PEOPLE,
+  PERSON_IDS,
+  personCard,
+  type PersonId,
+} from '../../../shared/core/people';
 import { wrapAngle } from '../../../shared/core/math';
 import type { Duet } from '../../../shared/protocol/binary';
 import { DUET_GAP } from '../../../shared/sim/WorldSim';
@@ -151,6 +157,28 @@ describe('the people', () => {
     expect(dyed.head.hair).not.toBeNull();
     expect(dyed.head.hat).not.toBeNull();
     expect(dyed.head.skin[0]).toBeLessThan(0.7);
+  });
+
+  it('hang long hair from its own bone, and leave short hair on the head', async () => {
+    const { wardrobe } = kit;
+    const loose = async (id: PersonId): Promise<number> => {
+      const { lods } = await wardrobe.borrow(id, 'head');
+      const { skinIndex, skinWeight } = lods[0].attributes;
+      let most = 0;
+      for (let i = 0; i < skinIndex.count; i += 1) {
+        let whole = 0;
+        for (let k = 0; k < 4; k += 1) {
+          whole += skinWeight.getComponent(i, k);
+          if (skinIndex.getComponent(i, k) === BONE.mane)
+            most = Math.max(most, skinWeight.getComponent(i, k));
+        }
+        expect(whole).toBeCloseTo(1, 1);
+      }
+      wardrobe.giveBack(id, 'head');
+      return most;
+    };
+    expect(await loose('f-adult-14')).toBeGreaterThan(0.6);
+    expect(await loose('m-adult-20')).toBeLessThan(0.05);
   });
 
   it('share their files and let go of them after a while', async () => {

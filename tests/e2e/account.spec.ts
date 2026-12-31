@@ -36,17 +36,19 @@ test('a newcomer signs up, makes a character, finishes a quest, and finds it all
   await test.step('create and customize a character', async () => {
     await expect(page.getByRole('heading', { name: 'Make your character' })).toBeVisible();
     await page.getByLabel('Character name').fill(name);
-    await page.getByRole('tab', { name: 'Hair' }).click();
-    await page.getByRole('radio', { name: 'Braids', exact: true }).check();
+    await page.getByRole('tab', { name: 'Face and hair' }).click();
+    await page.getByRole('radio', { name: 'Dark updo', exact: true }).check();
     await page.getByRole('tab', { name: 'Clothes' }).click();
-    await page.getByRole('radio', { name: 'Skirt', exact: true }).check();
+    await page.getByRole('radio', { name: 'Violet shirt and skirt', exact: true }).check();
     await page.getByRole('button', { name: 'Save character' }).click();
   });
 
   await test.step('enter campus', async () => {
     await page.getByRole('button', { name: /^Maple/ }).click();
     await onCampus(page);
-    expect(await read(page, (store) => store.self?.appearance.hair)).toBe('braids');
+    expect(
+      await read(page, (store) => [store.self?.appearance.person, store.self?.appearance.outfit]),
+    ).toEqual(['f-adult-11', 'f-adult-15']);
   });
 
   await test.step('complete the orientation quest', async () => {

@@ -94,7 +94,7 @@ function originOf(file: string): Origin {
       source: 'https://github.com/BinomialLLC/basis_universal (from npm:three)',
       version: 'three 0.171.0',
       licence: 'Apache-2.0',
-      script: 'copied unchanged',
+      script: 'basis.ts',
     };
   if (file.startsWith('sounds/'))
     return {

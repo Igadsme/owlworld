@@ -8,8 +8,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 420991,
-   "sha256": "9e64d1e018d99ff28aa885f321a4708f5a2255ea8f06fd9cc2d0eb3c74523b74"
+   "bytes": 424831,
+   "sha256": "1aee3198b5bb77ebb5eb054c87f02ab8d363bbf51a14a879817d480e55762f96"
   },
   {
    "id": "avatars/f-adult-01-body-color",
@@ -18,8 +18,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 30166,
-   "sha256": "e971c8dbeb11b188da4d3abcaa05f08386a4f5c9444cc467dcc2cecc6ff2444a",
+   "bytes": 29228,
+   "sha256": "7d1f768c1cb09dbf2d1de339abc9164631e0cf2ea8a290db8b09fec8ab47d07b",
    "texture": [
     512,
     682
@@ -166,8 +166,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 442775,
-   "sha256": "45eea87d70b1cc374bf5db480eca46e42ecaaa02e5ad7d8b7e6fd90aa13eeacc"
+   "bytes": 425319,
+   "sha256": "283844adfe841d13933e03fe622ba26eaedcf257d24255b52f49c4f0839f3073"
   },
   {
    "id": "avatars/f-adult-02-body-color",
@@ -176,8 +176,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 28230,
-   "sha256": "65c0918bcfb876a6ea47361805d933a8dc037aee2607e9160840b8d400908d98",
+   "bytes": 26724,
+   "sha256": "6aa2b2403a10fa8fff0fe5472ad82ba3861fed4f05a4b27904ec4a4ae370185b",
    "texture": [
     512,
     682
@@ -324,8 +324,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 420497,
-   "sha256": "f9aa9e01d67a18f58b7e334c9bb8148045b4411470a7bc690b89af1be90d320f"
+   "bytes": 398536,
+   "sha256": "3663060f44b7dfe074ae8eca62cd33d3b8eb64b6af5dc37fb0c745b7106c28fc"
   },
   {
    "id": "avatars/f-adult-03-body-color",
@@ -334,8 +334,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 27634,
-   "sha256": "281069931754154cc59b6bb3e4602d2fe94b6484a54a584423d0be2a48d81118",
+   "bytes": 26600,
+   "sha256": "9d7b5013cbb22c3fc0f80decfa4277fd5400d3e59d64d764962530f38f6fe9e7",
    "texture": [
     512,
     682
@@ -482,8 +482,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 426874,
-   "sha256": "b2e530cf503380346b0d02d3583390129782835a15038764f18b06c13069ba52"
+   "bytes": 432051,
+   "sha256": "b15df1f81cc38a2f6cf18e945c85b079bde14ca280550c4b6f3c8fe068f52d35"
   },
   {
    "id": "avatars/f-adult-04-body-color",
@@ -492,8 +492,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 29510,
-   "sha256": "c6789dbf1f388883d6aba53102cd68ad70502dd62b9ab472effdd6f54c0f1eb5",
+   "bytes": 28354,
+   "sha256": "a1ab126adcd050a728279a5c7bd3bda780cb0f9371c13b4c21f06e2f5782b772",
    "texture": [
     512,
     682
@@ -640,8 +640,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 446835,
-   "sha256": "e830b3f0cdce0a24d889d59f78a027d21c59c8be19568164ef7e9d2c85c9bb7d"
+   "bytes": 453229,
+   "sha256": "b5cb09b4e4e79fa605d94b2b484a8cc1c4141930573d3e4354d34935fa89f023"
   },
   {
    "id": "avatars/f-adult-05-body-color",
@@ -650,8 +650,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 36146,
-   "sha256": "b19093a084128dce1e0ab8681df44ec7a0bcb32ece9dc236d00821cdd6e6b8c6",
+   "bytes": 35118,
+   "sha256": "a1f0a3fe19998e44d23b356779b888c0f1f9ae7d5107fb0138f4dad8bfd78241",
    "texture": [
     512,
     682
@@ -798,8 +798,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 344609,
-   "sha256": "1c0748aae8a29bce60e90d9e4bb959ced253349ac1d9cdb88fb68c6a0668cc0a"
+   "bytes": 352369,
+   "sha256": "d75ed2d57d6fe8b10e5d9091c02530d5eace1bf9377fb965509fe80870d63117"
   },
   {
    "id": "avatars/f-adult-06-body-color",
@@ -808,8 +808,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 19380,
-   "sha256": "ac745fee777cd550b2aab596c5d232b8176c339bb1cd8f2a47a6f77b76be6756",
+   "bytes": 18516,
+   "sha256": "ada5ff8307b96df8cd9106a4697d8520fbec9e5e28c56d7de18c2fa1216bbd40",
    "texture": [
     512,
     682
@@ -956,8 +956,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 419416,
-   "sha256": "46eb612e076a0da76cc306c660eadba61d0808481c0ed3f2a6445a3782c9c167"
+   "bytes": 419620,
+   "sha256": "8a15ff77a62b7e1e348cbdc970a8873cbb7a0ad8e0a16f10fb18de021faa3dec"
   },
   {
    "id": "avatars/f-adult-07-body-color",
@@ -966,8 +966,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 26292,
-   "sha256": "7443a557abadeda50388ec61b6806886f3c8fe4b51d4e897df9beec0ed621a18",
+   "bytes": 25546,
+   "sha256": "bf85495f0b6b02f325723560bc5d7cf5de639a86b35202534ad6a0a3b7a6b9ab",
    "texture": [
     512,
     682
@@ -1114,8 +1114,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 415949,
-   "sha256": "a9896d8a187ce1d966bd5c66df5bc9e7f73ec5e8fbc7f56ed66cd8c75bcfcd03"
+   "bytes": 404161,
+   "sha256": "83391394706c0f4fc64f640cc23c08ac6e01aa2e590bc7b2802821188cff011c"
   },
   {
    "id": "avatars/f-adult-08-body-color",
@@ -1124,8 +1124,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 28592,
-   "sha256": "8356aabf58eb3dda613f6bcd1c76f87a33fd30b6e55a3397f0ac24897a8dd3b6",
+   "bytes": 27606,
+   "sha256": "a273241e8a752d8db6458928ac8a47e065047685006fa6e04ebac61c5f25a2bb",
    "texture": [
     512,
     682
@@ -1272,8 +1272,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 434728,
-   "sha256": "ae3dfb8b3f2295290d8f6f44fe15c27d1b314a348d2920d5ae01f21d31868387"
+   "bytes": 440295,
+   "sha256": "da7238fca2508baadb290a69f5fd6f835f2e1c023845d76c8c2b7160809c5e63"
   },
   {
    "id": "avatars/f-adult-09-body-color",
@@ -1282,8 +1282,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 26070,
-   "sha256": "43b9d24aa1001be6ee833d9b0c7d4f02c568246649561772b483108af72fe236",
+   "bytes": 25574,
+   "sha256": "99374d887125b489bafc41e8b73c891969dc47e2ccb4072c87ae45768dc059df",
    "texture": [
     512,
     682
@@ -1430,8 +1430,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 434431,
-   "sha256": "45e8be04fd5900b8adea7c6815d47b86eea3b768fa1d6a096be7640d52ce5131"
+   "bytes": 412967,
+   "sha256": "3843f350fb8f527fb5bd0858b01917ed2dc2dae96fff61bc536e00fa2b9cf03f"
   },
   {
    "id": "avatars/f-adult-11-body-color",
@@ -1440,8 +1440,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 22682,
-   "sha256": "51a1a8e0370061f6573c0d3736c66234e93e4bf1bad627a4ed89e42e4d56447c",
+   "bytes": 20656,
+   "sha256": "6dc5d8a3aa9fc5082b8986e7395fa02f6b91468e2cce277d1f083fbeaff49ebb",
    "texture": [
     512,
     682
@@ -1588,8 +1588,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 427502,
-   "sha256": "0b4beba0104b1a8b64557f1cb9335e3fca515b6708666b1893b09d28a28448fe"
+   "bytes": 422376,
+   "sha256": "1da1dc292404da7b3ae786e99789e764f550119c1d832c4734044481214ec099"
   },
   {
    "id": "avatars/f-adult-12-body-color",
@@ -1598,8 +1598,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 27226,
-   "sha256": "0d5ce67c4a525b7db6314ea4054b1a0474323fb7a1371bd36a75aa1a684efa34",
+   "bytes": 26148,
+   "sha256": "e65c41404e984216bb2dcf2a95d442ec58c5030a26346855160e779db07f4cd6",
    "texture": [
     512,
     682
@@ -1746,8 +1746,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 401352,
-   "sha256": "c6a641678d3e34868398485da91483463e67071b350ab32bd1be02cf3420790b"
+   "bytes": 408685,
+   "sha256": "d1f8ddfb15ddedb495d665637975efed6e4976646f0e7fcf0a16a8120a354a42"
   },
   {
    "id": "avatars/f-adult-13-body-color",
@@ -1756,8 +1756,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 25452,
-   "sha256": "022663056b2d889c75d7f8eb0db11b6fa672023fe22566053f80a8787fd64c4b",
+   "bytes": 24308,
+   "sha256": "b3f1a6f1f2fadff27f5d2b3a085442b33448af3c5d15a77f4075425b86ca6b4d",
    "texture": [
     512,
     682
@@ -1904,8 +1904,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 418229,
-   "sha256": "db7c4e6e6f513f5becb698ca0395f0adc50e03f0ea9e5b97f672e1aa35fa7a72"
+   "bytes": 427923,
+   "sha256": "3d08da8eeeb182c2fb2e792d7e07226a0149cff4bde09c7ebeb6e9a8a1d19298"
   },
   {
    "id": "avatars/f-adult-14-body-color",
@@ -1914,8 +1914,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 28954,
-   "sha256": "1dcddabad1edb814eac5f2d660e7882fff251ac587ea6746fe935cbc524e3b04",
+   "bytes": 28544,
+   "sha256": "ee5b6135f2153efb0f1ff889bf6a40cae35da8baf0bc5488095cd51f2dedaa16",
    "texture": [
     512,
     682
@@ -2062,8 +2062,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 423710,
-   "sha256": "532184e4e82eeb0a1f1a23a370bc1f78d00b5a7d4bf266a43870ef95a505101e"
+   "bytes": 421268,
+   "sha256": "3e517a7b52a8cd923893389d5bdc11cdb7b54c787535af671c76c2720b8e23ea"
   },
   {
    "id": "avatars/f-adult-15-body-color",
@@ -2072,8 +2072,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 25158,
-   "sha256": "d555c948d135b813fd76ffaac01ee8cab25f6a1bf9a27e9fae3762c06f00479f",
+   "bytes": 24080,
+   "sha256": "ccb1f26b234281113f2b11e130b097559844a0c293d7b73239c2597415fa6e16",
    "texture": [
     512,
     682
@@ -2220,8 +2220,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 419177,
-   "sha256": "a821fed56967f50de7a689c97b1c8de911fe2e10a4829dfa2f7f589ad4a61a98"
+   "bytes": 422505,
+   "sha256": "5caf9079ed76ef24da426afbfe929d2867d379436d89c7f2197c1b29495d9e08"
   },
   {
    "id": "avatars/f-adult-17-body-color",
@@ -2230,8 +2230,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 29692,
-   "sha256": "65fe3bac5c680ddddf2fd88d652f24b112731e78754221551631dfc7b22ba7c1",
+   "bytes": 28708,
+   "sha256": "95fb6d517ec2533517c15fc6b7f11de5883e1b163a7d5d819bd83be93b8ab807",
    "texture": [
     512,
     682
@@ -2378,8 +2378,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 401952,
-   "sha256": "9c79cffa89a4e0cfc786c1ea796a1e726313d5e14d9b088a2e6ed78767819307"
+   "bytes": 379297,
+   "sha256": "ae60a2387c7b0fc7c2f42562b7826e3cf91d88df160cfc09b6a01bae4c08acde"
   },
   {
    "id": "avatars/f-business-01-body-color",
@@ -2388,8 +2388,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 18204,
-   "sha256": "1bb3f58a3efda7a4701cc1a396af4b262958bdac5b6ee6ed3626bece9fc9370f",
+   "bytes": 16246,
+   "sha256": "8ce26b935f75f260bd9f124ded9db284186576b2c49752a4660f0a720df21651",
    "texture": [
     512,
     682
@@ -2536,8 +2536,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 435000,
-   "sha256": "4ea03c687bfd0718bde9a7df12cc990b2fc2e64241f53df8bdd0fc8ddbd6429b"
+   "bytes": 440719,
+   "sha256": "7e9c16b146b7992f4c305824451724396a35bbd2a9ef5d9afa434cc19994a442"
   },
   {
    "id": "avatars/f-business-02-body-color",
@@ -2546,8 +2546,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 25854,
-   "sha256": "fdb445f84bbdbdf115b3a8c80692e9c3fe2c16b0f179158d44440099b85f45fb",
+   "bytes": 25242,
+   "sha256": "74859eb3053cb9e08cf7f4d962196a16097ea589c7c96726efe2670de08a0167",
    "texture": [
     512,
     682
@@ -2694,8 +2694,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 360426,
-   "sha256": "3f9c8be263b8493e91630ff1b2f42d8719e5dcdb2282afaec3fc7d2803244b43"
+   "bytes": 364052,
+   "sha256": "a9aadf2f5468222663893c2a762031ba18ed139878e64d4df7e5cb9b2749d50a"
   },
   {
    "id": "avatars/f-chef-01-body-color",
@@ -2704,8 +2704,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 21560,
-   "sha256": "0077838371576e69ddb56130ea3e0562ffbbc62bd4f2b2a8daefabccfe4f6b05",
+   "bytes": 20946,
+   "sha256": "58068411ac85c17b90b8c95c708319d0330da1a910effbbdcb8c207b1a2b1960",
    "texture": [
     512,
     682
@@ -2852,8 +2852,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 396263,
-   "sha256": "8690254c1758c92f98f0c335935a2a249ad3c89de9791188f2bd6a6cb815420b"
+   "bytes": 372804,
+   "sha256": "8ed8a1b7912d8a5dfa7ba570189711e3b6a5eab4cd0e7fb1bc595fec93ba7e64"
   },
   {
    "id": "avatars/f-medical-01-body-color",
@@ -2862,8 +2862,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 23024,
-   "sha256": "c8d78abef46aebc960c0d9af3daf62e23c38d4218a56c37313041d5e005f5201",
+   "bytes": 21298,
+   "sha256": "a89abc07acbde4419b97efa61fa23990ad5ae7daef26be8876a032f98a6818dd",
    "texture": [
     512,
     682
@@ -3010,8 +3010,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 447127,
-   "sha256": "a48c8380766d80f85dc213cf18856ae4e1a388a6d08a9d33dabc9671af16b924"
+   "bytes": 417349,
+   "sha256": "b730fa13360c5b29e1cc54c60984e0ffc1b76065788e57a6d9dc26d1d4516683"
   },
   {
    "id": "avatars/f-party-02-body-color",
@@ -3020,8 +3020,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 48090,
-   "sha256": "ea10b1a915c074c8dc63fb94a71d6a928dfa177de1a27f164327457d20ac2b44",
+   "bytes": 43592,
+   "sha256": "842323caba3a5c851bb0ddac58f4f61477e36c7ab1d8dffa23f01701c49ac2f9",
    "texture": [
     512,
     682
@@ -3188,8 +3188,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 412040,
-   "sha256": "4ff6b295646beebfc9aa6a55c7eb9e10257e6f453038e961f1fe4f83ebf88cc7"
+   "bytes": 432275,
+   "sha256": "cfe6c588f6e1bf392e200b2cddb748fc42b9ecf9bf31872c65ea741c4c3ad707"
   },
   {
    "id": "avatars/m-adult-01-body-color",
@@ -3198,8 +3198,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 32792,
-   "sha256": "e4d626a5d9bd28416cb91d656364414ae36c9d08955541831b08d294f8c60eee",
+   "bytes": 31914,
+   "sha256": "6376c6679bb465b253713db3f7e3a7f7c95682bc70adcc1eeae9923345aae7ee",
    "texture": [
     512,
     682
@@ -3346,8 +3346,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 376650,
-   "sha256": "ef6434c502d89c56cfbb684fee8b29661e3d4f26d73f3d5b444c7b908a10f06b"
+   "bytes": 396630,
+   "sha256": "56add38b02b21e6c473003411cdac5847d54a7ca8731504364d83ca25745e852"
   },
   {
    "id": "avatars/m-adult-02-body-color",
@@ -3356,8 +3356,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 22870,
-   "sha256": "6b56f9f10e07f35e1f0e57fb892125f9d80f05ddbe1c631ed756a34a2e4591f6",
+   "bytes": 22136,
+   "sha256": "7a2845eddfe649522f7b740ccb7b6558c2a016e521f114bd8b97476fe3c28a97",
    "texture": [
     512,
     682
@@ -3504,8 +3504,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 379481,
-   "sha256": "14d1145a99dd22e65e504b3f1a91f164448847f736373a0c839d02d1c876b9c1"
+   "bytes": 406671,
+   "sha256": "4c6cba2a5a232e3f2682e43be2372263080d9c5e0e0308697f668122f5217027"
   },
   {
    "id": "avatars/m-adult-03-body-color",
@@ -3514,8 +3514,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 30276,
-   "sha256": "62cb497f7931695edbd1b56c9794e92ec180c6422dc00e7a4b3c24ac87c76a6c",
+   "bytes": 30112,
+   "sha256": "98a485b8b15157849902dca2a7133a117bef3035cda0aee1d54a0148ed0e6ce2",
    "texture": [
     512,
     682
@@ -3662,8 +3662,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 406944,
-   "sha256": "aa108ed13e8d5c8f9521ed2893752a0afeda4c7596266ba9333ad552bada1fe5"
+   "bytes": 428626,
+   "sha256": "1813afd93bd2d48c437060aa3aa6336d997c4e0e4a8f316659ea853bebc0ea48"
   },
   {
    "id": "avatars/m-adult-04-body-color",
@@ -3672,8 +3672,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 25900,
-   "sha256": "0e7d0d3aefb78d5b0f20b094eae07a0bbeab755c01b63bde38b3d04889285a97",
+   "bytes": 25928,
+   "sha256": "f73e516021f7c3a76b8fb2c8c1a267ea2107cec6d47821ff1887cb0e9aab567e",
    "texture": [
     512,
     682
@@ -3820,8 +3820,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 421357,
-   "sha256": "336377ec7cc701323aa884a2508ac83297e6eab8ad4b15e9099749109b896299"
+   "bytes": 443584,
+   "sha256": "c71f3f1a72f2ba276c5ba709dd8ec7061e32e5fc2beeb8ce1790f8ffdf042563"
   },
   {
    "id": "avatars/m-adult-05-body-color",
@@ -3830,8 +3830,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 24722,
-   "sha256": "7576017c63361b4d0919c4879627c26192c2c2453b18377f5e019d40a519121c",
+   "bytes": 24406,
+   "sha256": "4bc99f62e92c54a5be8804c672ac9fec1d45faf9c09c37b50bf3b6b076931ef4",
    "texture": [
     512,
     682
@@ -3978,8 +3978,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 395696,
-   "sha256": "2ec19da1b89a1a10ea0f395e4d8959b3c606e1dbfe50a73ccf83b5e0cb1adefa"
+   "bytes": 415121,
+   "sha256": "ade7987ea0aba494786d5e46f240ad7884cfe9358b8e9644b7a1dc8cdf4bd410"
   },
   {
    "id": "avatars/m-adult-06-body-color",
@@ -3988,8 +3988,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 24240,
-   "sha256": "17ebcc423bc46c947255eb462726b63fcd6e47ba55684f773a9fc29285618385",
+   "bytes": 23322,
+   "sha256": "a819a2cc4bb3fd08643f9023d0dfaf126454c9702be4b6a92fc354151379678a",
    "texture": [
     512,
     682
@@ -4136,8 +4136,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 419949,
-   "sha256": "03c7ba216ee64aa346a6475677ae5519cab9afa9a343723417562930cff8c294"
+   "bytes": 442298,
+   "sha256": "43eb5c3f24c66741b997943d6997264f2a708b14928307362b274eff13720fbe"
   },
   {
    "id": "avatars/m-adult-07-body-color",
@@ -4146,8 +4146,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 23046,
-   "sha256": "11184dd1ebe93c07e755782b29cced4f58a45849f4fd368591f7a67fda715a04",
+   "bytes": 22752,
+   "sha256": "4aeabe6040f2bc36771e5dadafbd43265e631bac901a7cc13f0ca02766ad42ef",
    "texture": [
     512,
     682
@@ -4294,8 +4294,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 383352,
-   "sha256": "d8162c2cf0a3e002b5ba3aaaeafc54478920b6af8fc71601cc18b2216081d524"
+   "bytes": 405946,
+   "sha256": "b48c944bacf908fd6b9bf0d33799d5f0ff7bbc127ededfc25a1d2a1dba0d6045"
   },
   {
    "id": "avatars/m-adult-08-body-color",
@@ -4304,8 +4304,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 19120,
-   "sha256": "6c62604e1201850e83016deb3ba4e2225a6fde354db9fd960319c2929a4facf3",
+   "bytes": 18930,
+   "sha256": "2c87b0585c82babd5fd0289bba7928cc33074544b2cc95268491991708c67677",
    "texture": [
     512,
     682
@@ -4452,8 +4452,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 411582,
-   "sha256": "92e5d8e529f6c0749053fbbcb1a5e03cca2c899b43fe265306b52ec9a1f0525c"
+   "bytes": 405604,
+   "sha256": "9a6b0e49c477b7d30a0f00e2a3fa097beeb4382b6f55fd25d9104da216d7d218"
   },
   {
    "id": "avatars/m-adult-09-body-color",
@@ -4462,8 +4462,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 25626,
-   "sha256": "36abee616eb48216567ff0d267d0db8cbee2cee01b35e3cdd6b84e9ca02c98f1",
+   "bytes": 24656,
+   "sha256": "8d7a37e7480b4caf8b6e44b73a7428ee230ab649d6ea9f394ded372327287841",
    "texture": [
     512,
     682
@@ -4610,8 +4610,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 343930,
-   "sha256": "93e4773f368879911b56cb367d7abe8879b7e2670813630d3d042443046d1550"
+   "bytes": 368427,
+   "sha256": "0a38a7fbc8397c8521f3d4456779f4eba56b686e9d2a645d3ddba891ad3b43c9"
   },
   {
    "id": "avatars/m-adult-10-body-color",
@@ -4620,8 +4620,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 21850,
-   "sha256": "2c1fe38af8322c09e6f44e9fb5ea4e0e5d335fd58a2ae9b1c86cea0d88a61bdd",
+   "bytes": 21690,
+   "sha256": "1d7bcd640afc6329f1137cb566da7e69b1c4f10e89680f9dd9a68c35d447ee16",
    "texture": [
     512,
     682
@@ -4768,8 +4768,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 382978,
-   "sha256": "3e3e422398f92ca409b5d33457b7b30b57e58c16910145400391af2b0e6205d4"
+   "bytes": 407884,
+   "sha256": "b13fb781cb5dea3d2bb7eebabb1316ff630861f2779fbfb3cdf98be6280febeb"
   },
   {
    "id": "avatars/m-adult-11-body-color",
@@ -4778,8 +4778,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 22996,
-   "sha256": "98e68656173c6894c332b3e0de689457d9581999d2a5c2012f3de4e1cd39303f",
+   "bytes": 22550,
+   "sha256": "f20a331062e586460d2ac94effcd6b4afdf5d802a2ebe5c62a971fafc3588b7a",
    "texture": [
     512,
     682
@@ -4926,8 +4926,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 441496,
-   "sha256": "d288dacecd0841d9d72a838c4f578f9471fb5a4880e462544935614a5ad6667a"
+   "bytes": 462940,
+   "sha256": "a099650f78ea660d8e3c60b2e87b246a941d4a07ce373a9db0a131004088b47b"
   },
   {
    "id": "avatars/m-adult-12-body-color",
@@ -4936,8 +4936,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 37406,
-   "sha256": "b95b9ed713e08bf597af807cc5a3b92875e1b89008d4618c3159483cb3748f8a",
+   "bytes": 37144,
+   "sha256": "239b00fb0eaccd466022d174b3f470a150c4fca672a74a56a76489bf121231e5",
    "texture": [
     512,
     682
@@ -5084,8 +5084,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 405693,
-   "sha256": "8e1d7eee775d6cf40da4713bbea9eb6d73953eb7d8ff0832d83a182addd08fbf"
+   "bytes": 432246,
+   "sha256": "61cad70d6464d7fe2bf160501c7a9c6cc7c81e00de2d52e9d00235410e681c35"
   },
   {
    "id": "avatars/m-adult-13-body-color",
@@ -5094,8 +5094,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 28104,
-   "sha256": "d48a026d57b05e682dd6690bb714d26003128a988883f51c380a5b825186545e",
+   "bytes": 28558,
+   "sha256": "cd205d6023dfaeeb98513de66595d172ff6d8763a9fb5face0f9853b3354b38e",
    "texture": [
     512,
     682
@@ -5242,8 +5242,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 400342,
-   "sha256": "fc7413a2791ac083d8213b8b352c0b4aab9ca4ccffd8d3a3ccba6b232ca1d193"
+   "bytes": 425799,
+   "sha256": "7a043d14499a2563e64bb718539508e232c0a777ea466da2c977087be7a0b30c"
   },
   {
    "id": "avatars/m-adult-14-body-color",
@@ -5252,8 +5252,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 25192,
-   "sha256": "1b1042e3e237b5201f37467bbf2209fb1daf26c002d595d4a54cbfeb230ce4f8",
+   "bytes": 24628,
+   "sha256": "fd7d05a23abcf1253e768a09bdbfc538a4e44c2251c31884764f807efff3ba68",
    "texture": [
     512,
     682
@@ -5400,8 +5400,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 400155,
-   "sha256": "44ad1cd8f4a64001cfa529a11ba22aa0c375cf7daf49ebe03c71e9686f47564a"
+   "bytes": 411826,
+   "sha256": "3dfbbadcc8abdba83f4be0dc34b5b0ed44e9aa40c1839653c1e2abda8cb53df8"
   },
   {
    "id": "avatars/m-adult-16-body-color",
@@ -5410,8 +5410,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 27484,
-   "sha256": "82d610f77e17efdfe50028b3126990a561c781e4b9fb3dd88b514a4dab359995",
+   "bytes": 26658,
+   "sha256": "ccf37c6955a27402680c9a9aec3ad4a15eab3d75fa5eb4fe93f3be3d46eb82b7",
    "texture": [
     512,
     682
@@ -5558,8 +5558,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 440611,
-   "sha256": "794639e186ca9aff9a78212974d6dd4df2be2a40187bb523e6bcd5578e69d71c"
+   "bytes": 422257,
+   "sha256": "68a43471a97d6c76c8d2961684d47856c29430f0d485feeeda8460e42b9146e5"
   },
   {
    "id": "avatars/m-adult-17-body-color",
@@ -5568,8 +5568,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 30016,
-   "sha256": "a25f8334addd8be48bf1197e5721c26e71b9776c0290f81b7f80050a149f794a",
+   "bytes": 27988,
+   "sha256": "eda2903470b5e0fa1286dfc24dbb76c55290481d70debde7f42c64fa6567684d",
    "texture": [
     512,
     682
@@ -5716,8 +5716,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 371235,
-   "sha256": "87e1250479088209178e8b987d84c24733d0d85aaa1d1dec6a7f37ec642eba73"
+   "bytes": 379682,
+   "sha256": "1eb6a0f16390659bdd5f960989b7becd7cdcb73c408d40703554a5260cc0439d"
   },
   {
    "id": "avatars/m-adult-18-body-color",
@@ -5726,8 +5726,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 21936,
-   "sha256": "1780e3d6a924cc57d7171aaaed7c37b7d8e4694de32d30d7c47e6e2873177a9c",
+   "bytes": 22140,
+   "sha256": "9e0d2bf627ffc441b6e7f1be327e77aa6e6b2d30585b7ea5b0741c3b94ca5c90",
    "texture": [
     512,
     682
@@ -5874,8 +5874,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 380449,
-   "sha256": "1e0f82327076f81af9eab01accec3c422c51ed375fbc12dfedbbfe7eed1ffa46"
+   "bytes": 399658,
+   "sha256": "629abbc5a3b43612b0c01b50fb589340b6b28efa92face7b49cea703a13edadf"
   },
   {
    "id": "avatars/m-adult-20-body-color",
@@ -5884,8 +5884,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 20304,
-   "sha256": "8873e04d9bc7ee95518e0c14fdd357f77b5b10769186e57efddd419b3003d09f",
+   "bytes": 20066,
+   "sha256": "933b26f231e5a1194c27878b17f4a0048478993fe7151e3cb552803155d4722a",
    "texture": [
     512,
     682
@@ -6032,8 +6032,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 308181,
-   "sha256": "64fc68d05b2b2d03e939a71d5e2c51bc42b3d264a1c91299306200459068c01d"
+   "bytes": 342746,
+   "sha256": "266ad07e0e65d3399b111897364ddd3da71b7b665a52bf3216770684e37bbc63"
   },
   {
    "id": "avatars/m-business-01-body-color",
@@ -6042,8 +6042,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 12952,
-   "sha256": "fc9383ea41ccba6aa2fd84e0c6bfe678850d072094a662ea19f9b6a312dde801",
+   "bytes": 13390,
+   "sha256": "0df8d551d63199e066db238540dcfb3ea2d222640edd2909ab5712e8650898ae",
    "texture": [
     512,
     682
@@ -6190,8 +6190,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 370773,
-   "sha256": "7b646a7fcdeda985d7590e502d5527c2a986b714079d7575d0414846e00f2bf2"
+   "bytes": 386380,
+   "sha256": "1a764ef218c6cfdcab31a17a75a6bbd29356f46eb7a0959b4d8c51634904c95d"
   },
   {
    "id": "avatars/m-business-04-body-color",
@@ -6200,8 +6200,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 17056,
-   "sha256": "7f405564f68198b213ed0d5ee605034ff24f966ebe73e254084a956e4eda5947",
+   "bytes": 16480,
+   "sha256": "8f0b841dcc4175fea7df43d134f07f16973eb126cefeb008d7e78b9a646b8ba3",
    "texture": [
     512,
     682
@@ -6348,8 +6348,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 313300,
-   "sha256": "ed1548aa5ab73729c96c467076ddfb4d5e64f6eaffb895fed05385044e7d6b1a"
+   "bytes": 331172,
+   "sha256": "61018f1e1f9e924f91685fde9d017d53d7216e099179191c9a82e139a328c71c"
   },
   {
    "id": "avatars/m-business-06-body-color",
@@ -6358,8 +6358,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 17012,
-   "sha256": "19dcfa467b1196a673963dde9b373868f6031ca4ebdb3a151756ac7e1fca3577",
+   "bytes": 16118,
+   "sha256": "e878bbd15bcee08eab2fe706e18b050b13a9beb2b173d15556f3093caa4fe8fc",
    "texture": [
     512,
     682
@@ -6506,8 +6506,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 388602,
-   "sha256": "1ae4ff2d557054a60b9ae15bd1d294ea678cd4629e5f92ef5402511ba023dc8c"
+   "bytes": 411925,
+   "sha256": "db749cc70af8bce7f7122e693e26adaff894362af0e6d57f7a4f41c55a8b4ebb"
   },
   {
    "id": "avatars/m-business-07-body-color",
@@ -6516,8 +6516,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 25922,
-   "sha256": "b174899c1cea776ed91587e0acbaa44dbd3cc6cf1f01d66f4e37eef4fe3fc074",
+   "bytes": 26042,
+   "sha256": "717f1c5659ba9818afcac4f36c758579b7141622423eb3da207f9bdea7066528",
    "texture": [
     512,
     682
@@ -6664,8 +6664,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 443417,
-   "sha256": "2c165a4b1365715d4321fe5daed5204581bd70c9d5525aff96b2d33ca4ef3eb6"
+   "bytes": 457488,
+   "sha256": "ef9bb485af845a0fa912d2d5d319d637c305b25dc16da565b146b872261fc9d7"
   },
   {
    "id": "avatars/m-delivery-01-body-color",
@@ -6674,8 +6674,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 43932,
-   "sha256": "1e57df5013b36ad2cc52317bbb94b7f2df69c6a2d15481bbde9e6d052b4bb1f1",
+   "bytes": 42884,
+   "sha256": "f1106cf55bba8e086565c2f53b910557be140112e90d64f1505cbfc0b1788fad",
    "texture": [
     512,
     682
@@ -6822,8 +6822,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 368452,
-   "sha256": "339292a98d0caeaafaa8a5cee675bab246be205b1730224ae19bb2037ff8f2c3"
+   "bytes": 397019,
+   "sha256": "4e523ec6fb4f5526fe565cb11e2c018b1a9622a69d75e631d309100dda70f40a"
   },
   {
    "id": "avatars/m-medical-03-body-color",
@@ -6832,8 +6832,8 @@
    "version": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
    "licence": "MIT",
    "script": "avatars.ts",
-   "bytes": 21580,
-   "sha256": "cebbf53ea69deb117168f394edbaabaef27db85b588b9022fffc1a00136289eb",
+   "bytes": 21760,
+   "sha256": "6ae1f092dec0491cd08fef607f52f889f464a10a3d6a973cac585163ee30c14c",
    "texture": [
     512,
     682
@@ -6989,9 +6989,9 @@
    "source": "https://github.com/BinomialLLC/basis_universal (from npm:three)",
    "version": "three 0.171.0",
    "licence": "Apache-2.0",
-   "script": "copied unchanged",
-   "bytes": 57529,
-   "sha256": "8478b5b6d6b74e7d3082b89f6417321d8d1dc0307f2b30d4484bb11b441696a1"
+   "script": "basis.ts",
+   "bytes": 57561,
+   "sha256": "271d97aecef46c715858c1e0e3314ab3c4749ec327a1cc22b28c80a271a3197e"
   },
   {
    "id": "basis/basis_transcoder",
@@ -6999,7 +6999,7 @@
    "source": "https://github.com/BinomialLLC/basis_universal (from npm:three)",
    "version": "three 0.171.0",
    "licence": "Apache-2.0",
-   "script": "copied unchanged",
+   "script": "basis.ts",
    "bytes": 527333,
    "sha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a"
   },

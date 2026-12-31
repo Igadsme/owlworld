@@ -53,7 +53,7 @@ test('every menu screen passes WCAG AA checks', async ({ page }) => {
   await check(page, 'credits');
   await page.goto('/');
   await page.getByRole('button', { name: /solo/i }).click();
-  for (const tab of ['Body', 'Face', 'Hair', 'Clothes', 'Extras']) {
+  for (const tab of ['Face and hair', 'Body', 'Clothes', 'Extras']) {
     await page.getByRole('tab', { name: tab }).click();
     await check(page, `creator, ${tab}`);
   }

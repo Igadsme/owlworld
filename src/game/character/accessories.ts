@@ -267,8 +267,9 @@ function strap(
   thick: number,
 ): THREE.BufferGeometry {
   const rows = path.map(({ at, out }, i): Point[] => {
-    const before = path[Math.max(0, i - 1)].at;
-    const after = path[Math.min(path.length - 1, i + 1)].at;
+    // Looks a little further along, so that one uneven step does not twist the band.
+    const before = path[Math.max(0, i - 2)].at;
+    const after = path[Math.min(path.length - 1, i + 2)].at;
     const along = new THREE.Vector3(...after).sub(new THREE.Vector3(...before)).normalize();
     const up = new THREE.Vector3(...out).normalize();
     const side = new THREE.Vector3().crossVectors(up, along).normalize();

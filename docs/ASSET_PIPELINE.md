@@ -13,16 +13,19 @@ npm packages (CC0, MIT)      our own scripts
 
 ## Kinds of asset
 
-| Kind                                              | Made by                                            | Command                      |
-| ------------------------------------------------- | -------------------------------------------------- | ---------------------------- |
-| Sedan and SUV                                     | `scripts/assets/cars.py`, our own, in Blender      | `npm run assets:cars`        |
-| Trees, leaves, bark                               | `scripts/assets/trees.ts`, from ez-tree            | `npm run assets:trees`       |
-| Furniture that needs scanned detail               | `scripts/assets/furniture.ts`, from Poly Haven     | `npm run assets:furniture`   |
-| Bodies, faces, hair, clothes                      | `scripts/assets/people.py`, from MakeHuman         | see the script's first lines |
-| Bricks, stone, asphalt, grass, floors             | `scripts/assets/textures.py`                       | `npm run assets:textures`    |
-| Lamps, benches, bins, racks                       | `assets/props.ts`                                  | `npm run assets`             |
-| Buildings, rooms, equipment, vehicles, balls, sky | Code in `src/game/world`. Nothing to download      | none                         |
-| Sound                                             | Code in `src/game/audio`. There are no sound files | none                         |
+| Kind                                              | Made by                                                                                     | Command                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
+| Sedan and SUV                                     | `scripts/assets/cars.py`, our own, in Blender                                               | `npm run assets:cars`             |
+| Trees, leaves, bark                               | `scripts/assets/trees.ts`, from ez-tree                                                     | `npm run assets:trees`            |
+| Furniture that needs scanned detail               | `scripts/assets/furniture.ts`, from Poly Haven                                              | `npm run assets:furniture`        |
+| People: bodies, faces, hair, clothes              | `avatars.py`, `avatar_paint.py`, `avatars.ts` in `scripts/assets`, from Microsoft Rocketbox | [see here](CHARACTER_PIPELINE.md) |
+| Recorded movement                                 | `recordings.py` and `motion.ts` in `scripts/assets`, from Microsoft Rocketbox               | `npm run assets:motion`           |
+| Portraits in the character creator                | `scripts/assets/portraits.ts`                                                               | `npm run assets:portraits`        |
+| Unpacker for compressed pictures                  | `scripts/assets/basis.ts`, from three.js                                                    | `npm run assets:basis`            |
+| Bricks, stone, asphalt, grass, floors             | `scripts/assets/textures.py`                                                                | `npm run assets:textures`         |
+| Lamps, benches, bins, racks                       | `assets/props.ts`                                                                           | `npm run assets`                  |
+| Buildings, rooms, equipment, vehicles, balls, sky | Code in `src/game/world`. Nothing to download                                               | none                              |
+| Sound                                             | Code in `src/game/audio`. There are no sound files                                          | none                              |
 
 Finished files are checked in, so playing and building need no download.
 
@@ -37,8 +40,8 @@ Finished files are checked in, so playing and building need no download.
 
 ## Limits
 
-`npm run assets:check` runs in CI. It fails when a file is missing, changed without the registry, has no licence, is larger than 3.2 MB, has a picture larger than 4096 pixels, or brings all assets over 12 MB. Models are packed with meshopt and pictures as WebP. No picture is unpacked through a `data:` or `blob:` address, because the security policy forbids it.
+`npm run assets:check` runs in CI. It fails when a file is missing, changed without the registry, has no licence, is larger than 3.2 MB, has a picture larger than 4096 pixels, or passes the size limits at the top of `scripts/assets/registry.ts`. A person may take 1.9 MB and all people together 72 MB; a player only downloads the people who are near. Models are packed with meshopt. Pictures of people are KTX2, which stays compressed on the graphics card; the rest are WebP. No picture is unpacked through a `data:` or `blob:` address, because the security policy forbids it.
 
 ## Not in the pipeline
 
-Scanned heads, captured movement, strand hair, and hand-made models of single buildings. They need an artist or paid sources, which the owner has not approved.
+Scanned heads, strand hair, and hand-made models of single buildings. They need an artist or paid sources, which the owner has not approved.

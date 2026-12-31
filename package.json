@@ -41,6 +41,7 @@
     "assets:motion": "tsx scripts/assets/motion.ts",
     "studio": "tsx scripts/studio.ts",
     "assets:avatars": "tsx scripts/assets/avatars.ts",
+    "assets:basis": "tsx scripts/assets/basis.ts",
     "assets:portraits": "tsx scripts/assets/portraits.ts",
     "geo": "tsx scripts/geo/build.ts",
     "geo:check": "tsx scripts/geo/build.ts --check",

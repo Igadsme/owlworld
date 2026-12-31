@@ -578,13 +578,13 @@ try {
       }
       await page.waitForTimeout(2500);
     };
-    await wear(['Clothes', 'Tee', 'Cargo pants'], ['Body', 'Masculine'], ['Hair', 'Fade']);
+    await wear(['Face and hair', 'Short black', 'Natural'], ['Clothes', 'Denim jacket and jeans']);
     await shoot(page, 'hair-fade');
-    await wear(['Hair', 'Braids']);
+    await wear(['Face and hair', 'Long light brown']);
     await shoot(page, 'hair-braids');
-    await wear(['Extras', 'Watch', 'Satchel'], ['Clothes', 'Cargo pants']);
+    await wear(['Clothes', 'Leather jacket and cargo trousers'], ['Extras', 'Watch', 'Satchel']);
     await shoot(page, 'clothes-cargo');
-    await wear(['Body', 'Feminine'], ['Extras', 'Bracelet'], ['Clothes', 'Tank', 'Dress']);
+    await wear(['Clothes', 'Patterned dress'], ['Extras', 'Bracelet']);
     await shoot(page, 'clothes-dress');
     await page.context().close();
   }

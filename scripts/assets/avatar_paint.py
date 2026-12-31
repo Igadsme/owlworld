@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 ROOT = Path(".cache/avatars")
 #: Size of the maps that say what is where.
@@ -55,6 +56,14 @@ def load(name):
         "material": parts[-3].astype(int),
         "uv": parts[-2].reshape(-1, 2),
     }
+
+
+def spread(im):
+    """Carries skin on into the black around it, which would otherwise show along the collar."""
+    pixels = np.asarray(im).copy()
+    empty = ndimage.binary_dilation(pixels.max(axis=2) < 40, iterations=5)
+    near = ndimage.distance_transform_edt(empty, return_distances=False, return_indices=True)
+    return Image.fromarray(pixels[near[0], near[1]])
 
 
 def picture(name, *names, size=None):
@@ -344,7 +353,7 @@ def paint(name):
     body = Image.open(out / "out-body-color.png")
     joined = Image.new("RGB", (BODY, BODY * 4 // 3))
     joined.paste(body, (0, 0))
-    joined.paste(crop(strip).resize((BODY, BODY // 3), Image.LANCZOS), (0, BODY))
+    joined.paste(spread(crop(strip).resize((BODY, BODY // 3), Image.LANCZOS)), (0, BODY))
     joined.save(out / "out-body-color.png", compress_level=1)
     # Compressed pictures need sides that are multiples of four.
     size = Image.open(out / "out-body-normal.png").width * 9 // 8
