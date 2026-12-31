@@ -755,8 +755,8 @@
    "version": "1.4.0",
    "licence": "CC0-1.0",
    "script": "people.py",
-   "bytes": 1515513,
-   "sha256": "29a3aaa12fd71377adcd13d7fb567597d7eb36b7873d6e34473b5abcdbb8d3a1"
+   "bytes": 1636249,
+   "sha256": "90826d3f3757458f416f86ddd33edd7ed989c86114f3894dc64530203601c3bc"
   },
   {
    "id": "people",
@@ -765,8 +765,8 @@
    "version": "1.4.0",
    "licence": "CC0-1.0",
    "script": "people.py",
-   "bytes": 990894,
-   "sha256": "a5121b717598e0f44b3756de08af8ea5fa49e8e02d06dbdb62c83f270de5779e",
+   "bytes": 1012272,
+   "sha256": "e034e6c03332d73fbf5e6dd10d85c26d3010bff5657b45e4ae080f97bea492bb",
    "texture": [
     4096,
     4096
@@ -1169,8 +1169,8 @@
    "version": "sha256 in polyhaven.json",
    "licence": "CC0-1.0",
    "script": "photographs.py",
-   "bytes": 554144,
-   "sha256": "228a524e3c61c51cfed3d1dcf57ff0c20ea82c622dce8ae3fcb85c2e648d2493",
+   "bytes": 472138,
+   "sha256": "91d9f40cbe28c3d088bba0cb48a16421515243db79b7d3a3c047a80c6c477231",
    "texture": [
     1024,
     1024

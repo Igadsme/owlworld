@@ -221,6 +221,8 @@ function outfit(look: Appearance): { top: Garment[]; bottom: Garment[]; shoes: G
     tee: [{ part: 'tee', color: top, puff: 0.006 }],
     tank: [{ part: 'tank', tile: 'tee', color: top, puff: 0.006 }],
     'long-sleeve': [{ part: 'sleeves', color: top, puff: 0.006 }],
+    'fitted-tee': [{ part: 'fitted-tee', color: top, puff: 0.004 }],
+    raglan: [{ part: 'sleeves', color: top, puff: 0.006, sleeve: accent }],
     'button-up': [{ part: 'shirt', color: top, puff: 0.006 }],
     hoodie: [{ part: 'sleeves', tile: 'knit', color: top, puff: 0.014 }],
     sweater: [{ part: 'sleeves', tile: 'knit', color: top, puff: 0.009 }],
@@ -234,6 +236,8 @@ function outfit(look: Appearance): { top: Garment[]; bottom: Garment[]; shoes: G
   };
   const bottoms: Record<Appearance['bottom'], Garment[]> = {
     jeans: [{ part: 'jeans', color: bottom }],
+    'denim-shorts': [{ part: 'denim-shorts', color: bottom, puff: 0.004 }],
+    leggings: [{ part: 'leggings', color: bottom, puff: 0.006, rough: 0.6 }],
     chinos: [{ part: 'trousers', color: bottom }],
     joggers: [{ part: 'trousers', color: bottom, puff: 0.006 }],
     shorts: [{ part: 'shorts', color: bottom, puff: 0.008, hem: -3.1 }],

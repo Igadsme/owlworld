@@ -44,6 +44,7 @@
     "geo": "tsx scripts/geo/build.ts",
     "geo:check": "tsx scripts/geo/build.ts --check",
     "demo": "npm run build:e2e && tsx scripts/demo.ts",
+    "film": "npm run build:e2e && tsx scripts/film.ts",
     "npcs": "tsx scripts/npcs.ts",
     "geo:report": "tsx scripts/geo/report.ts",
     "test:integration": "vitest run --project integration",

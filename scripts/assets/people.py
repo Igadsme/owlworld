@@ -492,6 +492,14 @@ def add_tops():
     tank.hides = tank.hides[np.abs(MAN[tank.hides][:, 0]) < 1.45]
     register("tank", tank, "tee", tank.at, CLOTH_LODS)
 
+    fitted_tee = proxy("outfit_female_casualsuit01", WOMAN, [0]).compact()
+    box = uv_box(fitted_tee)
+    size = (512, 288)
+    where, used = surface(fitted_tee, box, size)
+    plain = 0.82 * folds(where, used, 61, 0.1) + noise((size[1], size[0]), 70, 240, 7) * 0.025
+    paint("fitted-tee", plain, box)
+    register("fitted-tee", fitted_tee, "fitted-tee", fitted_tee.at, CLOTH_LODS)
+
     shirt = proxy("outfit_male_casualsuit02", MAN, [0]).compact()
     box = uv_box(shirt)
     size = (640, 512)
@@ -539,6 +547,22 @@ def add_bottoms():
     image = crop(grey("outfit_male_casualsuit04_dye.jpg"), box, size)
     paint("jeans", level(np.where(used, image, image[used].mean()), used, 0.72, 0.95), box)
     register("jeans", jeans, "jeans", jeans.at, CLOTH_LODS)
+
+    cut = proxy("outfit_female_casualsuit02", WOMAN, [0]).compact()
+    box = uv_box(cut)
+    size = (512, 384)
+    where, used = surface(cut, box, size)
+    image = crop(grey("outfit_female_casualsuit02_dye.jpg"), box, size)
+    image = np.where(used, image, image[used].mean())
+    paint("denim-shorts", level(image, used, 0.74, 0.7), box)
+    register("denim-shorts", cut, "denim-shorts", cut.at, CLOTH_LODS)
+
+    leggings = proxy("outfit_female_sportsuit01", WOMAN, [1]).compact()
+    box = uv_box(leggings)
+    size = (384, 320)
+    where, used = surface(leggings, box, size)
+    paint("leggings", 0.8 * folds(where, used, 71, 0.07) + noise((size[1], size[0]), 90, 300, 8) * 0.02, box)
+    register("leggings", leggings, "leggings", leggings.at, CLOTH_LODS)
 
     trousers = proxy("outfit_male_elegantsuit01", MAN, [1]).compact()
     box = uv_box(trousers)

@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased: 4.0
+## 4.0.0
 
 - **Landmarks and housing drawn from photographs.** 21 landmarks and seven groups of residences on both campuses are rebuilt from pictures of the real buildings, in volumes of their own height.
 - **Grounds.** Lawns, trees, clouds, brick, and pavement are new, made from CC0 photographs and scans, with softer colours in the final picture. A brick walk circles Campus Green. Leaves between the camera and you open up.
 - **People move like people.** Walking, jogging, running, laughing, and sitting down follow recordings of real people, and everybody has a walk of their own.
 - **Hair.** Hair grows lock by lock on each head. Eight new styles: short coils, high top, beach waves, long curls, puffs, box braids, twists, and cornrows.
 - **Faces and clothes.** New eyes, brows, and lashes, softer folds, and calmer colours.
+- **New clothes.** A fitted tee, a raglan shirt, leggings, and denim shorts.
 - **Character creator.** Keep up to 12 outfits under a name, look at yourself in studio, noon, evening, or night light, and step close to the face.
 - **Cars.** The sedan and the SUV are modelled anew in Blender, with real windows, lamps, door lines, alloy wheels, and paint that mirrors the sky. Every vehicle stands in its own soft shade.
 - **Shadows reach further ahead.** The shadow map now covers what the camera looks at, not what lies behind it.
@@ -18,7 +19,7 @@
 - **Faster drawing.** Distant buildings and the ground are drawn in a few large pieces. Campus Green on High takes 361 draw calls instead of 969, with the same picture.
 - The server no longer freezes for 1.5 seconds when the first player joins.
 - **Private tests.** `INVITE_ONLY=true` asks new players for an invitation code and their agreement. Everyone can send feedback and fault reports from the menu, and staff read them in the campus office. See [PRIVATE_BETA.md](docs/PRIVATE_BETA.md).
-- `npm run studio` photographs people for review.
+- `npm run studio` photographs people for review, and `npm run film` records one visit without a cut.
 
 ## 3.0.0
 

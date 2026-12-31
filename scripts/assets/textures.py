@@ -61,7 +61,7 @@ def save(name, colour, normal=None, quality=82):
     Image.fromarray(pixels, mode).save(OUT / f"{name}.webp", quality=quality, method=6)
     if normal is not None:
         pixels = (np.clip(normal, 0, 1) * 255).round().astype(np.uint8)
-        Image.fromarray(pixels, "RGB").save(OUT / f"{name}_n.webp", quality=84, method=6)
+        Image.fromarray(pixels, "RGB").save(OUT / f"{name}_n.webp", quality=78, method=6)
     print(name, sum(f.stat().st_size for f in OUT.glob(f"{name}*.webp")) // 1024, "KB")
 
 
