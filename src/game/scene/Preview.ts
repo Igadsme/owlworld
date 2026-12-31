@@ -103,7 +103,7 @@ export class Preview {
     pmrem.dispose();
     this.scene.environment = this.room.texture;
     this.scene.environmentIntensity = 0.55;
-    openPeople({ rich: true, direct: true })
+    openPeople({ rich: true, direct: true, renderer: this.renderer })
       .then((kit) => {
         if (this.gone) {
           kit.dispose();
@@ -112,7 +112,7 @@ export class Preview {
         this.kit = kit;
         this.view = new CharacterView(this.look, kit, shadows);
         this.scene.add(this.view.group);
-        this.canvas.dataset.ready = 'true';
+        void this.view.ready.then(() => (this.canvas.dataset.ready = 'true'));
       })
       .catch((error: unknown) => {
         if (!this.gone) console.error(error);

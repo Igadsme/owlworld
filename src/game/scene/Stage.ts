@@ -197,7 +197,7 @@ export class Stage {
       loadFurniture(this.materials.rich),
       openPeople({
         rich: this.materials.rich,
-        atlas: this.options.textures === 'high' ? 4096 : 2048,
+        renderer: this.renderer,
       }),
       loadCars(),
     ]);

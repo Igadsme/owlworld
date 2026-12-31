@@ -26,7 +26,7 @@ describe('asset registry', () => {
     for (const entry of files) {
       const data = fs.readFileSync(path.join(ROOT, entry.file));
       expect(createHash('sha256').update(data).digest('hex'), entry.file).toBe(entry.sha256);
-      expect(['CC0-1.0', 'MIT', 'project']).toContain(entry.licence);
+      expect(['CC0-1.0', 'MIT', 'Apache-2.0', 'project']).toContain(entry.licence);
       expect(entry.source && entry.version, entry.file).toBeTruthy();
     }
   });

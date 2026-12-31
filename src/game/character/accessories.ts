@@ -15,10 +15,10 @@ export interface Figure {
   head: THREE.Vector3[];
   chest: THREE.Vector3[];
   hips: THREE.Vector3[];
-  /** Every point of the bare body, x y z after each other. */
+  /** Every point of the outfit and the hands, x y z after each other. */
   skin: Float32Array;
-  hairColor: [number, number, number];
-  scalp: (x: number, y: number, z: number) => number;
+  /** Loose hair: how far it stands off the head decides how wide a headband sits. */
+  hair: THREE.Vector3[];
 }
 
 export interface Run {
@@ -288,36 +288,8 @@ function strap(
   return sheet(rows, false, 0.5, Math.max(1, Math.round(long / width)));
 }
 
-const COVERS: readonly Appearance['head'][] = ['cap', 'beanie', 'bucket-hat', 'grad-cap'];
-
-/**
- * Presses hair under a hat flat against the head, so none of it pokes through, and tapers a fade
- * into its shaved sides.
- */
-export function hatLine(figure: Figure): (points: Float32Array, at: number) => void {
-  const covered = COVERS.includes(figure.look.head);
-  if (!covered && figure.look.hair !== 'fade') return () => undefined;
-  const skull = new Skull(figure);
-  const { centre } = skull;
-  return (points, at) => {
-    const x = points[at] - centre.x;
-    const y = points[at + 1] - centre.y;
-    const z = points[at + 2] - centre.z;
-    const d = Math.hypot(x, y, z);
-    const rise = Math.asin(y / d);
-    const under = covered
-      ? clamp((rise + 0.02) / 0.22, 0, 1)
-      : clamp(1.6 - (points[at + 1] - figure.eyeY) / (0.075 * figure.scale), 0, 1);
-    if (under === 0) return;
-    const angle = Math.atan2(x, z);
-    const most = skull.distance(angle, rise) + 0.004 * figure.scale;
-    if (d <= most) return;
-    const to = lerp(d, most, under) / d;
-    points[at] = centre.x + x * to;
-    points[at + 1] = centre.y + y * to;
-    points[at + 2] = centre.z + z * to;
-  };
-}
+/** Hats that hide the hair above their edge. */
+export const COVERS: readonly Appearance['head'][] = ['cap', 'beanie', 'bucket-hat', 'grad-cap'];
 
 const darker = (tint: string, k: number): THREE.Color => new THREE.Color(tint).multiplyScalar(k);
 
@@ -325,12 +297,9 @@ const darker = (tint: string, k: number): THREE.Color => new THREE.Color(tint).m
 export function dressUp(g: GeoBuilder, figure: Figure, level: number): Run[] {
   const runs: Run[] = [];
   const wear = new Dresser(g, figure, level, runs);
-  wear.collar();
   wear.hat();
   wear.glasses();
   wear.back();
-  wear.feet();
-  wear.pockets();
   wear.wrist();
   return runs;
 }
@@ -426,17 +395,21 @@ class Dresser {
     const front = (a: number): number => Math.cos(a) * 0.5 + 0.5;
     switch (head) {
       case 'cap': {
-        const edge = (a: number): number => lerp(0.02, 0.28, front(a));
-        this.crown(edge, (_a, up) => 0.012 + 0.008 * Math.sin(up * Math.PI), accent);
-        const brim = [0, 0.35, 0.7, 1].map((out) =>
-          Array.from({ length: level ? 7 : 13 }, (_, i) => {
-            const t = (i / (level ? 6 : 12)) * 2 - 1;
-            const [x, y, z] = this.skull.point(t * 1.05, edge(0), 0.012 * k);
-            const reach = out * 0.072 * Math.sqrt(Math.max(0, 1 - t * t * 0.9));
+        const edge = (a: number): number => lerp(-0.14, 0.2, front(a));
+        this.crown(edge, (_a, up) => 0.006 + 0.01 * Math.sin(up * Math.PI) ** 0.7, accent);
+        const [, low, near] = this.skull.point(0, edge(0), 0.006 * k);
+        const count = level ? 7 : 15;
+        // A bill is a tongue shape, bent down at both sides.
+        const brim = [0, 0.3, 0.6, 0.85, 1].map((out) =>
+          Array.from({ length: count }, (_, i) => {
+            const t = (i / (count - 1)) * 2 - 1;
+            const x = t * 0.072 * k;
+            const [, , z] = this.skull.point(Math.atan2(x, 0.1 * k), edge(0), 0.004 * k);
+            const reach = 0.074 * k * Math.max(0, 1 - Math.abs(t) ** 3) ** 0.55;
             return [
-              x * (1 + out * 0.04),
-              y - (0.012 * out + 0.02 * t * t) * k,
-              z + reach * k,
+              x * (1 - 0.08 * out * Math.abs(t)),
+              low - (0.004 + 0.012 * out + 0.022 * t * t) * k,
+              Math.min(z, near) + reach * out,
             ] as Point;
           }),
         );
@@ -451,14 +424,14 @@ class Dresser {
       }
       case 'beanie':
         this.crown(
-          (a) => lerp(-0.12, 0.3, front(a)),
-          (_a, up) => 0.012 + 0.024 * Math.sin(up * Math.PI * 0.5) ** 2,
+          (a) => lerp(-0.3, 0.16, front(a)),
+          (_a, up) => 0.005 + 0.016 * Math.sin(up * Math.PI * 0.5) ** 2,
           accent,
         );
         this.band(
-          (a) => lerp(-0.16, 0.24, front(a)),
-          (a) => lerp(0.2, 0.55, front(a)),
-          0.02,
+          (a) => lerp(-0.34, 0.12, front(a)),
+          (a) => lerp(0.02, 0.42, front(a)),
+          0.0095,
           darker(accent, 0.86),
         );
         this.as('weave', 1);
@@ -467,14 +440,14 @@ class Dresser {
         this.band(
           (a) => lerp(-0.05, 0.42, front(a)),
           (a) => lerp(0.2, 0.62, front(a)),
-          this.f.look.hair === 'none' || this.f.look.hair === 'buzz' ? 0.005 : 0.013,
+          Math.max(0.004, this.hairGap * 0.8),
           accent,
         );
         this.as('weave', 0.9);
         break;
       case 'bucket-hat': {
-        const edge = (a: number): number => lerp(0.0, 0.26, front(a));
-        this.crown(edge, (_a, up) => 0.014 + 0.012 * Math.sin(up * Math.PI), accent);
+        const edge = (a: number): number => lerp(-0.14, 0.2, front(a));
+        this.crown(edge, (_a, up) => 0.008 + 0.012 * Math.sin(up * Math.PI), accent);
         const across = this.segments;
         const ring = (out: number, drop: number): Point[] =>
           Array.from({ length: across }, (_, c) => {
@@ -495,8 +468,8 @@ class Dresser {
       }
       case 'grad-cap': {
         const dark = '#1b1d24';
-        const edge = (a: number): number => lerp(0.1, 0.42, front(a));
-        this.crown(edge, () => 0.012, dark);
+        const edge = (a: number): number => lerp(-0.05, 0.3, front(a));
+        this.crown(edge, () => 0.007, dark);
         const [, top] = this.skull.point(0, Math.PI / 2 - 0.01, 0.018 * k);
         const { z } = this.skull.centre;
         g.bind(BONE.head)
@@ -596,11 +569,18 @@ class Dresser {
     }
   }
 
-  /** Room that the current hair needs under a band. */
+  /** Room that the hair needs under a band. */
   private get hairGap(): number {
-    const { hair } = this.f.look;
-    if (hair === 'none' || hair === 'buzz') return 0.002;
-    return hair === 'afro' ? 0.045 : 0.018;
+    const { centre } = this.skull;
+    const gaps = this.f.hair.flatMap((p) => {
+      const [x, y, z] = [p.x - centre.x, p.y - centre.y, p.z - centre.z];
+      const d = Math.hypot(x, y, z);
+      return y < 0.03 * this.k || Math.abs(z) > 0.06 * this.k
+        ? []
+        : [d - this.skull.distance(Math.atan2(x, z), Math.asin(y / d))];
+    });
+    gaps.sort((a, b) => a - b);
+    return clamp((gaps[Math.floor(gaps.length * 0.85)] ?? 0) / this.k, 0.002, 0.06);
   }
 
   private hijab(): void {
@@ -671,67 +651,6 @@ class Dresser {
       darker(accent, 0.94),
     );
     this.as('weave', 0.85);
-  }
-
-  collar(): void {
-    const { g, k, f } = this;
-    const top = CLOTH_COLORS[f.look.topColor];
-    if (f.look.top !== 'hoodie') return;
-    const [, neckY, neckZ] = this.joint('neck');
-    const across = [20, 12, 8][this.level];
-    // The hood lies folded down: a thick collar that swells behind the neck.
-    const ring = (out: number, y: number, back: number): Point[] =>
-      Array.from({ length: across }, (_, c): Point => {
-        const a = (c / across) * Math.PI * 2;
-        const behind = (1 - Math.cos(a)) / 2;
-        const r = (0.062 + out + behind * back) * k;
-        return [
-          Math.sin(a) * r * 1.12,
-          neckY + (y + behind * 0.03 - (1 - behind) * 0.035) * k,
-          neckZ + 0.012 * k + Math.cos(a) * r,
-        ];
-      });
-    g.bind(BONE.chest).add(
-      sheet(
-        [
-          ring(0.03, -0.05, 0.05),
-          ring(0.045, -0.025, 0.07),
-          ring(0.036, 0.01, 0.06),
-          ring(0.014, 0.022, 0.03),
-          ring(0.002, 0.006, 0.006),
-          ring(0.0, -0.04, 0),
-        ],
-        true,
-        3,
-      ),
-      darker(top, 1),
-    );
-    this.as('weave', 1);
-    if (this.level === 2) return;
-    for (const x of [-0.03, 0.03]) {
-      const y0 = neckY - 0.07 * k;
-      const path = [0, 0.05, 0.1, 0.15].map((d): Point => {
-        const y = y0 - d * k;
-        return [x * k, y, this.trunk.depth(x * k, y, 1) + 0.006 * k];
-      });
-      g.bind(BONE.chest).add(
-        tube(path, () => 0.0028 * k, 5),
-        '#e9e4d8',
-      );
-    }
-    this.as('plain', 0.8);
-    const low = this.joint('spine')[1] - 0.05 * k;
-    const pocket = [0, 0.33, 0.66, 1].map((t) =>
-      Array.from({ length: 9 }, (_, i): Point => {
-        const half = lerp(0.135, 0.085, t);
-        const x = ((i / 8) * 2 - 1) * half * k;
-        const y = low + t * 0.15 * k;
-        const edge = i === 0 || i === 8 || t === 0 || t === 1;
-        return [x, y, this.trunk.depth(x, y, 1) + (edge ? 0.006 : 0.017) * k];
-      }),
-    );
-    g.bind(BONE.spine).add(sheet(pocket, false, 2), darker(top, 0.94));
-    this.as('weave', 1);
   }
 
   glasses(): void {
@@ -1061,58 +980,6 @@ class Dresser {
     }
   }
 
-  /** The big flapped pockets on the thighs of cargo trousers. */
-  pockets(): void {
-    const { g, k, f, level } = this;
-    if (f.look.bottom !== 'cargo-pants' || level === 2) return;
-    const tint = CLOTH_COLORS[f.look.bottomColor];
-    for (const side of ['L', 'R'] as const) {
-      const [hipX, hipY] = this.joint(`thigh${side}`);
-      const [kneeX, kneeY] = this.joint(`shin${side}`);
-      const out = Math.sign(hipX);
-      const at = (t: number): Point => {
-        const y = lerp(hipY, kneeY, t);
-        const near = f.hips.filter((p) => p.x * out > 0 && Math.abs(p.y - y) < 0.03 * k);
-        const x = Math.max(...near.map((p) => p.x * out), lerp(hipX, kneeX, t) * out);
-        const outer = near.filter((p) => p.x * out > x - 0.02 * k);
-        const z = outer.reduce((sum, p) => sum + p.z, 0) / Math.max(1, outer.length);
-        return [x * out, y, z];
-      };
-      const [topX, topY, topZ] = at(0.56);
-      const [lowX, lowY] = at(0.9);
-      const tilt = Math.atan2(topX - lowX, topY - lowY);
-      const tall = topY - lowY;
-      g.bind(BONE[`thigh${side}`])
-        .soft(
-          0.02 * k,
-          tall,
-          0.125 * k,
-          tint,
-          {
-            x: lowX - out * 0.007 * k,
-            y: lowY,
-            z: topZ,
-            rz: -tilt,
-          },
-          0.006 * k,
-        )
-        .soft(
-          0.026 * k,
-          0.045 * k,
-          0.133 * k,
-          darker(tint, 0.86),
-          {
-            x: topX - out * 0.009 * k,
-            y: topY - 0.036 * k,
-            z: topZ,
-            rz: -tilt,
-          },
-          0.005 * k,
-        );
-    }
-    this.as('weave', 0.95);
-  }
-
   /** Something on the left wrist. A long sleeve covers all but the edge of it. */
   wrist(): void {
     const { g, k, f, level } = this;
@@ -1198,78 +1065,5 @@ class Dresser {
         level ? 10 : 24,
       );
     this.as('plain', 0.28);
-  }
-
-  feet(): void {
-    const { g, k, f, level } = this;
-    if (f.look.shoes !== 'sandals') return;
-    const tint = CLOTH_COLORS[f.look.shoeColor];
-    for (const side of ['L', 'R'] as const) {
-      const [x, , z] = this.joint(`foot${side}`);
-      const [toeX, , toeZ] = this.joint(`toe${side}`);
-      const foot = BONE[`foot${side}`];
-      const lengthways = Math.atan2(toeX - x, toeZ - z);
-      g.bind((_x, _y, pz) => [foot, BONE[`toe${side}`], clamp((pz - toeZ + 0.02) / 0.03, 0, 1)]).at(
-        0,
-        0,
-        0,
-        0,
-        () => {
-          const outline = (y: number, grow: number): Point[] =>
-            Array.from({ length: level ? 10 : 20 }, (_, i): Point => {
-              const a = (i / (level ? 10 : 20)) * Math.PI * 2;
-              const l = Math.cos(a) * (0.132 + grow);
-              const w = Math.sin(a) * (0.047 + grow + Math.cos(a) * 0.007);
-              const cx = (x + toeX) / 2;
-              const cz = z + 0.055 * k;
-              return [
-                cx + (w * Math.cos(lengthways) + l * Math.sin(lengthways)) * k,
-                y,
-                cz + (l * Math.cos(lengthways) - w * Math.sin(lengthways)) * k,
-              ];
-            });
-          const flat = outline(0.012 * k, 0).map((): Point => [
-            (x + toeX) / 2,
-            0.0125 * k,
-            z + 0.055 * k,
-          ]);
-          g.add(
-            sheet(
-              [
-                outline(0, 0),
-                outline(0.004, 0.002),
-                outline(0.011 * k, 0.001),
-                outline(0.012 * k, -0.004),
-                flat,
-              ],
-              true,
-              1,
-            ),
-            darker(tint, 0.6),
-          );
-        },
-      );
-      this.as('weave', 0.9);
-      for (const [dz, tall] of [
-        [0.095, 0.05],
-        [0.02, 0.082],
-      ]) {
-        const at = z + dz * k;
-        const cx = lerp(x, toeX, clamp(dz / 0.11, 0, 1));
-        const over = Array.from({ length: 9 }, (_, i) => {
-          const a = (i / 8) * Math.PI;
-          return {
-            at: [
-              cx + Math.cos(a) * 0.048 * k,
-              (0.012 + Math.sin(a) ** 0.8 * tall) * k,
-              at,
-            ] as Point,
-            out: [Math.cos(a), Math.sin(a), 0] as Point,
-          };
-        });
-        g.bind(foot).add(strap(over, 0.024 * k, 0.003 * k), tint);
-      }
-      this.as('weave', 0.7);
-    }
   }
 }

@@ -749,6 +749,54 @@ th[scope='row'] span {
   border-color: var(--paper);
   box-shadow: 0 0 0 3px var(--ink);
 }
+/* The colour somebody was photographed in: every colour at once. */
+.swatch.is-natural input {
+  background: conic-gradient(#d9a27e, #8a5a3c, #3b2a22, #7a8ea3, #c9b28a, #d9a27e);
+}
+.portraits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
+  gap: 0.4rem;
+  max-height: 21rem;
+  margin-top: 0.45rem;
+  padding: 4px;
+  overflow-y: auto;
+}
+.portraits.is-outfit {
+  max-height: 24rem;
+}
+.portrait {
+  position: relative;
+}
+.portrait input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.portrait span {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: #9fb0ba url('/assets/avatars/faces.jpg') no-repeat;
+  background-size: 1100% 400%;
+}
+.is-outfit .portrait span {
+  aspect-ratio: 120 / 210;
+  background-image: url('/assets/avatars/outfits.jpg');
+}
+.portrait input:checked + span {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+}
+.portrait input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
 .chip {
   position: relative;
 }

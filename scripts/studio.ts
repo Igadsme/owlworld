@@ -17,6 +17,7 @@ const wanted = JSON.parse(fs.readFileSync(sheet, 'utf8')) as {
   figures: Figure[];
   columns: number;
   cell: [number, number];
+  still?: boolean;
 };
 const server = await createServer({
   server: { port: 0 },
@@ -35,6 +36,6 @@ page.on('console', (message) => {
 await page.addInitScript(`window.sheet = ${JSON.stringify(wanted)}`);
 await page.goto(`${server.resolvedUrls!.local[0]}tests/studio/index.html`);
 await page.waitForSelector('body[data-ready=true]', { timeout: 120_000 });
-await page.screenshot({ path: out });
+await page.screenshot(out.endsWith('.jpg') ? { path: out, quality: 84 } : { path: out });
 await browser.close();
 await server.close();

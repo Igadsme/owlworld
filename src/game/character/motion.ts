@@ -3,9 +3,10 @@ import recorded from './motion.json';
 
 /**
  * Motion recorded from real people, already turned into angles for our own bones.
- * scripts/assets/motion.ts writes motion.json from the CMU Motion Capture Database.
+ * scripts/assets/motion.ts writes motion.json from the recordings that come with Rocketbox.
  */
 export type Recording = keyof typeof recorded.clips;
+export type Sex = 'f' | 'm';
 
 interface Track {
   duration: number;
@@ -16,7 +17,7 @@ interface Track {
 }
 
 const BONE_AT = (recorded.bones as BoneName[]).map((name) => BONE[name] * 3);
-/** Three angles per bone, then the hips: sideways, up, and ahead, in leg lengths. */
+/** Three angles per bone, then the hips: sideways, up, and ahead, in standing heights. */
 export const ROW = BONE_AT.length * 3 + 3;
 const SCALE = 1 / 5000;
 

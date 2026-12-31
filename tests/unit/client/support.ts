@@ -42,9 +42,10 @@ export function stubCanvas(): void {
 export function serveAssets(): void {
   vi.spyOn(THREE.FileLoader.prototype, 'load').mockImplementation(((
     url: string,
-    onLoad: (data: ArrayBuffer) => void,
+    onLoad: (data: ArrayBuffer | string) => void,
   ) => {
     const file = readFileSync(`public${url}`);
+    if (url.endsWith('.json')) return onLoad(file.toString());
     const data = new ArrayBuffer(file.length);
     new Uint8Array(data).set(file);
     onLoad(data);

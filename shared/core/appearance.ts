@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createRng } from './math';
+import { PEOPLE, PERSON_IDS, personCard } from './people';
 
 export const SKIN_TONES = [
   '#fbe3d0',
@@ -145,6 +146,10 @@ export const LOCKED_WEARABLES: Record<string, string> = {
   'owl-wings': 'owl-wings',
 };
 
+/** Parts of somebody that can keep the colours they were photographed in. */
+export const KEEPS = ['skin', 'hair', 'eyes', 'top', 'bottom', 'shoes'] as const;
+export type Keep = (typeof KEEPS)[number];
+
 const index = (list: readonly unknown[]) =>
   z
     .number()
@@ -185,6 +190,10 @@ export const appearanceSchema = z.strictObject({
   back: z.enum(BACKWEAR),
   // New in 3.0; everyone from before then has bare wrists.
   wrist: z.enum(WRISTWEAR).default('none'),
+  // New in 5.0. Looks from before then name nobody; `likeness` finds who comes closest.
+  person: z.enum(PERSON_IDS).optional(),
+  outfit: z.enum(PERSON_IDS).optional(),
+  keep: z.array(z.enum(KEEPS)).max(KEEPS.length).default([]),
 });
 
 export type Appearance = z.infer<typeof appearanceSchema>;
@@ -192,6 +201,9 @@ export type Appearance = z.infer<typeof appearanceSchema>;
 /** A look saved by an earlier release, with everything added since filled in. */
 export const completeLook = (saved: Partial<Appearance>): Appearance => ({
   ...DEFAULT_APPEARANCE,
+  person: undefined,
+  outfit: undefined,
+  keep: [],
   ...saved,
 });
 
@@ -221,6 +233,9 @@ export const DEFAULT_APPEARANCE: Appearance = {
   eyewear: 'none',
   back: 'backpack',
   wrist: 'none',
+  person: 'm-adult-02',
+  outfit: 'm-adult-06',
+  keep: ['skin', 'hair', 'eyes', 'bottom', 'shoes'],
 };
 
 export function randomAppearance(seed: number): Appearance {
@@ -258,9 +273,26 @@ export function randomAppearance(seed: number): Appearance {
   const facial = womanly
     ? (['none', 'freckles', 'blush'] as const)
     : (['none', 'stubble', 'beard', 'moustache', 'freckles'] as const);
+  const chosen = pick(
+    PEOPLE.filter(
+      (one) => one.cut === (womanly || (frame === 'neutral' && rng() < 0.5) ? 'f' : 'm'),
+    ).filter((one) => !one.formal && (one.age === 'young' || rng() < 0.15)),
+  );
+  const wardrobe = PEOPLE.filter((one) => one.cut === chosen.cut && !one.formal);
+  // Most wear something of their own; hoods and caps go with the clothes they came with.
+  const outfit = chosen.covered || rng() < 0.35 ? chosen : pick(wardrobe);
+  const keep: Keep[] = ['eyes'];
+  // The faces lean light, so many get another tone; hair then goes dark along with it.
+  if (rng() < 0.55 || Math.abs(chosen.skin - skin) < 2) keep.push('skin', 'hair');
+  if (rng() < 0.45) keep.push('top');
+  if (rng() < 0.7) keep.push('bottom');
+  if (rng() < 0.75) keep.push('shoes');
   return {
+    person: chosen.id,
+    outfit: outfit.id,
+    keep,
     frame,
-    age: 'young',
+    age: personCard(chosen.id).age,
     face: Math.floor(rng() * FACES),
     body: pick(BODY_TYPES),
     height: (womanly ? 0.94 : 0.97) + Math.round(rng() * 9) / 100,
@@ -280,7 +312,7 @@ export function randomAppearance(seed: number): Appearance {
     bottomColor: bottom in trousers ? pick(trousers[bottom as keyof typeof trousers]) : color(),
     shoes: pick(SHOE_STYLES),
     shoeColor: pick([0, 0, 1, 1, 2, 9, 12, 3]),
-    head: rng() < 0.65 ? 'none' : free(HEADWEAR),
+    head: chosen.covered || rng() < 0.8 ? 'none' : free(HEADWEAR),
     eyewear: rng() < 0.7 ? 'none' : free(EYEWEAR),
     back: rng() < 0.5 ? 'backpack' : free(BACKWEAR),
     wrist: rng() < 0.55 ? 'none' : pick(WRISTWEAR),

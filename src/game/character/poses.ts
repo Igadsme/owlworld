@@ -1,7 +1,9 @@
 import { clamp, TAU } from '../../../shared/core/math';
 import type { AnimationName } from '../../../shared/protocol/binary';
+import * as THREE from 'three';
 import { calm, writeFace, type Expression, type Mouth } from './face';
-import { addRecording, lengthOf } from './motion';
+import { repertoire, writeTurn, type Act, type ActKind } from './acts';
+import { addRecording, lengthOf, type Recording, type Sex } from './motion';
 import { BONE, BONES, type BoneName, type SidedBone } from './rig';
 
 /** Networked animations plus local-only ones for landings, NPC routines, and the preview. */
@@ -27,9 +29,10 @@ export type ClipName =
 /**
  * Euler angles for every bone, then hip offsets x, y, z, then how high the lower foot is off the
  * ground, how firmly the feet belong on the ground (0 lets them hang, 1 plants them), and how much
- * of the weight is on a seat.
+ * of the weight is on a seat. The last number says how far a recorded height of the hips is to be
+ * trusted over one worked out from the legs.
  */
-export const POSE_SIZE = BONES.length * 3 + 8;
+export const POSE_SIZE = BONES.length * 3 + 9;
 export type Pose = Float32Array;
 export const createPose = (): Pose => new Float32Array(POSE_SIZE);
 export const HIP = BONES.length * 3;
@@ -39,6 +42,7 @@ export const SEATED = HIP + 5;
 /** How firmly the feet are on bicycle pedals, and how far round the cranks are, in turns. */
 export const PEDALS = HIP + 6;
 export const CRANK = HIP + 7;
+export const TRUST = HIP + 8;
 
 const { sin, cos, abs, max } = Math;
 
@@ -111,10 +115,15 @@ export interface Gait {
   reach: number;
   /** 0 walks, 1 runs, and between the two is a jog. */
   jog: number;
-  /** 0 walks upright and briskly, 1 slouches along. */
-  slouch: number;
+  /** 0 walks briskly, 1 strolls. */
+  stroll: number;
+  /** Whose steps, out of those that were recorded. */
+  sex: Sex;
+  walk: 0 | 1 | 2 | 3;
+  slow: 0 | 1;
+  run: 0 | 1;
 }
-const STROLL: Gait = { reach: 1, jog: 0, slouch: 0 };
+const STROLL: Gait = { reach: 1, jog: 0, stroll: 0, sex: 'm', walk: 0, slow: 0, run: 0 };
 
 /** Nobody walks at the speed of a run: a fast walk turns into a jog on the way. */
 export function jogging(speed: number, run: boolean): number {
@@ -128,21 +137,21 @@ export function strideReach(speed: number, run: boolean): number {
 }
 
 /** Reach of the steps that were recorded. */
-const RECORDED = { walk: 0.88, run: 0.95 } as const;
+const RECORDED = { walk: 0.88, stroll: 0.72, run: 0.82 } as const;
 
 /** `cycle` is measured in strides, so feet stay planted at any speed. */
-function stride(p: PoseWriter, cycle: number, { reach, jog, slouch }: Gait): void {
+function stride(p: PoseWriter, cycle: number, gait: Gait): void {
+  const { reach, jog, stroll, sex } = gait;
   const { out } = p;
   const walk = 1 - jog;
-  const slow = clamp(reach / RECORDED.walk, 0.55, 1.18);
-  const fast = clamp(reach / RECORDED.run, 0.6, 1.12);
+  const size = (name: keyof typeof RECORDED): number => clamp(reach / RECORDED[name], 0.55, 1.2);
   let sway = 0;
-  if (walk > 0) {
-    if (slouch > 0) sway += addRecording(out, 'slouch', cycle, walk * slouch, slow)[0] * walk;
-    if (slouch < 1)
-      sway += addRecording(out, 'walk', cycle, walk * (1 - slouch), slow)[0] * walk * 0.5;
-  }
-  if (jog > 0) addRecording(out, 'run', cycle, jog, fast);
+  const add = (name: Recording, share: number, scale: number): void => {
+    if (share > 0) sway += addRecording(out, name, cycle, share, scale)[0] * share;
+  };
+  add(`${sex}-stroll-${gait.slow}`, walk * stroll, size('stroll'));
+  add(`${sex}-walk-${gait.walk}`, walk * (1 - stroll), size('walk'));
+  add(`${sex}-run-${gait.run}`, jog, size('run'));
   for (const [side, phase] of [
     ['L', 0],
     ['R', 0.5],
@@ -150,7 +159,7 @@ function stride(p: PoseWriter, cycle: number, { reach, jog, slouch }: Gait): voi
     const at = cycle + phase;
     p.turn(`toe${side}`, -(TOES.walk(at) * walk + TOES.run(at) * jog) * reach);
   }
-  p.hips(0, 0, sway * 0.5)
+  p.hips(0, 0, sway * 0.9)
     .both('knuckle', 0, 0, -0.35 * jog)
     .both('finger', 0, 0, -0.35 * jog);
   // Between push-off and landing a runner touches nothing.
@@ -466,8 +475,13 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('head', 0.06, sin(t * 1.4) * 0.12);
   },
   laugh: (p, t) => {
-    const [side] = addRecording(p.out, 'laugh', t / lengthOf('laugh'), 1);
-    p.hips(0, 0, side * 0.9);
+    breathe(p, t);
+    const shake = sin(t * 19) * (0.5 + 0.5 * sin(t * 2.2));
+    p.turn('spine', 0.1 + shake * 0.02)
+      .turn('chest', 0.1 + shake * 0.03)
+      .turn('head', -0.12 + shake * 0.03)
+      .both('arm', -0.25, 0, 0.12)
+      .both('fore', -1.1, 0, -0.35);
   },
   point: (p, t) => {
     breathe(p, t);
@@ -776,7 +790,8 @@ export function plantFeet(
   const left = soleAt(legAt(pose, build, 'L'), build);
   const right = soleAt(legAt(pose, build, 'R'), build);
   const lower = Math.min(steps[0], steps[1], 0);
-  const hips = -Math.min(left, right) + build.drop + pose[AIR] + lower;
+  const legs = -Math.min(left, right) + build.drop + pose[AIR] + lower;
+  const hips = legs + (free + lower - legs) * pose[TRUST];
   if (steps[0] !== lower || steps[1] !== lower) {
     liftFoot(pose, build, 'L', (steps[0] - lower) * planted);
     liftFoot(pose, build, 'R', (steps[1] - lower) * planted);
@@ -824,11 +839,81 @@ export interface Motion {
 }
 
 /** Relaxed eyelids cover the top of the iris; a blink brings them down the rest of the way. */
-const LID_REST = 0.06;
-const LID_SHUT = 0.5;
+export const LID_REST = 0.06;
+export const LID_SHUT = 0.5;
 
-/** Seconds it takes to sit down. */
-const SIT_DOWN = 1.6;
+interface Performance {
+  /** What the legs and hips do, and the rest too unless something else is named for it. */
+  base: ActKind;
+  upper?: ActKind;
+  /** Arms that hold or touch something keep to the drawn pose. */
+  arms?: 'both' | 'right';
+}
+/** Which clips are played from recordings, once those have arrived. */
+const PERFORMED: Partial<Record<ClipName, Performance>> = {
+  idle: { base: 'idle' },
+  talk: { base: 'talk' },
+  phone: { base: 'phone' },
+  call: { base: 'call' },
+  sip: { base: 'idle', arms: 'right' },
+  wave: { base: 'wave' },
+  cheer: { base: 'cheer' },
+  clap: { base: 'clap' },
+  laugh: { base: 'laugh' },
+  shrug: { base: 'shrug' },
+  dance: { base: 'dance' },
+  stretch: { base: 'stretch' },
+  point: { base: 'idle', arms: 'both' },
+  browse: { base: 'idle', arms: 'both' },
+  eat: { base: 'idle', arms: 'both' },
+  sitting: { base: 'sit' },
+  'sit-talk': { base: 'sit', upper: 'talk' },
+  'sit-phone': { base: 'sit', upper: 'phone' },
+  'sit-sip': { base: 'sit', arms: 'right' },
+  'sit-wave': { base: 'sit', arms: 'right' },
+  'sit-eat': { base: 'sit', arms: 'both' },
+  'sit-read': { base: 'sit', arms: 'both' },
+  'sit-write': { base: 'sit', arms: 'both' },
+  'sit-work': { base: 'sit', arms: 'both' },
+};
+/** Seconds of one act before the next, for those that nobody watches from start to end. */
+const TURNS: Partial<Record<ActKind, [least: number, most: number]>> = {
+  talk: [5, 11],
+  listen: [3, 8],
+  sit: [9, 20],
+  idle: [6, 16],
+};
+/** These always start at the beginning. */
+const ONCE = new Set<ActKind>(['wave', 'cheer', 'laugh', 'shrug', 'stretch']);
+/** One recording being played. */
+interface Playing {
+  kind: ActKind;
+  act: Act;
+  at: number;
+  until: number;
+}
+const ARM = ['clav', 'arm', 'fore', 'hand', 'thumb', 'knuckle', 'finger'] as const;
+const SWUNG = (['L', 'R'] as const).flatMap((side) =>
+  (['arm', 'fore', 'hand'] as const).map((bone) => BONE[`${bone}${side}`]),
+);
+
+const e1 = new THREE.Euler();
+const q1 = new THREE.Quaternion();
+const q2 = new THREE.Quaternion();
+/** Between two poses. Arms take the short way round, which their angles alone would not tell. */
+function between(out: Pose, from: Pose, to: Pose, k: number): void {
+  for (let i = 0; i < POSE_SIZE; i += 1) out[i] = from[i] + (to[i] - from[i]) * k;
+  if (k <= 0 || k >= 1) return;
+  for (const bone of SWUNG) {
+    const i = bone * 3;
+    if (abs(from[i] - to[i]) + abs(from[i + 1] - to[i + 1]) + abs(from[i + 2] - to[i + 2]) < 0.6)
+      continue;
+    q1.setFromEuler(e1.set(from[i], from[i + 1], from[i + 2], 'YXZ'));
+    q2.setFromEuler(e1.set(to[i], to[i + 1], to[i + 2], 'YXZ'));
+    writeTurn(out, bone, q1.slerp(q2, k));
+  }
+}
+
 /** Knees a little above the seat, and heels a hand's width below it. */
 const LOW_FLOOR = { thigh: -1.8, shin: 0.75, foot: 0.3 } as const;
 
@@ -841,6 +926,13 @@ export class Animator {
   private readonly target = createPose();
   private readonly out = createPose();
   private readonly seat = createPose();
+  private readonly drawn = createPose();
+  private base: Playing | null = null;
+  private upper: Playing | null = null;
+  /** In a chat: whether it is this person's turn to speak. */
+  private speaks: boolean;
+  private luck: number;
+  private pace = 0.2;
   private clip: ClipName = 'idle';
   private time: number;
   private cycle = 0;
@@ -858,32 +950,133 @@ export class Animator {
   /** Added to whatever the clip puts on a face, such as a smile at somebody. */
   feeling: Partial<Expression> = {};
   readonly motion: Motion = { lean: 0, bank: 0, drift: 0 };
-  private readonly shown = calm();
+  private readonly shown = { ...calm(), speaking: 0 };
   /** Where the head should turn, relative to the body: left and up, in radians. */
   attention: { yaw: number; pitch: number } | null = null;
   /** In a car the floor is close under the seat, so the legs reach forward and not down. */
   lowFloor = false;
   private readonly look = { yaw: 0, pitch: 0 };
+  /** 1 while something has this person's attention, and a recording may not turn the head away. */
+  private heed = 0;
 
   /** `offset` desynchronises crowds so nobody breathes in unison. */
   constructor(
     offset = 0,
     private build: Build | null = null,
+    sex: Sex = 'm',
   ) {
     this.time = offset;
     this.cycle = offset % 1;
     this.blinkIn = 0.6 + ((offset * 7.3) % 4);
     // Everybody has a walk of their own.
-    this.gait = { reach: 1, jog: 0, slouch: (offset * 3.7) % 1 };
+    this.luck = Math.floor(abs(offset) * 7919 + 1) % 233280;
+    this.speaks = this.chance() < 0.5;
+    this.gait = {
+      reach: 1,
+      jog: 0,
+      stroll: 0,
+      sex,
+      walk: Math.floor(this.chance() * 4) as Gait['walk'],
+      slow: Math.floor(this.chance() * 2) as Gait['slow'],
+      run: Math.floor(this.chance() * 2) as Gait['run'],
+    };
   }
 
-  resize(build: Build): void {
+  resize(build: Build, sex: Sex = this.gait.sex): void {
     this.build = build;
+    if (sex !== this.gait.sex) this.base = this.upper = null;
+    this.gait.sex = sex;
+  }
+
+  /** The same person makes the same choices every time. */
+  private chance(): number {
+    this.luck = (this.luck * 9301 + 49297) % 233280;
+    return this.luck / 233280;
+  }
+
+  /** Picks something to do, and not the same thing twice in a row. */
+  private pick(kind: ActKind, before: Playing | null, first: boolean): Playing | null {
+    let known = repertoire()?.of(kind, this.gait.sex) ?? [];
+    if (known.length === 0) return null;
+    // Scratching one's head is for now and then.
+    const calm = kind === 'idle' || kind === 'sit' ? known.filter((act) => act.seconds > 10) : [];
+    if (calm.length && this.chance() < 0.7) known = calm;
+    const others = known.length > 1 ? known.filter((act) => act !== before?.act) : known;
+    const act = others[Math.floor(this.chance() * others.length)];
+    const turn = TURNS[kind];
+    const length = turn
+      ? Math.min(act.seconds, turn[0] + this.chance() * (turn[1] - turn[0]))
+      : act.seconds;
+    // Whoever comes into view has been at it for a while.
+    const at = turn || (first && !ONCE.has(kind)) ? this.chance() * (act.seconds - length) : 0;
+    return { kind, act, at, until: at + length };
+  }
+
+  /** Moves a recording on, and to the next one at its end. Returns null without recordings. */
+  private advance(kind: ActKind, now: Playing | null, dt: number): Playing | null {
+    const wanted = kind === 'talk' ? (this.speaks ? 'talk' : 'listen') : kind;
+    if (now?.kind === wanted) {
+      now.at += dt;
+      if (now.at < now.until) return now;
+      if (kind === 'talk') this.speaks = now.kind === 'listen' || this.chance() < 0.25;
+    }
+    const next = this.pick(
+      kind === 'talk' ? (this.speaks ? 'talk' : 'listen') : kind,
+      now,
+      now === null,
+    );
+    if (next && now) {
+      this.from.set(this.current);
+      this.blend = 0;
+      this.pace = 0.45;
+    }
+    return next;
+  }
+
+  /** Replaces the drawn pose in `target` with what somebody really did. */
+  private perform(dt: number): void {
+    const plan = PERFORMED[this.clip];
+    const known = repertoire();
+    if (!plan || !known) {
+      this.base = this.upper = null;
+      return;
+    }
+    this.base = this.advance(plan.base, this.base, dt);
+    this.upper = plan.upper ? this.advance(plan.upper, this.upper, dt) : null;
+    const { base, upper, target, drawn } = this;
+    if (!base) return;
+    drawn.set(target);
+    const [side, up, ahead] = known.write(target, base.act, base.at, upper ? 'lower' : 'all');
+    if (upper) known.write(target, upper.act, upper.at, 'upper');
+    const height = this.build?.hips ?? 0.92;
+    const seated = drawn[SEATED] > 0;
+    target[HIP] = side * height;
+    target[HIP + 1] = seated ? drawn[HIP + 1] : up * height;
+    target[HIP + 2] = seated ? drawn[HIP + 2] : ahead * height;
+    target[TRUST] = seated ? 0 : 1;
+    target[AIR] = 0;
+    if (!plan.arms) return;
+    for (const joint of ARM)
+      for (const hand of plan.arms === 'both' ? (['L', 'R'] as const) : (['R'] as const)) {
+        const i = BONE[`${joint}${hand}`] * 3;
+        for (let axis = 0; axis < 3; axis += 1) target[i + axis] = drawn[i + axis];
+      }
+    // Heads and shoulders follow what the hands are doing, and still live a little.
+    for (const bone of ['chest', 'neck', 'head'] as const)
+      for (let axis = 0; axis < 3; axis += 1) {
+        const i = BONE[bone] * 3 + axis;
+        target[i] = target[i] * 0.4 + drawn[i];
+      }
   }
 
   /** Seconds since the current clip started, for clips that do not loop. */
   get elapsed(): number {
     return this.time;
+  }
+
+  /** What the face shows right now, and whether its owner is talking. */
+  get mood(): Expression & { speaking: number } {
+    return this.shown;
   }
 
   get playing(): ClipName {
@@ -894,6 +1087,8 @@ export class Animator {
     if (clip === this.clip) return;
     this.from.set(this.current);
     this.blend = 0;
+    this.pace = BLEND[clip] ?? 0.28;
+    if (this.base && this.base.kind !== PERFORMED[clip]?.base) this.base = null;
     const looping =
       ['idle', 'phone', 'talk', 'call', 'sip'].includes(clip) || clip.startsWith('sit');
     if (!looping) this.time = 0;
@@ -913,15 +1108,17 @@ export class Animator {
     const ease = Math.min(1, dt * 8);
     gait.reach += (strideReach(speed, run) - gait.reach) * ease;
     if (moving) gait.jog += (jogging(speed, run) - gait.jog) * ease;
+    const slow = 1 - clamp((speed - 0.85) / 0.55, 0, 1);
+    gait.stroll += (slow - gait.stroll) * ease;
     const stride = this.build && moving ? measureStride(this.build, gait) : null;
     this.cycle += (dt * speed) / (stride?.length ?? (1.5 + 1.15 * gait.jog) * gait.reach);
     writePose(this.target, this.clip, this.time, crank ?? this.cycle, gait);
     if (this.build && stride) holdFeet(this.target, this.build, this.cycle, gait.jog, stride);
-    if (this.lowering < SIT_DOWN) this.sitDown(dt);
-    this.blend = Math.min(1, this.blend + dt / (BLEND[this.clip] ?? 0.2));
+    this.perform(dt);
+    if (this.lowering < lengthOf(`${gait.sex}-sit-down`)) this.sitDown(dt);
+    this.blend = Math.min(1, this.blend + dt / this.pace);
     const k = this.blend * this.blend * (3 - 2 * this.blend);
-    for (let i = 0; i < POSE_SIZE; i += 1)
-      this.current[i] = this.from[i] + (this.target[i] - this.from[i]) * k;
+    between(this.current, this.from, this.target, k);
     this.current[CRANK] = this.target[CRANK];
     this.out.set(this.current);
     if (this.lowFloor) this.reachForward();
@@ -934,15 +1131,17 @@ export class Animator {
   private sitDown(dt: number): void {
     this.lowering += dt;
     const { target, seat } = this;
-    const at = Math.min(1, this.lowering / SIT_DOWN);
-    const settled = clamp((at - 0.55) / 0.45, 0, 1);
+    const name = `${this.gait.sex}-sit-down` as const;
+    const at = Math.min(1, this.lowering / lengthOf(name));
+    const settled = clamp((at - 0.6) / 0.4, 0, 1);
     const k = settled * settled * (3 - 2 * settled);
     seat.fill(0);
-    const leg = this.build ? this.build.thigh + this.build.shin : 0.85;
-    const [side, up, ahead] = addRecording(seat, 'sit-down', at, 1, 1, true);
-    seat[HIP] = side * leg;
-    seat[HIP + 2] = (ahead + 0.56) * leg;
-    seat[SEATED] = clamp((1.04 - up) / 0.36, 0, 1);
+    const height = this.build?.hips ?? 0.92;
+    const [side, up, ahead] = addRecording(seat, name, at, 1, 1, true);
+    seat[HIP] = side * height;
+    // Whoever sits is drawn at the seat, and the recording starts in front of it.
+    seat[HIP + 2] = (ahead + 0.5) * height;
+    seat[SEATED] = clamp((1 - up) / 0.336, 0, 1);
     for (let i = 0; i < HIP + 6; i += 1) target[i] = seat[i] + (target[i] - seat[i]) * k;
   }
 
@@ -994,6 +1193,8 @@ export class Animator {
     const wanted = this.attention;
     look.yaw += (clamp(wanted?.yaw ?? 0, -1.15, 1.15) - look.yaw) * ease;
     look.pitch += (clamp(wanted?.pitch ?? 0, -0.5, 0.5) - look.pitch) * ease;
+    this.heed += ((wanted ? 1 : 0) - this.heed) * ease;
+    for (const bone of [BONE.neck, BONE.head]) out[bone * 3 + 1] *= 1 - 0.75 * this.heed;
     out[BONE.neck * 3 + 1] += look.yaw * 0.35;
     out[BONE.head * 3 + 1] += look.yaw * 0.45;
     out[BONE.head * 3] -= look.pitch * 0.7;
@@ -1013,7 +1214,12 @@ export class Animator {
     const slow = Math.min(1, dt * 7);
     const quick = Math.min(1, dt * 26);
     // People who chat take turns: a few seconds of talk, then a pause to listen.
-    const turn = chatting ? max(0, sin(time * 0.9 + 0.6)) ** 0.4 : 0;
+    const act = this.upper ?? this.base;
+    const turn = !chatting
+      ? 0
+      : act && this.clip !== 'call'
+        ? Number(act.kind === 'talk')
+        : max(0, sin(time * 0.9 + 0.6)) ** 0.4;
     const speech: Mouth | null =
       this.mouth ??
       (turn > 0.05
@@ -1028,6 +1234,7 @@ export class Animator {
     const open = Math.max(mood?.open ?? 0, speech?.open ?? 0, feeling.open ?? 0);
     shown.open += (open - shown.open) * quick;
     shown.wide += ((speech?.wide ?? 0) * 0.8 + (mood?.wide ?? 0) - shown.wide) * quick;
+    shown.speaking += ((speech ? 1 : 0) - shown.speaking) * slow;
     // Brows go up with stressed words.
     if (speech) shown.brows += (speech.open > 0.55 ? 0.35 : 0) * slow;
     writeFace(this.out, shown);
