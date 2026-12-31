@@ -68,14 +68,14 @@ Updated 30 December 2026. OwlWorld 1.0 is finished; its record is in [history/PR
 
 ## Latest checks
 
-| Check                          | Result on 30 December 2026                                                                                |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Unit and integration           | 545 of 545 pass                                                                                           |
-| Coverage                       | 93.6% statements, 86.2% branches, 91.1% functions, 95.1% lines. The gate is 90/80/90/90                   |
-| Browser tests                  | 42 of 42 pass in Chromium. Firefox and WebKit run in CI                                                   |
-| Load, 50 players               | All budgets met with traffic: tick 1.5 ms and round trip 1.1 ms at the 95th percentile, 8.3 KB/s a player |
-| Load, 100 players in one world | All budgets met: tick 3.4 ms, round trip 3.0 ms, 11.3 KB/s a player. The limit stays 50                   |
-| Deployment stack               | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`               |
+| Check                     | Result on 31 December 2026, version 4.0.0                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| Unit and integration      | 594 of 594 pass                                                                                   |
+| Coverage                  | 93.6% statements, 86.0% branches, 91.3% functions, 95.1% lines. The gate is 90/80/90/90           |
+| Browser tests             | 42 scenarios in Chromium, and the whole game in Firefox and WebKit, in CI on every pull request   |
+| Load, 50 players          | All budgets met: tick 1.7 ms and round trip 1.1 ms at the 95th percentile, 8.4 KB/s a player      |
+| Load, 100 and 200 players | All budgets met in one world: tick 3.7 and 7.6 ms, round trip 2.8 and 10.4 ms. The limit stays 50 |
+| Deployment stack          | Runs in CI. BLOCKED on the development machine, which has no Docker: `npm run verify:infra`       |
 
 ## Problems found and fixed while moving to the real campuses
 

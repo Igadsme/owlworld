@@ -205,7 +205,7 @@ try {
   else await place(page, 'kennesaw', [57, 0, 16], yaw);
   if (!late) await onCampus(page);
   await page.waitForTimeout(4000);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
 
   const mark = (name: string): void => console.log(name, (frame / FPS).toFixed(0), 's');
   if (!late) {

@@ -19,6 +19,33 @@ const NEIGHBOURS: [number, number, number][] = [
 const UNKNOWN = -1;
 
 /**
+ * Notes of the search that is running, one entry a cell. Searches never overlap, so all grids share
+ * them, and a new number for each search saves wiping them.
+ */
+const notes = {
+  run: 0,
+  /** Twice the number of the search that reached a cell, and one more once it is done with it. */
+  seen: new Uint32Array(0),
+  best: new Float64Array(0),
+  previous: new Int32Array(0),
+};
+
+function freshNotes(cells: number): typeof notes {
+  if (notes.seen.length < cells) {
+    notes.seen = new Uint32Array(cells);
+    notes.best = new Float64Array(cells);
+    notes.previous = new Int32Array(cells);
+    notes.run = 0;
+  }
+  if (notes.run > 2 ** 31 - 2) {
+    notes.seen.fill(0);
+    notes.run = 0;
+  }
+  notes.run += 1;
+  return notes;
+}
+
+/**
  * Walkability and cost grid sampled from the same colliders players bump into. A campus is over a
  * million cells, so each one is worked out the first time a search touches it.
  */
@@ -161,32 +188,39 @@ export class NavGrid {
     heuristic: (index: number) => number,
     limit: number,
   ): number[] | null {
-    const best = new Map<number, number>([[start, 0]]);
-    const previous = new Map<number, number>();
-    const closed = new Set<number>();
+    const { run, seen, best, previous } = freshNotes(this.known.length);
+    const reachedNow = run * 2;
+    const done = reachedNow + 1;
+    let closed = 0;
+    seen[start] = reachedNow;
+    best[start] = 0;
+    previous[start] = -1;
     const heap = new MinHeap();
     heap.push(start, heuristic(start));
-    while (heap.size > 0 && closed.size < limit) {
+    while (heap.size > 0 && closed < limit) {
       const current = heap.pop();
-      if (closed.has(current)) continue;
+      if (seen[current] === done) continue;
       if (goal(current)) {
         const cells = [current];
-        for (let index = previous.get(current); index !== undefined; index = previous.get(index))
-          cells.push(index);
+        for (let index = previous[current]; index >= 0; index = previous[index]) cells.push(index);
         return cells.reverse();
       }
-      closed.add(current);
-      const reached = best.get(current) ?? 0;
+      seen[current] = done;
+      closed += 1;
+      const reached = best[current];
       const column = current % this.columns;
       const row = Math.floor(current / this.columns);
-      for (const [dc, dr, step] of NEIGHBOURS) {
+      for (let side = 0; side < NEIGHBOURS.length; side += 1) {
+        const [dc, dr, step] = NEIGHBOURS[side];
         const c = column + dc;
         const r = row + dr;
         if (c < 0 || r < 0 || c >= this.columns || r >= this.rows) continue;
         const next = r * this.columns + c;
-        if (closed.has(next)) continue;
+        if (seen[next] === done) continue;
         const cost = this.cost(next);
         if (cost <= 0) continue;
+        const total = reached + step * cost;
+        if (seen[next] === reachedNow && total >= best[next]) continue;
         // Never squeeze diagonally between two blocked cells.
         if (
           dc !== 0 &&
@@ -194,10 +228,9 @@ export class NavGrid {
           (this.cost(row * this.columns + c) <= 0 || this.cost(r * this.columns + column) <= 0)
         )
           continue;
-        const total = reached + step * cost;
-        if (total >= (best.get(next) ?? Infinity)) continue;
-        best.set(next, total);
-        previous.set(next, current);
+        seen[next] = reachedNow;
+        best[next] = total;
+        previous[next] = current;
         heap.push(next, total + heuristic(next));
       }
     }
