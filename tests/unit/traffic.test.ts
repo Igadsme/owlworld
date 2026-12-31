@@ -185,7 +185,7 @@ describe('drivers', () => {
     const home = bike.vehicle.home!;
     expect(traffic.canBoard(bike, bike.x + 1, bike.y, bike.z)).toBe(true);
     expect(traffic.board(bike, 'ann')).toBe(0);
-    traffic.steer(bike, { x: home.x + 60, y: bike.y, z: home.z, yaw: 1, speed: 4 });
+    traffic.steer(bike, { x: home.x + 60, y: bike.y, z: home.z, yaw: 1, speed: 4, wheel: 0 });
     run(traffic, 90);
     expect(bike.x).toBe(home.x + 60);
     // Braking for whoever stands in front.

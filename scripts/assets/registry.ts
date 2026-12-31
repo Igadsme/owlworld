@@ -18,12 +18,13 @@ import { ready } from './glb';
 const ROOT = 'public/assets';
 const OUTPUT = 'assets/registry.json';
 /**
- * Kilobytes for one file, for everything that every visit needs, for what only rooms need, for one
+ * Kilobytes for one file, for everything that every visit needs, for vehicles, for what only rooms need, for one
  * person, and for all people together. Somebody's files are only fetched when that person comes into view.
  */
 const LIMIT = {
   file: 3_200,
-  all: 12_000,
+  all: 11_600,
+  vehicles: 1_100,
   rooms: 2_400,
   person: 1_900,
   people: 72_000,
@@ -218,6 +219,7 @@ const files = fs
 const problems: string[] = [];
 let total = 0;
 let rooms = 0;
+let vehicles = 0;
 const people = new Map<string, number>();
 const entries = [];
 for (const file of files) {
@@ -225,6 +227,7 @@ for (const file of files) {
   const person = /^avatars\/([a-z]+-[a-z]+-\d+)/.exec(file)?.[1];
   if (person) people.set(person, (people.get(person) ?? 0) + data.length);
   else if (file.startsWith('objects')) rooms += data.length;
+  else if (file === 'cars.glb') vehicles += data.length;
   else total += data.length;
   if (data.length > LIMIT.file * 1024) problems.push(`${file} is over ${LIMIT.file} KB.`);
   const texture = file.endsWith('.webp') ? pictureSize(data) : undefined;
@@ -250,6 +253,7 @@ for (const file of files) {
   });
 }
 if (total > LIMIT.all * 1024) problems.push(`All files together are over ${LIMIT.all} KB.`);
+if (vehicles > LIMIT.vehicles * 1024) problems.push(`Vehicles are over ${LIMIT.vehicles} KB.`);
 if (rooms > LIMIT.rooms * 1024) problems.push(`Objects are over ${LIMIT.rooms} KB.`);
 let crowd = 0;
 for (const [person, bytes] of people) {
@@ -265,5 +269,5 @@ if (process.argv.includes('check')) {
 for (const problem of problems) console.error(problem);
 if (problems.length > 0) process.exit(1);
 console.log(
-  `${entries.length} files, ${((total + rooms + crowd) / 1024).toFixed(0)} KB, all accounted for`,
+  `${entries.length} files, ${((total + vehicles + rooms + crowd) / 1024).toFixed(0)} KB, all accounted for`,
 );

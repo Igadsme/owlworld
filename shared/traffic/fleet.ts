@@ -182,6 +182,7 @@ const PLANS: Record<CampusId, Plan> = {
       { kind: 'suv', x: -5, z: 73.6, yaw: EAST },
       { kind: 'bike', x: 34, z: -160, yaw: 0 },
       { kind: 'scooter', x: 35.4, z: -160, yaw: 0 },
+      { kind: 'pickup', x: -5, z: 76.5, yaw: EAST },
     ],
   },
   marietta: {
@@ -240,6 +241,7 @@ const PLANS: Record<CampusId, Plan> = {
       { kind: 'scooter', x: 60, z: -355.6, yaw: EAST },
       { kind: 'sedan', x: 100.6, z: -382, yaw: 0 },
       { kind: 'suv', x: 100.6, z: -389, yaw: 0 },
+      { kind: 'pickup', x: 100.6, z: -396, yaw: 0 },
     ],
   },
 };
@@ -263,7 +265,9 @@ export function getFleet(id: CampusId): Fleet {
       const index = vehicles.length;
       vehicles.push({
         index,
-        kind: shuttle ? 'shuttle' : (index * 7) % 5 < 3 ? 'sedan' : 'suv',
+        kind: shuttle
+          ? 'shuttle'
+          : (['sedan', 'suv', 'sedan', 'pickup', 'suv'] as const)[(index * 7) % 5],
         paint: (index * 0.618) % 1,
         lane,
         start: ((i + 0.5) / total) * (loop ? length : length - 40) + (loop ? 0 : 20),

@@ -1,7 +1,7 @@
 import { onPath, onRoad } from '../world/campus';
 import type { CampusId } from '../world/types';
 
-export type VehicleKind = 'shuttle' | 'sedan' | 'suv' | 'cart' | 'bike' | 'scooter';
+export type VehicleKind = 'shuttle' | 'sedan' | 'suv' | 'pickup' | 'cart' | 'bike' | 'scooter';
 
 export interface SeatSpot {
   /** Metres right of the middle, forward of the middle, and hip height above the ground. */
@@ -83,6 +83,23 @@ export const VEHICLES: Record<VehicleKind, VehicleSpec> = {
       { right: 0.4, forward: -0.82, up: 0.63 },
     ],
   },
+  pickup: {
+    name: 'Pickup truck',
+    length: 5.45,
+    width: 1.98,
+    height: 1.88,
+    speed: { road: 13, path: 3.5, grass: 4.5 },
+    acceleration: 3.1,
+    braking: 6.8,
+    wheelbase: 3.4,
+    steer: 0.58,
+    seats: [
+      { right: -0.4, forward: 0.06, up: 0.68 },
+      { right: 0.4, forward: 0.06, up: 0.68 },
+      { right: -0.4, forward: -0.82, up: 0.69 },
+      { right: 0.4, forward: -0.82, up: 0.69 },
+    ],
+  },
   cart: {
     name: 'Campus cart',
     length: 3.1,
@@ -125,6 +142,11 @@ export const VEHICLES: Record<VehicleKind, VehicleSpec> = {
     seats: [{ right: 0, forward: -0.08, up: 0.16 }],
   },
 };
+
+/** Closed cars, whose doors open for whoever gets in or out. */
+export type CarKind = 'sedan' | 'suv' | 'pickup';
+export const isCar = (kind: VehicleKind | undefined): kind is CarKind =>
+  kind === 'sedan' || kind === 'suv' || kind === 'pickup';
 
 /** How fast a vehicle may go where it is. */
 export function surfaceSpeed(kind: VehicleKind, campus: CampusId, x: number, z: number): number {

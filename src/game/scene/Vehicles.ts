@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { clamp, damp, wrapAngle } from '../../../shared/core/math';
+import { clamp, damp, smoothstep, wrapAngle } from '../../../shared/core/math';
 import type { VehicleSnapshot } from '../../../shared/protocol/binary';
 import { getFleet, getPosts, lightAt, type Light } from '../../../shared/traffic/fleet';
-import { VEHICLES, type VehicleKind } from '../../../shared/traffic/kinds';
+import { isCar, VEHICLES, type VehicleKind } from '../../../shared/traffic/kinds';
 import { STATE } from '../../../shared/traffic/Traffic';
 import { campusOf, getCampus, isOutdoors } from '../../../shared/world/campus';
 import type { CampusId } from '../../../shared/world/types';
@@ -15,23 +15,44 @@ import {
   buildVehicle,
   CAR_PAINT,
   disposeVehicle,
+  type Door,
   type VehicleModel,
   type VehiclePart,
 } from '../world/vehicles';
 
 const LIGHTS: Record<Light, string> = { red: '#ff2a1c', yellow: '#ffb01f', green: '#2bff8a' };
 
+type Lamp = 'white' | 'red' | 'left' | 'right' | 'ceiling';
+
+/** Splits lamps into those on the left and those on the right. */
+function sides(geometry: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const { position } = geometry.attributes;
+  const index = geometry.index
+    ? [...geometry.index.array]
+    : Array.from({ length: position.count }, (_, i) => i);
+  const halves: [number[], number[]] = [[], []];
+  for (let i = 0; i < index.length; i += 3)
+    halves[position.getX(index[i]) < 0 ? 0 : 1].push(...index.slice(i, i + 3));
+  const half = (corners: number[]): THREE.BufferGeometry => {
+    const part = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes))
+      part.setAttribute(name, attribute);
+    return part.setIndex(corners);
+  };
+  return [half(halves[0]), half(halves[1])];
+}
+
 /** One vehicle on screen, with its rolling, turning, and opening parts. */
 class VehicleView {
   readonly group = new THREE.Group();
   private readonly tilt = new THREE.Group();
   private readonly wheels: { spin: THREE.Object3D; pivot: THREE.Object3D; steers: boolean }[] = [];
-  private readonly doors: { group: THREE.Group; slide: number }[] = [];
-  private readonly lamps = new Map<'white' | 'red' | 'amber', THREE.MeshStandardMaterial>();
+  private readonly doors: { group: THREE.Group; door: Door; open: number }[] = [];
+  private readonly lamps = new Map<Lamp, THREE.MeshStandardMaterial>();
+  private readonly halves: THREE.BufferGeometry[] = [];
   private readonly steering: THREE.Object3D | null = null;
   private readonly cranks: THREE.Object3D | null = null;
   private readonly glow: THREE.Mesh | null = null;
-  private open = 0;
   private steer = 0;
   private roll = 0;
   private dive = 0;
@@ -46,7 +67,9 @@ class VehicleView {
     kit: VehicleKit,
     shadows: boolean,
   ) {
-    const lamp = (name: 'white' | 'red' | 'amber', colour: string): THREE.Material => {
+    const lamp = (name: Lamp, colour: string): THREE.Material => {
+      const known = this.lamps.get(name);
+      if (known) return known;
       const material = new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.25,
@@ -60,14 +83,15 @@ class VehicleView {
       paint: () => kit.world.tint,
       trim: () => kit.plain,
       glass: () =>
-        kind !== 'sedan' && kind !== 'suv'
+        (kind === 'shuttle' && model.body.has('lamp')) || kind === 'cart'
           ? kit.glass
           : model.steering
             ? kit.pane
             : kit.world.glass,
       white: () => lamp('white', '#fff3d8'),
       red: () => lamp('red', '#ff1a14'),
-      amber: () => lamp('amber', '#ff9a1a'),
+      amber: () => lamp('left', '#ff9a1a'),
+      lamp: () => lamp('ceiling', '#fff1d6'),
       sign: () => kit.sign,
     };
     const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh => {
@@ -76,10 +100,20 @@ class VehicleView {
       made.receiveShadow = shadows;
       return made;
     };
-    for (const [part, geometry] of model.body) {
+    const add = (to: THREE.Group, part: VehiclePart, geometry: THREE.BufferGeometry): void => {
       const made = mesh(geometry, materials[part]());
       if (part === 'glass') made.renderOrder = 2;
-      this.tilt.add(made);
+      to.add(made);
+    };
+    for (const [part, geometry] of model.body) {
+      if (part !== 'amber') {
+        add(this.tilt, part, geometry);
+        continue;
+      }
+      // Each side blinks for itself.
+      const [left, right] = sides(geometry);
+      this.halves.push(left, right);
+      this.tilt.add(mesh(left, lamp('left', '#ff9a1a')), mesh(right, lamp('right', '#ff9a1a')));
     }
     for (const { at, steers, mirrored } of model.wheels) {
       const pivot = new THREE.Group();
@@ -94,11 +128,10 @@ class VehicleView {
     }
     for (const door of model.doors) {
       const group = new THREE.Group();
-      const pane = mesh(door.glass, kit.glass);
-      pane.renderOrder = 2;
-      group.add(mesh(door.geometry, kit.plain), pane);
+      for (const [part, geometry] of door.body) add(group, part, geometry);
+      if (door.hinge) group.position.fromArray(door.hinge.at);
       this.tilt.add(group);
-      this.doors.push({ group, slide: door.slide });
+      this.doors.push({ group, door, open: 0 });
     }
     if (model.steering) {
       const { at, tilt, geometry } = model.steering;
@@ -186,21 +219,28 @@ class VehicleView {
       if (thin) pivot.rotation.z = this.roll;
       spin.rotation.x = -this.travel / this.model.radius;
     }
-    if (this.steering)
-      this.steering.rotation.y =
-        this.steer * (this.kind === 'sedan' || this.kind === 'suv' ? 4 : 1);
+    if (this.steering) this.steering.rotation.y = this.steer * (isCar(this.kind) ? 4 : 1);
     if (this.cranks) this.cranks.rotation.x = -this.crank * Math.PI * 2;
-    const opening = (at.state & STATE.doors) !== 0 ? 1 : 0;
-    this.open += clamp(opening - this.open, -dt * 1.4, dt * 1.4);
-    const slide = this.open * this.open * (3 - 2 * this.open);
-    for (const door of this.doors) {
-      door.group.position.set(Math.min(1, this.open * 4) * 0.07, 0, door.slide * slide * 0.56);
-      door.group.visible = true;
+    for (const it of this.doors) {
+      const { hinge, slide = 0 } = it.door;
+      const mine =
+        !hinge ||
+        (((at.state & STATE.doorRight) !== 0) === hinge.side > 0 &&
+          ((at.state & STATE.doorBack) !== 0) === hinge.back);
+      const wanted = (at.state & STATE.doors) !== 0 && mine ? 1 : 0;
+      const pace = dt * (hinge ? 2.4 : 1.4);
+      it.open += clamp(wanted - it.open, -pace, pace);
+      const eased = smoothstep(0, 1, it.open);
+      if (hinge) it.group.rotation.y = hinge.side * eased * -1.05;
+      else it.group.position.set(Math.min(1, it.open * 4) * 0.07, 0, slide * eased * 0.56);
     }
     const blink = seconds % 0.8 < 0.42;
-    const amber = this.lamps.get('amber');
-    if (amber)
-      amber.emissiveIntensity = (at.state & (STATE.left | STATE.right)) !== 0 && blink ? 2.4 : 0;
+    for (const side of ['left', 'right'] as const) {
+      const amber = this.lamps.get(side);
+      if (amber) amber.emissiveIntensity = (at.state & STATE[side]) !== 0 && blink ? 2.4 : 0;
+    }
+    const ceiling = this.lamps.get('ceiling');
+    if (ceiling) ceiling.emissiveIntensity = 0.5 + night * 1.6;
     const red = this.lamps.get('red');
     if (red) red.emissiveIntensity = (at.state & STATE.braking) !== 0 ? 2.2 : 0.75 * night;
     const running = VEHICLES[this.kind].seats.length > 1 && !parked;
@@ -218,6 +258,7 @@ class VehicleView {
   dispose(): void {
     this.group.removeFromParent();
     for (const lamp of this.lamps.values()) lamp.dispose();
+    for (const half of this.halves) half.dispose();
   }
 }
 
@@ -319,14 +360,15 @@ export class Vehicles {
   }
 
   private model(kind: VehicleKind, paint: string): VehicleModel | null {
-    const car = kind === 'sedan' || kind === 'suv';
-    if (car && !this.cars) return null;
+    if ((isCar(kind) || kind === 'shuttle') && !this.cars) return null;
     const key = kind === 'shuttle' ? kind : `${kind}:${paint}`;
     let model = this.models.get(key);
     if (!model) {
-      model = car
+      model = isCar(kind)
         ? this.cars!.model(kind, paint, this.world.rich ? 0 : 1)
-        : buildVehicle(kind, paint);
+        : kind === 'shuttle'
+          ? this.cars!.shuttle(this.world.rich ? 0 : 1)
+          : buildVehicle(kind, paint);
       this.models.set(key, model);
     }
     return model;

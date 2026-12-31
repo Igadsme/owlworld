@@ -1,8 +1,8 @@
-"""Models the car and the SUV in Blender. scripts/assets/cars.ts packs them for the game.
+"""Models the car, the SUV, and the pickup truck in Blender, and with bus.py the shuttle. scripts/assets/cars.ts packs them for the game.
 
-Both are our own designs: no maker, no badge, no copied outline. Run with a Python that has bpy:
+All are our own designs: no maker, no badge, no copied outline. Run with a Python that has bpy:
 
-    python scripts/assets/cars.py [sedan|suv] [--render folder] [--out cars.json]
+    python scripts/assets/cars.py [sedan|suv|pickup|bus] [--render folder] [--out cars.json]
 
 Everything is laid out in the game's axes: x to the right, y up, and the car looks along -z. "f"
 below is metres ahead of the middle, so f = -z.
@@ -73,6 +73,11 @@ SEDAN = dict(
         [(0.93, 0.9), (0.95, 0.62), (0.86, 0.3), (0.7, 0.265), (-0.33, 0.265), (-0.4, 0.4), (-0.405, 0.95)],
         [(-0.405, 0.4), (-0.42, 0.265), (-0.82, 0.265), (-0.93, 0.42), (-1.07, 0.66), (-1.24, 0.8), (-1.27, 0.95)],
     ],
+    # The rest of each door's outline, over its window, from back to front.
+    frames=[
+        [(-0.405, 1.385), (0.12, 1.375), (0.31, 1.34), (0.93, 0.94)],
+        [(-1.27, 0.97), (-1.2, 1.235), (-0.82, 1.362), (-0.405, 1.385)],
+    ],
     handles=[(-0.2, 0.8), (-1.08, 0.82)],
 )
 
@@ -102,8 +107,53 @@ SUV = dict(
         [(0.98, 1.04), (1.0, 0.74), (0.9, 0.42), (0.74, 0.38), (-0.33, 0.38), (-0.4, 0.5), (-0.41, 1.08)],
         [(-0.41, 0.5), (-0.43, 0.38), (-0.8, 0.38), (-0.92, 0.55), (-1.06, 0.82), (-1.32, 0.96), (-1.35, 1.1)],
     ],
+    frames=[
+        [(-0.41, 1.632), (0.2, 1.61), (0.45, 1.54), (0.98, 1.07)],
+        [(-1.35, 1.12), (-1.24, 1.618), (-0.41, 1.632)],
+    ],
     handles=[(-0.2, 0.94), (-1.15, 0.95)],
 )
+
+# A crew cab in front of an open bed.
+PICKUP = dict(
+    radius=0.4,
+    axle=1.7,
+    reach=2.45,
+    wipers=(1.27, 1.17),
+    bonnet=(1.36, 2.36),
+    hip=0.68,
+    tub=dict(half=0.76, behind=-1.27, ahead=0.8),
+    bed=dict(half=0.74, behind=-2.62, ahead=-1.42, floor=0.72),
+    low=curve([(-2.75, 0.46), (-2.2, 0.4), (0, 0.36), (2.2, 0.4), (2.7, 0.44)]),
+    belt=curve([(-2.75, 1.14), (-1.4, 1.13), (-0.8, 1.12), (0.4, 1.1), (1.1, 1.09), (2.0, 1.05), (2.45, 0.98), (2.7, 0.9)]),
+    top=curve([(-2.75, 1.17), (-1.4, 1.17), (0.6, 1.17), (1.05, 1.17), (1.8, 1.15), (2.3, 1.09), (2.7, 0.97)]),
+    wide=curve([(-2.75, 0.93), (-2.2, 0.965), (-1.0, 0.97), (0, 0.97), (1.0, 0.97), (2.0, 0.955), (2.4, 0.93), (2.7, 0.89)]),
+    front=lambda x, y: 2.7 - 0.2 * abs(x / 0.95) ** 3.2 - 0.3 * max(0, y - 0.78) ** 1.6 - 0.7 * max(0, 0.58 - y) ** 1.5,
+    rear=lambda x, y: -2.75 + 0.07 * abs(x / 0.95) ** 5 + 0.5 * max(0, 0.6 - y) ** 1.4,
+    cabin=dict(
+        roof=curve([(-1.35, 1.8), (-0.9, 1.845), (-0.2, 1.85), (0.3, 1.81), (0.6, 1.76)]),
+        front=curve([(1.05, 1.38), (1.2, 1.16), (1.45, 0.78), (1.65, 0.44), (1.85, 0.08)]),
+        rear=curve([(1.05, -1.39), (1.4, -1.33), (1.7, -1.22), (1.85, -1.1)]),
+        foot=0.86,
+        head=0.69,
+    ),
+    windows=[
+        [(0.92, 1.14), (0.46, 1.59), (0.24, 1.67), (-0.34, 1.695), (-0.34, 1.155)],
+        [(-0.44, 1.155), (-0.44, 1.695), (-1.02, 1.675), (-1.12, 1.18)],
+    ],
+    screen=(1.2, 1.74, 0.085),
+    back=(1.25, 1.68, 0.16),
+    doors=[
+        [(1.0, 1.1), (1.02, 0.8), (0.95, 0.5), (0.8, 0.46), (-0.31, 0.46), (-0.385, 0.54), (-0.39, 1.13)],
+        [(-0.39, 0.54), (-0.41, 0.46), (-1.08, 0.46), (-1.17, 0.54), (-1.19, 1.15)],
+    ],
+    frames=[
+        [(-0.39, 1.722), (0.24, 1.7), (0.49, 1.62), (1.0, 1.12)],
+        [(-1.19, 1.17), (-1.06, 1.705), (-0.39, 1.722)],
+    ],
+    handles=[(-0.2, 1.0), (-1.04, 1.01)],
+)
+SPECS = dict(sedan=SEDAN, suv=SUV, pickup=PICKUP)
 
 COLUMNS = [-1, -0.88, -0.6, -0.3, 0, 0.3, 0.6, 0.88, 1]
 
@@ -370,7 +420,8 @@ def cut_windows(spec, cabin):
 def wheel_arches(spec, body, coarse):
     """Room for the wheels, dark inside."""
     radius = spec["radius"] + 0.062
-    for f in (AXLE, -AXLE):
+    axle = spec.get("axle", AXLE)
+    for f in (axle, -axle):
         for sign in (-1, 1):
             bpy.ops.mesh.primitive_cylinder_add(vertices=20 if coarse else 40, radius=radius, depth=0.5, location=(sign * 0.86, spec["radius"], -f), rotation=(0, math.pi / 2, 0))
             tool = bpy.context.object
@@ -378,7 +429,7 @@ def wheel_arches(spec, body, coarse):
             bpy.data.objects.remove(tool)
     for polygon in body.data.polygons:
         c, n = polygon.center, polygon.normal
-        for f in (AXLE, -AXLE):
+        for f in (axle, -axle):
             away = math.hypot(c.y - spec["radius"], -c.z - f)
             if away < radius * 1.02 and abs(c.x) < 0.98:
                 outward = abs(n.x) > 0.7 and abs(c.x) > 0.7
@@ -492,7 +543,7 @@ def dress(spec, skin, coarse):
             across = Vector((-way.z, 0, way.x)) * (1 if ahead else -1) * -sign
 
             def project(u, y):
-                base = Vector((sign * 0.62, y, (-2.1 if ahead else 2.1))) + across * (u * -1)
+                base = Vector((sign * 0.62, y, (-1 if ahead else 1) * spec.get("reach", 2.1))) + across * (u * -1)
                 return skin.along(base - way * 1.5, way)
 
             return project
@@ -562,20 +613,22 @@ def dress(spec, skin, coarse):
         for sign in (-1, 1):
             line = []
             for i in range(16):
-                f = 1.0 + 1.05 * i / 15
+                start, end = spec.get("bonnet", (1.0, 2.05))
+                f = start + (end - start) * i / 15
                 hit = skin.along((sign * (0.7 - 0.05 * i / 15), 3, -f), (0, -1, 0))
                 if hit:
                     line.append(hit)
             parts.strip("line", line, 0.006, 0.0012)
         for sign in (-1, 1):
             # Wipers.
-            a = skin.along((sign * 0.05 + 0.1, 3, -(1.0 if not tall else 1.12)), (0, -1, 0))
-            b = skin.along((sign * 0.05 + 0.62 if sign > 0 else -0.5, 3, -(0.9 if not tall else 1.0)), (0, -1, 0))
+            low_end, high_end = spec.get("wipers", (1.12, 1.0) if tall else (1.0, 0.9))
+            a = skin.along((sign * 0.05 + 0.1, 3, -low_end), (0, -1, 0))
+            b = skin.along((sign * 0.05 + 0.62 if sign > 0 else -0.5, 3, -high_end), (0, -1, 0))
             if a and b:
                 parts.strip("line", [(a[0], a[1]), ((a[0] + b[0]) / 2 + Vector((0, 0.01, 0)), a[1]), b], 0.012, 0.012)
     # Under the floor.
     low = spec["low"](0)
-    parts.box("trim", (0, low + 0.04, 0), (1.25, 0.1, 4.1))
+    parts.box("trim", (0, low + 0.04, 0), (1.25, 0.1, 2 * spec.get("reach", 2.05)))
     return parts
 
 
@@ -585,7 +638,7 @@ TUB = dict(half=0.735, behind=-1.3, ahead=0.8)
 def hollow(spec, body, cabin, parts):
     """Opens the body under the windows, and lines the roof and pillars from inside."""
     floor, top = spec["low"](0) + 0.1, spec["cabin"]["roof"](0)
-    half, behind, ahead = TUB["half"], TUB["behind"], TUB["ahead"]
+    half, behind, ahead = (spec.get("tub", TUB)[k] for k in ("half", "behind", "ahead"))
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, (floor + top) / 2, -(ahead + behind) / 2))
     tool = bpy.context.object
     tool.scale = (2 * half, top - floor, ahead - behind)
@@ -626,7 +679,7 @@ def hollow(spec, body, cabin, parts):
 def furnish(spec, parts):
     """Seats, dashboard, screens, and what is between the seats. The steering wheel turns, so it is apart."""
     tall = spec["radius"] > 0.35
-    hip = 0.62 if tall else 0.42
+    hip = spec.get("hip", 0.62 if tall else 0.42)
     belt = spec["belt"](0.8)
 
     def soft(part, middle, size, lean=0.0, rounding=0.03):
@@ -665,10 +718,6 @@ def furnish(spec, parts):
     # Driver's mirror inside.
     screen = spec["cabin"]["front"](spec["screen"][1] - 0.09) - 0.05
     soft("trim", (0, spec["screen"][1] - 0.09, -screen + 0.05), (0.23, 0.065, 0.03), 0, 0.012)
-    for sign in (-1, 1):
-        # Door cards end in an arm rest.
-        soft("trim", (sign * 0.7, hip + 0.09, -0.15), (0.09, 0.06, 0.62), 0, 0.02)
-        soft("trim", (sign * 0.7, hip + 0.09, 0.74), (0.09, 0.06, 0.5), 0, 0.02)
 
 
 def steering(name):
@@ -713,7 +762,7 @@ def smooth(target, degrees):
     target.data.set_sharp_from_angle(angle=math.radians(degrees))
 
 
-NAMES = ["paint", "glass", "trim", "white", "red", "amber", "line", "metal", "plate", "cloth", "lining", "screen"]
+NAMES = ["paint", "glass", "trim", "white", "red", "amber", "line", "metal", "plate", "cloth", "lining", "screen", "floor", "pole", "band", "lamp"]
 
 
 def build(name, spec, coarse):
@@ -722,15 +771,26 @@ def build(name, spec, coarse):
     for item in (body, cabin):
         for material in NAMES:
             item.data.materials.append(bpy.data.materials.get(material) or bpy.data.materials.new(material))
-    apply(body, "DECIMATE", ratio=0.16 if coarse else 0.3)
+    apply(body, "DECIMATE", ratio=0.16 if coarse else 0.22)
     cut_windows(spec, cabin)
     wheel_arches(spec, body, coarse)
+    if "bed" in spec:
+        load_bed(spec, body)
     skin = Skin(body, cabin)
     parts = dress(spec, skin, coarse)
     if not coarse:
         hollow(spec, body, cabin, parts)
-        furnish(spec, parts)
-    pieces = [body, cabin]
+        arm_rests(spec, parts)
+    body = join(name, [body, cabin], parts)
+    if not coarse:
+        hang_doors(spec, body)
+        seats = Parts()
+        furnish(spec, seats)
+        body = join(name, [body], seats)
+    return body
+
+
+def join(name, pieces, parts):
     for part, (verts, faces) in parts.parts.items():
         item = mesh_object(part, verts, faces)
         for material in NAMES:
@@ -743,11 +803,109 @@ def build(name, spec, coarse):
     bpy.ops.object.select_all(action="DESELECT")
     for item in pieces:
         item.select_set(True)
-    bpy.context.view_layer.objects.active = body
+    bpy.context.view_layer.objects.active = pieces[0]
     bpy.ops.object.join()
-    body.name = name
-    body.data.name = name
-    return body
+    pieces[0].name = name
+    pieces[0].data.name = name
+    return pieces[0]
+
+
+def load_bed(spec, body):
+    """Room for a load behind the cabin."""
+    bed = spec["bed"]
+    half, floor, behind, ahead = bed["half"], bed["floor"], bed["behind"], bed["ahead"]
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, floor + 0.5, -(ahead + behind) / 2))
+    tool = bpy.context.object
+    tool.scale = (2 * half, 1, ahead - behind)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    apply(body, "BOOLEAN", object=tool, operation="DIFFERENCE", solver="EXACT")
+    bpy.data.objects.remove(tool)
+    for polygon in body.data.polygons:
+        c, n = polygon.center, polygon.normal
+        f = -c.z
+        if abs(c.x) < half + 0.002 and behind - 0.002 < f < ahead + 0.002 and c.y > floor - 0.002 and (abs(n.y) < 0.6 or c.y < floor + 0.01):
+            polygon.material_index = TRIM
+
+
+def arm_rests(spec, parts):
+    """They hang on the doors and swing with them."""
+    hip = spec.get("hip", 0.62 if spec["radius"] > 0.35 else 0.42)
+    half = spec.get("tub", TUB)["half"]
+    for sign in (-1, 1):
+        parts.box("trim", (sign * (half - 0.035), hip + 0.12, -0.15), (0.07, 0.06, 0.62), 0, 0.02)
+        parts.box("trim", (sign * (half - 0.035), hip + 0.12, 0.72), (0.07, 0.06, 0.42), 0, 0.02)
+
+
+DOORS = ["fl", "fr", "rl", "rr"]
+
+
+def hang_doors(spec, car):
+    """Cuts the doors out of the finished shell. Each face learns which door it belongs to, if any."""
+    inner = spec.get("tub", TUB)["half"]
+    outlines = [lower + upper for lower, upper in zip(spec["doors"], spec["frames"])]
+    bm = bmesh.new()
+    bm.from_mesh(car.data)
+    layer = bm.faces.layers.int.new("door")
+    line = NAMES.index("line")
+
+    def wide(y):
+        return 0.66 if y < spec["belt"](0) else 0.5
+
+    for outline in outlines:
+        f0, f1 = min(p[0] for p in outline), max(p[0] for p in outline)
+        for a, b in zip(outline, outline[1:] + outline[:1]):
+            if math.dist(a, b) < 1e-6:
+                continue
+            near = []
+            for face in bm.faces:
+                ys = [v.co.y for v in face.verts]
+                fs = [-v.co.z for v in face.verts]
+                c = face.calc_center_median()
+                if abs(c.x) > wide(c.y) and max(fs) > min(a[0], b[0]) - 0.02 and min(fs) < max(a[0], b[0]) + 0.02 and max(ys) > min(a[1], b[1]) - 0.02 and min(ys) < max(a[1], b[1]) + 0.02:
+                    near.append(face)
+            geometry = near + list({e for f in near for e in f.edges}) + list({v for f in near for v in f.verts})
+            bmesh.ops.bisect_plane(bm, geom=geometry, dist=1e-5, plane_co=(0, a[1], -a[0]), plane_no=(0, b[0] - a[0], b[1] - a[1]))
+    for face in bm.faces:
+        c = face.calc_center_median()
+        if abs(c.x) <= wide(c.y):
+            continue
+        for k, outline in enumerate(outlines):
+            mirror = k == 0 and abs(c.x) > 0.83 and c.y > spec["windows"][0][0][1] - 0.03 and 0.5 < -c.z < 0.86
+            if (inside(outline, -c.z, c.y) or mirror) and face.material_index != line:
+                face[layer] = 1 + 2 * k + (1 if c.x > 0 else 0)
+    for k in range(1, 5):
+        bmesh.ops.split(bm, geom=[f for f in bm.faces if f[layer] == k])
+    # The gap between skin and lining is closed with a rim, on the door and on the car.
+    bm.faces.ensure_lookup_table()
+    tree = BVHTree.FromBMesh(bm)
+    belt = spec["belt"](0) - 0.03
+    for k, outline in enumerate(outlines):
+        for sign in (-1, 1):
+            points = []
+            for a, b in zip(outline, outline[1:] + outline[:1]):
+                steps = max(1, int(math.dist(a, b) / 0.3))
+                points += [(a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps) for i in range(steps)]
+            rim = []
+            for f, y in points:
+                hit = tree.ray_cast(Vector((sign * 2, y, -f)), Vector((-sign, 0, 0)))[0]
+                if hit is None:
+                    hit = Vector((sign * 0.9, y, -f))
+                depth = inner if y < belt else abs(hit.x) - 0.03
+                rim.append((bm.verts.new((hit.x - sign * 0.004, y, -f)), bm.verts.new((sign * depth, y, -f))))
+            for one, two in zip(rim, rim[1:] + rim[:1]):
+                for flip in (False, True):
+                    corners = [one[0], two[0], two[1], one[1]]
+                    if flip:
+                        corners = [bm.verts.new(v.co) for v in reversed(corners)]
+                    face = bm.faces.new(corners)
+                    face.material_index = TRIM
+                    face.normal_update()
+                    middle = face.calc_center_median()
+                    centre = Vector((middle.x, sum(p[1] for p in outline) / len(outline), -sum(p[0] for p in outline) / len(outline)))
+                    if face.normal.dot(middle - centre) > 0:
+                        face[layer] = 1 + 2 * k + (1 if sign > 0 else 0)
+    bm.to_mesh(car.data)
+    bm.free()
 
 
 def wheel(name, radius, spokes, coarse):
@@ -836,14 +994,17 @@ def dump(item):
     data = item.data
     data.calc_loop_triangles()
     normals = data.corner_normals
-    result = {}
+    doors = data.attributes.get("door")
+    results = {item.name: {}}
     for triangle in data.loop_triangles:
         part = NAMES[data.polygons[triangle.polygon_index].material_index]
-        have = result.setdefault(part, {"position": [], "normal": []})
+        door = doors.data[triangle.polygon_index].value if doors else 0
+        name = item.name.replace("_LOD", f"-door-{DOORS[door - 1]}_LOD") if door else item.name
+        have = results.setdefault(name, {}).setdefault(part, {"position": [], "normal": []})
         for loop in triangle.loops:
             have["position"] += [round(v, 5) for v in data.vertices[data.loops[loop].vertex_index].co]
             have["normal"] += [round(v, 3) for v in normals[loop].vector]
-    return result
+    return results
 
 
 def render(path, item, eye, at=(0, 0.7, 0), size=(900, 520), lens=50):
@@ -868,7 +1029,24 @@ def render(path, item, eye, at=(0, 0.7, 0), size=(900, 520), lens=50):
     bpy.ops.render.render(write_still=True)
 
 
-COLOURS = dict(paint=(0.12, 0.2, 0.32), glass=(0.01, 0.012, 0.015), trim=(0.015, 0.015, 0.017), white=(0.9, 0.92, 0.95), red=(0.45, 0.01, 0.01), amber=(0.8, 0.3, 0.02), line=(0.006, 0.006, 0.006), metal=(0.4, 0.42, 0.44), plate=(0.75, 0.74, 0.7), cloth=(0.08, 0.08, 0.085), lining=(0.2, 0.19, 0.18), screen=(0.02, 0.05, 0.09))
+def swing(item, angle=1.0):
+    """Opens every door, only to look at."""
+    doors = item.data.attributes.get("door")
+    for k in range(1, 5):
+        faces = [p for p in item.data.polygons if doors.data[p.index].value == k]
+        moved = {v for p in faces for v in p.vertices}
+        kept = {v for p in item.data.polygons if doors.data[p.index].value != k for v in p.vertices}
+        mine = [item.data.vertices[v] for v in moved - kept]
+        front = min(v.co.z for v in mine)
+        side = -1 if k % 2 else 1
+        hinge = Vector((side * 0.86, 0, front))
+        c, s = math.cos(angle * side), math.sin(angle * side)
+        for v in mine:
+            d = v.co - hinge
+            v.co = hinge + Vector((d.x * c + d.z * s, d.y, -d.x * s + d.z * c))
+
+
+COLOURS = dict(paint=(0.12, 0.2, 0.32), glass=(0.01, 0.012, 0.015), trim=(0.015, 0.015, 0.017), white=(0.9, 0.92, 0.95), red=(0.45, 0.01, 0.01), amber=(0.8, 0.3, 0.02), line=(0.006, 0.006, 0.006), metal=(0.4, 0.42, 0.44), plate=(0.75, 0.74, 0.7), cloth=(0.08, 0.08, 0.085), lining=(0.2, 0.19, 0.18), screen=(0.02, 0.05, 0.09), floor=(0.2, 0.2, 0.21), pole=(0.75, 0.5, 0.05), band=(0.75, 0.42, 0.03), lamp=(0.95, 0.94, 0.9))
 
 
 def studio():
@@ -897,15 +1075,27 @@ def studio():
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     made, wheels = {}, {}
-    wanted = [a for a in sys.argv[1:] if a in ("sedan", "suv")] or ["sedan", "suv"]
+    wanted = [a for a in sys.argv[1:] if a in SPECS or a == "bus"] or [*SPECS, "bus"]
+    if "bus" in wanted:
+        import bus
+
+        for level in (0, 1):
+            made[f"bus_LOD{level}"] = bus.build(f"bus_LOD{level}", level == 1)
+            wheels[f"bus-wheel_LOD{level}"] = tyre = bus.wheel(f"bus-wheel_LOD{level}", level == 1)
+            tyre.hide_render = True
+        for item in [i for k, i in {**made, **wheels}.items() if k.startswith("bus")]:
+            item.data.calc_loop_triangles()
+            shares = {n: sum(1 for t in item.data.loop_triangles if item.data.polygons[t.polygon_index].material_index == k) for k, n in enumerate(NAMES)}
+            print(item.name, shares, len(item.data.loop_triangles), "triangles")
+        wanted.remove("bus")
     for name in wanted:
-        spec = SEDAN if name == "sedan" else SUV
+        spec = SPECS[name]
         for level in (0, 1):
             made[f"{name}_LOD{level}"] = item = build(f"{name}_LOD{level}", spec, level == 1)
             item.data.calc_loop_triangles()
             shares = {n: sum(1 for t in item.data.loop_triangles if item.data.polygons[t.polygon_index].material_index == k) for k, n in enumerate(NAMES)}
             print(item.name, shares, len(item.data.loop_triangles), "triangles")
-            tyre = wheel(f"{name}-wheel_LOD{level}", spec["radius"], 5 if name == "sedan" else 6, level == 1)
+            tyre = wheel(f"{name}-wheel_LOD{level}", spec["radius"], {"sedan": 5, "suv": 6, "pickup": 7}[name], level == 1)
             tyre.hide_render = True
             tyre.data.calc_loop_triangles()
             print(tyre.name, len(tyre.data.loop_triangles), "triangles")
@@ -914,7 +1104,7 @@ if __name__ == "__main__":
     turning.hide_render = True
     if "--out" in sys.argv:
         with open(sys.argv[sys.argv.index("--out") + 1], "w") as file:
-            json.dump({key: dump(item) for key, item in {**made, **wheels}.items()}, file)
+            json.dump({key: parts for item in {**made, **wheels}.values() for key, parts in dump(item).items()}, file)
     if "--render" in sys.argv:
         out = sys.argv[sys.argv.index("--render") + 1]
         studio()
@@ -924,16 +1114,23 @@ if __name__ == "__main__":
             for copy in [o for o in bpy.data.objects if o.name.startswith("copy")]:
                 bpy.data.objects.remove(copy)
             source = wheels[key.replace("_", "-wheel_")]
-            for f in (AXLE, -AXLE):
+            kind = key.split("_")[0]
+            spec = SPECS.get(kind, {})
+            axle, radius = (2.7, 0.48) if kind == "bus" else (spec.get("axle", AXLE), spec["radius"])
+            for f in (axle, -axle):
                 for sign in (-1, 1):
                     copy = bpy.data.objects.new("copy", source.data)
-                    copy.location = (sign * 0.8, SEDAN["radius"] if key.startswith("sedan") else SUV["radius"], -f)
+                    copy.location = (sign * (1.08 if kind == "bus" else 0.8), radius, -f)
                     copy.rotation_euler = (0, 0 if sign > 0 else math.pi, 0)
                     bpy.context.scene.collection.objects.link(copy)
-            if key.endswith("LOD0") or "--all" in sys.argv:
+            if key == "bus_LOD0":
+                bus.pictures(render, out, item)
+            elif key.endswith("LOD0") or "--all" in sys.argv:
                 render(f"{out}/{key}-front.png", item, (-4.2, 1.7, -5.2))
                 render(f"{out}/{key}-rear.png", item, (4.2, 1.9, 5.2))
                 render(f"{out}/{key}-side.png", item, (7.5, 1.0, 0))
-                high = SEDAN if key.startswith("sedan") else SUV
-                eye = 1.18 if high is SEDAN else 1.37
+                if "--open" in sys.argv:
+                    swing(item)
+                    render(f"{out}/{key}-open.png", item, (-4.2, 1.9, -1.8))
+                eye = 1.18 if kind == "sedan" else 1.37
                 render(f"{out}/{key}-driver.png", item, (-0.4, eye, 0.1), (-0.25, eye - 0.12, -1), lens=20)

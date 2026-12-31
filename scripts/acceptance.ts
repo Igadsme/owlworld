@@ -349,12 +349,34 @@ const SCENES: Scene[] = [
   vehicle('shuttle-night', 'shuttle', [57, 0, 16], [6, 2.2, 10], [0, 1.3, 1], 21),
   vehicle('car', 'sedan', [57, 0, 16], [-3.6, 1.5, 4.8], [0, 0.7, 0]),
   vehicle('suv', 'suv', [57, 0, 16], [-4, 1.5, -4.6], [0, 0.8, 0]),
+  vehicle('pickup', 'pickup', [-5, 0, 80], [-4.2, 1.6, -5], [0, 0.8, 0]),
   vehicle('cart', 'cart', [12, 0, 12], [2.6, 1.6, 3], [0, 0.8, 0]),
   vehicle('bike', 'bike', [12, 0, 12], [1.7, 1, 0.9], [0, 0.6, 0]),
   vehicle('scooter', 'scooter', [12, 0, 12], [1.4, 1, 0.9], [0, 0.55, 0]),
   ride('ride-bike', 'bike', [12, 0, 12], -1),
   ride('ride-cart', 'cart', [12, 0, 12]),
   ride('ride-car', 'sedan', [-5, 0, 76]),
+  {
+    ...ride('getting-in', 'sedan', [-5, 0, 76]),
+    ui: false,
+    before: async (page) => {
+      const it = await page.evaluate(() =>
+        window
+          .__owlworld!.vehicles()
+          .find((one) => one.kind === 'sedan' && Math.hypot(one.x + 5, one.z - 70.8) < 3)!,
+      );
+      const { x, z, yaw } = it;
+      await place(page, 'kennesaw', [x + Math.cos(yaw) * -1.6, 0, z - Math.sin(yaw) * -1.6], yaw);
+      await page.evaluate(
+        (index) => window.__owlworld!.chase(index, [-2.4, 1.5, 3.6], [-0.7, 0.8, 0.3]),
+        it.index,
+      );
+      await page.waitForTimeout(3000);
+      await page.keyboard.press('KeyE');
+      await page.waitForFunction(() => window.__owlworld!.store().ride !== null);
+      await page.waitForTimeout(350);
+    },
+  },
   atWheel('at-the-wheel', 'sedan', [-5, 0, 76]),
   {
     ...ride('driver', 'sedan', [-5, 0, 76]),

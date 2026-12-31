@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Settings } from '../../../shared/core/settings';
-import type { VehicleKind } from '../../../shared/traffic/kinds';
+import { isCar, type VehicleKind } from '../../../shared/traffic/kinds';
 import {
   flash,
   goldenHour,
@@ -76,6 +76,7 @@ const RIDE_CAMERA: Record<VehicleKind, number> = {
   shuttle: 7,
   sedan: 2.6,
   suv: 2.9,
+  pickup: 3.2,
   cart: 1.8,
   bike: 0.4,
   scooter: 0.2,
@@ -84,6 +85,7 @@ const RIDE_LIFT: Record<VehicleKind, number> = {
   shuttle: 1.3,
   sedan: 0.45,
   suv: 0.45,
+  pickup: 0.5,
   cart: 0.3,
   bike: 0,
   scooter: 0.35,
@@ -492,10 +494,7 @@ export class Stage {
           reducedMotion: settings.reducedMotion,
           ceiling,
           // On low settings the windows of a car are not clear, so nobody can look out.
-          view:
-            (riding === 'sedan' || riding === 'suv') && !this.materials.rich
-              ? 'third'
-              : settings.cameraView,
+          view: isCar(riding) && !this.materials.rich ? 'third' : settings.cameraView,
           side: settings.cameraSide,
           fov: settings.fieldOfView,
           speed: client.speed,
