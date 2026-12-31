@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, expect, type Page } from '@playwright/test';
 import config from '../playwright.config';
 import type { Season, WeatherKind } from '../shared/env/clock';
 import type { Vec3 } from '../shared/core/movement';
@@ -97,6 +97,8 @@ const vehicle = (
       },
       [kind, from, to] as const,
     );
+    // One new face is built with each picture, and the driver may be the last of them.
+    await page.waitForTimeout(9000);
   },
 });
 /** At the wheel, or in a seat, with the player's own camera. */
@@ -472,7 +474,10 @@ const browser = await chromium.launch(config.projects?.[0].use?.launchOptions);
 const fresh = async (): Promise<Page> => {
   const context = await browser.newContext({
     baseURL: ORIGIN,
-    viewport: { width: 1280, height: 720 },
+    viewport: {
+      width: Number(process.env.WIDTH ?? 1280),
+      height: Number(process.env.HEIGHT ?? 720),
+    },
   });
   const page = await context.newPage();
   await page.addInitScript('globalThis.__name = (fn) => fn');
@@ -522,6 +527,7 @@ try {
     for (const scene of mine) {
       await page.evaluate((sky) => {
         window.__owlworld!.store().set({ panel: null, photo: null, dialogue: null });
+        window.__owlworld!.store().updateSettings({ cameraView: 'third' });
         window.__owlworld!.unchase();
         window.__owlworld!.eye(undefined);
         window.__owlworld!.weather(sky);
@@ -564,8 +570,11 @@ try {
     const wear = async (...picks: [tab: string, ...options: string[]][]): Promise<void> => {
       for (const [tab, ...options] of picks) {
         await page.getByRole('tab', { name: tab }).click();
-        for (const name of options)
-          await page.getByRole('radio', { name, exact: true }).first().check({ force: true });
+        for (const name of options) {
+          const choice = page.getByRole('radio', { name, exact: true }).first();
+          await choice.click();
+          await expect(choice).toBeChecked();
+        }
       }
       await page.waitForTimeout(2500);
     };
@@ -587,7 +596,15 @@ try {
     await enterWorld(two, 'Maple');
     await place(one, 'kennesaw', [57, 0, 16], 0.6);
     await place(two, 'kennesaw', [57.4, 0, 12.6], 2.9);
-    for (const page of [one, two]) await page.evaluate(() => window.__owlworld!.hour(12));
+    for (const page of [one, two])
+      await page.evaluate(() => {
+        window.__owlworld!.hour(12);
+        window.__owlworld!.weather('clear');
+        window.__owlworld!.season('summer');
+      });
+    await best(one);
+    // The other player may be the last face to be built.
+    await one.waitForTimeout(12_000);
     await one.evaluate(() => window.__owlworld!.look(0.6, 0.05));
     await two.keyboard.press('Enter');
     await two.getByRole('textbox', { name: 'Message' }).fill('Hi! Library or lunch first?');

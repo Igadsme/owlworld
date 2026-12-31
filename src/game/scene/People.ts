@@ -116,6 +116,20 @@ const DRIVERS_SEEN = 48;
 const DRIVER_SEED = 7103;
 const DRIVEN = new Set<VehicleKind>(['sedan', 'suv', 'shuttle']);
 
+/** Cars with a floor close under the seats. */
+const LOW = new Set<VehicleKind | undefined>(['sedan', 'suv']);
+
+/** Tells whether somebody who sits at a place sits in a car. */
+function inCar(client: GameClient, clip: AnimationName, x: number, z: number): boolean {
+  if (clip !== 'driving' && !clip.startsWith('sit')) return false;
+  for (const index of client.vehicles.keys()) {
+    if (!LOW.has(client.kindOf(index))) continue;
+    const at = client.vehicleNow(index);
+    if (at && Math.hypot(at.x - x, at.z - z) < 1.2) return true;
+  }
+  return false;
+}
+
 const RIDING = new Set<AnimationName>(['driving', 'cycling', 'scooting']);
 
 interface NpcEntry {
@@ -205,7 +219,7 @@ export class People {
       keep.add(index);
       const skip = this.lod(view, distance);
       view.setShadow(false);
-      view.update({ ...seat, clip: 'driving', speed: 0 }, dt, skip);
+      view.update({ ...seat, clip: 'driving', speed: 0, car: LOW.has(vehicle.kind) }, dt, skip);
     }
     for (const [index, view] of this.drivers) {
       if (keep.has(index)) continue;
@@ -304,7 +318,10 @@ export class People {
           : {}),
         ball: this.ballOf(client, client.holding),
         ...(client.ride
-          ? { crank: this.crankAt(client, x, z) }
+          ? {
+              crank: this.crankAt(client, x, z),
+              car: LOW.has(client.kindOf(client.ride.vehicle)),
+            }
           : { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }),
       },
       dt,
@@ -375,6 +392,7 @@ export class People {
         {
           ...at,
           clip: at.animation,
+          car: inCar(client, at.animation, at.x, at.z),
           mouth: store.speakers[id] ? client.mouthOf(id) : null,
           ball: distance < 40 ? this.ballOf(client, client.heldNear(at.x, at.y, at.z)) : null,
           ...(this.wet && (at.animation === 'walking' || at.animation === 'idle')

@@ -6,30 +6,30 @@
 
 **Decision: CONDITIONAL GO** for a private test with invited people. It is not ready for the public.
 
-4.0 put quality before new features. Twenty-one landmarks and seven groups of residences are redrawn from photographs of the real buildings, people walk with recorded human movement and have hair that grows and swings, rooms have light of their own, and the ground, trees, sky, cars, and sounds are new. The heaviest view needs about a third of the draw calls it did.
+4.0 put quality before new features. Twenty-one landmarks and seven groups of residences are redrawn from photographs of the real buildings, people walk with recorded human movement and have hair that grows and swings, rooms have light of their own, and the ground, trees, sky, cars, and sounds are new. The heaviest view needs less than half the draw calls it did.
 
 It still falls short of the goal in ways that code will not fix. 62 of 142 building fronts are invented because no picture could be found, every room is invented, faces and gestures were not made by an artist, and no person has judged the look, the sound, the speed on a real graphics card, or voice between two homes. It does not look like a big studio's game, and this report does not claim it.
 
 ## 2. 3.0 and 4.0
 
-|                                | 3.0                     | 4.0                                                                            |
-| ------------------------------ | ----------------------- | ------------------------------------------------------------------------------ |
-| Fronts read off photographs    | 13 buildings            | 77 of 142 buildings: 21 landmarks, and residences by group                     |
-| Marietta fronts from pictures  | 1                       | 28 of 56                                                                       |
-| Ground, trees, sky             | Drawn by code           | Scanned lawn, bark, brick, and asphalt, photographed clouds, new crowns        |
-| Movement                       | Our own keyframes       | Walk, jog, run, laugh, and sitting down recorded from people                   |
-| Hair                           | 18 styles, flat pieces  | 26 styles grown lock by lock. Long hair swings                                 |
-| Clothes                        | 8 tops, 9 bottoms       | 10 tops, 11 bottoms, saved outfits                                             |
+|                                | 3.0                     | 4.0                                                                              |
+| ------------------------------ | ----------------------- | -------------------------------------------------------------------------------- |
+| Fronts read off photographs    | 13 buildings            | 77 of 142 buildings: 21 landmarks, and residences by group                       |
+| Marietta fronts from pictures  | 1                       | 28 of 56                                                                         |
+| Ground, trees, sky             | Drawn by code           | Scanned lawn, bark, brick, and asphalt, photographed clouds, new crowns          |
+| Movement                       | Our own keyframes       | Walk, jog, run, laugh, and sitting down recorded from people                     |
+| Hair                           | 18 styles, flat pieces  | 26 styles grown lock by lock. Long hair swings                                   |
+| Clothes                        | 8 tops, 9 bottoms       | 10 tops, 11 bottoms, saved outfits                                               |
 | Rooms                          | Even light, plain walls | Pools of lamplight, daylight by the hour, finishes by building, things on tables |
-| Cars                           | Simple bodies           | New sedan and SUV with cabins, a turning wheel, drivers, and a driver's view   |
-| People on campus               | 262                     | 412, who answer waves and horns                                                |
-| Sound                          | All synthesised         | Recorded steps, doors, dishes, rain, birds, crickets                           |
-| Screen                         | One layout              | Everything, only what matters, or nothing, at any size                         |
-| Draw calls, Campus Green, High | 932                     | PERF_GREEN                                                                     |
-| Largest world tried            | 100 simulated players   | 200 simulated players. The limit stays 50                                      |
-| Private test                   | Not possible            | Invitation codes, consent, feedback, fault reports                             |
+| Cars                           | Simple bodies           | New sedan and SUV with cabins, a turning wheel, drivers, and a driver's view     |
+| People on campus               | 262                     | 412, who answer waves and horns                                                  |
+| Sound                          | All synthesised         | Recorded steps, doors, dishes, rain, birds, crickets                             |
+| Screen                         | One layout              | Everything, only what matters, or nothing, at any size                           |
+| Draw calls, Campus Green, High | 932                     | 350                                                                              |
+| Largest world tried            | 100 simulated players   | 200 simulated players. The limit stays 50                                        |
+| Private test                   | Not possible            | Invitation codes, consent, feedback, fault reports                               |
 
-[Side by side pictures](../VISUAL_ACCEPTANCE.md#before-and-after) from the same places, at the same hour and weather, on High.
+[Side by side pictures](../VISUAL_ACCEPTANCE.md#before-and-after) from the same places, on High.
 
 ## 3. Problems that were fixed
 
@@ -45,12 +45,12 @@ All 142 named buildings stand on their real footprint with a modelled outside, a
 
 ## 5. Fronts from photographs
 
-| Where the front comes from | Kennesaw | Marietta | Both      |
-| -------------------------- | -------- | -------- | --------- |
-| Read off photographs       | 49 of 86 | 28 of 56 | 77 (54%)  |
-| Published text             | 2        | 1        | 3 (2%)    |
-| Invented                   | 35       | 27       | 62 (44%)  |
-| Checked by a person        | 0        | 0        | 0         |
+| Where the front comes from | Kennesaw | Marietta | Both     |
+| -------------------------- | -------- | -------- | -------- |
+| Read off photographs       | 49 of 86 | 28 of 56 | 77 (54%) |
+| Published text             | 2        | 1        | 3 (2%)   |
+| Invented                   | 35       | 27       | 62 (44%) |
+| Checked by a person        | 0        | 0        | 0        |
 
 "Read off photographs" means that Claude looked at published pictures, usually of one side, and drew the building's volumes, bricks, and windows by hand. Counts and sizes of windows are ours, and so are the sides that were not in the picture. Nothing was measured or scanned. The [workflow for real photographs](../PHOTOGRAMMETRY_PIPELINE.md) is written and lists the pictures that would help most. Its scanning steps have never been run on a real set.
 
@@ -140,7 +140,7 @@ The server is still one process. Worlds on several machines, rolling updates, an
 
 ## 23. Pictures
 
-PICTURES_LINE
+95 pictures at 1280 by 720 from fixed places are in [Visual acceptance](../VISUAL_ACCEPTANCE.md), with what was found in each, marks from 0 to 4 for eight subjects, and 3.0 beside 4.0. Claude gave the marks. No subject reached 4, and the column for a person is empty.
 
 ## 24. Films
 

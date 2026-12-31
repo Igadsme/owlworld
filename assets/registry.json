@@ -741,8 +741,8 @@
    "version": "4",
    "licence": "project",
    "script": "../acceptance.ts",
-   "bytes": 290670,
-   "sha256": "8f7d98ae0bb7bb22f90c8df68b796e2583eb7e580fa5eb35adb041ecf64bcb93",
+   "bytes": 257706,
+   "sha256": "91cb13d19ffaa4e38fcfff75f25548d735fcf05016ce1dca9382432e3f0b99ec",
    "texture": [
     1920,
     1080

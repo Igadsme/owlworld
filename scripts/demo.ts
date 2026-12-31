@@ -7,6 +7,7 @@ import type { Season, WeatherKind } from '../shared/env/clock';
 import { VEHICLES } from '../shared/traffic/kinds';
 import type { ZoneId } from '../shared/world/types';
 import { enterSolo, onCampus, ORIGIN, place } from '../tests/e2e/support/game';
+import { LIBRARY } from '../tests/support/places';
 
 /**
  * Films short pieces of play from the test build, one picture at a time on a clock of its own, so
@@ -90,6 +91,16 @@ const SHOTS: Shot[] = [
     weather: 'rain',
     seconds: 6,
     before: (page) => hold(page, 'KeyW'),
+  },
+  {
+    name: 'library',
+    zone: LIBRARY,
+    at: [0, 0, -3],
+    yaw: 0,
+    hour: 15,
+    seconds: 6,
+    before: (page) => hold(page, 'KeyW'),
+    play: (page, t) => turn(page, Math.sin(t * 0.6) * 0.3, 0.06),
   },
 ];
 

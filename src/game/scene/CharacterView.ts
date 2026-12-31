@@ -116,6 +116,8 @@ export interface CharacterFrame {
   umbrella?: number;
   /** Turns of the cranks, for somebody on a bicycle. */
   crank?: number;
+  /** In a car, where the floor is close under the seat. */
+  car?: boolean;
 }
 
 export type Detail = 0 | 1 | 2;
@@ -205,6 +207,7 @@ export class CharacterView {
     this.hold(HOLDS[frame.clip]);
     animator.mouth = frame.mouth ?? null;
     animator.feeling = frame.feeling ?? {};
+    animator.lowFloor = frame.car ?? false;
     this.carry(frame, this.owed);
     animator.attention = this.watching(frame);
     const pose = animator.update(this.owed, frame.speed, frame.crank);
