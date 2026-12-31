@@ -67,6 +67,16 @@ export function articulate(library: PeopleLibrary): PeopleLibrary {
   if (library.bones.length === FIRST_SLIDING) {
     claim('eyebrows-trans-down', 'brow', 0.95);
     claim('grin', 'corner', 0.9);
+    // Hair swings about the middle of the head, between the eyes and the top of the neck.
+    const about = [BONE.eyeL, BONE.eyeR, BONE.head].map((bone) => library.bones[bone].joint);
+    const most = Math.max(...about.map((joint) => joint.length));
+    library.bones[BONE.mane] = {
+      name: 'mane',
+      parent: BONE.head,
+      joint: about.flatMap((joint, i) =>
+        Array.from({ length: i === 2 ? most * 2 : most }, (_, v) => joint[v % joint.length]),
+      ),
+    };
   }
   return library;
 }

@@ -1,24 +1,28 @@
 # Implementation progress
 
-## 4.0, in progress
+## 4.0
 
-| Part                       | State                                                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Baseline                   | Done: 3.0 installed, tested, built, and started from a clean checkout                                         |
-| Asset pipeline             | Lawn, trees, clouds, and materials from Poly Haven scans (CC0), checked by the asset registry                 |
-| Landmarks and housing      | 21 landmarks and 7 groups of residences redrawn from photographs. [Which, and how well](BUILDING_COVERAGE.md) |
-| Other exteriors            | 62 of 142 fronts are still invented for want of a picture. [How to help](PHOTOGRAMMETRY_PIPELINE.md)          |
-| Light, sky, grounds        | Done, first pass                                                                                              |
-| Movement                   | Recorded walk, jog, run, laugh, and sitting down. [How it works](ANIMATION_SYSTEM.md)                         |
-| Hair, eyes, cloth          | Done, first pass: 26 styles grown on the head. [How it works](CHARACTER_PIPELINE.md)                          |
-| Character creator, clothes | Saved outfits, light, and close-ups. New clothes: not started                                                 |
-| Vehicles                   | New sedan and SUV with cabins and drivers. The shuttle keeps its 3.0 body. [How it works](VEHICLE_SYSTEM.md)  |
-| Interiors                  | Lamp and window light, finishes by building and use, things on tables. Every layout is still invented         |
-| Crowds                     | 412 people who answer waves and horns. [How it works](NPC_SIMULATION.md)                                      |
-| Sound                      | Recorded footsteps, doors, weather, and birds. Not judged by ear. [How it works](AUDIO_ARCHITECTURE.md)       |
-| Camera, screen             | Driver's view, three amounts of interface, and a size for it                                                  |
-| Everything after           | Speed, scaling, security, beta: not started                                                                   |
-| Speed on real hardware     | UNVERIFIED: `npm run performance` on a computer with a graphics card                                          |
+| Part                       | State                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Baseline                   | Done: 3.0 installed, tested, built, and started from a clean checkout                                           |
+| Asset pipeline             | Lawn, trees, clouds, and materials from Poly Haven scans (CC0), checked by the asset registry                   |
+| Landmarks and housing      | 21 landmarks and 7 groups of residences redrawn from photographs. [Which, and how well](BUILDING_COVERAGE.md)   |
+| Other exteriors            | 62 of 142 fronts are still invented for want of a picture. [How to help](PHOTOGRAMMETRY_PIPELINE.md)            |
+| Light, sky, grounds        | Done                                                                                                            |
+| Movement                   | Recorded walk, jog, run, laugh, and sitting down. [How it works](ANIMATION_SYSTEM.md)                           |
+| Hair, eyes, cloth          | Done: 26 styles grown on the head, long ones swing. Cloth does not swing. [How it works](CHARACTER_PIPELINE.md) |
+| Character creator, clothes | Saved outfits, light, close-ups, and four new kinds of clothes                                                  |
+| Vehicles                   | New sedan and SUV with cabins and drivers. The shuttle keeps its 3.0 body. [How it works](VEHICLE_SYSTEM.md)    |
+| Interiors                  | Lamp and window light, finishes by building and use, things on tables. Every layout is still invented           |
+| Crowds                     | 412 people who answer waves and horns. [How it works](NPC_SIMULATION.md)                                        |
+| Sound                      | Recorded footsteps, doors, weather, and birds. Not judged by ear. [How it works](AUDIO_ARCHITECTURE.md)         |
+| Camera, screen             | Driver's view, three amounts of interface, and a size for it                                                    |
+| Speed                      | Far fewer draw calls. [Measured](PERFORMANCE_REPORT.md) without a graphics card                                 |
+| Server                     | 200 simulated players in one world passed for 40 seconds. The limit stays 50. Still one process                 |
+| Security                   | [Reviewed](SECURITY.md) by the author, not independently                                                        |
+| Private beta               | Invitations, consent, and feedback work. No beta has run. [Guide](PRIVATE_BETA.md)                              |
+| Report                     | [The 30 points, and the decision](history/REPORT_4_0.md)                                                        |
+| Speed on real hardware     | UNVERIFIED: `npm run performance` on a computer with a graphics card                                            |
 
 ## 3.0
 

@@ -56,8 +56,11 @@ figures.forEach(({ look, clip = 'idle', seconds = 1, speed = 0, yaw = 0, view = 
   const person = new CharacterView(look, kit, true);
   scene.add(person.group);
   const at = { x: 0, y: 0, z: 0, facing: Math.PI, clip: 'idle' as ClipName, speed: 0 };
-  for (let t = 0; t < 0.5; t += 1 / 60) person.update(at, 1 / 60);
-  for (let t = 0; t < seconds; t += 1 / 60) person.update({ ...at, clip, speed }, 1 / 60);
+  // Whoever moves arrives at the middle of the floor just in time for the picture.
+  const start = -speed * seconds;
+  for (let t = 0; t < 0.5; t += 1 / 60) person.update({ ...at, z: start }, 1 / 60);
+  for (let t = 0; t < seconds; t += 1 / 60)
+    person.update({ ...at, z: start + speed * t, clip, speed }, 1 / 60);
   const face = person.height - 0.11;
   const [y, far] = { body: [0.95, 4.4], face: [face, 1.0], feet: [0.3, 2] }[view];
   camera.position.set(Math.sin(yaw) * far, y + 0.08, Math.cos(yaw) * far);

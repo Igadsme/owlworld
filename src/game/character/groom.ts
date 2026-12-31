@@ -911,3 +911,5 @@ export function growHair(figure: Figure, level: number): Lock[] {
 
 /** Styles whose sides are shaved close. */
 export const FADED: readonly Appearance['hair'][] = ['fade', 'high-top'];
+/** Styles that hang down the back in one piece, clear of the shoulders. */
+export const TIED: readonly Appearance['hair'][] = ['ponytail', 'plait'];
