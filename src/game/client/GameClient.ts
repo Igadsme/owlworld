@@ -63,6 +63,7 @@ export type GameSound =
         | 'jump'
         | 'land'
         | 'door'
+        | 'lift'
         | 'shuttle'
         | 'pickup'
         | 'quest'
@@ -524,8 +525,15 @@ export class GameClient {
       this.pushEntities(snapshot);
       return;
     }
+    const [, before] = this.position;
     const result = this.predictor.reconcile(snapshot);
     if (result === 'teleport') {
+      if (
+        !isOutdoors(this.zone) &&
+        !useGameStore.getState().transitioning &&
+        Math.abs(this.position[1] - before) > 2
+      )
+        this.onSound({ type: 'lift' });
       this.facing = snapshot.self.facing;
       this.wasGrounded = true;
       this.standSent = false;

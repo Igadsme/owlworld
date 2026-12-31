@@ -3,6 +3,7 @@ import { getCampus } from '../../../shared/world/campus';
 import { getInterior, INTERIOR_IDS } from '../../../shared/world/interiors';
 import {
   DAY_MS,
+  seasonAt,
   SOUND_SPEED,
   strikeAt,
   WEATHER_SLOT_MS,
@@ -10,6 +11,7 @@ import {
   weatherKindAt,
 } from '../../../shared/env/clock';
 import {
+  airflow,
   ambienceMix,
   AudioEngine,
   roomSound,
@@ -44,6 +46,35 @@ describe('ambience', () => {
     const library = ambienceMix(scene(12, { zone: LIBRARY }));
     expect(library.birds + library.water + library.music).toBe(0);
     expect(library.room).toBeGreaterThan(0);
+  });
+  it('has air from the ceiling indoors, more in a laboratory than among books', () => {
+    expect(ambienceMix(scene(12)).air).toBe(0);
+    const inRoom = (kind: string): number => {
+      for (const zone of INTERIOR_IDS) {
+        const { rooms, floorHeight } = getInterior(zone);
+        const room = rooms.find((each) => each.kind === kind);
+        if (room)
+          return airflow({
+            zone,
+            x: room.center[0],
+            y: room.floor * floorHeight,
+            z: room.center[1],
+          });
+      }
+      return 0;
+    };
+    expect(inRoom('stacks')).toBeGreaterThan(0);
+    expect(inRoom('science-lab')).toBeGreaterThan(inRoom('stacks') * 2);
+  });
+  it('rustles with dry leaves in autumn and hardly at all in winter', () => {
+    const found = (season: string): number => {
+      for (let day = 0; day < 40; day += 1)
+        if (seasonAt(day * DAY_MS) === season && weatherAt(day * DAY_MS).kind === 'clear')
+          return ambienceMix(scene(0, { now: day * DAY_MS })).leaves;
+      return -1;
+    };
+    expect(found('winter')).toBeGreaterThan(-1);
+    expect(found('autumn')).toBeGreaterThan(found('winter') * 3);
   });
   it('gets louder toward the fountain and in a crowd', () => {
     const near = ambienceMix(scene(12, { x: FOUNTAIN.x, z: FOUNTAIN.z + 5 }));
@@ -354,6 +385,24 @@ describe('AudioEngine', () => {
     expect(echoes()).toBe(1);
     engine.update(scene(12.2, { zone: LIBRARY, x: 0, z: -3 }), 1);
     expect(echoes()).toBe(1);
+    engine.dispose();
+  });
+
+  it('overhears people talking close by, from where they stand', () => {
+    const engine = new AudioEngine();
+    engine.unlock();
+    const audio = FakeAudioContext.last;
+    const phrases = (away: number): number => {
+      const before = audio.nodes.length;
+      const talkers = [{ id: 'bo', seed: 4, x: PLAZA.x + away, y: 1.5, z: PLAZA.z }];
+      for (let i = 0; i < 400; i += 1) engine.update(scene(12.2, { talkers }), 0.05);
+      return audio.nodes.slice(before).filter((node) => node.kind === 'spot').length;
+    };
+    const near = phrases(5);
+    expect(near).toBeGreaterThanOrEqual(2);
+    expect(near).toBeLessThanOrEqual(12);
+    expect(phrases(40)).toBe(0);
+    for (const node of audio.nodes) (node.onended as (() => void) | undefined)?.();
     engine.dispose();
   });
 

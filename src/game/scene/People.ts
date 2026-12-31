@@ -11,7 +11,7 @@ import { campusOf, isOutdoors } from '../../../shared/world/campus';
 import { BALLS, ballsIn } from '../../../shared/sim/LooseBalls';
 import { randomAppearance, type Appearance } from '../../../shared/core/appearance';
 import { useGameStore, type GameStore } from '../../state/store';
-import { STEPS_HEARD, type Walker } from '../audio/AudioEngine';
+import { STEPS_HEARD, TALK_HEARD, type Talker, type Walker } from '../audio/AudioEngine';
 import type { Expression } from '../character/face';
 import type { ClipName } from '../character/poses';
 import type { PeopleKit } from '../character/material';
@@ -157,6 +157,8 @@ export class People {
   readonly labels: LabelInput[] = [];
   /** People on foot whose steps may be heard. */
   readonly walkers: Walker[] = [];
+  /** Characters whose conversation may be overheard. */
+  readonly talkers: Talker[] = [];
 
   constructor(
     private readonly shadows: Settings['shadows'],
@@ -274,6 +276,7 @@ export class People {
     this.clock += dt;
     this.labels.length = 0;
     this.walkers.length = 0;
+    this.talkers.length = 0;
     if (!this.kit) return;
     this.fresh = 0;
     this.blobs?.begin();
@@ -515,6 +518,14 @@ export class People {
               ? 'sit-talk'
               : 'talk'
             : (answer ?? npcClip(pose, entry.seed));
+      if (gap < TALK_HEARD && (clip === 'talk' || clip === 'sit-talk' || clip === 'call'))
+        this.talkers.push({
+          id: npc.id,
+          seed: entry.seed,
+          x,
+          y: pose.y + (clip === 'sit-talk' ? 1.15 : 1.55),
+          z,
+        });
       entry.view.update(
         {
           x,

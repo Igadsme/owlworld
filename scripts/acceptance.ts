@@ -285,6 +285,24 @@ const SCENES: Scene[] = [
       [26, 1, -9.5],
     ],
   },
+  {
+    name: 'lift',
+    zone: 'kennesaw/burruss-building',
+    at: [-4.6, 0, -11.2],
+    hour: 11,
+    eye: [
+      [-3.6, 1.65, -11.8],
+      [-2.4, 1.25, -7],
+    ],
+    before: async (page) => {
+      await page.evaluate(() =>
+        window.__owlworld!.store().set({ panel: 'lift', lift: { floor: 0, floors: 4 } }),
+      );
+      // The doors stay open while somebody chooses a floor.
+      await page.addStyleTag({ content: '#root :has(> [role="dialog"]) { display: none; }' });
+      await page.waitForTimeout(5000);
+    },
+  },
   inside('library-reading', 'marietta/johnson-library', 'reading'),
   inside('classroom', 'kennesaw/burruss-building', 'classroom', 10.5),
   inside('lecture-hall', 'kennesaw/willingham-hall', 'lecture', 10.5),
@@ -371,6 +389,17 @@ const SCENES: Scene[] = [
     season: 'winter',
   },
   { name: 'spring', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 10, season: 'spring' },
+  { name: 'sunrise', zone: 'kennesaw', at: [57, 0, 16], yaw: -1.2, hour: 6.9 },
+  { name: 'dusk', zone: 'kennesaw', at: [57, 0, 16], yaw: 2, hour: 19.6 },
+  {
+    name: 'falling-leaves',
+    zone: 'kennesaw',
+    at: [44, 0, -4],
+    yaw: 1.35,
+    hour: 10,
+    season: 'autumn',
+    weather: 'cloudy',
+  },
   { name: 'autumn', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 16.5, season: 'autumn' },
   { name: 'winter', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 12, season: 'winter' },
   { name: 'phone', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, ui: true, before: open('phone') },

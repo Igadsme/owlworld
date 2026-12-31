@@ -41,6 +41,7 @@ import {
   type PropMeshes,
 } from '../world/instances';
 import { roomUniforms } from '../render/indoors';
+import { LeafFall } from '../world/leaffall';
 import { ceilingAt, InteriorScene } from '../world/interior';
 import { fromInterior, OutsideView } from '../world/outside';
 import { SkyRig } from '../world/sky';
@@ -106,6 +107,7 @@ export class Stage {
   private readonly materials: WorldMaterials;
   private readonly noise = noiseTexture();
   private readonly sky: SkyRig;
+  private readonly leaves = new LeafFall();
   readonly people: People;
   private readonly vehicles: Vehicles;
   private readonly blobs: BlobShadows | null;
@@ -125,6 +127,9 @@ export class Stage {
   private readonly subject = new THREE.Vector3();
   private assets: SceneAssets | null = null;
   private furniture: PropMeshes = new Map();
+  /** Scanned things that only stand indoors. They come after the campus, or at the first door. */
+  private objects: Promise<void> | null = null;
+  private stocked = false;
   private campus: CampusScene | null = null;
   private interior: InteriorScene | null = null;
   /** Zone being built. Nothing is drawn until it is done. */
@@ -182,6 +187,7 @@ export class Stage {
     }
     this.scene.add(
       this.sky.group,
+      this.leaves.mesh,
       this.people.group,
       this.vehicles.group,
       this.pickups.group,
@@ -198,7 +204,7 @@ export class Stage {
     onProgress(0.03, 'Unlocking the gates');
     const [library, furniture, kit, cars] = await Promise.all([
       loadPropMeshes((fraction) => onProgress(0.03 + fraction * 0.27, 'Planting trees')),
-      loadFurniture(this.materials.rich),
+      loadFurniture(this.materials.rich, 'furniture'),
       openPeople({
         rich: this.materials.rich,
         renderer: this.renderer,
@@ -230,6 +236,19 @@ export class Stage {
     onProgress(0.96, 'Straightening your collar');
     await textures.ready();
     this.loaded = true;
+    void this.stock();
+  }
+
+  /** Fetches what only rooms need. A building still opens when this fails, with less in it. */
+  private stock(): Promise<void> {
+    this.objects ??= loadFurniture(this.materials.rich, 'objects')
+      .then((objects) => {
+        if (this.disposed) return disposeMeshes(objects);
+        for (const [name, meshes] of objects) this.furniture.set(name, meshes);
+      })
+      .catch((error: unknown) => console.warn('Some furniture did not load.', error))
+      .finally(() => (this.stocked = true));
+    return this.objects;
   }
 
   /** Everyone's first walk of the day is planned here instead of during play. */
@@ -275,7 +294,8 @@ export class Stage {
     if (this.zone === zone) return true;
     if (this.building) return false;
     const id = campusOf(zone);
-    if (this.campus?.id === id) {
+    const indoors = !isOutdoors(zone);
+    if (this.campus?.id === id && (this.stocked || !indoors)) {
       this.open(zone);
       return true;
     }
@@ -283,7 +303,7 @@ export class Stage {
     const report: Progress = (fraction, label) =>
       useGameStore.setState({ loading: { fraction: fraction * 0.8, label } });
     this.people.clearZone();
-    void this.raise(id, report)
+    void Promise.all([this.raise(id, report), indoors ? this.stock() : null])
       .then(() =>
         this.wakeNpcs(id, (fraction) => report(1 + fraction * 0.25, 'Waking up the students')),
       )
@@ -497,7 +517,7 @@ export class Stage {
       ),
     );
     if (interior) {
-      interior.update(x, y, z, client.openDoors, dt);
+      interior.update(x, y, z, client.openDoors, dt, store.panel === 'lift');
       this.lookOutside(client, hour, now);
     }
     this.focus.set(x, y, z);
@@ -520,6 +540,17 @@ export class Stage {
       interior !== null,
       this.ahead,
     );
+    this.leaves.mesh.visible = false;
+    if (!interior && this.camera.position.y < y + 25)
+      this.leaves.update(
+        currentSeason(now),
+        weather,
+        this.camera.position,
+        y,
+        this.sky.sun,
+        this.sky.fill,
+        this.sky.toSun,
+      );
     if (!interior && this.renderer) this.sky.light(this.renderer, this.scene, light, weather);
     this.vehicles.update(client, dt, this.camera.position, this.seconds);
     this.people.wet = !interior && weather.rain > 0.3;
@@ -618,7 +649,9 @@ export class Stage {
   }
 
   /** What the ear needs to know about the scene, beyond where the player stands. */
-  heard(client: GameClient): Pick<AudioScene, 'yaw' | 'clear' | 'vehicles' | 'walkers'> {
+  heard(
+    client: GameClient,
+  ): Pick<AudioScene, 'yaw' | 'clear' | 'vehicles' | 'walkers' | 'talkers'> {
     const [x, y, z] = client.position;
     const ear = [x, y + 1.6, z] as const;
     const vehicles = isOutdoors(client.zone)
@@ -633,6 +666,7 @@ export class Stage {
       clear: (...at) => client.collision.raycast(ear, at),
       vehicles,
       walkers: this.people.walkers,
+      talkers: this.people.talkers,
     };
   }
 
@@ -659,6 +693,7 @@ export class Stage {
     this.labels?.clear();
     this.people.dispose();
     this.vehicles.dispose();
+    this.leaves.dispose();
     this.pickups.dispose();
     this.beacon.dispose();
     this.ribbon.dispose();

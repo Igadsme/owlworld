@@ -13,19 +13,20 @@ npm packages (CC0, MIT)      our own scripts
 
 ## Kinds of asset
 
-| Kind                                              | Made by                                                                                     | Command                           |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
-| Sedan and SUV                                     | `scripts/assets/cars.py`, our own, in Blender                                               | `npm run assets:cars`             |
-| Trees, leaves, bark                               | `scripts/assets/trees.ts`, from ez-tree                                                     | `npm run assets:trees`            |
-| Furniture that needs scanned detail               | `scripts/assets/furniture.ts`, from Poly Haven                                              | `npm run assets:furniture`        |
-| People: bodies, faces, hair, clothes              | `avatars.py`, `avatar_paint.py`, `avatars.ts` in `scripts/assets`, from Microsoft Rocketbox | [see here](CHARACTER_PIPELINE.md) |
-| Recorded movement                                 | `recordings.py` and `motion.ts` in `scripts/assets`, from Microsoft Rocketbox               | `npm run assets:motion`           |
-| Portraits in the character creator                | `scripts/assets/portraits.ts`                                                               | `npm run assets:portraits`        |
-| Unpacker for compressed pictures                  | `scripts/assets/basis.ts`, from three.js                                                    | `npm run assets:basis`            |
-| Bricks, stone, asphalt, grass, floors             | `scripts/assets/textures.py`                                                                | `npm run assets:textures`         |
-| Lamps, benches, bins, racks                       | `assets/props.ts`                                                                           | `npm run assets`                  |
-| Buildings, rooms, equipment, vehicles, balls, sky | Code in `src/game/world`. Nothing to download                                               | none                              |
-| Sound                                             | Code in `src/game/audio`. There are no sound files                                          | none                              |
+| Kind                                              | Made by                                                                                       | Command                           |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------- |
+| Sedan and SUV                                     | `scripts/assets/cars.py`, our own, in Blender                                                 | `npm run assets:cars`             |
+| Trees, leaves, bark                               | `scripts/assets/trees.ts`, from ez-tree                                                       | `npm run assets:trees`            |
+| Furniture that needs scanned detail               | `scripts/assets/furniture.ts`, from Poly Haven                                                | `npm run assets:furniture`        |
+| Lab, workshop, café, and safety pieces            | `scripts/assets/objects.py` and `objects.ts`, from Poly Haven, checked against `objects.json` | `npm run assets:objects`          |
+| People: bodies, faces, hair, clothes              | `avatars.py`, `avatar_paint.py`, `avatars.ts` in `scripts/assets`, from Microsoft Rocketbox   | [see here](CHARACTER_PIPELINE.md) |
+| Recorded movement                                 | `recordings.py` and `motion.ts` in `scripts/assets`, from Microsoft Rocketbox                 | `npm run assets:motion`           |
+| Portraits in the character creator                | `scripts/assets/portraits.ts`                                                                 | `npm run assets:portraits`        |
+| Unpacker for compressed pictures                  | `scripts/assets/basis.ts`, from three.js                                                      | `npm run assets:basis`            |
+| Bricks, stone, asphalt, grass, floors             | `scripts/assets/textures.py`                                                                  | `npm run assets:textures`         |
+| Lamps, benches, bins, racks                       | `assets/props.ts`                                                                             | `npm run assets`                  |
+| Buildings, rooms, equipment, vehicles, balls, sky | Code in `src/game/world`. Nothing to download                                                 | none                              |
+| Sound                                             | Code in `src/game/audio`. There are no sound files                                            | none                              |
 
 Finished files are checked in, so playing and building need no download.
 

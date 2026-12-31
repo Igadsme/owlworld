@@ -18,10 +18,17 @@ import { ready } from './glb';
 const ROOT = 'public/assets';
 const OUTPUT = 'assets/registry.json';
 /**
- * Kilobytes for one file, for everything that every visit needs, for one person, and for all people
- * together. Somebody's files are only fetched when that person comes into view.
+ * Kilobytes for one file, for everything that every visit needs, for what only rooms need, for one
+ * person, and for all people together. Somebody's files are only fetched when that person comes into view.
  */
-const LIMIT = { file: 3_200, all: 12_000, person: 1_900, people: 72_000, texture: 4096 };
+const LIMIT = {
+  file: 3_200,
+  all: 12_000,
+  rooms: 2_400,
+  person: 1_900,
+  people: 72_000,
+  texture: 4096,
+};
 
 type Licence = 'CC0-1.0' | 'MIT' | 'Apache-2.0' | 'project';
 interface Origin {
@@ -50,6 +57,8 @@ const own = (script: string): Origin => ({
   licence: 'project',
   script,
 });
+
+const objects = JSON.parse(fs.readFileSync('scripts/assets/objects.json', 'utf8')) as object;
 
 const photographs = Object.keys(
   JSON.parse(fs.readFileSync('scripts/assets/polyhaven.json', 'utf8')) as object,
@@ -85,6 +94,13 @@ const rocketbox = (script: string): Origin => ({
 
 function originOf(file: string): Origin {
   const name = path.basename(file);
+  if (file.startsWith('objects'))
+    return {
+      source: `https://polyhaven.com (${Object.keys(objects).join(', ')})`,
+      version: 'sha256 in objects.json',
+      licence: 'CC0-1.0',
+      script: 'objects.py, objects.ts',
+    };
   if (file.startsWith('furniture')) return from('fitout-assets', 'CC0-1.0', 'furniture.ts');
   if (file.startsWith('avatars/'))
     return rocketbox(name.endsWith('.jpg') ? 'portraits.ts' : 'avatars.ts');
@@ -201,12 +217,14 @@ const files = fs
   .sort();
 const problems: string[] = [];
 let total = 0;
+let rooms = 0;
 const people = new Map<string, number>();
 const entries = [];
 for (const file of files) {
   const data = fs.readFileSync(path.join(ROOT, file));
   const person = /^avatars\/([a-z]+-[a-z]+-\d+)/.exec(file)?.[1];
   if (person) people.set(person, (people.get(person) ?? 0) + data.length);
+  else if (file.startsWith('objects')) rooms += data.length;
   else total += data.length;
   if (data.length > LIMIT.file * 1024) problems.push(`${file} is over ${LIMIT.file} KB.`);
   const texture = file.endsWith('.webp') ? pictureSize(data) : undefined;
@@ -232,6 +250,7 @@ for (const file of files) {
   });
 }
 if (total > LIMIT.all * 1024) problems.push(`All files together are over ${LIMIT.all} KB.`);
+if (rooms > LIMIT.rooms * 1024) problems.push(`Objects are over ${LIMIT.rooms} KB.`);
 let crowd = 0;
 for (const [person, bytes] of people) {
   crowd += bytes;
@@ -246,5 +265,5 @@ if (process.argv.includes('check')) {
 for (const problem of problems) console.error(problem);
 if (problems.length > 0) process.exit(1);
 console.log(
-  `${entries.length} files, ${((total + crowd) / 1024).toFixed(0)} KB, all accounted for`,
+  `${entries.length} files, ${((total + rooms + crowd) / 1024).toFixed(0)} KB, all accounted for`,
 );

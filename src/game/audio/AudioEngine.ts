@@ -3,6 +3,7 @@ import { clamp, lerp } from '../../../shared/core/math';
 import {
   daylight,
   seasonAt,
+  type Season,
   SOUND_SPEED,
   strikeAt,
   sunHour,
@@ -42,6 +43,7 @@ export interface AudioScene {
   clear?: (x: number, y: number, z: number) => number;
   vehicles?: readonly Rolling[];
   walkers?: readonly Walker[];
+  talkers?: readonly Talker[];
 }
 
 /** Somebody else on foot close by. */
@@ -52,6 +54,19 @@ export interface Walker {
   z: number;
   speed: number;
 }
+
+/** Somebody in conversation close by. */
+export interface Talker {
+  id: string;
+  /** Decides how the voice sounds. */
+  seed: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Conversations carry about this far before they are only part of the murmur. */
+export const TALK_HEARD = 22;
 
 /** Footsteps carry about this far. */
 export const STEPS_HEARD = 15;
@@ -117,6 +132,32 @@ const ROOM_SOUNDS: Partial<Record<RoomKind, RoomSound>> = {
   laundry: 'machine',
 };
 
+/** How loud the air comes out of the ceiling. Labs and kitchens pull the most, reading rooms least. */
+const AIR: Partial<Record<RoomKind, number>> = {
+  'science-lab': 0.3,
+  workshop: 0.26,
+  kitchen: 0.3,
+  servery: 0.22,
+  laundry: 0.24,
+  restroom: 0.22,
+  'computer-lab': 0.2,
+  arena: 0.2,
+  court: 0.2,
+  fitness: 0.18,
+  reading: 0.08,
+  stacks: 0.07,
+  'study-room': 0.09,
+  bedroom: 0.06,
+};
+export function airflow({ zone, x, y, z }: Pick<AudioScene, 'zone' | 'x' | 'y' | 'z'>): number {
+  if (isOutdoors(zone)) return 0;
+  const room = roomAt(getInterior(zone), floorAt(zone, y), x, z);
+  return (room && AIR[room.kind]) ?? 0.13;
+}
+
+/** Dry leaves in the wind: most in autumn, none left in winter. */
+const RUSTLE: Record<Season, number> = { spring: 0.5, summer: 0.6, autumn: 1, winter: 0.08 };
+
 /** What the people in the player's room are heard doing. An empty room is silent. */
 export function roomSound({ zone, x, y, z, crowd }: AudioScene): RoomSound | null {
   if (isOutdoors(zone) || crowd === 0) return null;
@@ -154,6 +195,13 @@ export function ambienceMix(scene: AudioScene): Record<Layer, number> {
       ) * 0.5,
     murmur: (outside ? 0.05 : 0.22) * clamp(scene.crowd / 14, 0, 1),
     room: outside ? 0 : 0.1,
+    air: airflow(scene),
+    leaves:
+      outside *
+      RUSTLE[seasonAt(scene.now)] *
+      (0.015 + weather.wind * 0.11) *
+      (1 - weather.rain * 0.7) *
+      (1 - weather.snow),
     traffic: outside * awake * (0.03 + 0.2 * clamp(1 - street / 90, 0, 1) ** 2),
     shuttle: falloff(anchors.shuttle.x, anchors.shuttle.z, 26) * 0.4,
     music: show && stage ? falloff(stage[0], stage[1], 62) * 0.5 : 0,
@@ -168,6 +216,8 @@ type Layer =
   | 'water'
   | 'murmur'
   | 'room'
+  | 'air'
+  | 'leaves'
   | 'traffic'
   | 'shuttle'
   | 'music';
@@ -185,6 +235,17 @@ const STEPS: Record<
   carpet: { heel: 300, sole: 520, length: 0.08, gain: 0.17, thump: 0.08, grit: 0 },
   rubber: { heel: 420, sole: 760, length: 0.07, gain: 0.2, thump: 0.1, grit: 0 },
 };
+
+/** The two resonances, in hertz, that tell one vowel from another. */
+const VOWELS = [
+  [730, 1090],
+  [530, 1840],
+  [270, 2290],
+  [570, 840],
+  [300, 870],
+  [640, 1190],
+  [490, 1350],
+] as const;
 
 const NOWHERE = { x: 0, y: 0, z: 0, yaw: 0 };
 
@@ -224,6 +285,8 @@ export class AudioEngine {
   private recordings: Recordings | null = null;
   private readonly beds = new Map<Layer, AudioBufferSourceNode>();
   private readonly strides = new Map<string, { left: number; foot: boolean }>();
+  private readonly voices = new Map<string, number>();
+  private leaves = 0;
   private wet = 0;
   private snow = 0;
   private look = 0;
@@ -285,6 +348,8 @@ export class AudioEngine {
     this.bed('rain', 'highpass', 1700, 0.3, 0);
     this.bed('water', 'bandpass', 950, 0.5, 0.4);
     this.bed('room', 'lowpass', 150, 0.4, 0);
+    this.bed('air', 'bandpass', 620, 0.25, 0);
+    this.bed('leaves', 'highpass', 3100, 0.3, 0.19);
     this.bed('traffic', 'lowpass', 210, 0.5, 0.07);
     this.bed('shuttle', 'lowpass', 85, 3, 6.5);
     this.murmur();
@@ -394,6 +459,8 @@ export class AudioEngine {
           water: 0.05,
           murmur: 0,
           room: 0,
+          air: 0,
+          leaves: 0.02,
           traffic: 0.04,
           shuttle: 0,
           music: 0,
@@ -525,6 +592,7 @@ export class AudioEngine {
       const outside = isOutdoors(scene.zone);
       this.wet = outside ? weather.wetness : 0;
       this.snow = outside ? weather.cover : 0;
+      this.leaves = outside && seasonAt(scene.now) === 'autumn' ? 1 - weather.wetness * 0.7 : 0;
     }
     this.engines?.update(vehicles, { x, y, z, yaw, ...(clear ? { clear } : {}) }, dt);
     const seen = new Set<string>();
@@ -552,6 +620,88 @@ export class AudioEngine {
       );
     }
     for (const id of this.strides.keys()) if (!seen.has(id)) this.strides.delete(id);
+    this.conversations(scene, dt);
+  }
+
+  /** People who talk take turns. What they say has the melody of speech and no words. */
+  private conversations({ x, y, z, yaw = 0, clear, talkers = [] }: AudioScene, dt: number): void {
+    const present = new Set<string>();
+    for (const talker of talkers) {
+      const [dx, dy, dz] = [talker.x - x, talker.y - y, talker.z - z];
+      const distance = Math.hypot(dx, dy, dz);
+      if (distance > TALK_HEARD) continue;
+      present.add(talker.id);
+      const wait = (this.voices.get(talker.id) ?? Math.random() * 5) - dt;
+      this.voices.set(talker.id, wait);
+      if (wait > 0) continue;
+      const syllables = 4 + Math.floor(Math.random() * 9);
+      const length = syllables * 0.17;
+      this.voices.set(talker.id, length + 1.5 + Math.random() * 6);
+      const blocked = (clear?.(talker.x, talker.y + 1.5, talker.z) ?? 1) < 0.97;
+      const path = pathOf(distance, blocked);
+      const spot = this.spot().place(dx, dy, dz, yaw, Math.min(path.cutoff, 3400));
+      const loud = path.gain * (1 - distance / TALK_HEARD) ** 1.4 * 0.16;
+      this.phrase(spot.input, talker.seed, syllables, loud, () => spot.free());
+    }
+    for (const id of this.voices.keys()) if (!present.has(id)) this.voices.delete(id);
+  }
+
+  /** One breath of speech: a voice through two moving resonances, a syllable at a time. */
+  private phrase(
+    to: AudioNode,
+    seed: number,
+    syllables: number,
+    gain: number,
+    onEnd: () => void,
+  ): void {
+    const context = this.context as AudioContext;
+    const pitch = seed % 2 ? 105 + (seed % 23) : 185 + (seed % 37);
+    const size = seed % 2 ? 1 : 1.16;
+    const voice = context.createOscillator();
+    voice.type = 'sawtooth';
+    const level = context.createGain();
+    const start = context.currentTime;
+    level.gain.setValueAtTime(0.0001, start);
+    const resonances = [context.createBiquadFilter(), context.createBiquadFilter()];
+    resonances.forEach((filter, i) => {
+      filter.type = 'bandpass';
+      filter.Q.value = i ? 7 : 4;
+      voice.connect(filter).connect(level);
+    });
+    level.connect(to);
+    let at = start + 0.02;
+    for (let i = 0; i < syllables; i += 1) {
+      const long = 0.11 + Math.random() * 0.12;
+      const [first, second] = VOWELS[Math.floor(Math.random() * VOWELS.length)];
+      // The voice falls towards the end of a sentence.
+      const tune = 1.12 - (i / syllables) * 0.24 + (Math.random() - 0.5) * 0.14;
+      voice.frequency.setTargetAtTime(pitch * tune, at, 0.04);
+      resonances[0].frequency.setTargetAtTime(first * size, at, 0.025);
+      resonances[1].frequency.setTargetAtTime(second * size, at, 0.025);
+      level.gain.setTargetAtTime(gain * (0.6 + Math.random() * 0.4), at, 0.018);
+      level.gain.setTargetAtTime(gain * 0.06, at + long * 0.75, 0.02);
+      at += long + (Math.random() < 0.15 ? 0.14 : 0);
+    }
+    level.gain.setTargetAtTime(0.0001, at, 0.04);
+    voice.start(start);
+    voice.stop(at + 0.3);
+    voice.onended = () => {
+      level.disconnect();
+      onEnd();
+    };
+  }
+
+  /** Sleeves and trouser legs brush past each other. */
+  private cloth(out: AudioNode, power: number, vary: number): void {
+    this.hit(out, {
+      type: 'bandpass',
+      frequency: 2400 * vary,
+      q: 0.6,
+      length: 0.17,
+      gain: 0.022 * power,
+      at: 0.09,
+      attack: 0.07,
+    });
   }
 
   /** A place in the room for a sound that comes and goes. */
@@ -572,6 +722,17 @@ export class AudioEngine {
     const { heel, sole, length, gain, thump, grit } = STEPS[surface];
     const snow = surface === 'grass' || surface === 'stone' ? this.snow : this.snow * 0.5;
     const hard = power * (1 - snow * 0.8);
+    this.cloth(out, power, vary);
+    // Dry leaves crackle.
+    if (surface === 'grass' && this.leaves > 0.3 && snow < 0.2)
+      for (const at of [0.02, 0.06, 0.11])
+        this.hit(out, {
+          type: 'highpass',
+          frequency: (2600 + Math.random() * 2400) * vary,
+          length: 0.045,
+          gain: 0.07 * this.leaves * power * (0.5 + Math.random()),
+          at,
+        });
     if (this.tread(out, surface, power, vary, snow, onEnd)) return;
     this.hit(out, {
       type: 'bandpass',
@@ -912,6 +1073,24 @@ export class AudioEngine {
         });
         this.tone(out, { from: 95, to: 52, at: 0.34, length: 0.2, gain: 0.32 });
         this.hit(out, { type: 'lowpass', frequency: 500, length: 0.13, gain: 0.32, at: 0.34 });
+        return;
+      case 'lift':
+        for (const [from, at] of [
+          [1318.5, 0.1],
+          [1046.5, 0.42],
+        ]) {
+          this.tone(out, { from, at, length: 1.1, gain: 0.09 });
+          this.tone(out, { from: from * 2.76, at, length: 0.35, gain: 0.02 });
+        }
+        // The doors roll open.
+        this.hit(out, {
+          type: 'lowpass',
+          frequency: 420,
+          length: 1.1,
+          gain: 0.16,
+          at: 0.5,
+          attack: 0.3,
+        });
         return;
       case 'bounce': {
         const near = 1 / (1 + sound.distance / 5);

@@ -300,7 +300,8 @@ void main() {
     color += uSunColor * uAir * haze * (pow(facing, 6.0) * 0.55 + 0.018);
   }
   if (uShine > 0.0) color += uSunColor * texture2D(tShafts, vUv).r * uShine;
-  gl_FragColor = vec4(color, 1.0);
+  // Falling leaves draw with no alpha, which tells the next step that they do not hold still.
+  gl_FragColor = vec4(color, min(seen.a, 1.0));
 }`;
 
 const LUMA = `
@@ -349,7 +350,9 @@ vec3 crisp(vec2 uv) {
   return max(sum.rgb / sum.w, 0.0);
 }
 void main() {
-  vec3 now = toY(texture2D(tMap, vUv).rgb);
+  vec4 seen = texture2D(tMap, vUv);
+  vec3 now = toY(seen.rgb);
+  float keep = uKeep * smoothstep(0.0, 0.9, seen.a);
   vec3 mean = now;
   vec3 square = now * now;
   float nearest = texture2D(tDepth, vUv).x;
@@ -378,7 +381,7 @@ void main() {
   vec3 ratio = abs(off / spread);
   float most = max(ratio.x, max(ratio.y, ratio.z));
   if (most > 1.0) was = mean + off / most;
-  gl_FragColor = vec4(fromY(mix(now, was, uKeep)), 1.0);
+  gl_FragColor = vec4(fromY(mix(now, was, keep)), 1.0);
 }`;
 
 /** Smears the picture along the way the camera moved while the shutter was open. */

@@ -10,7 +10,9 @@ The plan, with what counts as done, is in [OWLWorld_5_IMPLEMENTATION_PLAN.md](..
 | M3 People and movement | 44 people made by artists, any head on any outfit, recorded movement for standing, talking, and gestures. [How it works](CHARACTER_PIPELINE.md)         |
 | M1 Rendering           | Reflections, steady edges, measured exposure, contact shadows, motion blur, new light and leaves. [How it works](GRAPHICS_ARCHITECTURE.md)              |
 | M2 Campus              | 96 of 142 fronts read off photographs, sources recorded, kerbs, [other sites](OTHER_SITES.md) judged. 44 fronts are still invented for want of pictures |
-| M4 to M13              | Not started                                                                                                                                             |
+| M4 Interiors           | Scanned furniture and equipment, readable screens, glass walls, lift cabins, usable bins and fountains. [Every room counted](INTERIOR_COVERAGE.md)      |
+| M5 Weather and sound   | Falling leaves, gusts, rainbow, overheard conversations, air conditioning, clothing. Nobody has judged the sound by ear                                 |
+| M6 to M13              | Not started                                                                                                                                             |
 
 ## 4.0
 

@@ -9,6 +9,10 @@
 - **Heights put right.** The Summit II has five storeys instead of one, and the Hornet Hub one instead of three.
 - **Kerbs** stand along roads and car parks, and leave gaps where people cross.
 - [OTHER_SITES.md](docs/OTHER_SITES.md) says what it would take to add KSU Center, the Sports and Entertainment Park, Town Point, Chastain Pointe, and Paulding.
+- **Rooms worth a look.** Twenty more scanned models stand indoors: bistro and lounge chairs, lab stools, microscopes and glassware, a drill press and a vice, plants, cakes, extinguishers, and fire alarms. Screens show readable timetables, code, and maps. Corridors have an oak rail, meeting rooms and labs glass walls, and lifts a cabin with doors that slide. Bins, water fountains, and televisions can be used.
+- [INTERIOR_COVERAGE.md](docs/INTERIOR_COVERAGE.md) counts every room of all 115 open buildings.
+- **Autumn leaves and spring petals** tumble down around you, thicker when the wind picks up. Wind comes in gusts, and a rainbow stands opposite a low sun after a shower.
+- **More to hear.** Conversations of the people around you, without words; air from the ceiling, louder in a laboratory than among books; sleeves and trouser legs; leaves in the trees and under your feet; and the lift's chime.
 - `npm run fronts` photographs single buildings in a few seconds.
 
 ## 4.0.0

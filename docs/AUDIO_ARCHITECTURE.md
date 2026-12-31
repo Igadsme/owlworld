@@ -22,15 +22,18 @@ A wall is tested with the same ray against the same collision shapes that the ga
 
 ## Layers
 
-| Layer     | What it follows                                                                              |
-| --------- | -------------------------------------------------------------------------------------------- |
-| Ambience  | Wind, birds, insects, rain, traffic, and air conditioning, mixed by `ambienceMix`            |
-| Crowd     | How many people are near                                                                     |
-| Rooms     | Plates, keys, pages, a ball, weights, chalk, or machines, and only when somebody is there    |
-| Footsteps | Seven surfaces, plus wet ground and snow. Heel and sole are two sounds. Others carry 15 m    |
-| Vehicles  | Up to six at once within 75 m. Pitch follows gears and pull, and drops as the vehicle passes |
-| Voice     | Other players. See [VOICE_CHAT.md](VOICE_CHAT.md)                                            |
-| Thunder   | Later than the lightning, by the distance                                                    |
+| Layer     | What it follows                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Ambience  | Wind, birds, insects, rain, traffic, and air conditioning, mixed by `ambienceMix`                                                     |
+| Crowd     | How many people are near                                                                                                              |
+| Talk      | People in conversation within 22 m, each from where they are. A voice, two resonances, no words                                       |
+| Air       | The ceiling of the room somebody stands in, by its use: `airflow`                                                                     |
+| Leaves    | Season and wind, outdoors                                                                                                             |
+| Rooms     | Plates, keys, pages, a ball, weights, chalk, or machines, and only when somebody is there                                             |
+| Footsteps | Seven surfaces, plus wet ground and snow. Heel and sole are two sounds, sleeves and dry leaves are heard with them. Others carry 15 m |
+| Vehicles  | Up to six at once within 75 m. Pitch follows gears and pull, and drops as the vehicle passes                                          |
+| Voice     | Other players. See [VOICE_CHAT.md](VOICE_CHAT.md)                                                                                     |
+| Thunder   | Later than the lightning, by the distance                                                                                             |
 
 `ambienceMix`, `engineTone`, `spaceAt`, `pathOf`, and `around` are pure functions, and `tests/unit/client/audio.test.ts` checks them.
 
