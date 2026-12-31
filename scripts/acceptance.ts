@@ -23,7 +23,8 @@ import {
 /**
  * Takes the pictures that a person looks at before a release, always from the same spots.
  * `npm run acceptance [part/of] [name...]`, for example `1/3` for the first third. A building's own
- * name, such as `kennesaw/science-building`, takes a picture of its front door side.
+ * name, such as `kennesaw/science-building`, takes a picture of its front door side. Any other view is
+ * a scene written as JSON: `'{"name":"x","zone":"kennesaw","at":[57,0,16],"hour":9}'`.
  */
 const OUT = process.env.SCREENSHOT_DIR ?? 'docs/images/acceptance';
 const [part, of] = (process.argv.find((arg) => /^\d+\/\d+$/.test(arg)) ?? '1/1')
@@ -468,7 +469,10 @@ try {
   }
   const mine = SCENES.filter(({ name }, i) =>
     wanted.length > 0 ? wanted.includes(name) : i % of === part - 1,
-  ).concat(wanted.filter((name) => name.includes('/')).map(doorSide));
+  ).concat(
+    wanted.filter((name) => name.includes('/') && !name.startsWith('{')).map(doorSide),
+    wanted.filter((name) => name.startsWith('{')).map((text) => JSON.parse(text) as Scene),
+  );
   if (mine.length > 0) {
     const page = await fresh();
     await enterSolo(page);

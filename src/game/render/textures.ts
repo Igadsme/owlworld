@@ -2,13 +2,13 @@ import * as THREE from 'three';
 
 /** Tileable surfaces in public/assets/textures, and how many metres one repeat covers. */
 const SURFACES = {
-  brick: 2.44,
-  'brick-tan': 2.44,
+  brick: 1.4,
+  'brick-tan': 2.01,
   stone: 2.4,
   panel: 3,
-  asphalt: 3.4,
+  asphalt: 2,
   concrete: 3.2,
-  grass: 2.6,
+  grass: 1.5,
   mulch: 2.2,
   precast: 3.6,
   siding: 1.8,
@@ -31,8 +31,6 @@ export type SurfaceName = keyof typeof SURFACES;
 export const SURFACE_NAMES = Object.keys(SURFACES) as SurfaceName[];
 export type LeafName = 'leaf-oak' | 'leaf-ash' | 'leaf-pine';
 const FLAT: ReadonlySet<string> = new Set(['vinyl']);
-/** Surfaces laid in the same pattern share one relief picture. */
-const RELIEF: Partial<Record<SurfaceName, SurfaceName>> = { 'brick-tan': 'brick' };
 
 /** Loads each picture once. Until it arrives a surface shows its flat average colour. */
 export class TextureLibrary {
@@ -68,12 +66,21 @@ export class TextureLibrary {
 
   relief(name: SurfaceName): THREE.Texture | null {
     return this.detail && !FLAT.has(name)
-      ? this.load(`${RELIEF[name] ?? name}_n`, false, 1 / SURFACES[name])
+      ? this.load(`${name}_n`, false, 1 / SURFACES[name])
       : null;
   }
 
   leaf(name: LeafName): THREE.Texture {
     return this.load(name, true, 1);
+  }
+
+  /** Photographed clouds: red is cover, green is how brightly they are lit. */
+  clouds(): THREE.Texture {
+    const texture = this.load('../clouds', false, 1);
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    return texture;
   }
 
   waves(): THREE.Texture {

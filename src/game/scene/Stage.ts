@@ -146,7 +146,10 @@ export class Stage {
       detail: textures === 'high',
       ...(renderer ? { anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) } : {}),
     });
-    this.sky = new SkyRig(this.noise, shadows, { rich, ultra: quality === 'ultra' });
+    this.sky = new SkyRig(this.noise, this.materials.textures.clouds(), shadows, {
+      rich,
+      ultra: quality === 'ultra',
+    });
     this.sky.reach = DRAW_DISTANCE[quality];
     this.blobs = shadows === 'off' ? new BlobShadows() : null;
     this.people = new People(shadows, this.blobs, quality === 'low' ? 7 : 16);

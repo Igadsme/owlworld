@@ -142,11 +142,26 @@ type Shade = readonly [number, number, number];
  * summer green, so autumn needs more red than white has.
  */
 const SUMMER: Partial<Record<PropKind, [Shade, Shade]>> = {
-  'tree-oak': [tone('#9aa679'), tone('#c9cf9a')],
-  'tree-maple': [tone('#a8a56c'), tone('#d8c98c')],
-  'tree-pine': [tone('#8a9a7d'), tone('#b4bd98')],
-  'tree-myrtle': [tone('#a3ad85'), tone('#d3d6a5')],
-  bush: [tone('#7f8f68'), tone('#b6bd8c')],
+  'tree-oak': [
+    [0.66, 0.54, 0.7],
+    [1.0, 0.76, 0.95],
+  ],
+  'tree-maple': [
+    [0.7, 0.56, 0.6],
+    [1.06, 0.76, 0.75],
+  ],
+  'tree-pine': [
+    [0.95, 0.76, 0.85],
+    [1.25, 0.95, 1.0],
+  ],
+  'tree-myrtle': [
+    [0.7, 0.55, 0.7],
+    [1.05, 0.78, 0.9],
+  ],
+  bush: [
+    [0.6, 0.46, 0.62],
+    [0.92, 0.66, 0.8],
+  ],
 };
 const FOLIAGE: Record<Season, typeof SUMMER> = {
   summer: SUMMER,
@@ -239,7 +254,7 @@ const range = (kind: PropKind): Range => {
 };
 
 /** Width over height of the pictures taken of each tree. */
-const CARD = { width: 192, height: 256 };
+const CARD = { width: 384, height: 512 };
 
 /** Photographs every tree model once, so that far away each one costs two triangles. */
 function photograph(
@@ -275,9 +290,17 @@ function photograph(
           ? materials.textures.leaf(kind as LeafName)
           : materials.textures.colour(kind as 'bark-oak'),
         vertexColors: kind.startsWith('leaf'),
-        alphaTest: kind.startsWith('leaf') ? 0.35 : 0,
+        alphaTest: kind.startsWith('leaf') ? 0.45 : 0,
         side: THREE.DoubleSide,
       });
+      // Sharper than the size asks for: a picture made of averages would be a solid blob.
+      if (kind.startsWith('leaf'))
+        flat.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            'diffuseColor *= texture2D(map, vMapUv, -2.5);',
+          );
+        };
       used.push(flat);
       const mesh = new THREE.Mesh(source.geometry, flat);
       source.getWorldScale(mesh.scale);
@@ -317,48 +340,85 @@ class TreeCards {
     texture: THREE.Texture,
     private readonly count: number,
     capacity: number,
+    rich: boolean,
   ) {
     const geometry = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     this.offsets = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
     geometry.setAttribute('aCard', this.offsets);
-    const material = new THREE.MeshLambertMaterial({ alphaTest: 0.4, map: texture });
+    const look = { alphaTest: 0.4, map: texture, alphaToCoverage: rich };
+    const material = rich
+      ? new THREE.MeshStandardMaterial({ ...look, roughness: 1, envMapIntensity: 0.5 })
+      : new THREE.MeshLambertMaterial(look);
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uCards = { value: this.count };
-      shader.vertexShader = `attribute float aCard; uniform float uCards;\n${shader.vertexShader}`
-        .replace(
-          '#include <uv_vertex>',
-          '#include <uv_vertex>\nvMapUv = vec2((aCard + uv.x) / uCards, uv.y);',
-        )
-        .replace(
-          '#include <beginnormal_vertex>',
-          `vec3 cardRoot = instanceMatrix[3].xyz;
+      shader.vertexShader =
+        `attribute float aCard; uniform float uCards; varying vec2 vCard;\n${shader.vertexShader}`
+          .replace(
+            '#include <uv_vertex>',
+            // Half of them are mirrored, so that a row of one kind does not look stamped.
+            `#include <uv_vertex>
+          float turned = step(0.5, fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.71));
+          vMapUv = vec2((aCard + mix(uv.x, 1.0 - uv.x, turned)) / uCards, uv.y);
+          vCard = uv * 2.0 - 1.0;`,
+          )
+          .replace(
+            '#include <beginnormal_vertex>',
+            `vec3 cardRoot = instanceMatrix[3].xyz;
           vec2 toEye = normalize(cameraPosition.xz - cardRoot.xz);
-          vec3 objectNormal = normalize(vec3(toEye.x, 0.0, toEye.y) * 0.55 + vec3(0.0, 0.75, 0.0)
-            + vec3(toEye.y, 0.0, -toEye.x) * position.x * 1.1);`,
-        )
-        .replace(
-          '#include <defaultnormal_vertex>',
-          'vec3 transformedNormal = normalMatrix * objectNormal;',
-        )
-        .replace(
-          '#include <project_vertex>',
-          `vec3 cardSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), 1.0);
+          vec3 objectNormal = vec3(toEye.x, 0.0, toEye.y);`,
+          )
+          .replace(
+            '#include <defaultnormal_vertex>',
+            'vec3 transformedNormal = normalMatrix * objectNormal;',
+          )
+          .replace(
+            '#include <project_vertex>',
+            `vec3 cardSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), 1.0);
           vec4 mvPosition = viewMatrix * vec4(cardRoot
             + vec3(toEye.y, 0.0, -toEye.x) * position.x * cardSize.x
             + vec3(0.0, position.y * cardSize.y, 0.0), 1.0);
           gl_Position = projectionMatrix * mvPosition;`,
+          );
+      shader.fragmentShader = `varying vec2 vCard;\n${shader.fragmentShader}`
+        // The picture holds linear colour, so it skips the usual decoding.
+        .replace(
+          '#include <map_fragment>',
+          `vec4 card = texture2D(map, vMapUv, -0.5);
+          // Bark keeps its own colour; only leaves are tinted.
+          vec3 seen = card.rgb / max(card.a, 0.2);
+          float leafy = smoothstep(1.0, 1.15, seen.g / max(seen.r, 0.001));
+          diffuseColor.rgb = seen * mix(vec3(1.0), diffuseColor.rgb, leafy);
+          diffuseColor.a = card.a;`,
+        )
+        .replace(
+          '#include <alphatest_fragment>',
+          `#ifdef ALPHA_TO_COVERAGE
+          diffuseColor.a = clamp(diffuseColor.a * 1.2, 0.0, 1.0);
+          if (diffuseColor.a < 0.12) discard;
+          #else
+          if (diffuseColor.a < alphaTest) discard;
+          #endif`,
+        )
+        // Lit as the round crown it stands for.
+        .replace(
+          '#include <normal_fragment_begin>',
+          `vec3 front = normalize(vNormal);
+          vec3 above = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          vec3 normal = normalize(front * sqrt(max(0.05, 1.0 - dot(vCard, vCard) * 0.7))
+            + normalize(cross(above, front)) * vCard.x + above * (vCard.y * 0.9 + 0.15));
+          vec3 nonPerturbedNormal = normal;`,
+        )
+        .replace(
+          '#include <lights_physical_fragment>',
+          '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;',
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+          reflectedLight.indirectDiffuse *= 1.35;`,
         );
-      // The picture holds linear colour, so it skips the usual decoding.
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `vec4 card = texture2D(map, vMapUv);
-        // Bark keeps its own colour; only leaves are tinted.
-        vec3 seen = card.rgb / max(card.a, 0.2);
-        diffuseColor.rgb = seen * mix(vec3(1.0), diffuseColor.rgb, smoothstep(1.0, 1.15, seen.g / max(seen.r, 0.001)));
-        diffuseColor.a = card.a * 1.25;`,
-      );
     };
-    material.customProgramCacheKey = () => 'tree-cards';
+    material.customProgramCacheKey = () => `tree-cards-${rich}`;
     this.mesh = new THREE.InstancedMesh(geometry, material, capacity);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     this.mesh.frustumCulled = false;
@@ -500,7 +560,7 @@ export class PropField {
       this.sets.push({ kind, range: reach, tree: isTree(kind), model, placements, levels });
     }
     if (photos) {
-      this.cards = new TreeCards(photos.texture, photos.names.length, trees);
+      this.cards = new TreeCards(photos.texture, photos.names.length, trees, materials.rich);
       this.group.add(this.cards.mesh);
     }
   }

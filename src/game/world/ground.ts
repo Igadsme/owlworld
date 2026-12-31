@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRng } from '../../../shared/core/math';
 import {
   getCampus,
   isTree,
@@ -389,7 +390,8 @@ function groundMaterial(
           ${names.map((name) => `uniform sampler2D u_${name};`).join(' ')}
           ${detail ? names.map((name) => `uniform sampler2D u_${name}_n;`).join(' ') : ''}
           uniform vec2 uOrigin; uniform vec2 uSize; uniform float uWetness; uniform float uRain;
-          uniform float uSnow; uniform float uDry; uniform float uLitter; uniform float uTime;
+          uniform float uSnow; uniform float uLitter; uniform float uTime;
+          ${LAWN}
           varying vec3 vGround;
           vec4 cover;
           float groundWet = 0.0;
@@ -434,16 +436,12 @@ function groundMaterial(
           float gutter = smoothstep(0.5, 0.56, raw.g) * (1.0 - smoothstep(0.62, 0.96, raw.g));
 
           vec3 grass = texture2D(u_grass, ${metres('grass')}).rgb;
-          vec3 grassFar = texture2D(u_grass, p * 0.071 + 0.37).rgb;
-          grass = mix(grass, grassFar, 0.42);
-          grass *= mix(vec3(0.56, 0.6, 0.46), vec3(0.94, 0.88, 0.74), broad.r * 0.75 + mid.g * 0.35);
-          // Feet wear the lawn thin beside paths, and here and there it is dry.
-          float worn = smoothstep(0.02, 0.4, raw.r + raw.g) * smoothstep(0.35, 0.7, fine.g + mid.r * 0.3);
-          grass = mix(grass, vec3(0.2, 0.15, 0.095) * (0.7 + fine.r * 0.7), worn * 0.75);
-          grass = mix(grass, grass * vec3(1.32, 1.12, 0.78), smoothstep(0.55, 0.85, mid.r) * 0.45);
-          // Bermuda grass sleeps through the winter.
-          float straw = dot(grass, vec3(0.35, 0.5, 0.15));
-          grass = mix(grass, vec3(1.5, 1.24, 0.74) * straw, uDry * (0.7 + 0.3 * mid.g));
+          // A second, turned copy in patches hides the repeat.
+          vec3 turned = texture2D(u_grass, vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) / 1.87 + 0.37).rgb;
+          grass = mix(grass, turned, smoothstep(0.4, 0.6, fine.r));
+          // Feet wear the lawn thin beside paths.
+          float worn = smoothstep(0.2, 0.5, raw.r + raw.g) * smoothstep(0.4, 0.75, fine.g + mid.r * 0.3);
+          grass = lawn(grass, broad, mid, worn, fine.r);
           if (uLitter > 0.0) {
             vec2 spot = p * 5.0;
             vec2 at = floor(spot);
@@ -457,7 +455,7 @@ function groundMaterial(
             vec3 fallen = mix(vec3(0.32, 0.12, 0.03), vec3(0.42, 0.25, 0.05), fract(pick * 211.0));
             grass = mix(grass, fallen, mix(leafy * some, uLitter * 0.2 * smoothstep(0.3, 0.75, mid.r), far));
           }
-          vec3 slab = texture2D(u_concrete, ${metres('concrete')}).rgb * (0.86 + broad.g * 0.2);
+          vec3 slab = texture2D(u_concrete, ${metres('concrete')}).rgb * (0.6 + broad.g * 0.16 + mid.g * 0.1) * vec3(1.03, 1.0, 0.94);
           vec2 joint = abs(fract(p / 1.52) - 0.5);
           vec2 jointWidth = fwidth(p / 1.52) + 0.006;
           float seam = max(
@@ -856,143 +854,221 @@ export function createPonds(id: CampusId, material: THREE.Material): THREE.Mesh[
     });
 }
 
-/** Short grass blades that follow the camera and wrap around it, so density never costs memory. */
+/** How the lawn's colour drifts from place to place. The ground and the blades on it share this. */
+const LAWN = `
+  uniform float uDry;
+  vec3 lawn(vec3 grass, vec3 broad, vec3 mid, float worn, float grit) {
+    grass *= mix(vec3(0.72, 0.84, 0.85), vec3(1.12, 1.16, 1.1), broad.r * 0.75 + mid.g * 0.35);
+    // Dry patches here and there.
+    grass = mix(grass, grass * vec3(1.42, 1.12, 0.9), smoothstep(0.55, 0.85, mid.r) * 0.5);
+    grass = mix(grass, vec3(0.2, 0.15, 0.095) * (0.7 + grit * 0.7), worn * 0.5);
+    // Bermuda grass sleeps through the winter.
+    float straw = dot(grass, vec3(0.35, 0.5, 0.15));
+    return mix(grass, vec3(1.9, 1.52, 0.86) * straw, uDry * (0.7 + 0.3 * mid.g));
+  }`;
+/** Average colour of the lawn picture, for blades that stand up out of it. */
+const LAWN_MEAN = 'vec3(0.075, 0.112, 0.026)';
+
+interface BladeRing {
+  mesh: THREE.InstancedMesh;
+  cell: number;
+  from: number;
+  to: number;
+}
+
+/**
+ * Short grass that follows the camera. Each instance is a square of lawn holding many blades, and
+ * the shader leaves out the blades that would stand on paving, so density never costs memory.
+ */
 export class GrassField {
-  readonly mesh: THREE.InstancedMesh;
-  private readonly cell: number;
-  private readonly side: number;
+  readonly mesh = new THREE.Group();
+  private readonly rings: BladeRing[];
+  private readonly eye = { value: new THREE.Vector2() };
+  private readonly material: THREE.Material;
   private lastX = Infinity;
   private lastZ = Infinity;
 
   constructor(
     private readonly id: CampusId,
     private readonly mask: GroundMask,
+    noise: THREE.Texture,
     density: 'medium' | 'high' | 'ultra',
   ) {
-    this.side = { medium: 72, high: 132, ultra: 190 }[density];
-    this.cell = density === 'medium' ? 0.38 : 0.25;
-    const blade = new THREE.BufferGeometry();
-    const vertices: number[] = [];
-    const shades: number[] = [];
-    const index: number[] = [];
-    for (let i = 0; i < 12; i += 1) {
-      const a = (i / 12) * Math.PI * 2 + i * 1.7;
-      const spread = 0.03 + ((i * 7) % 5) * 0.026;
-      const [cx, cz] = [Math.sin(a) * spread, Math.cos(a) * spread];
-      const lean = 0.03 + (i % 3) * 0.02;
-      const h = 0.045 + ((i * 5) % 4) * 0.016;
-      const [wx, wz] = [Math.cos(a) * 0.006, -Math.sin(a) * 0.006];
-      const base = vertices.length / 3;
-      vertices.push(cx - wx, 0, cz - wz, cx + wx, 0, cz + wz);
-      vertices.push(
-        cx + Math.sin(a) * lean * 0.4 + wx * 0.7,
-        h * 0.6,
-        cz + Math.cos(a) * lean * 0.4 + wz * 0.7,
-      );
-      vertices.push(cx + Math.sin(a) * lean, h, cz + Math.cos(a) * lean);
-      shades.push(0.55, 0.55, 0.9, 1.25);
-      index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    const campus = getCampus(id);
+    const { width, depth, minX, minZ } = extent(campus);
+    const [near, far] = { medium: [6, 13], high: [9, 24], ultra: [13, 36] }[density];
+    this.material = this.bladeMaterial(noise, new THREE.Vector4(minX, minZ, width, depth));
+    this.rings = [
+      this.ring(0.5, density === 'medium' ? 60 : 110, 0.0042, 0.05, 0, near),
+      this.ring(1, density === 'medium' ? 70 : 130, 0.011, 0.052, near, far),
+    ];
+    this.mesh.name = 'grass';
+    this.rings.forEach(({ mesh }) => this.mesh.add(mesh));
+  }
+
+  private ring(
+    cell: number,
+    blades: number,
+    wide: number,
+    tall: number,
+    from: number,
+    to: number,
+  ): BladeRing {
+    const geometry = new THREE.BufferGeometry();
+    const position: number[] = [];
+    const shade: number[] = [];
+    const root: number[] = [];
+    const rng = createRng(Math.round(cell * 100) + blades);
+    for (let i = 0; i < blades; i += 1) {
+      const [x, z] = [(rng() - 0.5) * cell, (rng() - 0.5) * cell];
+      const a = rng() * Math.PI * 2;
+      const [wx, wz] = [Math.cos(a) * wide, Math.sin(a) * wide];
+      const h = tall * (0.45 + rng() * 0.8);
+      const bend = rng() * Math.PI * 2;
+      const lean = h * (0.3 + rng() * 0.9);
+      position.push(x - wx, 0, z - wz, x + wx, 0, z + wz);
+      position.push(x + Math.cos(bend) * lean, h, z + Math.sin(bend) * lean);
+      const tone = 0.8 + rng() * 0.45;
+      const straw = rng() > 0.92 ? 1 : 0;
+      for (const level of [0.62, 0.62, 1.4]) {
+        shade.push(level * tone, straw);
+        root.push(x, z);
+      }
     }
-    blade.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    blade.setAttribute(
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute(
       'normal',
       new THREE.Float32BufferAttribute(
-        vertices.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+        position.map((_, i) => (i % 3 === 1 ? 1 : 0)),
         3,
       ),
     );
-    blade.setAttribute(
-      'color',
-      new THREE.Float32BufferAttribute(
-        shades.flatMap((shade) => [shade, shade, shade * 0.9]),
-        3,
-      ),
-    );
-    blade.setIndex(index);
-    const material = patch(
-      new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    geometry.setAttribute('aShade', new THREE.Float32BufferAttribute(shade, 2));
+    geometry.setAttribute('aRoot', new THREE.Float32BufferAttribute(root, 2));
+    const side = Math.ceil(to / cell) * 2 + 1;
+    const mesh = new THREE.InstancedMesh(geometry, this.material, side * side);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    mesh.count = 0;
+    return { mesh, cell, from, to };
+  }
+
+  private bladeMaterial(noise: THREE.Texture, area: THREE.Vector4): THREE.Material {
+    return patch(
+      new THREE.MeshStandardMaterial({
+        roughness: 1,
+        envMapIntensity: 0.7,
+        side: THREE.DoubleSide,
+      }),
       'grass-blades',
       (shader) => {
-        shader.vertexShader =
-          `uniform float uTime;\nuniform float uWind;\nuniform float uSnow;\n${shader.vertexShader}`.replace(
+        Object.assign(shader.uniforms, {
+          uNoise: { value: noise },
+          uMask: { value: this.mask.texture },
+          uShade: { value: this.mask.shade },
+          uArea: { value: area },
+          uEye: this.eye,
+          uReach: { value: this.rings.at(-1)?.to ?? 20 },
+        });
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            ${LAWN}
+            uniform float uTime; uniform float uWind; uniform float uSnow; uniform float uReach;
+            uniform sampler2D uNoise; uniform sampler2D uMask; uniform sampler2D uShade;
+            uniform vec4 uArea; uniform vec2 uEye;
+            attribute vec2 aShade; attribute vec2 aRoot; varying vec3 vBlade;`,
+          )
+          .replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
-          // Snow buries most tufts; one in six still pokes through.
-          float tall = step(0.84, fract(sin(dot(floor(instanceMatrix[3].xz * 8.0), vec2(12.99, 78.23))) * 437.5));
-          transformed.y *= 1.0 - uSnow * mix(1.0, 0.66, tall);
-          float phase = instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.4;
-          transformed.x += sin(uTime * 1.9 + phase) * 0.18 * transformed.y * uWind;`,
+            vec2 root = (instanceMatrix * vec4(aRoot.x, 0.0, aRoot.y, 1.0)).xz;
+            vec2 onMap = (root - uArea.xy) / uArea.zw;
+            vec3 laid = textureLod(uMask, onMap, 0.0).rgb;
+            float own = fract(sin(dot(root, vec2(12.99, 78.23))) * 437.5);
+            // Blades stop at paving and beds, and thin out into the distance.
+            float stands = step(max(laid.r, max(laid.g, laid.b)), 0.3 + own * 0.12)
+              * smoothstep(0.0, 0.3, 1.0 - distance(root, uEye) / uReach + own * 0.2 - 0.1);
+            // Snow buries most of them; one in six still pokes through.
+            stands *= 1.0 - uSnow * mix(1.0, 0.5, step(0.84, own));
+            vec3 broad = textureLod(uNoise, root * 0.0061, 0.0).rgb;
+            vec3 mid = textureLod(uNoise, root * 0.047, 0.0).rgb;
+            float lift = transformed.y * (0.75 + mid.g * 0.6);
+            transformed.xz = mix(aRoot, transformed.xz, stands);
+            transformed.y = lift * stands;
+            transformed.x += sin(uTime * 1.9 + root.x * 0.5 + root.y * 0.4) * 0.16 * transformed.y * uWind;
+            vBlade = lawn(${LAWN_MEAN}, broad, mid, 0.0, 0.5) * aShade.x;
+            vBlade = mix(vBlade, vBlade.g * vec3(1.45, 1.15, 0.6), aShade.y);
+            vBlade *= mix(0.4, 1.0, textureLod(uShade, onMap, 0.0).r);
+            vBlade = mix(vBlade, vec3(0.5, 0.5, 0.48), uSnow * 0.8);`,
           );
-        shader.fragmentShader =
-          `uniform float uSnow; uniform float uDry; uniform float uOvercast;\n${shader.fragmentShader}`.replace(
-            '#include <color_fragment>',
-            `#include <color_fragment>
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5, 1.24, 0.74) * dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), uDry * 0.9);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.5, 0.48), uSnow * 0.8);`,
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vBlade;')
+          .replace('#include <color_fragment>', 'diffuseColor.rgb = vBlade;')
+          // Blades are lit like the lawn beneath them, whichever side faces the camera.
+          .replace(
+            '#include <normal_fragment_begin>',
+            'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
           );
-        // Blades are lit like the lawn beneath them, whichever side faces the camera.
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <normal_fragment_begin>',
-          'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
-        );
-        // The lawn below also gets light from the sky picture, which this simpler material lacks.
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <lights_fragment_end>',
-          '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 2.4 + uOvercast * 3.2;',
-        );
       },
-    );
-    this.mesh = new THREE.InstancedMesh(blade, material, this.side * this.side);
-    this.mesh.frustumCulled = false;
-    this.mesh.receiveShadow = true;
-    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(
-      new Float32Array(this.side * this.side * 3),
-      3,
     );
   }
 
   update(x: number, z: number): void {
-    if (Math.abs(x - this.lastX) + Math.abs(z - this.lastZ) < 1.5) return;
+    this.eye.value.set(x, z);
+    if (Math.abs(x - this.lastX) + Math.abs(z - this.lastZ) < 0.5) return;
     this.lastX = x;
     this.lastZ = z;
     const { height } = getCampus(this.id);
-    const half = this.side / 2;
-    const ox = Math.round(x / this.cell);
-    const oz = Math.round(z / this.cell);
-    const matrix = this.mesh.instanceMatrix.array as Float32Array;
-    const tint = this.mesh.instanceColor?.array as Float32Array;
-    let count = 0;
-    for (let i = -half; i < half; i += 1)
-      for (let j = -half; j < half; j += 1) {
-        const cx = ox + i;
-        const cz = oz + j;
-        const n = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453;
-        const r1 = n - Math.floor(n);
-        const m = Math.sin(cx * 269.5 + cz * 183.3) * 28001.83;
-        const r2 = m - Math.floor(m);
-        const px = (cx + r1 * 0.9) * this.cell;
-        const pz = (cz + r2 * 0.9) * this.cell;
-        const reach = Math.hypot(px - x, pz - z) / (half * this.cell);
-        if (reach > 1 || !this.mask.isGrass(px, pz)) continue;
-        const size = (0.7 + r1 * 0.7) * Math.min(1, (1 - reach) * 3);
-        const c = Math.cos(r2 * 6.28) * size;
-        const s = Math.sin(r2 * 6.28) * size;
-        matrix.set([c, 0, -s, 0, 0, size, 0, 0, s, 0, c, 0, px, height(px, pz), pz, 1], count * 16);
-        // Bermuda grass with paler fescue tufts and a little dry straw in it.
-        const [r, g, b] =
-          r1 > 0.93 ? [0.24, 0.2, 0.1] : r2 > 0.8 ? [0.15, 0.2, 0.075] : [0.1, 0.145, 0.045];
-        const lift = 0.85 + r2 * 0.4;
-        tint.set([r * lift, g * lift, b * lift], count * 3);
-        count += 1;
-      }
-    this.mesh.count = count;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    for (const { mesh, cell, from, to } of this.rings) {
+      const matrix = mesh.instanceMatrix.array as Float32Array;
+      const half = Math.ceil(to / cell);
+      const [ox, oz] = [Math.round(x / cell), Math.round(z / cell)];
+      let count = 0;
+      for (let i = -half; i <= half; i += 1)
+        for (let j = -half; j <= half; j += 1) {
+          const [px, pz] = [(ox + i) * cell, (oz + j) * cell];
+          const away = Math.hypot(px - x, pz - z);
+          if (away > to || away <= from) continue;
+          const r = cell * 0.45;
+          if (
+            !this.mask.isGrass(px, pz) &&
+            !this.mask.isGrass(px - r, pz - r) &&
+            !this.mask.isGrass(px + r, pz - r) &&
+            !this.mask.isGrass(px - r, pz + r) &&
+            !this.mask.isGrass(px + r, pz + r)
+          )
+            continue;
+          const slopeX = (height(px + r, pz) - height(px - r, pz)) / (2 * r);
+          const slopeZ = (height(px, pz + r) - height(px, pz - r)) / (2 * r);
+          // A quarter turn picked from the place, so that the squares do not repeat.
+          const turn = Math.abs((ox + i) * 7 + (oz + j) * 13) % 4;
+          const [c, s] = [
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+            [0, -1],
+          ][turn];
+          matrix.set(
+            [
+              ...[c, c * slopeX + s * slopeZ, s, 0, 0, 1, 0, 0],
+              ...[-s, c * slopeZ - s * slopeX, c, 0, px, height(px, pz), pz, 1],
+            ],
+            count * 16,
+          );
+          count += 1;
+        }
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose();
-    (this.mesh.material as THREE.Material).dispose();
-    this.mesh.dispose();
+    this.material.dispose();
+    for (const { mesh } of this.rings) {
+      mesh.geometry.dispose();
+      mesh.dispose();
+    }
   }
 }

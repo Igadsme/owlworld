@@ -1,0 +1,40 @@
+{
+  "kloofendal_48d_partly_cloudy_puresky": {
+    "maps": {
+      "tonemapped": null
+    },
+    "sha256": {
+      "tonemapped": "2bdd7abe32f1d2f7a626e0a6e45bb808313f29bd41d758eacbdba91560e93f04"
+    }
+  },
+  "brick_wall_09": {
+    "maps": {
+      "Diffuse": "2k",
+      "nor_gl": "2k"
+    },
+    "sha256": {
+      "Diffuse": "a8d716e62626f1fecdeab31ab7a8fc33f81a4f9f4dc3f23be35171b080db47a9",
+      "nor_gl": "4507c59ed9a821a5040a20d5eabc7c61adb5c87a1ca475bd5df0bba623f61b9e"
+    }
+  },
+  "red_brick": {
+    "maps": {
+      "Diffuse": "2k",
+      "nor_gl": "2k"
+    },
+    "sha256": {
+      "Diffuse": "a1ae5ba7e63026971ceaf68ebbcf8982d9c2dadde1c99996c49b8ac1160af995",
+      "nor_gl": "dd2ce5b5c42f04f02fce555d53eae42503733a0a42e76ae9a18bfb9d0680da5b"
+    }
+  },
+  "worn_asphalt": {
+    "maps": {
+      "Diffuse": "2k",
+      "nor_gl": "2k"
+    },
+    "sha256": {
+      "Diffuse": "8313d3f8d25515d6ef0be59d461cdeb0feb484694eae385711ecf688c0afa4de",
+      "nor_gl": "114db3391e7d74c03758b06c8af2901a2c9392cf4cb37e7a8a3254a3235ce63e"
+    }
+  }
+}

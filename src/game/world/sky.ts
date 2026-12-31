@@ -6,13 +6,13 @@ import { worldUniforms } from '../render/materials';
 const color = (hex: string): THREE.Color => new THREE.Color(hex);
 const PALETTE = {
   zenith: {
-    day: color('#2f66a8'),
+    day: color('#2a62ae'),
     dusk: color('#4a5a86'),
     night: color('#0c1428'),
     storm: color('#616a73'),
   },
   horizon: {
-    day: color('#b9cfdd'),
+    day: color('#b4d0e6'),
     dusk: color('#e2a878'),
     night: color('#26304a'),
     storm: color('#8b9296'),
@@ -48,6 +48,7 @@ export class SkyRig {
 
   constructor(
     noise: THREE.Texture,
+    clouds: THREE.Texture,
     shadows: 'off' | 'low' | 'high',
     private readonly options: { rich: boolean; ultra: boolean } = { rich: false, ultra: false },
   ) {
@@ -71,6 +72,7 @@ export class SkyRig {
           uNight: worldUniforms.uNight,
           uTime: worldUniforms.uTime,
           uNoise: { value: noise },
+          uClouds: { value: clouds },
         },
         vertexShader: `
           varying vec3 vDirection;
@@ -80,7 +82,7 @@ export class SkyRig {
           }`,
         fragmentShader: `
           uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunColor; uniform vec3 uSun; uniform vec3 uGround; uniform float uBounce;
-          uniform float uFog; uniform float uGloom; uniform float uCloud; uniform float uNight; uniform float uTime; uniform sampler2D uNoise;
+          uniform float uFog; uniform float uGloom; uniform float uCloud; uniform float uNight; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uClouds;
           varying vec3 vDirection;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.98, 78.23, 37.71))) * 43758.5); }
           float billow(vec2 p) {
@@ -105,7 +107,19 @@ export class SkyRig {
               float twinkle = 0.7 + 0.3 * sin(uTime * 2.0 + hash(cell + 3.0) * 40.0);
               sky += vec3(0.95, 0.96, 1.0) * star * twinkle * uNight * clear * smoothstep(0.02, 0.25, d.y);
             }
-            if (d.y > 0.015) {
+            // Fair weather: photographed clouds, drifting slowly round.
+            float fair = 1.0 - smoothstep(0.15, 0.45, uCloud);
+            if (d.y > 0.0 && fair > 0.0) {
+              vec2 at = vec2(atan(d.z, d.x) / 6.2831853 + uTime * 0.00004, asin(d.y) / 1.5707963);
+              // Taken by level: the seam behind would otherwise show as a line.
+              vec3 seen = textureLod(uClouds, at, 0.0).rgb;
+              float cloud = seen.r * mix(0.55, 0.96, smoothstep(0.0, 0.12, d.y)) * fair;
+              float glow = 0.55 + 0.45 * facing;
+              vec3 lit = mix(uZenith * 1.1 + 0.16, uSunColor * vec3(1.75, 1.75, 1.8), pow(seen.g, 1.3)) * mix(1.0, 0.1, uNight);
+              lit += uSunColor * pow(facing, 12.0) * (1.0 - seen.r) * 1.2;
+              sky = mix(sky, mix(uHorizon * 1.1, lit, smoothstep(0.0, 0.14, d.y) * glow + (1.0 - glow)), cloud);
+            }
+            if (d.y > 0.015 && fair < 1.0) {
               vec2 p = d.xz / (d.y + 0.16) * 0.12;
               float n = billow(p);
               float cover = mix(0.56, 0.3, uCloud);
@@ -123,7 +137,7 @@ export class SkyRig {
                 // Thin edges near the sun light up.
                 lit += uSunColor * pow(facing, 10.0) * (1.0 - thick) * 0.9 * clear;
                 lit = mix(uHorizon, lit, smoothstep(0.02, 0.3, d.y));
-                sky = mix(sky, lit, cloud * mix(0.86, 0.96, uCloud));
+                sky = mix(sky, lit, cloud * mix(0.86, 0.96, uCloud) * (1.0 - fair));
               }
             }
             sky = mix(sky, uHorizon, uFog);

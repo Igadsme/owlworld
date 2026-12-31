@@ -15,6 +15,7 @@ import type { BufferGeometry, Mesh } from 'three';
 import { addPrimitive, createDocument, extentOf, ready, writeGlb, type MeshData } from './glb';
 
 interface Options {
+  type: 'deciduous' | 'evergreen';
   seed: number;
   branch: {
     levels: number;
@@ -70,15 +71,15 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'oak',
     seeds: [35729, 1204],
-    leaves: [3000, 520],
+    leaves: [2200, 520],
     branches: [1700, 280],
     adjust: ({ branch, leaves }) => {
       branch.start[1] = 0.36;
       branch.children[0] = 8;
       branch.children[1] = 5;
       leaves.start = 0.05;
-      leaves.size = 1.9;
-      leaves.count = Math.max(leaves.count, 30);
+      leaves.size = 1.5;
+      leaves.count = Math.max(leaves.count, 40);
     },
   },
   'tree-maple': {
@@ -87,13 +88,13 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'oak',
     seeds: [30895, 88],
-    leaves: [2700, 460],
+    leaves: [2000, 480],
     branches: [1300, 220],
     adjust: ({ branch, leaves }) => {
       branch.start[1] = 0.26;
       branch.children[0] = 12;
-      leaves.size = 1.75;
-      leaves.count = Math.max(leaves.count, 34);
+      leaves.size = 1.4;
+      leaves.count = Math.max(leaves.count, 44);
     },
   },
   'tree-myrtle': {
@@ -102,7 +103,7 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'ash',
     seeds: [5517],
-    leaves: [1500, 280],
+    leaves: [1100, 280],
     branches: [900, 160],
     adjust: ({ branch, leaves }) => {
       branch.angle[1] = 20;
@@ -117,21 +118,28 @@ const SPECIES: Record<string, Species> = {
     bark: 'pine',
     leaf: 'pine',
     seeds: [13977, 402],
-    leaves: [2600, 460],
-    branches: [1200, 170],
-    adjust: ({ branch, leaves }) => {
-      branch.start[1] = 0.42;
-      branch.children[0] = 52;
-      branch.angle[1] = 74;
-      branch.length[1] = 17;
-      branch.gnarliness[0] = 0.03;
+    leaves: [1900, 460],
+    branches: [1300, 190],
+    adjust: (options) => {
+      const { branch, leaves } = options;
+      // The generator's evergreens are cones, which loblollies stop being as they grow up.
+      options.type = 'deciduous';
+      branch.levels = 2;
+      branch.start[1] = 0.52;
+      branch.children[0] = 24;
+      branch.children[1] = 4;
+      branch.angle[1] = 68;
+      branch.angle[2] = 42;
+      branch.length[1] = 15;
+      branch.length[2] = 7;
+      branch.gnarliness[0] = 0.02;
       branch.gnarliness[1] = 0.12;
       branch.radius[0] = 0.8;
-      branch.taper[0] = 0.62;
-      leaves.count = 34;
-      leaves.size = 2.7;
+      branch.taper[0] = 0.66;
+      leaves.count = 22;
+      leaves.size = 2.5;
       leaves.sizeVariance = 0.4;
-      leaves.start = 0.3;
+      leaves.start = 0.35;
     },
   },
   bush: {
@@ -140,7 +148,7 @@ const SPECIES: Record<string, Species> = {
     bark: 'oak',
     leaf: 'ash',
     seeds: [45590],
-    leaves: [760, 140],
+    leaves: [420, 120],
     branches: [160, 60],
     adjust: ({ leaves }) => {
       leaves.count = 24;
@@ -200,7 +208,8 @@ function thin(data: MeshData, keep: number, centre: [number, number, number], re
       uv.set(data.uv?.subarray((from + v) * 2, (from + v) * 2 + 2) ?? [0, 0], to * 2);
     }
     for (let i = 0; i < 12; i += 1)
-      indices[n * 12 + i] = data.indices[(from / CARD) * 12 + i] - from + n * CARD;
+      // Every card is wound like the first. The generator's own list wraps round at 65536.
+      indices[n * 12 + i] = data.indices[i] + n * CARD;
   }
   return { indices, position, normal, color, uv };
 }

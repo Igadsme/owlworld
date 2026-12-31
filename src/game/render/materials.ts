@@ -446,7 +446,8 @@ export function createMaterials(options: {
           {
             vertexColors: true,
             map: textures.leaf(name),
-            alphaTest: 0.42,
+            alphaTest: 0.4,
+            alphaToCoverage: rich,
             side: THREE.DoubleSide,
           },
           { roughness: 1, envMapIntensity: 0.5 },
@@ -461,10 +462,31 @@ export function createMaterials(options: {
           // Both sides of a leaf are lit like the outside of the crown, and light passes through.
           shader.fragmentShader = `uniform float uSnow;\n${shader.fragmentShader}`
             .replace(
+              '#include <map_fragment>',
+              // One step sharper than usual: the smoothing of edges can take it, and leaves stay leaves.
+              'diffuseColor *= texture2D(map, vMapUv, -1.3);',
+            )
+            .replace(
               '#include <color_fragment>',
               `#include <color_fragment>
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88),
                 smoothstep(0.35, 1.0, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) * uSnow * 0.28);`,
+            )
+            .replace(
+              '#include <alphatest_fragment>',
+              `#ifdef ALPHA_TO_COVERAGE
+              // Up close a leaf has a sharp edge. Far away the smaller copies of the picture average
+              // leaf and gap, and the share of leaf becomes the share of the pixel that is covered.
+              float leafEdge = max(fwidth(diffuseColor.a) * 0.5, 0.001);
+              float leafSharp = smoothstep(0.45 - leafEdge, 0.45 + leafEdge, diffuseColor.a);
+              vec2 leafStep = fwidth(vMapUv) * 1024.0;
+              float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vColor.rg * 91.0, vec2(0.06711056, 0.00583715))));
+              diffuseColor.a = mix(leafSharp, clamp(diffuseColor.a * 1.15 + (grain - 0.5) * 0.35, 0.0, 1.0),
+                smoothstep(8.0, 40.0, max(leafStep.x, leafStep.y)));
+              if (diffuseColor.a < 0.12) discard;
+              #else
+              if (diffuseColor.a < alphaTest) discard;
+              #endif`,
             )
             .replace(
               '#include <normal_fragment_begin>',
