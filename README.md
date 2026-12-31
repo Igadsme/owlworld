@@ -30,6 +30,7 @@ Then open http://localhost:8787. To change the code and see it at once, use the 
 | `E`              | Do what the prompt says | `G`   | Emotes          |
 | `Enter`          | Chat                    | `Esc` | Close, or pause |
 | `Y`              | Phone                   | `N`   | Horn or bell    |
+| `U`              | Show less on screen     | `H`   | Other shoulder  |
 
 Every key can be changed in the game under Settings, Controls. A game controller works too.
 
@@ -39,7 +40,7 @@ Every key can be changed in the game under Settings, Controls. A game controller
 - A day that lasts 48 minutes, four seasons, storms, fog, and snow, and a week with its own events, classes, and clubs
 - Shuttles with stops and times, traffic, and bicycles, scooters, carts, and cars to drive
 - 18 quests, 15 achievements, 3 minigames, a match ball, collectibles, a shop, food, and a wardrobe
-- 262 students and staff with timetables who queue, shelter from the rain, and remember you, 12 of them with a name and something to say
+- 412 students and staff with timetables who queue, shelter from the rain, and remember you, 12 of them with a name and something to say
 - A phone with maps, messages, camera, calendar, shuttle times, and more
 - Basketballs to shoot, gestures for two, selfies, and a photo mode with 4K pictures
 - A map of both campuses with search, routes, walking times, and floor plans

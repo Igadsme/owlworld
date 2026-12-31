@@ -33,6 +33,8 @@ const environmentSchema = z.object({
   SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(14),
   REQUIRE_EMAIL_VERIFICATION: z.enum(['true', 'false']).optional(),
   ALLOW_GUESTS: flag(true),
+  /** A private test: new accounts need an invitation code, and there are no guests. */
+  INVITE_ONLY: flag(false),
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default('OwlWorld <no-reply@localhost>'),
   WORLDS: z.string().default('Maple,Cedar,Juniper'),
@@ -69,6 +71,7 @@ export interface Config {
   sessionDays: number;
   requireVerification: boolean;
   allowGuests: boolean;
+  inviteOnly: boolean;
   smtpUrl: string | null;
   mailFrom: string;
   worlds: string[];
@@ -132,7 +135,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     requireVerification: env.REQUIRE_EMAIL_VERIFICATION
       ? env.REQUIRE_EMAIL_VERIFICATION === 'true'
       : production,
-    allowGuests: env.ALLOW_GUESTS,
+    allowGuests: env.ALLOW_GUESTS && !env.INVITE_ONLY,
+    inviteOnly: env.INVITE_ONLY,
     smtpUrl: env.SMTP_URL ?? null,
     mailFrom: env.MAIL_FROM,
     worlds: env.WORLDS.split(',')

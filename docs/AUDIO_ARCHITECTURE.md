@@ -1,6 +1,14 @@
 # Sound
 
-Everything heard is made in the browser as it plays. There are no recordings, so there is nothing to download or license. The code is in `src/game/audio`.
+Footsteps, doors, dishes, turning pages, rain, birds, and crickets are recordings under CC0. Wind, water, traffic, engines, crowds, thunder, bells, music, and what the game itself says are made in the browser as they play. The code is in `src/game/audio`.
+
+## Recordings
+
+`scripts/assets/sounds.py` (`npm run assets:sounds`) downloads nine sources from OpenGameArt, checks their checksums, and writes 0.9 MB to `public/assets/sounds`: 45 short clips in one file with an index of where each starts, and three loops. Every clip starts at its first loud moment and has the same loudness. A loop carries half a second of its own start after its end, so it turns without a gap whatever an MP3 reader puts in front.
+
+`recordings.ts` fetches them after the first click. Until they arrive, or if they never do, the engine makes those sounds too, so nothing is ever silent. Two takes never follow each other twice, and every step is a little faster or slower than the last. Floors without a recording of their own borrow one: tile is quicker stone, asphalt is duller stone with grit, and carpet and rubber are wood with the high notes taken away.
+
+The birds were recorded in a public park. Everything below 2.4 kHz is removed, which takes away traffic and any speech that might be in the distance.
 
 ## Where sounds are
 

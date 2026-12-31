@@ -50,6 +50,17 @@ describe.each(['sedan', 'suv'] as const)('the %s', (kind) => {
     expect(boxOf([body.get('white')!]).max.z).toBeLessThan(-1);
     expect(boxOf([body.get('red')!]).min.z).toBeGreaterThan(1);
   });
+  it('has a cabin and a steering wheel that only the car to drive carries', () => {
+    const near = cars.model(kind, '#ffffff', 0);
+    expect(near.steering!.at[0]).toBeCloseTo(VEHICLES[kind].seats[0].right, 1);
+    // Within reach of the driver's hands.
+    const ahead = -near.steering!.at[2] - VEHICLES[kind].seats[0].forward;
+    expect(ahead).toBeGreaterThan(0.25);
+    expect(ahead).toBeLessThan(0.5);
+    expect(cars.model(kind, '#ffffff', 1).steering).toBeUndefined();
+    const whole = triangles(near.body.values());
+    expect(whole).toBeGreaterThan(triangles(cars.model(kind, '#ffffff', 0, false).body.values()));
+  });
   it('is lighter further away, and turned round when it is parked', () => {
     const near = cars.parked(kind, 0);
     const far = cars.parked(kind, 1);

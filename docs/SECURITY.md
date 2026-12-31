@@ -28,6 +28,8 @@ Accounts and email addresses, private and group messages, voice, progress, moder
 | Eavesdropping on voice            | Server approves each pair; WebRTC encrypts end to end; the relay cannot decrypt; nothing is recorded                                                                           | `social.test.ts`, `voice.spec.ts`                          |
 | Relay abuse                       | Expiring signed credentials, private address ranges refused, quotas                                                                                                            | `social.test.ts`, `verify:infra`                           |
 | Secrets in logs                   | Cookies and authorisation headers redacted; query strings, which can hold one-time tokens, are not logged by the server or the proxy                                           | Reviewed in `app.ts` and `deploy/Caddyfile`                |
+| Strangers in a private test       | Codes of 12 characters, stored as hashes, used up in one statement; one answer for wrong, used, expired, and withdrawn codes; only admins make them                            | `beta.test.ts`                                             |
+| Abuse of the feedback form        | Signed-in players only, 10 an hour, 2,000 characters, a fixed list of details; shown as plain text, to staff only                                                              | `beta.test.ts`                                             |
 | Unsafe configuration              | Production refuses to start without a database, HTTPS address, mail, and strong relay secret, or with relaxed limits                                                           | `admin.test.ts`                                            |
 | Test controls in production       | Compiled out; server test routes exist only in the test runner                                                                                                                 | `release.spec.ts`                                          |
 | Vulnerable dependencies           | Lockfile, `npm audit` in CI, and a runtime image that holds Node, one bundle, and no package manager                                                                           | CI, `verify:infra`                                         |
@@ -52,8 +54,21 @@ Every change to the server, the protocol, and the simulation since 2.0 was read 
 
 This too was a review by the author of the code. An independent test is still to do.
 
+## Review for 4.0
+
+Every change to the server, the shared rules, and the protocol since 3.0 was read against the table above. The new surface is small: invitations, consent, feedback, and two settings for the interface.
+
+- Game messages did not change. Waving crowds, honking reactions, drivers, and recorded sounds exist only in the page, so there is nothing there to cheat with.
+- Saved outfits stay in the browser. What a player wears is still checked by the server, item by item.
+- Without a code, sign-up answers before it looks at names or emails, so a private server tells strangers nothing about who is on it.
+- A failed sign-up gives the code back, and six people rushing for the last use get one account between them. Both are tested.
+- `npm audit` finds no known vulnerabilities.
+
+This too was a review by the author of the code. An independent test is still to do.
+
 ## Known and accepted
 
+- **Somebody holding a valid code can test whether an email is registered**, by seeing whether the code was used up. The code names the person it was made for, and can be withdrawn.
 - **Voice can reveal IP addresses** to the people you talk to, as any direct connection does. The deployment avoids that by sending all voice through the relay (`VOICE_RELAY_ONLY=true`). Without it, players are told before turning voice on.
 - **Eight wrong passwords lock sign-in for that email for 15 minutes**, so somebody can annoy a person whose email they know. Existing sessions keep working and a password reset is unaffected.
 - **With email confirmation off**, sign-up tells whether an email is registered. Production keeps it on by default.
@@ -64,7 +79,7 @@ This too was a review by the author of the code. An independent test is still to
 
 ## Privacy
 
-Stored: username, email, password hash, characters, progress, friends, groups, private and group messages, reports, sign-in times. Not stored: voice, local chat, precise movement, IP addresses in the database. Players can download everything about them and delete their account themselves; deletion is immediate, and backups expire after `BACKUP_KEEP_DAYS`. Unused guest accounts are removed after a week.
+Stored: username, email, password hash, characters, progress, friends, groups, private and group messages, reports, feedback with the details the player chose to attach, which notes they agreed to, sign-in times. Not stored: voice, local chat, precise movement, IP addresses in the database. Players can download everything about them and delete their account themselves; deletion is immediate, and backups expire after `BACKUP_KEEP_DAYS`. Unused guest accounts are removed after a week.
 
 Pictures taken in the game and notes in the calendar stay in the player's browser. The server never receives them.
 

@@ -19,7 +19,14 @@ const password = z.string().min(PASSWORD_MIN).max(PASSWORD_MAX);
 const token = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/);
 const text = (max: number) => z.string().max(max);
 
-export const registerSchema = z.strictObject({ email, username: text(64), password });
+export const registerSchema = z.strictObject({
+  email,
+  username: text(64),
+  password,
+  /** Both only matter while the server is invitation-only. */
+  invite: text(40).default(''),
+  agreed: z.boolean().default(false),
+});
 export const loginSchema = z.strictObject({ email, password: z.string().min(1).max(PASSWORD_MAX) });
 export const guestSchema = z.strictObject({ name: text(64) });
 export const upgradeSchema = z.strictObject({ email, password });
@@ -72,6 +79,32 @@ export const reportSchema = z.strictObject({
 });
 export const groupSchema = z.strictObject({ name: text(64) });
 export const idBodySchema = z.strictObject({ id: z.uuid() });
+
+export const FEEDBACK_KINDS = ['bug', 'idea', 'other'] as const;
+/** What a report may carry along. The player sees the list and can leave it out. */
+export const feedbackContextSchema = z.strictObject({
+  zone: text(64),
+  position: z.tuple([z.number(), z.number(), z.number()]),
+  quality: text(16),
+  fps: z.number().min(0).max(1000),
+  screen: text(24),
+  graphics: text(160),
+  browser: text(300),
+});
+export type FeedbackContext = z.infer<typeof feedbackContextSchema>;
+export const feedbackSchema = z.strictObject({
+  kind: z.enum(FEEDBACK_KINDS),
+  text: z.string().trim().min(5, 'Write a few more words.').max(2000),
+  version: text(32),
+  context: feedbackContextSchema.nullable(),
+});
+export const feedbackStatusSchema = z.strictObject({ status: z.enum(['open', 'closed']) });
+
+export const inviteSchema = z.strictObject({
+  label: z.string().trim().min(2, 'Say who it is for.').max(80),
+  uses: z.number().int().min(1).max(100),
+  days: z.number().int().min(1).max(90),
+});
 
 export const restrictSchema = z.strictObject({
   action: z.enum(['mute', 'suspend', 'ban', 'lift']),
@@ -219,6 +252,29 @@ export interface AuditEntry {
   target: string;
   details: string;
   at: string;
+}
+
+export interface AdminInvite {
+  id: string;
+  label: string;
+  uses: number;
+  maxUses: number;
+  expiresAt: string;
+  state: 'open' | 'used' | 'expired' | 'revoked';
+}
+
+export interface FeedbackView {
+  id: string;
+  kind: (typeof FEEDBACK_KINDS)[number];
+  text: string;
+  version: string;
+  context: FeedbackContext | null;
+  at: string;
+}
+
+export interface AdminFeedback extends FeedbackView {
+  from: { id: string; name: string };
+  status: 'open' | 'closed';
 }
 
 export interface AdminOverview {

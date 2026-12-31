@@ -76,6 +76,13 @@ function originOf(file: string): Origin {
   const name = path.basename(file);
   if (file.startsWith('furniture')) return from('fitout-assets', 'CC0-1.0', 'furniture.ts');
   if (name.startsWith('people')) return from('ara3d-data', 'CC0-1.0', 'people.py');
+  if (file.startsWith('sounds/'))
+    return {
+      source: 'https://opengameart.org (pages listed in sounds.py)',
+      version: 'sha256 in sounds.py',
+      licence: 'CC0-1.0',
+      script: 'sounds.py',
+    };
   if (name === 'cars.glb') return own('cars.py');
   if (name === 'trees.glb') return from('@dgreenheck/ez-tree', 'MIT', 'trees.ts');
   const picture = PHOTOGRAPHED[name.replace(/(_n)?\.webp$/, '')];

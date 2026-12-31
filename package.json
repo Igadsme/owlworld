@@ -1,7 +1,7 @@
 {
   "name": "owlworld",
   "private": true,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -37,6 +37,7 @@
     "assets:textures": "python3 scripts/assets/textures.py",
     "assets:lawn": "python3 scripts/assets/lawn.py",
     "assets:photographs": "python3 scripts/assets/photographs.py",
+    "assets:sounds": "python3 scripts/assets/sounds.py",
     "assets:motion": "tsx scripts/assets/motion.ts",
     "studio": "tsx scripts/studio.ts",
     "assets:people": "python3 scripts/assets/people.py",

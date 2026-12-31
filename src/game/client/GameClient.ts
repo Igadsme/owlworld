@@ -1,3 +1,4 @@
+import { keyName, mainKey } from '../../../shared/core/bindings';
 import { PICKUPS, type Pickup } from '../../../shared/activities/pickups';
 import type { CollisionWorld } from '../../../shared/core/collision';
 import { type CharacterInput } from '../../../shared/core/controller';
@@ -72,7 +73,7 @@ export type GameSound =
         | 'warning';
     }
   | { type: 'bounce'; kind: BallKind; distance: number }
-  | { type: 'horn'; kind: VehicleKind; distance: number }
+  | { type: 'horn'; kind: VehicleKind; distance: number; at: readonly [number, number, number] }
   | { type: 'step'; run: boolean }
   | { type: 'emote'; emote: string }
   | { type: 'gesture'; kind: Duet };
@@ -322,6 +323,7 @@ export class GameClient {
           this.onSound({
             type: 'horn',
             kind,
+            at: [at.x, at.y, at.z],
             distance: distance2d(at.x, at.z, this.position[0], this.position[2]),
           });
         return;
@@ -877,6 +879,13 @@ export class GameClient {
       store.updateSettings({
         cameraSide: store.settings.cameraSide === 'right' ? 'left' : 'right',
       });
+    if (input.take('hud')) {
+      const next = { full: 'minimal', minimal: 'none', none: 'full' } as const;
+      const hud = next[store.settings.hud];
+      store.updateSettings({ hud });
+      const key = keyName(mainKey(store.settings.keys, 'hud'));
+      if (hud === 'none') store.toast('info', 'The screen is clear', `${key} brings it back.`);
+    }
     const quick: Emote[] = ['wave', 'dance', 'cheer', 'clap', 'laugh', 'point', 'shrug'];
     quick.forEach((emote, i) => {
       if (input.consume(`Digit${i + 1}`)) this.emote(emote);

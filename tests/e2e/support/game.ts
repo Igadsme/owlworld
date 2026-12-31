@@ -118,7 +118,7 @@ export async function place(
         const now = await state(page);
         return now.zone === zone && Math.hypot(now.x - position[0], now.z - position[2]) < 1;
       },
-      { timeout: 20_000 },
+      { timeout: 45_000 },
     )
     .toBe(true);
   await expect

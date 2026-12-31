@@ -6,6 +6,7 @@ import { leaveCampus, returnToGate, retryAfterError } from '../game/session';
 import { setViewport, Viewport } from '../game/scene/Viewport';
 import { useGameStore, type Panel } from '../state/store';
 import { Chat } from './Chat';
+import { Feedback } from './Feedback';
 import { Hud } from './Hud';
 import { Icon, OwlMark, type IconName } from './icons';
 import { Button, Dialog } from './kit';
@@ -71,6 +72,7 @@ const PANELS: Record<Panel, (props: { onClose: () => void }) => React.ReactNode>
   emotes: Emotes,
   wardrobe: Wardrobe,
   report: Report,
+  feedback: Feedback,
   account: Account,
   voice: VoiceIntro,
   lift: LiftPanel,
@@ -175,6 +177,7 @@ function Pause() {
           </button>
         </div>
         {me && online && <Button onClick={() => openPanel('account')}>Account and privacy</Button>}
+        {me && online && <Button onClick={() => openPanel('feedback')}>Send feedback</Button>}
         <Button onClick={returnToGate}>Go back to the plaza</Button>
         <Button onClick={() => void leaveCampus()}>Return to menu</Button>
       </div>

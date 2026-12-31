@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_APPEARANCE,
@@ -14,7 +15,9 @@ import {
   quantizeYaw,
   type Snapshot,
 } from '../../shared/protocol/binary';
+import { formatInvite, normalizeInvite } from '../../shared/protocol/beta';
 import { parseClientMessage } from '../../shared/protocol/messages';
+import { VERSION } from '../../shared/version';
 import { CAMPUS_IDS, getCampus } from '../../shared/world/campus';
 
 const uuid = '7b0c2b0e-52a7-4d3e-9a39-0a3a5a8f3f10';
@@ -136,5 +139,18 @@ describe('appearance', () => {
       'grad-cap',
       'owl-wings',
     ]);
+  });
+});
+
+describe('version and invitations', () => {
+  it('shows the version that the packages carry', () => {
+    for (const file of ['package.json', 'server/package.json'])
+      expect((JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version).toBe(VERSION);
+  });
+  it('reads a code however it is typed, and nothing else', () => {
+    expect(normalizeInvite(' abcd-efgh jkmn')).toBe('ABCDEFGHJKMN');
+    expect(formatInvite('ABCDEFGHJKMN')).toBe('ABCD-EFGH-JKMN');
+    for (const bad of ['', 'ABCD', 'ABCD-EFGH-JKMO', 'ABCD-EFGH-JKMN-2'])
+      expect(normalizeInvite(bad)).toBeNull();
   });
 });

@@ -5,9 +5,11 @@ import type { Settings } from '../../../shared/core/settings';
 import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import type { NpcPose } from '../../../shared/npc/routine';
 import type { AnimationName } from '../../../shared/protocol/binary';
-import { campusOf } from '../../../shared/world/campus';
+import { getFleet } from '../../../shared/traffic/fleet';
+import { seatPlace, SHUTTLE_DRIVER, type VehicleKind } from '../../../shared/traffic/kinds';
+import { campusOf, isOutdoors } from '../../../shared/world/campus';
 import { BALLS, ballsIn } from '../../../shared/sim/LooseBalls';
-import type { Appearance } from '../../../shared/core/appearance';
+import { randomAppearance, type Appearance } from '../../../shared/core/appearance';
 import { useGameStore, type GameStore } from '../../state/store';
 import { STEPS_HEARD, type Walker } from '../audio/AudioEngine';
 import type { Expression } from '../character/face';
@@ -17,6 +19,7 @@ import type { GameClient } from '../client/GameClient';
 import { ownsUmbrella } from '../character/umbrella';
 import { CharacterView, characterModels } from './CharacterView';
 import type { LabelInput } from './Labels';
+import { Reactions } from './reactions';
 import type { BlobShadows } from './Markers';
 
 const CROWD: Record<Settings['crowdDensity'], number> = { off: 0, low: 12, medium: 24, high: 44 };
@@ -108,6 +111,11 @@ export function questBadge(npc: Npc, progress: GameStore['progress']): string | 
 const FRIENDLY: Partial<Expression> = { smile: 0.55, brows: 0.2 };
 const SQUINT: Partial<Expression> = { squint: 0.3, brows: -0.2 };
 
+/** A face behind glass can be told from an empty seat about this far away. */
+const DRIVERS_SEEN = 48;
+const DRIVER_SEED = 7103;
+const DRIVEN = new Set<VehicleKind>(['sedan', 'suv', 'shuttle']);
+
 const RIDING = new Set<AnimationName>(['driving', 'cycling', 'scooting']);
 
 interface NpcEntry {
@@ -126,8 +134,11 @@ export class People {
   private self: CharacterView | null = null;
   private readonly players = new Map<string, CharacterView>();
   private readonly npcs = new Map<string, NpcEntry>();
+  private readonly drivers = new Map<number, CharacterView>();
   private crowd: Npc[] = [];
   private crowdTimer = 0;
+  private clock = 0;
+  private readonly reactions = new Reactions();
   private frame = 0;
   readonly labels: LabelInput[] = [];
   /** People on foot whose steps may be heard. */
@@ -166,7 +177,47 @@ export class People {
     return this.npcs.size;
   }
 
+  /** Turns the heads of whoever hears a horn. */
+  startle(x: number, y: number, z: number): void {
+    this.reactions.hear(x, y, z, this.clock);
+  }
+
+  /** Whoever sits behind the wheel of the cars that drive themselves. */
+  private updateDrivers(client: GameClient, dt: number, eye: THREE.Vector3): void {
+    const outdoors = isOutdoors(client.zone);
+    const fleet = outdoors ? getFleet(campusOf(client.zone)).vehicles : [];
+    const keep = new Set<number>();
+    for (const index of client.vehicles.keys()) {
+      const vehicle = fleet[index];
+      if (vehicle?.lane === undefined || !DRIVEN.has(vehicle.kind)) continue;
+      const at = client.vehicleNow(index);
+      if (!at) continue;
+      const seat = seatPlace(vehicle.kind, vehicle.kind === 'shuttle' ? SHUTTLE_DRIVER : 0, at);
+      const distance = Math.hypot(seat.x - eye.x, seat.y - eye.y, seat.z - eye.z);
+      if (distance > DRIVERS_SEEN) continue;
+      let view = this.drivers.get(index);
+      if (!view) {
+        const met = this.meet(randomAppearance(DRIVER_SEED + index * 97), index * 0.61);
+        if (!met) continue;
+        view = met;
+        this.drivers.set(index, view);
+      }
+      keep.add(index);
+      const skip = this.lod(view, distance);
+      view.setShadow(false);
+      view.update({ ...seat, clip: 'driving', speed: 0 }, dt, skip);
+    }
+    for (const [index, view] of this.drivers) {
+      if (keep.has(index)) continue;
+      view.dispose();
+      this.drivers.delete(index);
+    }
+  }
+
   clearZone(): void {
+    for (const view of this.drivers.values()) view.dispose();
+    this.drivers.clear();
+    this.reactions.clear();
     for (const view of this.players.values()) view.dispose();
     this.players.clear();
     for (const entry of this.npcs.values()) entry.view.dispose();
@@ -206,6 +257,7 @@ export class People {
     frustum: THREE.Frustum,
   ): void {
     this.frame += 1;
+    this.clock += dt;
     this.labels.length = 0;
     this.walkers.length = 0;
     if (!this.kit) return;
@@ -215,6 +267,7 @@ export class People {
     this.updateSelf(client, dt, store, eye, cameraDistance);
     this.updatePlayers(client, dt, store, eye);
     this.updateNpcs(client, dt, store, eye, frustum);
+    this.updateDrivers(client, dt, eye);
     this.blobs?.end();
   }
 
@@ -233,6 +286,7 @@ export class People {
     this.self.setLook(store.self.appearance);
     const [x, y, z] = client.position;
     const clip = selfClip(client, store.seated);
+    this.reactions.see('self', clip, x, y, z, this.clock);
     this.self.update(
       {
         x,
@@ -311,6 +365,7 @@ export class People {
       view.setLook(remote.info.appearance);
       view.group.visible = this.shows(at.y);
       if (!view.group.visible) continue;
+      this.reactions.see(id, at.animation, at.x, at.y, at.z, this.clock);
       const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
       const skip = this.lod(view, distance);
       const { y } = at;
@@ -407,10 +462,17 @@ export class People {
       entry.x = pose.x;
       entry.z = pose.z;
       const talking = store.dialogue?.npc === npc.id;
+      const busy = talking || client.duet?.npc === npc.id || pose.activity === 'sleeping';
+      const reaction = busy
+        ? null
+        : this.reactions.answer(entry.seed, pose.x, pose.y, pose.z, this.clock);
+      const answer = pose.motion === 'stand' ? reaction?.clip : undefined;
       const wanted =
         (talking || client.duet?.npc === npc.id) && pose.motion !== 'sit'
           ? Math.atan2(-(px - pose.x), -(pz - pose.z))
-          : pose.facing;
+          : answer && reaction
+            ? Math.atan2(-(reaction.toward[0] - pose.x), -(reaction.toward[2] - pose.z))
+            : pose.facing;
       entry.facing = lerpAngle(entry.facing, wanted, damp(9, dt));
       // People on a path lean around the player rather than walking through them.
       const dx = pose.x - px;
@@ -434,7 +496,7 @@ export class People {
             ? pose.motion === 'sit'
               ? 'sit-talk'
               : 'talk'
-            : npcClip(pose, entry.seed);
+            : (answer ?? npcClip(pose, entry.seed));
       entry.view.update(
         {
           x,
@@ -450,9 +512,11 @@ export class People {
           // People notice whoever comes close, and hold their eye while talking.
           ...(gap < (talking ? 6 : 2.6) && pose.activity !== 'sleeping'
             ? { watch: [px, client.position[1] + 1.6, pz] as const, feeling: FRIENDLY }
-            : this.wet || this.bright
-              ? { feeling: SQUINT }
-              : {}),
+            : reaction
+              ? { watch: reaction.toward, feeling: FRIENDLY }
+              : this.wet || this.bright
+                ? { feeling: SQUINT }
+                : {}),
         },
         dt,
         skip,

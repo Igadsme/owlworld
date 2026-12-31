@@ -122,3 +122,26 @@ describe('the clear view', () => {
     expect(store().phase).toBe('PAUSED');
   });
 });
+
+describe('how much is on screen', () => {
+  it('goes from everything to what matters to nothing, at the size that was chosen', () => {
+    render(<Hud />);
+    expect(screen.getByRole('button', { name: 'Map' })).toBeInTheDocument();
+    act(() => store().updateSettings({ hud: 'minimal', hudScale: 1.3 }));
+    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
+    expect(screen.queryByTestId('compass')).toBeNull();
+    expect(screen.getByTestId('world-time')).toBeInTheDocument();
+    expect(screen.getByTestId('hud').style.getPropertyValue('--hud-scale')).toBe('1.3');
+    act(() => {
+      store().updateSettings({ hud: 'none' });
+      store().set({ prompt: { verb: 'Open', label: 'the door' } as never });
+    });
+    expect(screen.queryByTestId('world-time')).toBeNull();
+    // What to do stays, or nobody could play.
+    expect(screen.getByTestId('prompt')).toBeInTheDocument();
+    act(() => {
+      store().updateSettings({ hud: 'full', hudScale: 1 });
+      store().set({ prompt: null });
+    });
+  });
+});

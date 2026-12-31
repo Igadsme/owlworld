@@ -48,6 +48,7 @@ export const iceSettings = (): Promise<IceSettings> => get<IceSettings>('/api/vo
 interface SessionView {
   me: Me | null;
   guests: boolean;
+  inviteOnly?: boolean;
   verification: boolean;
 }
 
@@ -63,6 +64,7 @@ export async function refreshSession(): Promise<Me | null> {
       me,
       serverAvailable: true,
       guestsAllowed: session.guests,
+      inviteOnly: session.inviteOnly ?? false,
       characterId: known?.id ?? null,
     });
     return me;
@@ -100,8 +102,12 @@ export async function boot(): Promise<void> {
   if (firstVisit && me?.settings) store.getState().updateSettings(mergeSettings(me.settings));
   const verify = link.get('verify');
   const reset = link.get('reset');
-  if (verify || reset) {
-    store.setState({ linkToken: verify ?? reset, menu: verify ? 'verify' : 'reset' });
+  const invite = link.get('invite');
+  if (verify || reset || invite) {
+    if (verify || reset)
+      store.setState({ linkToken: verify ?? reset, menu: verify ? 'verify' : 'reset' });
+    else if (!me && store.getState().inviteOnly)
+      store.setState({ invite: invite?.slice(0, 40) ?? '', menu: 'register' });
     // The token should not linger in history or be sent along as a referrer.
     window.history.replaceState(null, '', window.location.pathname);
   }
@@ -126,6 +132,7 @@ function launch(transport: Transport): void {
   client.onSound = (sound) => {
     const [x, y, z] = client.position;
     getAudio().play(sound, { zone: client.zone, x, y, z });
+    if (sound.type === 'horn') getViewport()?.stage.people.startle(...sound.at);
   };
   client.onSocial = (what) => void refreshSocial(what);
   voice?.stop();

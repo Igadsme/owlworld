@@ -20,6 +20,7 @@ import type { GameSound } from '../client/GameClient';
 import { roomAt } from '../world/interior';
 import { pathOf, Reverb, spaceAt, Spot } from './acoustics';
 import { Engines, type Rolling } from './engines';
+import { Recordings, type Clip, type Loop } from './recordings';
 
 export interface AudioLevels {
   master: number;
@@ -195,9 +196,23 @@ const CHORDS = [
 ];
 const MELODY = [659.3, 587.3, 523.3, 440, 523.3, 587.3, 392, 440];
 
+/** Which recorded steps a floor uses, how fast, and what a soft floor swallows. */
+const TREAD: Record<StepSurface, { clip: Clip; rate: number; gain: number; cutoff?: number }> = {
+  stone: { clip: 'stone', rate: 1, gain: 0.34 },
+  asphalt: { clip: 'stone', rate: 0.88, gain: 0.27, cutoff: 4200 },
+  grass: { clip: 'grass', rate: 1, gain: 0.26 },
+  wood: { clip: 'wood', rate: 0.95, gain: 0.42 },
+  tile: { clip: 'stone', rate: 1.14, gain: 0.3 },
+  carpet: { clip: 'wood', rate: 0.82, gain: 0.3, cutoff: 800 },
+  rubber: { clip: 'wood', rate: 0.9, gain: 0.36, cutoff: 1700 },
+};
+/** How loud a recorded loop plays in its layer. */
+const LOOPS: Record<Loop, number> = { rain: 2.6, birds: 0.35, crickets: 0.3 };
+
 /**
- * All sound is synthesised in the browser: filtered noise for wind, rain, and footsteps, short
- * tones for everything else. No recordings, so nothing to download or license.
+ * Footsteps, doors, dishes, pages, rain, birds, and crickets are recordings. The rest is made in
+ * the browser: filtered noise for wind and engines, short tones for what the game itself says.
+ * Until the recordings have arrived, those are made here too.
  */
 export class AudioEngine {
   private context: AudioContext | null = null;
@@ -206,6 +221,8 @@ export class AudioEngine {
   private effects: GainNode | null = null;
   private reverb: Reverb | null = null;
   private engines: Engines | null = null;
+  private recordings: Recordings | null = null;
+  private readonly beds = new Map<Layer, AudioBufferSourceNode>();
   private readonly strides = new Map<string, { left: number; foot: boolean }>();
   private wet = 0;
   private snow = 0;
@@ -273,6 +290,17 @@ export class AudioEngine {
     this.murmur();
     for (const layer of ['birds', 'crickets', 'music'] as const) this.layer(layer);
     this.setLevels(this.levels);
+    this.recordings = new Recordings(context);
+    this.recordings
+      .load((name, node) => {
+        const gain = context.createGain();
+        gain.gain.value = LOOPS[name];
+        node.connect(gain).connect(this.layers.get(name) as GainNode);
+        this.beds.get(name)?.stop();
+        this.beds.delete(name);
+      })
+      // The made sounds stay.
+      .catch(() => undefined);
   }
 
   private layer(name: Layer): GainNode {
@@ -309,6 +337,7 @@ export class AudioEngine {
       lfo.start();
     }
     source.start();
+    this.beds.set(name, source);
   }
 
   /** Several voices' worth of formants that never form words. */
@@ -380,12 +409,12 @@ export class AudioEngine {
     this.timers.birds -= dt;
     if (this.timers.birds <= 0) {
       this.timers.birds = lerp(0.8, 4.2, Math.random());
-      if (mix.birds > 0.05) this.bird();
+      if (mix.birds > 0.05 && !this.recordings?.has('birds')) this.bird();
     }
     this.timers.crickets -= dt;
     if (this.timers.crickets <= 0) {
       this.timers.crickets = 0.62 + Math.random() * 0.3;
-      if (mix.crickets > 0.05) this.cricket();
+      if (mix.crickets > 0.05 && !this.recordings?.has('crickets')) this.cricket();
     }
     this.timers.music -= dt;
     if (this.timers.music <= 0) {
@@ -543,6 +572,7 @@ export class AudioEngine {
     const { heel, sole, length, gain, thump, grit } = STEPS[surface];
     const snow = surface === 'grass' || surface === 'stone' ? this.snow : this.snow * 0.5;
     const hard = power * (1 - snow * 0.8);
+    if (this.tread(out, surface, power, vary, snow, onEnd)) return;
     this.hit(out, {
       type: 'bandpass',
       frequency: heel * vary,
@@ -568,16 +598,7 @@ export class AudioEngine {
         at: 0.04,
         attack: 0.02,
       });
-    if (this.wet > 0.25 && snow < 0.3)
-      this.hit(out, {
-        type: 'bandpass',
-        frequency: 2100 * vary,
-        q: 0.8,
-        length: 0.16,
-        gain: 0.13 * this.wet * power,
-        at: 0.03,
-        attack: 0.03,
-      });
+    this.splash(out, power, vary, snow);
     if (snow > 0.2)
       for (const at of [0, 0.05, 0.095])
         this.hit(out, {
@@ -598,6 +619,50 @@ export class AudioEngine {
     });
   }
 
+  /** A recorded step. False while there is none. */
+  private tread(
+    out: AudioNode,
+    surface: StepSurface,
+    power: number,
+    vary: number,
+    snow: number,
+    onEnd?: () => void,
+  ): boolean {
+    const { clip, rate, gain, cutoff } = TREAD[surface];
+    const played = this.recordings?.play(out, clip, {
+      gain: gain * power * (1 - snow * 0.85),
+      rate: rate * vary,
+      ...(cutoff ? { cutoff } : {}),
+      // Snow lasts the longest, so it is the one to say when the place is free again.
+      ...(onEnd && snow <= 0.2 ? { onEnd } : {}),
+    });
+    if (!played) return false;
+    if (surface === 'asphalt' && snow < 0.5)
+      this.recordings?.play(out, 'gravel', { gain: 0.05 * power, rate: 1.2 * vary });
+    if (snow > 0.2)
+      this.recordings?.play(out, 'snow', {
+        gain: 0.34 * snow * power,
+        rate: vary,
+        ...(onEnd ? { onEnd } : {}),
+      });
+    this.splash(out, power, vary, snow);
+    return true;
+  }
+
+  /** Water underfoot. */
+  private splash(out: AudioNode, power: number, vary: number, snow: number): void {
+    if (this.wet > 0.25 && snow < 0.3)
+      this.hit(out, {
+        type: 'bandpass',
+        frequency: 2100 * vary,
+        q: 0.8,
+        length: 0.16,
+        gain: 0.13 * this.wet * power,
+        at: 0.03,
+        attack: 0.03,
+      });
+  }
+
   /** One small sound from somebody else in the room, somewhere around the listener. */
   private busy(kind: RoomSound, yaw: number): void {
     const angle = Math.random() * Math.PI * 2;
@@ -616,6 +681,11 @@ export class AudioEngine {
     const times = (count: number, gap: number, each: (at: number, i: number) => void): void => {
       for (let i = 0; i < count; i += 1) each(i * gap * (0.7 + Math.random() * 0.6), i);
     };
+    if (
+      (kind === 'plates' || kind === 'pages') &&
+      this.recordings?.play(out, kind, { gain: 0.16 * far, rate: 0.92 + Math.random() * 0.16 })
+    )
+      return;
     switch (kind) {
       case 'plates':
         times(1 + Math.floor(Math.random() * 3), 0.16, (at) => {
@@ -826,6 +896,10 @@ export class AudioEngine {
         this.hit(out, { type: 'lowpass', frequency: 700, length: 0.1, gain: 0.2 });
         return;
       case 'door':
+        if (this.recordings?.play(out, 'open', { gain: 0.5 })) {
+          this.recordings.play(out, 'close', { gain: 0.42, at: 0.75 });
+          return;
+        }
         this.hit(out, { type: 'bandpass', frequency: 2300, q: 5, length: 0.04, gain: 0.45 });
         this.tone(out, {
           type: 'sawtooth',
@@ -947,6 +1021,7 @@ export class AudioEngine {
   dispose(): void {
     this.disposed = true;
     this.engines?.dispose();
+    this.recordings?.dispose();
     void this.context?.close().catch(() => undefined);
     this.context = null;
     this.layers.clear();

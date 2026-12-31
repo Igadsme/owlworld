@@ -60,10 +60,10 @@ export const VEHICLES: Record<VehicleKind, VehicleSpec> = {
     wheelbase: 2.75,
     steer: 0.58,
     seats: [
-      { right: -0.4, forward: 0.12, up: 0.53 },
-      { right: 0.4, forward: 0.12, up: 0.53 },
-      { right: -0.4, forward: -0.82, up: 0.55 },
-      { right: 0.4, forward: -0.82, up: 0.55 },
+      { right: -0.4, forward: 0.06, up: 0.42 },
+      { right: 0.4, forward: 0.06, up: 0.42 },
+      { right: -0.4, forward: -0.82, up: 0.43 },
+      { right: 0.4, forward: -0.82, up: 0.43 },
     ],
   },
   suv: {
@@ -77,10 +77,10 @@ export const VEHICLES: Record<VehicleKind, VehicleSpec> = {
     wheelbase: 2.75,
     steer: 0.56,
     seats: [
-      { right: -0.4, forward: 0.12, up: 0.72 },
-      { right: 0.4, forward: 0.12, up: 0.72 },
-      { right: -0.4, forward: -0.82, up: 0.74 },
-      { right: 0.4, forward: -0.82, up: 0.74 },
+      { right: -0.4, forward: 0.06, up: 0.62 },
+      { right: 0.4, forward: 0.06, up: 0.62 },
+      { right: -0.4, forward: -0.82, up: 0.63 },
+      { right: 0.4, forward: -0.82, up: 0.63 },
     ],
   },
   cart: {
@@ -133,13 +133,17 @@ export function surfaceSpeed(kind: VehicleKind, campus: CampusId, x: number, z: 
   return onPath(campus, x, z, 0.4) ? speed.path : speed.grass;
 }
 
+/** The shuttle's own driver, whose seat nobody else can take. */
+export const SHUTTLE_DRIVER: SeatSpot = { right: -0.62, forward: 4.02, up: 1.14 };
+
 /** Where a seat is once the vehicle stands at a place and faces a way. */
 export function seatPlace(
   kind: VehicleKind,
-  seat: number,
+  seat: number | SeatSpot,
   at: { x: number; y: number; z: number; yaw: number },
 ): { x: number; y: number; z: number; facing: number } {
-  const spot = VEHICLES[kind].seats[seat] ?? VEHICLES[kind].seats[0];
+  const spot =
+    typeof seat === 'number' ? (VEHICLES[kind].seats[seat] ?? VEHICLES[kind].seats[0]) : seat;
   const sin = Math.sin(at.yaw);
   const cos = Math.cos(at.yaw);
   return {

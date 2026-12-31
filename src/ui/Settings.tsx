@@ -280,6 +280,26 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               checked={settings.showNameplates}
               onChange={(showNameplates) => set({ showNameplates })}
             />
+            <Select
+              label="On screen"
+              hint="What to do and what went wrong always shows, and so does voice while it is on."
+              value={settings.hud}
+              options={[
+                { value: 'full', label: 'Everything' },
+                { value: 'minimal', label: 'Time, place, and where you are heading' },
+                { value: 'none', label: 'Only the campus' },
+              ]}
+              onChange={(hud) => set({ hud })}
+            />
+            <Slider
+              label="Size of what is on screen"
+              min={0.8}
+              max={1.4}
+              step={0.05}
+              value={settings.hudScale}
+              format={percent}
+              onChange={(hudScale) => set({ hudScale })}
+            />
             <Toggle
               label="Minimap"
               checked={settings.showMinimap}

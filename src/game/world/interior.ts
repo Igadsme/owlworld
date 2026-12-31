@@ -16,13 +16,25 @@ import {
 } from '../../../shared/world/interiors';
 import { furnitureSpec } from '../../../shared/world/furniture';
 import type { Point, ZoneId } from '../../../shared/world/types';
+import { roomUniforms } from '../render/indoors';
 import { GeoBuilder } from '../render/geo';
 import type { WorldMaterials } from '../render/materials';
 import { MesherSet, type V3 } from '../render/mesher';
 import type { SurfaceName } from '../render/textures';
 import { drawPiece, MODELLED, type PieceChannel } from './furnishings';
 import type { PropMeshes } from './instances';
+import { drawFixtures } from './fixtures';
+import { finishOf, seatsOf, type WallFinish } from './finishes';
+import {
+  leaveRooms,
+  lightTexture,
+  mapLight,
+  lightRooms,
+  type Daylight,
+  type Lamp,
+} from './roomlight';
 import { signedArea } from './shape';
+import { scatter, drawThing } from './things';
 
 /** Height of the hung ceiling in ordinary rooms. Halls go all the way up. */
 export const CEILING = 3.2;
@@ -107,6 +119,8 @@ interface FloorView {
   doors: { id: string; index: number; angle: number; base: THREE.Matrix4 }[];
   leaves: THREE.InstancedMesh | null;
   models: FurnitureSet[];
+  /** Turns this floor's lamps on for everything that is drawn. */
+  light: () => void;
   dispose: () => void;
 }
 
@@ -138,6 +152,7 @@ export class InteriorScene {
     this.interior = getInterior(zone);
     this.accent = ACCENTS[hashString(zone) % ACCENTS.length];
     this.leaf = doorLeaf();
+    roomUniforms.uSeats.value.set(seatsOf(this.interior));
     this.group.name = zone;
   }
 
@@ -167,6 +182,7 @@ export class InteriorScene {
         this.group.add(view.group);
         this.at.x = Infinity;
       }
+    this.floors.get(floor)!.light();
     const moved = Math.hypot(x - this.at.x, y - this.at.y, z - this.at.z) > 0.8;
     if (moved) this.at.set(x, y, z);
     for (const [i, view] of this.floors) {
@@ -222,10 +238,16 @@ export class InteriorScene {
     const y0 = floor * interior.floorHeight;
     const signs: Sign[] = [];
 
-    drawFloors(interior, floor, y0, parts, metal);
+    const lamps: Lamp[] = [];
+    const windows: Daylight[] = [];
+
+    drawFloors(interior, floor, y0, parts, metal, lamps);
     drawPartitions(interior, floor, y0, parts);
-    drawOuterWalls(interior, floor, y0, parts, signs);
+    drawOuterWalls(interior, floor, y0, parts, signs, windows);
     drawCore(interior, floor, y0, parts, metal, signs);
+    // Small things near the ceiling would throw shadows the size of a table.
+    const small = new GeoBuilder();
+    drawFixtures(interior, floor, y0, small, (room) => ceilingOf(interior, room));
 
     const add = (
       geometry: THREE.BufferGeometry,
@@ -294,13 +316,20 @@ export class InteriorScene {
       group.add(leaves);
     }
     if (!metal.empty) add(metal.build(), materials.main, true);
+    if (!small.empty) add(small.build(), materials.main, false);
     if (signs.length > 0) {
       const made = signMesh(signs);
       trash.push(made);
       group.add(made.mesh);
     }
     const models = this.furnish(floor, group, trash);
+    const map = mapLight(interior, floor, lamps, windows, (x, z) =>
+      ceilingOf(interior, roomAt(interior, floor, x, z)),
+    );
+    const light = lightTexture(map);
+    trash.push(light);
     return {
+      light: () => lightRooms(map, light, y0, interior.floorHeight),
       group,
       doors,
       leaves,
@@ -378,10 +407,29 @@ export class InteriorScene {
         group.add(mesh);
       }
     }
+    // What people have left on the tables.
+    for (const [thing, spots] of scatter(this.interior, floor)) {
+      const { main, bright } = drawThing(thing);
+      for (const [geometry, material] of [
+        [main, materials.main],
+        [bright, this.bright],
+      ] as const) {
+        if (!geometry) continue;
+        const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
+        spots.forEach(({ matrix, color }, i) => {
+          mesh.setMatrixAt(i, matrix);
+          if (geometry === main) mesh.setColorAt(i, color);
+        });
+        mesh.receiveShadow = true;
+        trash.push(mesh, geometry);
+        group.add(mesh);
+      }
+    }
     return models;
   }
 
   dispose(): void {
+    leaveRooms();
     for (const view of this.floors.values()) view.dispose();
     this.floors.clear();
     for (const drawn of this.pieces.values())
@@ -397,7 +445,10 @@ const scratch = new THREE.Matrix4();
 const VARIED: Partial<Record<Furniture['kind'], number>> = {
   bookshelf: 3,
   easel: 3,
-  painting: 8,
+  painting: 14,
+  whiteboard: 3,
+  workbench: 4,
+  'lab-bench': 3,
   plinth: 4,
   bed: 3,
   beanbag: 3,
@@ -490,6 +541,7 @@ function drawFloors(
   y0: number,
   parts: MesherSet<Channel>,
   metal: GeoBuilder,
+  lamps: Lamp[],
 ): void {
   const { core, floors, floorHeight } = interior;
   const wide = { minX: -1e4, maxX: 1e4, minZ: -1e4, maxZ: 1e4 };
@@ -519,9 +571,12 @@ function drawFloors(
             hall ? ALUMINIUM : bare ? tone('#a3a4a2') : WHITE,
           );
       }
-      if (!bare) lights(parts, core && floor < floors - 1 ? core.stairs : null, patch, top, hall);
+      if (!bare)
+        lights(parts, core && floor < floors - 1 ? core.stairs : null, patch, top, hall, (x, z) =>
+          lamps.push({ x, z, height: top - y0, power: 1 }),
+        );
     }
-    if (bare) services(parts, metal, interior, room, y0);
+    if (bare) services(parts, metal, interior, room, y0, lamps);
     if (hall) trusses(parts, room, top);
     if (room.kind === 'court' || room.kind === 'arena') courtLines(parts, room, y0);
   }
@@ -546,6 +601,7 @@ function lights(
   { minX, maxX, minZ, maxZ }: Bounds,
   top: number,
   hall: boolean,
+  lit: (x: number, z: number) => void,
 ): void {
   const [w, d] = [maxX - minX, maxZ - minZ];
   if (w < 1.9 || d < 1.9) return;
@@ -572,6 +628,7 @@ function lights(
         minZ: z - wide / 2,
         maxZ: z + wide / 2,
       };
+      lit(x, z);
       sheet(parts, 'bright', area, top - drop, false, PANEL_LIGHT);
       if (hall) parts.on('main').box([x, top - drop + 0.004, z], [long, 0.12, wide], 0, FRAME, {});
     }
@@ -584,6 +641,7 @@ function services(
   interior: Interior,
   room: Room,
   y0: number,
+  lamps: Lamp[],
 ): void {
   const inside = (x: number, z: number): boolean => roomAt(interior, room.floor, x, z) === room;
   const top = y0 + BARE_CEILING;
@@ -649,6 +707,7 @@ function services(
         const at = ((r + 0.5) / rows - 0.5) * across;
         const [px, pz] = alongX ? [x, at] : [at, -x];
         const spot: V3 = [(minX + maxX) / 2 + px, 0, (minZ + maxZ) / 2 + pz];
+        lamps.push({ x: spot[0], z: spot[2], height: 2.7, power: 1 });
         if (homely) {
           metal
             .cylinder(0.006, 0.006, 0.95, '#1d2022', { x, y: 2.92, z: at }, 5)
@@ -745,6 +804,37 @@ function drawPartitions(
   const h = interior.floorHeight > 4 ? interior.floorHeight : BARE_CEILING;
   const wall = parts.on('plaster');
   const base = parts.on('main');
+  /** Paints one side of a partition, in stretches that belong to one room. */
+  const face = (alongX: boolean, from: number, to: number, at: number, side: 1 | -1): void => {
+    const steps = Math.max(1, Math.round(to - from));
+    const spot = (i: number): number => from + ((to - from) * i) / steps;
+    const finishAt = (i: number): WallFinish => {
+      const s = spot(i + 0.5);
+      const [x, z] = alongX ? [s, at + side * 0.5] : [at + side * 0.5, s];
+      return finishOf(
+        interior,
+        roomAt(interior, floor, x, z),
+        alongX ? 0 : side,
+        alongX ? side : 0,
+      );
+    };
+    const d = at + side * (WALL_THICKNESS / 2 + 0.002);
+    for (let i = 0; i < steps;) {
+      const finish = finishAt(i);
+      let end = i + 1;
+      while (end < steps && finishAt(end) === finish) end += 1;
+      const [s0, s1] = [spot(i), spot(end)];
+      const corner = (s: number, y: number): V3 => (alongX ? [s, y0 + y, d] : [d, y0 + y, s]);
+      const [a, b] = alongX === side > 0 ? [s0, s1] : [s1, s0];
+      for (const { surface, tint, low, high } of finish) {
+        const top = Math.min(h, high);
+        parts
+          .on(surface)
+          .quad(corner(a, low), corner(b, low), corner(b, top), corner(a, top), tint, [a, low]);
+      }
+      i = end;
+    }
+  };
   for (const { x1, z1, x2, z2, floor: level } of interior.walls) {
     if (level !== floor) continue;
     const alongX = z1 === z2;
@@ -754,6 +844,10 @@ function drawPartitions(
       alongX ? [length, height, WALL_THICKNESS + extra] : [WALL_THICKNESS + extra, height, length];
     wall.box(centre, size(0, h), 0, PAINT);
     base.box(centre, size(0.024, 0.1), 0, BASE);
+    const [from, to] = alongX
+      ? [Math.min(x1, x2), Math.max(x1, x2)]
+      : [Math.min(z1, z2), Math.max(z1, z2)];
+    for (const side of [-1, 1] as const) face(alongX, from, to, alongX ? z1 : x1, side);
   }
   for (const door of interior.doors) {
     if (door.floor !== floor) continue;
@@ -776,6 +870,7 @@ function drawOuterWalls(
   y0: number,
   parts: MesherSet<Channel>,
   signs: Sign[],
+  windows: Daylight[],
 ): void {
   const { ring, floorHeight, style } = interior;
   const inward = signedArea(ring) > 0 ? -1 : 1;
@@ -807,17 +902,26 @@ function drawOuterWalls(
       oz + uz * s + nz * d,
     ];
     const panel = (s0: number, s1: number, low: number, high: number): void => {
-      if (s1 - s0 > 0.005 && high - low > 0.005)
-        wall.quad(
-          at(s0, low, 0.05),
-          at(s1, low, 0.05),
-          at(s1, high, 0.05),
-          at(s0, high, 0.05),
-          PAINT,
-          [s0, low],
-        );
+      if (s1 - s0 < 0.005) return;
+      const [x, , z] = at((s0 + s1) / 2, 0, 0.8);
+      for (const band of finishOf(interior, roomAt(interior, floor, x, z), nx, nz)) {
+        const [y, top] = [Math.max(low, band.low), Math.min(high, band.high)];
+        if (top - y > 0.005)
+          parts
+            .on(band.surface)
+            .quad(
+              at(s0, y, 0.05),
+              at(s1, y, 0.05),
+              at(s1, top, 0.05),
+              at(s0, top, 0.05),
+              band.tint,
+              [s0, y],
+            );
+      }
     };
     const opening = (s0: number, s1: number, low: number, high: number, bars: number): void => {
+      const [wx, , wz] = at((s0 + s1) / 2, 0, 0);
+      windows.push({ x: wx, z: wz, nx, nz, area: (s1 - s0) * (high - low) });
       const deep = -0.16;
       const face = 0.05;
       wall.quad(

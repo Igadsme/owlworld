@@ -59,6 +59,7 @@ export type Panel =
   | 'emotes'
   | 'wardrobe'
   | 'report'
+  | 'feedback'
   | 'voice'
   | 'account'
   | 'lift'
@@ -208,6 +209,10 @@ export interface GameStore {
   serverAvailable: boolean | null;
   me: Me | null;
   guestsAllowed: boolean;
+  /** A private test: new accounts need an invitation. */
+  inviteOnly: boolean;
+  /** The code from an invitation link. */
+  invite: string;
   /** Character being edited, `new` for a fresh one, or `solo` for the offline save. */
   editing: string | null;
   /** Campus the next visit starts on, or null to carry on where the character was. */
@@ -353,6 +358,8 @@ export const useGameStore = create<GameStore>((set) => ({
   serverAvailable: null,
   me: null,
   guestsAllowed: true,
+  inviteOnly: false,
+  invite: '',
   editing: null,
   campus: null,
   characterId: null,

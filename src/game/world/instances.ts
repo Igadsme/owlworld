@@ -9,6 +9,7 @@ import { createRng, hashString, lerp } from '../../../shared/core/math';
 import type { Season } from '../../../shared/env/clock';
 import { getCampus, isTree, onRoad } from '../../../shared/world/campus';
 import type { CampusId, Prop, PropKind } from '../../../shared/world/types';
+import { furnish } from '../render/indoors';
 import { loadPicture } from '../render/pictures';
 import type { WorldMaterials } from '../render/materials';
 import type { LeafName } from '../render/textures';
@@ -112,7 +113,7 @@ export async function loadFurniture(rich: boolean): Promise<PropMeshes> {
           plain.set(source, simple);
         }
         child.material = simple;
-      }
+      } else furnish(source);
       meshes.push(child);
     });
     result.set(node.name, meshes);
@@ -511,6 +512,7 @@ export class PropField {
     private readonly photos: TreePhotos | null,
     private readonly options: { shadows: boolean; reach: number; far: number },
   ) {
+    this.group.name = 'props';
     const groups = new Map<string, { kind: PropKind; props: Prop[] }>();
     const campus = getCampus(id);
     const bedded = campus.props

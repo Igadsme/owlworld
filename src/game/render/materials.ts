@@ -1,3 +1,4 @@
+import { roomLit } from './indoors';
 import * as THREE from 'three';
 import { createRng } from '../../../shared/core/math';
 import { TextureLibrary, type LeafName, type SurfaceName } from './textures';
@@ -119,6 +120,7 @@ export function patch<T extends THREE.Material>(
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, worldUniforms);
     edit(shader);
+    if (material instanceof THREE.MeshStandardMaterial) roomLit(shader);
   };
   material.customProgramCacheKey = () => key;
   return material;

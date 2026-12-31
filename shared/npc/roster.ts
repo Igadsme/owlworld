@@ -1020,7 +1020,7 @@ function namedNpcs(): Npc[] {
   ];
 }
 
-export const CROWD: Record<CampusId, number> = { kennesaw: 150, marietta: 100 };
+export const CROWD: Record<CampusId, number> = { kennesaw: 240, marietta: 160 };
 
 /**
  * Works out who lives on campus and where they are at every hour. This reads the seats of a dozen
