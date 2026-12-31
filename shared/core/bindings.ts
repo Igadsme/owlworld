@@ -18,6 +18,7 @@ export const ACTIONS = {
   turnRight: { label: 'Turn the camera right', key: 'KeyC', also: [] },
   tiltUp: { label: 'Raise the camera', key: 'KeyX', also: [] },
   tiltDown: { label: 'Lower the camera', key: 'KeyZ', also: [] },
+  hud: { label: 'Show less, nothing, or everything on screen', key: 'KeyU', also: [] },
   photo: { label: 'Photo mode', key: 'KeyK', also: [] },
   phone: { label: 'Phone', key: 'KeyY', also: [] },
   map: { label: 'Map', key: 'KeyM', also: [] },

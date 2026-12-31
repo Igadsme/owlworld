@@ -33,6 +33,9 @@ export const settingsSchema = z.object({
   showNameplates: z.boolean(),
   showMinimap: z.boolean(),
   showCompass: z.boolean(),
+  /** Everything, only what the moment needs, or nothing but prompts and warnings. */
+  hud: z.enum(['full', 'minimal', 'none']),
+  hudScale: z.number().min(0.8).max(1.4),
   /** Puts buttons away while the player is walking or talking. */
   quietHud: z.boolean(),
 });
@@ -106,6 +109,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showNameplates: true,
   showMinimap: true,
   showCompass: true,
+  hud: 'full',
+  hudScale: 1,
   quietHud: true,
 };
 

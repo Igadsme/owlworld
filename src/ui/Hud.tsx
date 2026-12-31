@@ -487,6 +487,10 @@ function useUnderWay(on: boolean): boolean {
 export function Hud() {
   const showMinimap = useGameStore((state) => state.settings.showMinimap);
   const showCompass = useGameStore((state) => state.settings.showCompass);
+  const amount = useGameStore((state) => state.settings.hud);
+  const scale = useGameStore((state) => state.settings.hudScale);
+  const voice = useGameStore((state) => state.voice !== 'off');
+  const full = amount === 'full';
   const quiet = useGameStore((state) => state.settings.quietHud);
   const talking = useGameStore((state) => state.dialogue !== null);
   const panel = useGameStore((state) => state.panel);
@@ -500,23 +504,28 @@ export function Hud() {
     <div
       className={`hud ${underWay ? 'is-walking' : ''} ${quiet && talking ? 'is-talking' : ''}`}
       data-testid="hud"
+      style={{ '--hud-scale': scale } as React.CSSProperties}
       onMouseDown={(event) => event.preventDefault()}
     >
-      {showCompass && <Compass />}
-      <div className="hud-top-left">
-        <IdTag />
-        <QuestNote />
-      </div>
-      <div className="hud-top-right">
-        {showMinimap && <Minimap />}
-        <ClockChip />
-      </div>
-      <Dock />
+      {full && showCompass && <Compass />}
+      {amount !== 'none' && (
+        <>
+          <div className="hud-top-left">
+            {full && <IdTag />}
+            <QuestNote />
+          </div>
+          <div className="hud-top-right">
+            {full && showMinimap && <Minimap />}
+            <ClockChip />
+          </div>
+        </>
+      )}
+      {full && <Dock />}
       <div className="hud-bottom">
         <RideCard />
         <PromptCard />
       </div>
-      {online && <VoiceButton />}
+      {online && (full || voice) && <VoiceButton />}
       <Reconnecting />
       <Arrival />
       {!graphicsReady && (

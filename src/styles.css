@@ -1629,6 +1629,15 @@ th[scope='row'] span {
 .dialogue {
   pointer-events: auto;
 }
+/* A player's own size for everything around the edges. */
+.hud-top-left,
+.hud-top-right,
+.hud-bottom,
+.hud > .dock,
+.hud > .compass,
+.hud > .voice {
+  zoom: var(--hud-scale, 1);
+}
 .hud-top-left,
 .hud-top-right {
   position: absolute;
