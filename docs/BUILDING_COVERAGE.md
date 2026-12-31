@@ -5,9 +5,22 @@ Written by `npm run geo:report`. Reviews by eye are recorded in `data/geo/review
 Statuses follow the project brief: Research pending, Geographic data verified, Exterior modeled, Exterior visually reviewed, Interior modeled, Interior accessible, Collision tested, Performance tested, Complete.
 
 - **Collision tested** means `tests/unit/world.test.ts` walked from the front door to every room, seat, desk, and counter that can be used.
-- **Complete** also needs somebody to have looked at the building from outside and inside.
+- **Complete** also needs somebody to have looked at the building from outside and inside. *Front not verified* means the outside was never compared with a picture of the real building.
 - Outsides follow the real footprint and height. The Front column says where the design came from: a photograph, a published description, or only the building's type and campus. None is a survey.
 - **Every interior is an approximation.** Floor counts are real where known. Rooms are invented to suit the building's purpose and never copy a floor plan. Private rooms in residences are not drawn: only lobbies, lounges, and corridors with locked doors.
+
+## Shares
+
+| Buildings | Kennesaw Campus | Marietta Campus | Both |
+| --- | --- | --- | --- |
+| Geography verified | 86 of 86 (100%) | 56 of 56 (100%) | 142 of 142 (100%) |
+| Exterior modelled | 86 of 86 (100%) | 56 of 56 (100%) | 142 of 142 (100%) |
+| Front read off photographs | 49 of 86 (57%) | 28 of 56 (50%) | 77 of 142 (54%) |
+| Front from published text | 2 of 86 (2%) | 1 of 56 (2%) | 3 of 142 (2%) |
+| Front invented, by type or for this building | 35 of 86 (41%) | 27 of 56 (48%) | 62 of 142 (44%) |
+| Exterior reviewed by eye | 85 of 86 (99%) | 56 of 56 (100%) | 141 of 142 (99%) |
+| Can be entered (invented rooms) | 69 of 86 (80%) | 46 of 56 (82%) | 115 of 142 (81%) |
+| Checked against the real place by a person | 0 of 86 (0%) | 0 of 56 (0%) | 0 of 142 (0%) |
 
 ## Kennesaw Campus
 
@@ -29,29 +42,29 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | Austin Residence Complex 1200 | Complete | 4 | 372 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Austin Residence Complex 1300 | Complete | 4 | 221 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Austin Residence Complex 1400 | Complete | 4 | 261 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Austin Residence Complex Town Hall | Complete | 2 | 23 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Austin Residence Complex Town Hall | Complete | 2 | 17 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Auxillary Services & Programs | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Bagwell Education Building | Complete | 3 | 114 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Bailey Athletic Complex | Complete | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Bailey Performance Center | Complete | 1 | 8 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Bailey Athletic Complex | Complete, front not verified | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Bailey Performance Center | Complete | 1 | 8 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Burruss Building | Complete | 4 | 139 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Campus Services | Complete | 1 | 19 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Campus Services | Complete, front not verified | 1 | 19 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Carmichael Student Center | Complete | 3 | 183 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Catholic Center at KSU | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Center for Excellence in Teaching & Learning (CETL) | Complete | 2 | 37 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Center for Excellence in Teaching & Learning (CETL) | Complete, front not verified | 2 | 37 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Central Parking Deck | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Clendenin Building | Complete | 3 | 42 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Convocation Center | Complete | 1 | 9 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Clendenin Building | Complete, front not verified | 3 | 42 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Convocation Center | Complete | 1 | 9 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Covered Walkway | Exterior modeled |  |  | By type and campus |  |  |
 | Cox Family Enterprise Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Department of Event and Venue Management | Complete | 2 | 31 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Digital Learning Innovations | Complete | 2 | 33 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Department of Event and Venue Management | Complete, front not verified | 2 | 31 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Digital Learning Innovations | Complete, front not verified | 2 | 33 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | East Parking Deck | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| English Building | Complete | 3 | 169 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| English Building | Complete, front not verified | 3 | 169 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Hitting and Pitching Building | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Horace W. Sturgis Library | Complete | 3 | 85 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Hospitality House | Complete | 2 | 23 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Joel A. Katz Music and Entertainment Business Program | Complete | 1 | 20 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Hospitality House | Complete, front not verified | 2 | 23 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Joel A. Katz Music and Entertainment Business Program | Complete, front not verified | 1 | 20 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Kennesaw Hall | Complete | 5 | 402 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | KSU Place 1 | Complete | 3 | 53 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | KSU Place 2 | Complete | 3 | 42 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
@@ -64,30 +77,30 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | KSU Place 9 | Complete | 3 | 41 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | KSU Place 10 | Complete | 3 | 40 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | KSU Place 11 | Exterior visually reviewed |  |  | Read off photographs | Seen from the ground 2026-12-30 |  |
-| KSU Place Apartments Club House | Complete | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| KSU Place Apartments Club House | Complete, front not verified | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Legacy Gazebo | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Leo Delle and Lex Jolley Lodge | Complete | 2 | 24 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Mathematics & Statistics Building | Complete | 3 | 46 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Leo Delle and Lex Jolley Lodge | Complete, front not verified | 2 | 24 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Mathematics & Statistics Building | Complete, front not verified | 3 | 46 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Mickey Dunn Stadium Grandstand | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Morgan and Bailey Academic Learning Center | Complete | 5 | 209 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Music Building | Complete | 1 | 11 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Music Building | Complete, front not verified | 1 | 11 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | North Parking Deck | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Office of Alumni Affairs and Alumni Association | Complete | 2 | 39 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Onyx Theater | Complete | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Pilcher Building | Complete | 2 | 27 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Office of Alumni Affairs and Alumni Association | Complete, front not verified | 2 | 39 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Onyx Theater | Complete, front not verified | 1 | 4 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Pilcher Building | Complete, front not verified | 2 | 27 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Prillaman Health Sciences | Complete | 5 | 408 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Public Safety Building | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | School of Conflict Management | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Science Building | Complete | 5 | 294 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Science Laboratory | Complete | 5 | 147 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Science Building | Complete | 5 | 294 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Science Laboratory | Complete | 5 | 147 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Siegel Student Recreation & Activities Center | Complete | 1 | 56 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Social Sciences Building | Complete | 5 | 248 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Summit II | Complete | 1 | 73 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Summit II | Complete, front not verified | 1 | 73 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Technology Annex | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Technology Services | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | The Commons Dining Hall | Complete | 2 | 69 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | The Summit | Complete | 4 | 398 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| University Hall | Complete | 2 | 30 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| University Hall | Complete, front not verified | 2 | 30 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Village Deck Hall | Complete | 4 | 290 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Village East | Complete | 5 | 637 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Village Gate Hall | Complete | 4 | 120 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
@@ -95,12 +108,12 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | University Village South | Complete | 5 | 621 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Village Suites | Exterior visually reviewed |  |  | Read off photographs | Seen from the ground 2026-12-30 |  |
 | University Village West | Complete | 5 | 726 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Visual Arts Building | Complete | 3 | 87 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Wellstar Student Health Services Clinic | Complete | 2 | 24 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Visual Arts Building | Complete | 3 | 87 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Wellstar Student Health Services Clinic | Complete, front not verified | 2 | 24 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | West Parking Deck | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Willingham Hall | Complete | 2 | 28 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Wilson Building | Complete | 1 | 5 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Zuckerman Museum of Art | Complete | 1 | 19 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Willingham Hall | Complete, front not verified | 2 | 28 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Wilson Building | Complete, front not verified | 1 | 5 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Zuckerman Museum of Art | Complete, front not verified | 1 | 19 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 
 ## Marietta Campus
 
@@ -108,12 +121,12 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 
 | Building | Status | Storeys inside | Rooms | Front | Exterior seen | Interior seen |
 | --- | --- | --- | --- | --- | --- | --- |
-| Academic Building | Complete | 3 | 119 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Administration Building | Complete | 1 | 43 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Architecture Building | Complete | 3 | 141 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Academic Building | Complete | 3 | 119 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Administration Building | Complete, front not verified | 1 | 43 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Architecture Building | Complete, front not verified | 3 | 141 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Atrium Building | Complete | 3 | 174 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Baptist Union Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Civil and Environmental Engineering | Complete | 1 | 20 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Civil and Environmental Engineering | Complete, front not verified | 1 | 20 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Civil Engineering Soils Lab | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Commons 100 | Complete | 3 | 74 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Commons 200 | Complete | 3 | 75 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
@@ -121,36 +134,36 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | Commons 400 | Complete | 3 | 49 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Commons 500 | Complete | 3 | 106 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Commons 600 | Complete | 3 | 94 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Community Center | Complete | 1 | 5 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Community Center | Complete, front not verified | 1 | 5 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Courtyard 1000 | Complete | 4 | 386 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Courtyard 2000 | Complete | 4 | 263 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Courtyard 3000 | Complete | 4 | 269 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Crawford Lab Building | Complete | 2 | 47 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Design I Building | Complete | 2 | 46 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Design II Building | Complete | 3 | 92 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Crawford Lab Building | Complete, front not verified | 2 | 47 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Design I Building | Complete, front not verified | 2 | 46 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Design II Building | Complete, front not verified | 3 | 92 | From published text | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Design Link | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Engineering Hornet Hub | Complete | 3 | 66 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Engineering Hornet Hub | Complete, front not verified | 3 | 66 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Engineering Technology Center | Complete | 4 | 194 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Event Center | Complete | 1 | 6 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Event Center | Complete, front not verified | 1 | 6 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Grounds Storage Building | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Heatherington Engineering Lab | Complete | 2 | 40 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Heatherington Engineering Lab | Complete, front not verified | 2 | 40 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Hornet Village 1 | Complete | 4 | 244 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Hornet Village 2 | Complete | 4 | 278 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Housing Center | Complete | 1 | 13 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Housing Center | Complete, front not verified | 1 | 13 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Howell Residence Hall | Complete | 4 | 197 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Joe Mack Wilson Student Center | Complete | 2 | 113 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Lawrence V. Johnson Library | Complete | 3 | 95 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Library Rotunda | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Mathematics Building | Complete | 2 | 50 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Norton Residence Hall | Complete | 4 | 217 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Mathematics Building | Complete, front not verified | 2 | 50 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Norton Residence Hall | Complete, front not verified | 4 | 217 | Drawn for this building, front invented | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | P60 Parking Deck | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 | Pump House | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Recreation and Wellness Center | Complete | 1 | 14 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Recreation and Wellness Center | Complete, front not verified | 1 | 14 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Resident Community Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| Robin and Doug Shore Innovation Center | Complete | 2 | 162 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Science Lab Annex | Complete | 2 | 15 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Robin and Doug Shore Innovation Center | Complete, front not verified | 2 | 162 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Science Lab Annex | Complete, front not verified | 2 | 15 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Stingers Dining Hall | Complete | 2 | 22 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
-| Student Competition Team Building | Complete | 1 | 14 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| Student Competition Team Building | Complete, front not verified | 1 | 14 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Columns 1 | Complete | 2 | 13 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Columns 2 | Complete | 2 | 15 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Columns 3 | Complete | 2 | 13 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
@@ -162,7 +175,7 @@ Statuses follow the project brief: Research pending, Geographic data verified, E
 | University Columns 9 | Complete | 2 | 16 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Columns 10 | Complete | 2 | 16 | Read off photographs | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | University Columns Activity Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
-| W. Claire Harris Textile Center | Complete | 2 | 68 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
+| W. Claire Harris Textile Center | Complete, front not verified | 2 | 68 | By type and campus | Seen from the ground 2026-12-30 | Main room seen 2026-12-30 |
 | Wilder Communications Center | Exterior visually reviewed |  |  | By type and campus | Seen from the ground 2026-12-30 |  |
 
 ## What the designed fronts are based on
@@ -185,9 +198,12 @@ Photographs were only looked at. None is copied into the game or its files. Anyt
 | Austin Residence Complex 1200 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
 | Austin Residence Complex 1300 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
 | Austin Residence Complex 1400 | Read off photographs | Red brick below, siding in beige, pale green, and ochre above, white balconies, dark roofs with dormers. Photographs on kennesaw.edu, looked at and not copied, one side of the group |
+| Austin Residence Complex Town Hall | Read off photographs | White boards, arched windows either side of double doors, a clock in the gable, and a square steeple with a dark cap. Photographs on kennesaw.edu, looked at and not copied, the front only |
 | Bagwell Education Building | Read off photographs | Round front of silver metal and glass with rows of metal sunshades, tan brick wings with paired windows. Photographs on kennesaw.edu, looked at and not copied |
+| Bailey Performance Center | Read off photographs | Almost windowless walls of patterned golden panels, a small doorway, and a plain pale stage house rising behind. Photographs on kennesaw.edu, looked at and not copied, one side by night, so the daylight colour is our reading |
 | Burruss Building | Read off photographs | Tan brick with two cream bands, a long front wing with rounded ends and slits of glass, a stepped block behind, and a glazed hall under a barrel roof between them. Photographs on kennesaw.edu, looked at and not copied |
 | Carmichael Student Center | Read off photographs | Low tan walls with cream bands, a gate of cream columns and grey steel arches, a round tower, a barrel roof. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0) |
+| Convocation Center | Read off photographs | Broad plain walls of orange-tan brick with upright joints, a tall prow of green glass with a stone pier at the door, a strip of high windows, and a pale roof that sails over the entrance. Photographs on kennesaw.edu, looked at and not copied, the entrance corner only |
 | English Building | From published text | Brick with many windows. Clio walking tour |
 | Horace W. Sturgis Library | Read off photographs | Plain tan brick with long strips of window and a glazed corner. Seen in one photograph believed to show it. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0) |
 | Kennesaw Hall | Read off photographs | Sand-coloured tower with open corners on the top floor under a dark barrel roof, long tan brick wings with a strip of glass on top, a low round pavilion of glass. Photographs on kennesaw.edu, looked at and not copied |
@@ -204,6 +220,8 @@ Photographs were only looked at. None is copied into the game or its files. Anyt
 | KSU Place 11 | Read off photographs | Beige siding, white windows, dark stair openings, hipped taupe roofs. Photographs on kennesaw.edu, looked at and not copied, from the air |
 | Morgan and Bailey Academic Learning Center | Read off photographs | Golden brick over a dark recessed base, narrow slots of window that shift from floor to floor, a glass corner on the roof, a dark block beside the door. Photographs on kennesaw.edu, looked at and not copied |
 | Prillaman Health Sciences | Read off photographs | Orange-tan brick hall, a curved glass end with metal sunshades, and a brick box on columns with a strip of glass under a deep flat roof. Photographs on kennesaw.edu, looked at and not copied |
+| Science Building | Read off photographs | Rose-tan panelled walls with thin joints, broad groups of window with pale bands between the floors, few openings below, a stack of curved pale canopies over the entrance in the inner corner. Photographs on kennesaw.edu, looked at and not copied, one side of the building |
+| Science Laboratory | Read off photographs | Tan brick with cream bands, tall windows in twos, and a wall of glass behind rows of metal blades beside the pond court. Photographs on kennesaw.edu, looked at and not copied, the court side only |
 | Siegel Student Recreation & Activities Center | Read off photographs | Tan brick piers with glass between them under a row of tilted roofs. Photographs on Wikimedia Commons (CC BY 3.0, CC BY-SA 4.0), seen from a distance |
 | Social Sciences Building | Read off photographs | Red-brown brick on a tan base, pairs of small square windows, a long box window with a pale frame on the third floor, a tall glazed stair at the corner under a thin roof. Photographs on kennesaw.edu, looked at and not copied |
 | The Commons Dining Hall | Read off photographs | Round cream entrance with tall columns and a wide curved eave under a steel ring, tan-rose brick walls on a stone base. Photographs on kennesaw.edu, looked at and not copied. Terraces from the builder's project page |
@@ -215,7 +233,9 @@ Photographs were only looked at. None is copied into the game or its files. Anyt
 | University Village South | Read off photographs | Dark red brick for two storeys, cream above, brown roofs. Photographs on kennesaw.edu, looked at and not copied. Which blocks of the village are the suites is our reading |
 | University Village Suites | Read off photographs | Golden brick below, cream walls with white cornices above, long brown roofs. Photographs on kennesaw.edu, looked at and not copied, seen from one side of the group |
 | University Village West | Read off photographs | Golden brick below, cream walls with white cornices above, long brown roofs. Photographs on kennesaw.edu, looked at and not copied, seen from one side of the group |
+| Visual Arts Building | Read off photographs | Grey split-faced block, green-tinted glass from ground to roof in a pale grid beside the door, and a porch on dark steel posts. Photographs on kennesaw.edu, looked at and not copied, the entrance only |
 | Zuckerman Museum of Art | From published text | Black block below, white metal panels above, a glass corner at the entrance. Architect Magazine |
+| Academic Building | Read off photographs | Orange-red brick with upright brick bands, low at the door and taller behind, small dark windows, and a canopy of white steel struts on two round columns. Photographs on kennesaw.edu, looked at and not copied, the entrance only |
 | Architecture Building | Drawn for this building, front invented | Exposed concrete frame, chosen by type |
 | Atrium Building | Read off photographs | Rose brick with cream bands, wide windows in groups, and square towers either side of the entrance whose tops stand open to the sky. Photographs on kennesaw.edu, looked at and not copied |
 | Commons 100 | Read off photographs | Golden-orange brick of three storeys on a darker base, white windows in threes, cream balconies, low dark roof. Photographs on kennesaw.edu, looked at and not copied, one block of the group |

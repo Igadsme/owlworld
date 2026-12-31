@@ -48,7 +48,10 @@ const status = (building: Building): string => {
   const key = `${building.campus}/${building.id}`;
   const seen = Boolean(reviews.exterior[key]);
   if (!building.interior) return seen ? 'Exterior visually reviewed' : 'Exterior modeled';
-  return seen && reviews.interior[key] ? 'Complete' : 'Collision tested';
+  if (!seen || !reviews.interior[key]) return 'Collision tested';
+  return designOf(building)?.evidence === 'photograph'
+    ? 'Complete'
+    : 'Complete, front not verified';
 };
 
 /** Area and centre of an outline. */
@@ -176,6 +179,34 @@ ${parts.join('\n\n')}
 `;
 };
 
+/** How much of a campus rests on what. Whole percent, by number of buildings. */
+const shares = (): string => {
+  const rows: [string, (building: Building) => boolean][] = [
+    ['Geography verified', () => true],
+    ['Exterior modelled', () => true],
+    ['Front read off photographs', (one) => designOf(one)?.evidence === 'photograph'],
+    ['Front from published text', (one) => designOf(one)?.evidence === 'description'],
+    [
+      'Front invented, by type or for this building',
+      (one) => !['photograph', 'description'].includes(designOf(one)?.evidence ?? ''),
+    ],
+    ['Exterior reviewed by eye', (one) => Boolean(reviews.exterior[`${one.campus}/${one.id}`])],
+    ['Can be entered (invented rooms)', (one) => Boolean(one.interior)],
+    ['Checked against the real place by a person', () => false],
+  ];
+  const lists = CAMPUS_IDS.map(own);
+  return table(
+    ['Buildings', ...CAMPUS_IDS.map((id) => getCampus(id).name), 'Both'],
+    rows.map(([name, test]) => [
+      name,
+      ...[...lists, lists.flat()].map((list) => {
+        const count = list.filter(test).length;
+        return `${count} of ${list.length} (${Math.round((100 * count) / list.length)}%)`;
+      }),
+    ]),
+  );
+};
+
 const coverage = (): string => {
   const parts = CAMPUS_IDS.map((id) => {
     const buildings = own(id);
@@ -210,9 +241,13 @@ Written by \`npm run geo:report\`. Reviews by eye are recorded in \`data/geo/rev
 Statuses follow the project brief: Research pending, Geographic data verified, Exterior modeled, Exterior visually reviewed, Interior modeled, Interior accessible, Collision tested, Performance tested, Complete.
 
 - **Collision tested** means \`tests/unit/world.test.ts\` walked from the front door to every room, seat, desk, and counter that can be used.
-- **Complete** also needs somebody to have looked at the building from outside and inside.
+- **Complete** also needs somebody to have looked at the building from outside and inside. *Front not verified* means the outside was never compared with a picture of the real building.
 - Outsides follow the real footprint and height. The Front column says where the design came from: a photograph, a published description, or only the building's type and campus. None is a survey.
 - **Every interior is an approximation.** Floor counts are real where known. Rooms are invented to suit the building's purpose and never copy a floor plan. Private rooms in residences are not drawn: only lobbies, lounges, and corridors with locked doors.
+
+## Shares
+
+${shares()}
 
 ${parts.join('\n\n')}
 

@@ -27,7 +27,16 @@ import {
 } from '../../shared/core/appearance';
 import type { Inventory } from '../../shared/activities/items';
 import type { ClipName } from '../game/character/poses';
-import { Preview } from '../game/scene/Preview';
+import { Preview, type PreviewLight } from '../game/scene/Preview';
+import {
+  keepOutfit,
+  OUTFIT_LIMIT,
+  OUTFIT_NAME,
+  readOutfits,
+  wearOutfit,
+  writeOutfits,
+  type Outfit,
+} from '../state/outfits';
 import { useGameStore } from '../state/store';
 import { Icon } from './icons';
 import { Button, Slider, Tabs } from './kit';
@@ -172,12 +181,89 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'clothes', label: 'Clothes' },
   { id: 'extras', label: 'Extras' },
 ];
+const LIGHTS: { id: PreviewLight; label: string }[] = [
+  { id: 'studio', label: 'Studio' },
+  { id: 'noon', label: 'Noon' },
+  { id: 'evening', label: 'Evening' },
+  { id: 'night', label: 'Night' },
+];
 const POSES: { clip: ClipName; label: string }[] = [
   { clip: 'wave', label: 'Wave' },
   { clip: 'walking', label: 'Walk' },
   { clip: 'running', label: 'Run' },
   { clip: 'dance', label: 'Dance' },
 ];
+
+/** Clothes kept under a name, to change into with one click. */
+function Outfits({
+  look,
+  onChange,
+  inventory,
+}: {
+  look: Appearance;
+  onChange: (look: Appearance) => void;
+  inventory: Inventory;
+}) {
+  const [outfits, setOutfits] = useState<readonly Outfit[]>(readOutfits);
+  const [name, setName] = useState('');
+  const change = (next: readonly Outfit[]): void => {
+    setOutfits(next);
+    writeOutfits(next);
+  };
+  const known = outfits.some((each) => each.name === name.trim());
+  const full = outfits.length >= OUTFIT_LIMIT && !known;
+  return (
+    <fieldset className="choice">
+      <legend>Your outfits</legend>
+      {outfits.length === 0 && (
+        <p className="field-hint">Name what you are wearing to change back into it later.</p>
+      )}
+      <ul className="outfits">
+        {outfits.map((outfit) => (
+          <li key={outfit.name}>
+            <button
+              type="button"
+              className="chip-button"
+              onClick={() => onChange(wearOutfit(look, outfit, inventory))}
+            >
+              {outfit.name}
+            </button>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={`Remove outfit ${outfit.name}`}
+              onClick={() => change(outfits.filter((each) => each !== outfit))}
+            >
+              <Icon name="close" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="outfit-new">
+        <input
+          type="text"
+          aria-label="Outfit name"
+          placeholder="Rainy day"
+          maxLength={OUTFIT_NAME}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <button
+          type="button"
+          className="chip-button"
+          disabled={name.trim() === '' || full}
+          onClick={() => {
+            change(keepOutfit(outfits, name, look));
+            setName('');
+          }}
+        >
+          {known ? 'Replace outfit' : 'Keep outfit'}
+        </button>
+      </div>
+      {full && <p className="field-hint">Remove an outfit to make room for another.</p>}
+    </fieldset>
+  );
+}
 
 /** Every look option beside a figure that changes as you click. */
 export function AppearanceEditor({
@@ -213,10 +299,11 @@ export function AppearanceEditor({
     };
   }, []);
   useEffect(() => preview.current?.setLook(look), [look]);
-  useEffect(
-    () => preview.current?.setFocus(section === 'face' || section === 'hair' ? 'face' : 'body'),
-    [section],
-  );
+  const [close, setClose] = useState(false);
+  const [light, setLight] = useState<PreviewLight>('studio');
+  useEffect(() => setClose(section === 'face' || section === 'hair'), [section]);
+  useEffect(() => preview.current?.setFocus(close ? 'face' : 'body'), [close]);
+  useEffect(() => preview.current?.setLight(light), [light]);
   const set = (patch: Partial<Appearance>): void => onChange({ ...look, ...patch });
 
   return (
@@ -258,6 +345,29 @@ export function AppearanceEditor({
           >
             <Icon name="turnRight" />
           </button>
+        </div>
+        <div className="editor-tools" role="group" aria-label="View and light">
+          <button
+            type="button"
+            className="chip-button"
+            aria-pressed={close}
+            onClick={() => setClose(!close)}
+          >
+            Close up
+          </button>
+          <label className="editor-light">
+            Light
+            <select
+              value={light}
+              onChange={(event) => setLight(event.target.value as PreviewLight)}
+            >
+              {LIGHTS.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
       <div className="editor-options">
@@ -370,6 +480,7 @@ export function AppearanceEditor({
           )}
           {section === 'clothes' && (
             <>
+              <Outfits look={look} onChange={onChange} inventory={inventory} />
               <Choices
                 label="Top"
                 options={TOP_STYLES}

@@ -214,15 +214,62 @@ function thin(data: MeshData, keep: number, centre: [number, number, number], re
   return { indices, position, normal, color, uv };
 }
 
+/**
+ * Lays bark along every limb in metres. The generator only marks rings as odd and even, which is
+ * lost as soon as rings are merged.
+ */
+function wrapBark(data: MeshData): MeshData {
+  const { position, indices } = data;
+  const uv = Float32Array.from(data.uv ?? []);
+  const total = uv.length / 2;
+  // A ring runs around the limb from u = 0 to u = 1.
+  const starts: number[] = [];
+  for (let i = 0; i < total; i += 1) if (i === 0 || uv[i * 2] < uv[(i - 1) * 2]) starts.push(i);
+  starts.push(total);
+  const ringOf = new Uint32Array(total);
+  for (let r = 0; r + 1 < starts.length; r += 1) ringOf.fill(r, starts[r], starts[r + 1]);
+  const joined = new Set<number>();
+  for (let i = 0; i < indices.length; i += 3) {
+    const rings = [0, 1, 2].map((k) => ringOf[indices[i + k]]);
+    if (Math.max(...rings) !== Math.min(...rings)) joined.add(Math.max(...rings));
+  }
+  const at = (i: number): number[] => [...position.subarray(i * 3, i * 3 + 3)];
+  const away = (a: number[], b: number[]): number =>
+    Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let [along, turns, before] = [0, 1, [0, 0, 0]];
+  for (let r = 0; r + 1 < starts.length; r += 1) {
+    const [from, to] = [starts[r], starts[r + 1]];
+    const middle = [0, 1, 2].map((axis) => {
+      let sum = 0;
+      for (let i = from; i < to - 1; i += 1) sum += position[i * 3 + axis];
+      return sum / Math.max(1, to - 1 - from);
+    });
+    if (joined.has(r)) along += away(middle, before);
+    else {
+      along = 0;
+      turns = Math.max(1, Math.round((away(at(from), middle) * Math.PI * 2) / 0.8));
+    }
+    before = middle;
+    for (let i = from; i < to; i += 1) {
+      uv[i * 2] *= turns;
+      uv[i * 2 + 1] = along * 0.8;
+    }
+  }
+  return { ...data, uv };
+}
+
 function prune(data: MeshData, triangles: number): MeshData {
   if (data.indices.length / 3 <= triangles) return data;
-  let [indices] = MeshoptSimplifier.simplify(
+  let [indices] = MeshoptSimplifier.simplifyWithAttributes(
     data.indices,
     data.position,
     3,
+    data.uv ?? new Float32Array(0),
+    2,
+    [0.02, 0.02],
+    null,
     triangles * 3,
     0.05,
-    [],
   );
   if (indices.length > triangles * 3 * 1.4)
     [indices] = MeshoptSimplifier.simplifySloppy(
@@ -273,8 +320,9 @@ for (const [name, species] of Object.entries(SPECIES))
     const centre = low.map((value, axis) => ((value + high[axis]) / 2) * scale);
     centre[1] = (low[1] * 0.6 + high[1] * 0.4) * scale;
     const reach = (Math.max(...high.map((value, axis) => value - low[axis])) / 2) * scale;
+    const limbs = wrapBark(branches);
     for (const level of [0, 1]) {
-      const wood = prune(branches, species.branches[level]);
+      const wood = prune(limbs, species.branches[level]);
       const crown = thin(leaves, species.leaves[level], centre as [number, number, number], reach);
       const extent = extentOf([wood, crown]);
       const node = `${name}-${variant}_LOD${level}`;

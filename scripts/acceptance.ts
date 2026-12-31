@@ -219,6 +219,15 @@ const SCENES: Scene[] = [
   { ...doorSide('kennesaw/clendenin-building'), name: 'academic-hall' },
   { ...doorSide('marietta/hornet-village-100'), name: 'residence-hall' },
   { ...doorSide('kennesaw/west-parking-deck'), name: 'parking-deck' },
+  front('science-building', 'kennesaw', [-79, 222], [-103, 231], 5, 10),
+  front('science-court', 'kennesaw', [-126, 262], [-106, 268], 7, 13),
+  front('convocation-center', 'kennesaw', [146, 166], [180, 146], 5, 16),
+  front('performance-center', 'kennesaw', [-150, -262], [-106, -286], 5, 16),
+  front('visual-arts', 'kennesaw', [-262, -248], [-240, -222], 4, 14),
+  front('town-hall', 'kennesaw', [-183, 603], [-160, 590], 4, 15),
+  front('marietta-academic', 'marietta', [32, -118], [6, -98], 4, 10),
+  front('gazebo', 'kennesaw', [-206, -122], [-194.5, -110.5], 1.5, 11),
+  aerial('campus-green-aerial', 'kennesaw', [90, 0, 60], [40, 38, -75], [110, 0, 20]),
   aerial('kennesaw-aerial', 'kennesaw', [60, 0, 0], [150, 210, 330], [20, 0, -40]),
   aerial('marietta-aerial', 'marietta', [47, 0, -236], [230, 200, 60], [30, 0, -150]),
   { name: 'campus-green', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, pitch: 0.03, hour: 12 },
@@ -442,6 +451,13 @@ const fresh = async (): Promise<Page> => {
   const page = await context.newPage();
   await page.addInitScript('globalThis.__name = (fn) => fn');
   page.setDefaultTimeout(60_000);
+  // A broken shader only leaves things out of the picture, so say it loudly.
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('Shader')) {
+      console.error(message.text().slice(0, 1200));
+      process.exitCode = 1;
+    }
+  });
   return page;
 };
 const shoot = async (page: Page, name: string): Promise<void> => {
@@ -479,7 +495,7 @@ try {
     await best(page);
     for (const scene of mine) {
       await page.evaluate((sky) => {
-        window.__owlworld!.store().set({ panel: null, photo: null });
+        window.__owlworld!.store().set({ panel: null, photo: null, dialogue: null });
         window.__owlworld!.unchase();
         window.__owlworld!.eye(undefined);
         window.__owlworld!.weather(sky);

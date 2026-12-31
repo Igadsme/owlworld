@@ -2,11 +2,12 @@
 
 ## Unreleased: 4.0
 
-- **Landmarks and housing drawn from photographs.** 14 landmarks and seven groups of residences on both campuses are rebuilt from pictures of the real buildings, in volumes of their own height.
-- **Grounds.** Lawns, trees, clouds, brick, and pavement are new, made from CC0 photographs and scans, with softer colours in the final picture.
+- **Landmarks and housing drawn from photographs.** 21 landmarks and seven groups of residences on both campuses are rebuilt from pictures of the real buildings, in volumes of their own height.
+- **Grounds.** Lawns, trees, clouds, brick, and pavement are new, made from CC0 photographs and scans, with softer colours in the final picture. A brick walk circles Campus Green. Leaves between the camera and you open up.
 - **People move like people.** Walking, jogging, running, laughing, and sitting down follow recordings of real people, and everybody has a walk of their own.
 - **Hair.** Hair grows lock by lock on each head. Eight new styles: short coils, high top, beach waves, long curls, puffs, box braids, twists, and cornrows.
 - **Faces and clothes.** New eyes, brows, and lashes, softer folds, and calmer colours.
+- **Character creator.** Keep up to 12 outfits under a name, look at yourself in studio, noon, evening, or night light, and step close to the face.
 - `npm run studio` photographs people for review.
 
 ## 3.0.0

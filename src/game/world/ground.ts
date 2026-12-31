@@ -153,6 +153,22 @@ export function paintGroundMask(id: CampusId, detail: GroundDetail): GroundMask 
       trace(ctx, path.points, false);
       ctx.stroke();
     }
+    // Brick paving: the walk around Campus Green and the court of the gazebo. Red and blue at once.
+    const brick = '#f0f';
+    ctx.strokeStyle = brick;
+    ctx.lineWidth = 3.2;
+    for (const area of campus.areas)
+      if (area.id === 'campus-green') {
+        trace(ctx, area.ring, true);
+        ctx.stroke();
+      }
+    for (const { style, center } of campus.buildings) {
+      if (style !== 'gazebo') continue;
+      ctx.fillStyle = brick;
+      ctx.beginPath();
+      ctx.arc(center[0], center[1], 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Pavements hug the busier roads, then the carriageway is laid over them.
     ctx.strokeStyle = asphalt;
     for (const road of campus.roads) {
@@ -301,7 +317,7 @@ export function createTerrain(
   // Beyond the survey the land runs on to the horizon at the height of its edge.
   const rim = horizon(campus);
   geometries.push(rim);
-  const rimMaterial = new THREE.MeshLambertMaterial({ color: '#56663f' });
+  const rimMaterial = new THREE.MeshLambertMaterial({ color: '#74855c' });
   const beyond = new THREE.Mesh(rim, rimMaterial);
   group.add(beyond);
   return {
@@ -421,6 +437,7 @@ function groundMaterial(
           vec3 broad = texture2D(uNoise, p * 0.0061).rgb;
           vec3 mid = texture2D(uNoise, p * 0.047).rgb;
           vec3 fine = texture2D(uNoise, p * 0.31).rgb;
+          float paver = smoothstep(0.55, 0.85, min(raw.r, raw.b));
           // Lawn and mulch edges wander a little; laid surfaces stay crisp.
           raw.b += (fine.g - 0.5) * 0.35 * step(0.02, raw.b);
           float soft = clamp(fwidth(maskUv.x) * uSize.x * 0.6, 0.06, 0.45);
@@ -461,6 +478,22 @@ function groundMaterial(
           float seam = max(
             smoothstep(0.5 - jointWidth.x, 0.5, joint.x), smoothstep(0.5 - jointWidth.y, 0.5, joint.y));
           slab *= 1.0 - seam * 0.32 * clamp(0.05 / jointWidth.x, 0.0, 1.0);
+          if (paver > 0.0) {
+            // Bricks laid in pairs, every other pair turned.
+            vec2 cell = floor(p / 0.21);
+            vec2 in2 = fract(p / 0.21);
+            bool turned = mod(cell.x + cell.y, 2.0) > 0.5;
+            vec2 q = (turned ? in2.yx : in2) * vec2(1.0, 2.0);
+            float which = floor(q.y);
+            vec2 e = abs(vec2(q.x, fract(q.y)) - 0.5);
+            vec2 w = fwidth(p) / vec2(0.21, 0.105) + vec2(0.03, 0.06);
+            float gap = max(smoothstep(0.5 - w.x, 0.5, e.x), smoothstep(0.5 - w.y, 0.5, e.y));
+            float close = clamp(0.14 / max(w.x, w.y), 0.0, 1.0);
+            float each = fract(sin(dot(cell + which * 17.0, vec2(12.9898, 78.233))) * 43758.5453);
+            vec3 clay = mix(vec3(0.17, 0.082, 0.058), vec3(0.27, 0.15, 0.112), mix(0.5, each, close));
+            clay *= (0.82 + broad.g * 0.2 + mid.g * 0.16) * (0.8 + slab.g * 0.5);
+            slab = mix(slab, clay * (1.0 - gap * close * 0.42), paver);
+          }
           vec3 tar = texture2D(u_asphalt, ${metres('asphalt')}).rgb * (0.95 + broad.r * 0.75 + mid.g * 0.25);
           // Hairline cracks, filled with fresh tar here and there.
           float web = abs(texture2D(uNoise, p * 0.021 + fine.rg * 0.012).b - 0.5);

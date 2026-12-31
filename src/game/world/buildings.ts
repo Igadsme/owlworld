@@ -984,7 +984,7 @@ class Exterior {
 
   private canopy(peaked: boolean): void {
     const { base, height, context } = this.building;
-    const steel = new THREE.Color(peaked ? '#efeae0' : '#5c6264');
+    const steel = new THREE.Color(peaked ? '#6f4b34' : '#5c6264');
     const top = base + Math.min(height, 5.4);
     const main = this.parts.on('main');
     const roof = growRing(this.ring, 0.4);
@@ -1011,18 +1011,53 @@ class Exterior {
       steel,
     );
     if (peaked) {
+      // Two tiers of cedar shingles with a gap for air between them.
       const [cx, cz] = this.building.center;
-      this.edges(roof, (a, b) =>
-        this.parts
-          .on('shingle')
-          .quad(
-            [a[0], top, a[1]],
-            [b[0], top, b[1]],
-            [cx, top + 1.9, cz],
-            [cx, top + 1.9, cz],
-            new THREE.Color('#6a6560'),
-          ),
-      );
+      const cedar = new THREE.Color('#8a7462');
+      const tier = ([x, z]: Point, k: number, y: number): V3 => [
+        cx + (x - cx) * k,
+        y,
+        cz + (z - cz) * k,
+      ];
+      for (const [wide, narrow, low, high] of [
+        [1, 0.3, top, top + 1.55],
+        [0.4, 0, top + 1.85, top + 2.75],
+      ])
+        this.edges(roof, (a, b) => {
+          const slope = [
+            tier(a, wide, low),
+            tier(b, wide, low),
+            tier(b, narrow, high),
+            tier(a, narrow, high),
+          ] as const;
+          this.parts.on('shingle').quad(...slope, cedar);
+          const [p, q, r, s] = slope;
+          this.parts.on('shingle').quad(q, p, s, r, steel);
+        });
+      this.edges(roof, (a, b) => {
+        main.quad(
+          tier(a, 0.27, top + 1.4),
+          tier(b, 0.27, top + 1.4),
+          tier(b, 0.27, top + 2.1),
+          tier(a, 0.27, top + 2.1),
+          steel,
+        );
+      });
+      // Eight posts, where buildCampusZone() puts what people bump into, joined by a beam.
+      const spots = Array.from({ length: 8 }, (_, i): Point => {
+        const angle = (Math.PI * (i + 0.5)) / 4;
+        return [cx + Math.sin(angle) * 3.9, cz + Math.cos(angle) * 3.9];
+      });
+      spots.forEach((a, i) => {
+        const b = spots[(i + 1) % spots.length];
+        const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+        const turn = Math.atan2(-dz, dx);
+        const low = this.ground(...a) - 0.1;
+        main.box([a[0], low, a[1]], [0.24, top - 0.3 - low, 0.24], turn, steel);
+        const beam: V3 = [(a[0] + b[0]) / 2, top - 0.8, (a[1] + b[1]) / 2];
+        main.box(beam, [Math.hypot(dx, dz), 0.2, 0.14], turn, steel, { bottom: true });
+      });
+      return;
     }
     if (context) return;
     this.edges(this.ring, (a, b) => {

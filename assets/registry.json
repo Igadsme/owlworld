@@ -1698,8 +1698,8 @@
    "version": "1.1.0",
    "licence": "MIT",
    "script": "trees.ts",
-   "bytes": 1738412,
-   "sha256": "5bd749f0b76c5cd692e1ed93ea3b39d5c6d599da8bf7d3b94dc16bf3ce6d7211",
+   "bytes": 1765348,
+   "sha256": "7407fcf7bf717bfe124977e9c63f843a556420b4d0dfb53c7a93d09b1cd1761d",
    "models": [
     {
      "id": "bush-0",
@@ -1709,8 +1709,8 @@
       1.67
      ],
      "triangles": [
-      1831,
-      538
+      1829,
+      539
      ],
      "materials": [
       "bark-oak",
@@ -1726,8 +1726,8 @@
       10.47
      ],
      "triangles": [
-      9293,
-      2136
+      9297,
+      2131
      ],
      "materials": [
       "bark-oak",
@@ -1743,7 +1743,7 @@
       8
      ],
      "triangles": [
-      9245,
+      9210,
       2140
      ],
      "materials": [
@@ -1760,8 +1760,8 @@
       5.72
      ],
      "triangles": [
-      5238,
-      1276
+      5206,
+      1268
      ],
      "materials": [
       "bark-oak",
@@ -1777,8 +1777,8 @@
       12
      ],
      "triangles": [
-      10496,
-      2353
+      10434,
+      2350
      ],
      "materials": [
       "bark-oak",
@@ -1794,8 +1794,8 @@
       10.29
      ],
      "triangles": [
-      10431,
-      2329
+      10437,
+      2323
      ],
      "materials": [
       "bark-oak",
@@ -1811,8 +1811,8 @@
       13.14
      ],
      "triangles": [
-      8893,
-      2020
+      8894,
+      2021
      ],
      "materials": [
       "bark-pine",
@@ -1828,7 +1828,7 @@
       11.48
      ],
      "triangles": [
-      8862,
+      8857,
       2023
      ],
      "materials": [

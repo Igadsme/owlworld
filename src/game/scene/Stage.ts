@@ -466,6 +466,7 @@ export class Stage {
       this.camera.lookAt(...eyeOverride.value.to);
       this.camera.updateMatrixWorld();
     }
+    worldUniforms.uClear.value = photo || eyeOverride.value ? 0 : this.rig.closeness;
     this.frustum.setFromProjectionMatrix(
       this.projection.multiplyMatrices(
         this.camera.projectionMatrix,

@@ -681,6 +681,32 @@ th[scope='row'] span {
   background: var(--paper);
   font-weight: 600;
 }
+.chip-button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.editor-light {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.outfits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.45rem 0;
+  padding: 0;
+  list-style: none;
+}
+.outfits li {
+  display: flex;
+  align-items: center;
+}
+.outfit-new {
+  display: flex;
+  gap: 0.45rem;
+}
 .chip-button:hover {
   background: var(--paper-3);
 }

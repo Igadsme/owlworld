@@ -308,6 +308,118 @@ class Mason {
     }
   }
 
+  /** A pitched roof along a line, with a boarded gable at the first end. */
+  gable(
+    from: Point,
+    to: Point,
+    half: number,
+    base: number,
+    rise: number,
+    boards: THREE.Color,
+    slate: THREE.Color,
+    trim: THREE.Color,
+  ): void {
+    const span = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const [ux, uz] = [(to[0] - from[0]) / span, (to[1] - from[1]) / span];
+    const at = (u: number, v: number, y: number): V3 => [
+      from[0] + ux * u - uz * v,
+      base + y,
+      from[1] + uz * u + ux * v,
+    ];
+    const over = half + 0.5;
+    const drop = (-0.5 * rise) / half;
+    for (const side of [1, -1]) {
+      const slope = [
+        at(-0.5, side * over, drop),
+        at(span, side * over, drop),
+        at(span, 0, rise),
+        at(-0.5, 0, rise),
+      ] as const;
+      const [a, b, c, d] = side > 0 ? [slope[1], slope[0], slope[3], slope[2]] : slope;
+      this.parts.on('shingle').quad(a, b, c, d, slate);
+      this.parts.on('shingle').quad(b, a, d, c, slate);
+      // The white board along the edge of the roof.
+      const lower = (p: V3): V3 => [p[0], p[1] - 0.32, p[2]];
+      const [low, high] = [at(-0.52, side * over, drop), at(-0.52, 0, rise)];
+      const [p, q] = side > 0 ? [high, low] : [low, high];
+      this.parts.on('main').quad(lower(q), lower(p), p, q, trim);
+      this.parts.on('main').quad(lower(p), lower(q), q, p, trim);
+    }
+    const [l, r, top] = [at(0, half, 0), at(0, -half, 0), at(0, 0, rise)];
+    this.parts.on('siding').quad(l, r, top, top, boards);
+    this.parts.on('siding').quad(r, l, top, top, boards);
+  }
+
+  /** Four slopes that meet in a point. */
+  cap(outline: readonly Point[], y: number, rise: number, tint: THREE.Color): void {
+    const x = outline.reduce((sum, p) => sum + p[0], 0) / outline.length;
+    const z = outline.reduce((sum, p) => sum + p[1], 0) / outline.length;
+    outline.forEach((a, i) => {
+      const b = outline[(i + 1) % outline.length];
+      const tip: V3 = [x, y + rise, z];
+      this.parts.on('shingle').quad([a[0], y, a[1]], [b[0], y, b[1]], tip, tip, tint);
+    });
+  }
+
+  /** A round clock face on a wall, at ten past ten. */
+  dial(at: Point, y: number, radius: number, turn: number, tint: THREE.Color): void {
+    const [ux, uz] = [Math.cos(turn), -Math.sin(turn)];
+    const point = (angle: number, r: number, out: number): V3 => [
+      at[0] + ux * Math.sin(angle) * r + uz * out,
+      y + Math.cos(angle) * r,
+      at[1] + uz * Math.sin(angle) * r - ux * out,
+    ];
+    const main = this.parts.on('main');
+    const dark = new THREE.Color('#24282b');
+    const disc = (r: number, out: number, colour: THREE.Color): void => {
+      for (let i = 0; i < 24; i += 1) {
+        const [a, b] = [(i / 24) * Math.PI * 2, ((i + 1) / 24) * Math.PI * 2];
+        const hub = point(0, 0, out);
+        main.quad(hub, point(a, r, out), point(b, r, out), hub, colour);
+        main.quad(hub, point(b, r, out), point(a, r, out), hub, colour);
+      }
+    };
+    disc(radius, 0.05, dark);
+    disc(radius * 0.92, 0.08, tint);
+    const mark = (angle: number, from: number, to: number, wide: number): void => {
+      const [a, b] = [point(angle, from, 0.11), point(angle, to, 0.11)];
+      const side: V3 = [ux * Math.cos(angle) * wide, -Math.sin(angle) * wide, uz * Math.cos(angle) * wide]; // prettier-ignore
+      const move = (p: V3, k: number): V3 => [p[0] + side[0] * k, p[1] + side[1] * k, p[2] + side[2] * k]; // prettier-ignore
+      main.quad(move(a, -1), move(a, 1), move(b, 1), move(b, -1), dark);
+      main.quad(move(a, 1), move(a, -1), move(b, -1), move(b, 1), dark);
+    };
+    for (let hour = 0; hour < 12; hour += 1)
+      mark((hour / 6) * Math.PI, radius * 0.72, radius * 0.86, radius * 0.035);
+    mark(-Math.PI / 3 + 0.09, 0, radius * 0.48, radius * 0.05);
+    mark(Math.PI / 3, 0, radius * 0.72, radius * 0.035);
+  }
+
+  /** A thin square bar between two points of different height. */
+  strut(from: Point, to: Point, low: number, high: number, size: number, tint = WHITE): void {
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const span = Math.hypot(dx, dz);
+    const [sx, sz] = [(-dz / span) * size, (dx / span) * size];
+    const [a, b]: V3[] = [
+      [from[0], low, from[1]],
+      [to[0], high, to[1]],
+    ];
+    const main = this.parts.on('main');
+    const up = size;
+    for (const [px, py, pz, qx, qy, qz] of [
+      [sx, up, sz, sx, -up, sz],
+      [-sx, -up, -sz, -sx, up, -sz],
+      [-sx, up, -sz, sx, up, sz],
+      [sx, -up, sz, -sx, -up, -sz],
+    ])
+      main.quad(
+        [a[0] + qx, a[1] + qy, a[2] + qz],
+        [b[0] + qx, b[1] + qy, b[2] + qz],
+        [b[0] + px, b[1] + py, b[2] + pz],
+        [a[0] + px, a[1] + py, a[2] + pz],
+        tint,
+      );
+  }
+
   /** Plant room behind louvres. */
   plant(x: number, z: number, w: number, d: number, height: number, turn = 0): void {
     const { top, detailed } = this.shell;
@@ -658,6 +770,126 @@ const EXTRAS: Record<string, Extra> = {
     });
     mason.sheet(corners, (x, z) => base + 8.4 + along(x, z) * 2.4, 0.5);
     mason.plate(rectangle(-139.6, 35.6, 5, 5, 0.9), base + 3.1, 0.14, STEEL);
+  },
+  'kennesaw/science-building': (mason, { base }) => {
+    // Curved canopies, one above the other, in the corner between the two wings.
+    const [x, z] = [-100, 229.5];
+    const pale = mason.shell.trim;
+    for (const [radius, y] of [
+      [10.4, 3.4],
+      [8, 6.2],
+      [6.4, 8],
+    ])
+      mason.plate(circle(x, z, radius, 44), base + y, 0.75, pale);
+    mason.lantern(circle(x, z, 6.6, 28), base + 4.1, base + 6.2);
+    mason.plant(-140, 245, 18, 34, 2.4);
+    mason.plant(-111, 218, 9, 26, 2);
+  },
+  'kennesaw/science-laboratory': (mason, { base }) => {
+    // Rows of metal blades in front of the glass beside the pond court.
+    const [x, z] = [-107.9, 262.6];
+    for (let y = 3.6; y < 18.6; y += 0.62)
+      mason.plate(rectangle(x, z, 0.5, 23.2), base + y, 0.05, STEEL);
+    for (const side of [-11, -5.5, 0, 5.5, 11])
+      mason.prism(rectangle(x - 0.1, z + side, 0.14, 0.14), base + 3.2, base + 19, 'main', STEEL);
+    mason.plant(-120, 286, 40, 12, 2.6);
+  },
+  'kennesaw/visual-arts-building': (mason, { base, ring }, parts, ground) => {
+    // The porch on steel posts that runs along the front from the glass.
+    const dark = new THREE.Color('#5a6166');
+    const [a, b] = [ring[7], ring[6]];
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [ux, uz] = [(b[0] - a[0]) / run, (b[1] - a[1]) / run];
+    const turn = Math.atan2(-uz, ux);
+    // Out of the wall is away from the middle of the building.
+    const at = (u: number, out: number): Point => [
+      a[0] + ux * u + uz * out,
+      a[1] + uz * u - ux * out,
+    ];
+    mason.plate(rectangle(...at(19, 1.4), 17, 2.8, turn), base + 3.7, 0.22, dark);
+    for (let u = 11; u <= 27; u += 4) {
+      const [x, z] = at(u, 2.6);
+      parts
+        .on('main')
+        .box([x, ground(x, z) - 0.2, z], [0.2, base + 3.9 - ground(x, z), 0.2], turn, dark);
+    }
+  },
+  'kennesaw/convocation-center': (mason, { base }) => {
+    const [x, z] = [184, 148.6];
+    // Glass above the low walls, then the roof that climbs towards the lawn.
+    mason.lantern(rectangle(x, z, 11.4, 13.6), base + 9.2, base + 14.6, 2.3);
+    mason.sheet(
+      [
+        [175, 137],
+        [174, 160.6],
+        [251, 161],
+        [251, 105],
+        [185, 105],
+        [185, 137],
+      ],
+      (px) => base + 14.4 + Math.max(0, 196 - px) * 0.075,
+      0.7,
+    );
+    mason.prism(rectangle(177.6, 153, 1.6, 2.4), base - 0.8, base + 11, 'stone', new THREE.Color('#b9a68e')); // prettier-ignore
+    for (const side of [-7, 7])
+      mason.prism(rectangle(178, z + side, 0.9, 0.9), base - 0.6, base + 14.8, 'panel', WHITE);
+  },
+  'kennesaw/austin-residence-complex-town-hall': (mason, { base, ring }) => {
+    // The gable over the door, its clock, and the steeple.
+    const [a, b] = [ring[7], ring[8]];
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [ux, uz] = [(b[0] - a[0]) / run, (b[1] - a[1]) / run];
+    const turn = Math.atan2(-uz, ux);
+    const at = (u: number, out: number): Point => [
+      a[0] + ux * u + uz * out,
+      a[1] + uz * u - ux * out,
+    ];
+    const { tint, trim } = mason.shell;
+    const slate = new THREE.Color('#5d6066');
+    const eaves = base + 5.6;
+    mason.gable(at(run / 2, 0.35), at(run / 2, -9), run / 2, eaves, 4.6, tint, slate, trim);
+    const [cx, cz] = at(run / 2, -1.2);
+    mason.prism(rectangle(cx, cz, 2.6, 2.6, turn), eaves, eaves + 7, 'siding', tint, {});
+    mason.plate(rectangle(cx, cz, 3.1, 3.1, turn), eaves + 6.9, 0.25, trim);
+    mason.prism(rectangle(cx, cz, 2.2, 2.2, turn), eaves + 7.1, eaves + 9, 'siding', tint, {});
+    mason.cap(rectangle(cx, cz, 2.8, 2.8, turn), eaves + 9, 2.1, slate);
+    mason.dial(at(run / 2, 0.42), eaves + 1.9, 0.95, turn, trim);
+  },
+  'marietta/academic-building': (mason, { base, door }, parts, ground) => {
+    // The canopy of steel struts on two round columns.
+    const [nx, nz] = [door.nx, door.nz];
+    const turn = Math.atan2(nx, nz);
+    const at = (out: number, side: number): Point => [
+      door.x + nx * out + nz * side,
+      door.z + nz * out - nx * side,
+    ];
+    const [low, high] = [base + 3.5, base + 4.7];
+    for (const side of [-4.4, 4.4]) {
+      const [x, z] = at(3.4, side);
+      mason.prism(circle(x, z, 0.32, 16), ground(x, z) - 0.3, low + 0.1, 'main', WHITE, {});
+    }
+    const main = parts.on('main');
+    const [cx, cz] = at(2, 0);
+    parts.on('glass').box([cx, high + 0.05, cz], [10, 0.05, 4.2], turn, mason.shell.glazing);
+    for (const out of [0.2, 2, 3.8]) {
+      const [x, z] = at(out, 0);
+      for (const y of [low, high]) main.box([x, y, z], [10, 0.09, 0.09], turn, WHITE);
+      for (let i = 0; i < 8; i += 1) {
+        const [px, pz] = at(out, -4.4 + i * 1.257);
+        mason.strut(
+          at(out, -5 + i * 1.25 + (i % 2) * 1.25),
+          at(out, -5 + i * 1.25 + ((i + 1) % 2) * 1.25),
+          low,
+          high,
+          0.07,
+        );
+        main.box([px, high, pz], [0.07, 0.07, 0.07], turn, WHITE);
+      }
+    }
+    for (let i = 0; i <= 8; i += 1) {
+      const [x, z] = at(2, -5 + i * 1.25);
+      main.box([x, high, z], [0.08, 0.08, 3.7], turn, WHITE);
+    }
   },
   'kennesaw/carmichael-student-center': (mason, { base }, parts, ground) => {
     const { eaves, top, trim } = mason.shell;
