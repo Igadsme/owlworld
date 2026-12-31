@@ -6,7 +6,7 @@ import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import type { NpcPose } from '../../../shared/npc/routine';
 import type { AnimationName } from '../../../shared/protocol/binary';
 import { getFleet } from '../../../shared/traffic/fleet';
-import { seatPlace } from '../../../shared/traffic/kinds';
+import { seatPlace, SHUTTLE_DRIVER, type VehicleKind } from '../../../shared/traffic/kinds';
 import { campusOf, isOutdoors } from '../../../shared/world/campus';
 import { BALLS, ballsIn } from '../../../shared/sim/LooseBalls';
 import { randomAppearance, type Appearance } from '../../../shared/core/appearance';
@@ -114,6 +114,7 @@ const SQUINT: Partial<Expression> = { squint: 0.3, brows: -0.2 };
 /** A face behind glass can be told from an empty seat about this far away. */
 const DRIVERS_SEEN = 48;
 const DRIVER_SEED = 7103;
+const DRIVEN = new Set<VehicleKind>(['sedan', 'suv', 'shuttle']);
 
 const RIDING = new Set<AnimationName>(['driving', 'cycling', 'scooting']);
 
@@ -188,11 +189,10 @@ export class People {
     const keep = new Set<number>();
     for (const index of client.vehicles.keys()) {
       const vehicle = fleet[index];
-      if (vehicle?.lane === undefined || (vehicle.kind !== 'sedan' && vehicle.kind !== 'suv'))
-        continue;
+      if (vehicle?.lane === undefined || !DRIVEN.has(vehicle.kind)) continue;
       const at = client.vehicleNow(index);
       if (!at) continue;
-      const seat = seatPlace(vehicle.kind, 0, at);
+      const seat = seatPlace(vehicle.kind, vehicle.kind === 'shuttle' ? SHUTTLE_DRIVER : 0, at);
       const distance = Math.hypot(seat.x - eye.x, seat.y - eye.y, seat.z - eye.z);
       if (distance > DRIVERS_SEEN) continue;
       let view = this.drivers.get(index);

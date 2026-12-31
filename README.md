@@ -30,6 +30,7 @@ Then open http://localhost:8787. To change the code and see it at once, use the 
 | `E`              | Do what the prompt says | `G`   | Emotes          |
 | `Enter`          | Chat                    | `Esc` | Close, or pause |
 | `Y`              | Phone                   | `N`   | Horn or bell    |
+| `U`              | Show less on screen     | `H`   | Other shoulder  |
 
 Every key can be changed in the game under Settings, Controls. A game controller works too.
 
