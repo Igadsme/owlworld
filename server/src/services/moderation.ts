@@ -100,7 +100,10 @@ export class ModerationService {
     if (input.action === 'suspend' || input.action === 'ban')
       this.bus.emit('disconnect', { userId: targetId, reason: 'restricted' });
     else {
-      this.bus.emit('account', { userId: targetId });
+      this.bus.emit('account', {
+        userId: targetId,
+        mutedUntil: input.action === 'mute' ? until : null,
+      });
       await this.social.notify(
         targetId,
         'moderation',
