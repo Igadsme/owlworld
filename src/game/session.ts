@@ -126,6 +126,7 @@ function launch(transport: Transport): void {
   client.onSound = (sound) => {
     const [x, y, z] = client.position;
     getAudio().play(sound, { zone: client.zone, x, y, z });
+    if (sound.type === 'horn') getViewport()?.stage.people.startle(...sound.at);
   };
   client.onSocial = (what) => void refreshSocial(what);
   voice?.stop();

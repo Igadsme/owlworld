@@ -1,3 +1,4 @@
+import { Reactions } from './reactions';
 import * as THREE from 'three';
 import { QUESTS } from '../../../shared/activities/quests';
 import { damp, hashString, lerp, lerpAngle } from '../../../shared/core/math';
@@ -128,6 +129,8 @@ export class People {
   private readonly npcs = new Map<string, NpcEntry>();
   private crowd: Npc[] = [];
   private crowdTimer = 0;
+  private clock = 0;
+  private readonly reactions = new Reactions();
   private frame = 0;
   readonly labels: LabelInput[] = [];
   /** People on foot whose steps may be heard. */
@@ -166,7 +169,13 @@ export class People {
     return this.npcs.size;
   }
 
+  /** Turns the heads of whoever hears a horn. */
+  startle(x: number, y: number, z: number): void {
+    this.reactions.hear(x, y, z, this.clock);
+  }
+
   clearZone(): void {
+    this.reactions.clear();
     for (const view of this.players.values()) view.dispose();
     this.players.clear();
     for (const entry of this.npcs.values()) entry.view.dispose();
@@ -206,6 +215,7 @@ export class People {
     frustum: THREE.Frustum,
   ): void {
     this.frame += 1;
+    this.clock += dt;
     this.labels.length = 0;
     this.walkers.length = 0;
     if (!this.kit) return;
@@ -233,6 +243,7 @@ export class People {
     this.self.setLook(store.self.appearance);
     const [x, y, z] = client.position;
     const clip = selfClip(client, store.seated);
+    this.reactions.see('self', clip, x, y, z, this.clock);
     this.self.update(
       {
         x,
@@ -311,6 +322,7 @@ export class People {
       view.setLook(remote.info.appearance);
       view.group.visible = this.shows(at.y);
       if (!view.group.visible) continue;
+      this.reactions.see(id, at.animation, at.x, at.y, at.z, this.clock);
       const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
       const skip = this.lod(view, distance);
       const { y } = at;
@@ -407,10 +419,17 @@ export class People {
       entry.x = pose.x;
       entry.z = pose.z;
       const talking = store.dialogue?.npc === npc.id;
+      const busy = talking || client.duet?.npc === npc.id || pose.activity === 'sleeping';
+      const reaction = busy
+        ? null
+        : this.reactions.answer(entry.seed, pose.x, pose.y, pose.z, this.clock);
+      const answer = pose.motion === 'stand' ? reaction?.clip : undefined;
       const wanted =
         (talking || client.duet?.npc === npc.id) && pose.motion !== 'sit'
           ? Math.atan2(-(px - pose.x), -(pz - pose.z))
-          : pose.facing;
+          : answer && reaction
+            ? Math.atan2(-(reaction.toward[0] - pose.x), -(reaction.toward[2] - pose.z))
+            : pose.facing;
       entry.facing = lerpAngle(entry.facing, wanted, damp(9, dt));
       // People on a path lean around the player rather than walking through them.
       const dx = pose.x - px;
@@ -434,7 +453,7 @@ export class People {
             ? pose.motion === 'sit'
               ? 'sit-talk'
               : 'talk'
-            : npcClip(pose, entry.seed);
+            : (answer ?? npcClip(pose, entry.seed));
       entry.view.update(
         {
           x,
@@ -450,9 +469,11 @@ export class People {
           // People notice whoever comes close, and hold their eye while talking.
           ...(gap < (talking ? 6 : 2.6) && pose.activity !== 'sleeping'
             ? { watch: [px, client.position[1] + 1.6, pz] as const, feeling: FRIENDLY }
-            : this.wet || this.bright
-              ? { feeling: SQUINT }
-              : {}),
+            : reaction
+              ? { watch: reaction.toward, feeling: FRIENDLY }
+              : this.wet || this.bright
+                ? { feeling: SQUINT }
+                : {}),
         },
         dt,
         skip,

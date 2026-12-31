@@ -37,7 +37,7 @@ These happen every day. Others have days of their own: a career fair, a study ci
 
 ## People
 
-262 students and staff follow timetables: classes, meals, work, rest, sleep. Weekends differ from weekdays and rain from sun. They remember you, and each has a temper of their own ([NPC_SIMULATION.md](NPC_SIMULATION.md)). They walk real routes, use real chairs, and stay within a few minutes' walk, because distances are real and an hour lasts two minutes. 12 are named and have dialogue that depends on time and on your quests. They are computed from the clock, so every player sees the same person in the same place without network traffic.
+412 students and staff follow timetables: classes, meals, work, rest, sleep. Weekends differ from weekdays and rain from sun. They remember you, and each has a temper of their own ([NPC_SIMULATION.md](NPC_SIMULATION.md)). They walk real routes, use real chairs, and stay within a few minutes' walk, because distances are real and an hour lasts two minutes. 12 are named and have dialogue that depends on time and on your quests. They are computed from the clock, so every player sees the same person in the same place without network traffic.
 
 ## Being together
 

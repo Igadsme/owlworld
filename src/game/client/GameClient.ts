@@ -72,7 +72,7 @@ export type GameSound =
         | 'warning';
     }
   | { type: 'bounce'; kind: BallKind; distance: number }
-  | { type: 'horn'; kind: VehicleKind; distance: number }
+  | { type: 'horn'; kind: VehicleKind; distance: number; at: readonly [number, number, number] }
   | { type: 'step'; run: boolean }
   | { type: 'emote'; emote: string }
   | { type: 'gesture'; kind: Duet };
@@ -322,6 +322,7 @@ export class GameClient {
           this.onSound({
             type: 'horn',
             kind,
+            at: [at.x, at.y, at.z],
             distance: distance2d(at.x, at.z, this.position[0], this.position[2]),
           });
         return;

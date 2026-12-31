@@ -1,6 +1,6 @@
 # People of the campus
 
-262 people live on the two campuses: 12 with a name, a story, and written conversations, and a crowd of 150 in Kennesaw and 100 in Marietta. Nobody is simulated step by step. Where someone is and what they do is worked out from the world clock alone, so the server, every player, and solo play agree without sending a single message about it.
+412 people live on the two campuses: 12 with a name, a story, and written conversations, and a crowd of 240 in Kennesaw and 160 in Marietta. Nobody is simulated step by step. Where someone is and what they do is worked out from the world clock alone, so the server, every player, and solo play agree without sending a single message about it.
 
 ## A day
 

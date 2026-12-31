@@ -106,7 +106,7 @@ export class Stage {
   private readonly materials: WorldMaterials;
   private readonly noise = noiseTexture();
   private readonly sky: SkyRig;
-  private readonly people: People;
+  readonly people: People;
   private readonly vehicles: Vehicles;
   private readonly blobs: BlobShadows | null;
   private readonly labels: Labels | null;
