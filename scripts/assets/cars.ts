@@ -11,7 +11,7 @@ import { addPrimitive, createDocument, extentOf, ready, writeGlb, type MeshData 
 
 const OUTPUT = path.resolve('public/assets/cars.glb');
 /** Triangles of a whole car with its four wheels, at each level of detail. */
-const BUDGET = [27_000, 7_500];
+const BUDGET = [32_000, 7_500];
 
 type Dump = Record<string, Record<string, { position: number[]; normal: number[] }>>;
 

@@ -2,6 +2,10 @@
 
 412 people live on the two campuses: 12 with a name, a story, and written conversations, and a crowd of 240 in Kennesaw and 160 in Marietta. Nobody is simulated step by step. Where someone is and what they do is worked out from the world clock alone, so the server, every player, and solo play agree without sending a single message about it.
 
+## Answering back
+
+People near a player wave back, clap along, or laugh when the player does, after a moment and for a moment. One in four is too shy. A horn turns heads within 24 metres. This is `src/game/scene/reactions.ts`: it runs on each screen, changes nothing in the world, and follows from who the people are, so everyone sees much the same.
+
 ## A day
 
 `npm run npcs` runs `shared/npc/roster.ts` and saves the result in `shared/npc/data/roster.json`. A person's day is a list of slots: a place, an hour, and what they do there.

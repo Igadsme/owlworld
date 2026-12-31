@@ -1,4 +1,3 @@
-import { Reactions } from './reactions';
 import * as THREE from 'three';
 import { QUESTS } from '../../../shared/activities/quests';
 import { damp, hashString, lerp, lerpAngle } from '../../../shared/core/math';
@@ -6,9 +5,11 @@ import type { Settings } from '../../../shared/core/settings';
 import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import type { NpcPose } from '../../../shared/npc/routine';
 import type { AnimationName } from '../../../shared/protocol/binary';
-import { campusOf } from '../../../shared/world/campus';
+import { getFleet } from '../../../shared/traffic/fleet';
+import { seatPlace } from '../../../shared/traffic/kinds';
+import { campusOf, isOutdoors } from '../../../shared/world/campus';
 import { BALLS, ballsIn } from '../../../shared/sim/LooseBalls';
-import type { Appearance } from '../../../shared/core/appearance';
+import { randomAppearance, type Appearance } from '../../../shared/core/appearance';
 import { useGameStore, type GameStore } from '../../state/store';
 import { STEPS_HEARD, type Walker } from '../audio/AudioEngine';
 import type { Expression } from '../character/face';
@@ -18,6 +19,7 @@ import type { GameClient } from '../client/GameClient';
 import { ownsUmbrella } from '../character/umbrella';
 import { CharacterView, characterModels } from './CharacterView';
 import type { LabelInput } from './Labels';
+import { Reactions } from './reactions';
 import type { BlobShadows } from './Markers';
 
 const CROWD: Record<Settings['crowdDensity'], number> = { off: 0, low: 12, medium: 24, high: 44 };
@@ -109,6 +111,10 @@ export function questBadge(npc: Npc, progress: GameStore['progress']): string | 
 const FRIENDLY: Partial<Expression> = { smile: 0.55, brows: 0.2 };
 const SQUINT: Partial<Expression> = { squint: 0.3, brows: -0.2 };
 
+/** A face behind glass can be told from an empty seat about this far away. */
+const DRIVERS_SEEN = 48;
+const DRIVER_SEED = 7103;
+
 const RIDING = new Set<AnimationName>(['driving', 'cycling', 'scooting']);
 
 interface NpcEntry {
@@ -127,6 +133,7 @@ export class People {
   private self: CharacterView | null = null;
   private readonly players = new Map<string, CharacterView>();
   private readonly npcs = new Map<string, NpcEntry>();
+  private readonly drivers = new Map<number, CharacterView>();
   private crowd: Npc[] = [];
   private crowdTimer = 0;
   private clock = 0;
@@ -174,7 +181,42 @@ export class People {
     this.reactions.hear(x, y, z, this.clock);
   }
 
+  /** Whoever sits behind the wheel of the cars that drive themselves. */
+  private updateDrivers(client: GameClient, dt: number, eye: THREE.Vector3): void {
+    const outdoors = isOutdoors(client.zone);
+    const fleet = outdoors ? getFleet(campusOf(client.zone)).vehicles : [];
+    const keep = new Set<number>();
+    for (const index of client.vehicles.keys()) {
+      const vehicle = fleet[index];
+      if (vehicle?.lane === undefined || (vehicle.kind !== 'sedan' && vehicle.kind !== 'suv'))
+        continue;
+      const at = client.vehicleNow(index);
+      if (!at) continue;
+      const seat = seatPlace(vehicle.kind, 0, at);
+      const distance = Math.hypot(seat.x - eye.x, seat.y - eye.y, seat.z - eye.z);
+      if (distance > DRIVERS_SEEN) continue;
+      let view = this.drivers.get(index);
+      if (!view) {
+        const met = this.meet(randomAppearance(DRIVER_SEED + index * 97), index * 0.61);
+        if (!met) continue;
+        view = met;
+        this.drivers.set(index, view);
+      }
+      keep.add(index);
+      const skip = this.lod(view, distance);
+      view.setShadow(false);
+      view.update({ ...seat, clip: 'driving', speed: 0 }, dt, skip);
+    }
+    for (const [index, view] of this.drivers) {
+      if (keep.has(index)) continue;
+      view.dispose();
+      this.drivers.delete(index);
+    }
+  }
+
   clearZone(): void {
+    for (const view of this.drivers.values()) view.dispose();
+    this.drivers.clear();
     this.reactions.clear();
     for (const view of this.players.values()) view.dispose();
     this.players.clear();
@@ -225,6 +267,7 @@ export class People {
     this.updateSelf(client, dt, store, eye, cameraDistance);
     this.updatePlayers(client, dt, store, eye);
     this.updateNpcs(client, dt, store, eye, frustum);
+    this.updateDrivers(client, dt, eye);
     this.blobs?.end();
   }
 

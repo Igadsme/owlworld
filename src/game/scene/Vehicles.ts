@@ -59,7 +59,12 @@ class VehicleView {
     const materials: Record<VehiclePart, () => THREE.Material> = {
       paint: () => kit.world.tint,
       trim: () => kit.plain,
-      glass: () => (kind === 'sedan' || kind === 'suv' ? kit.world.glass : kit.glass),
+      glass: () =>
+        kind !== 'sedan' && kind !== 'suv'
+          ? kit.glass
+          : model.steering
+            ? kit.pane
+            : kit.world.glass,
       white: () => lamp('white', '#fff3d8'),
       red: () => lamp('red', '#ff1a14'),
       amber: () => lamp('amber', '#ff9a1a'),
@@ -67,7 +72,7 @@ class VehicleView {
     };
     const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh => {
       const made = new THREE.Mesh(geometry, material);
-      made.castShadow = shadows && material !== kit.glass;
+      made.castShadow = shadows && material !== kit.glass && material !== kit.pane;
       made.receiveShadow = shadows;
       return made;
     };
@@ -181,7 +186,9 @@ class VehicleView {
       if (thin) pivot.rotation.z = this.roll;
       spin.rotation.x = -this.travel / this.model.radius;
     }
-    if (this.steering) this.steering.rotation.y = this.steer;
+    if (this.steering)
+      this.steering.rotation.y =
+        this.steer * (this.kind === 'sedan' || this.kind === 'suv' ? 4 : 1);
     if (this.cranks) this.cranks.rotation.x = -this.crank * Math.PI * 2;
     const opening = (at.state & STATE.doors) !== 0 ? 1 : 0;
     this.open += clamp(opening - this.open, -dt * 1.4, dt * 1.4);
@@ -221,6 +228,8 @@ interface VehicleKit {
   plain: THREE.Material;
   /** Clear enough to see who is inside. */
   glass: THREE.Material;
+  /** Tinted, and seen from both sides: the windows of a car. */
+  pane: THREE.Material;
   sign: THREE.Material;
   beam: THREE.Material;
   pool: THREE.BufferGeometry;
@@ -286,6 +295,16 @@ export class Vehicles {
         metalness: 0,
         envMapIntensity: 1.6,
         depthWrite: false,
+      }),
+      pane: new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.04,
+        metalness: 0,
+        envMapIntensity: 1.5,
+        depthWrite: false,
+        side: THREE.DoubleSide,
       }),
       sign: new THREE.MeshBasicMaterial({ map: sign }),
       beam: new THREE.MeshBasicMaterial({
@@ -393,7 +412,13 @@ export class Vehicles {
     this.roadside = null;
     this.campus = null;
     for (const texture of this.textures) texture.dispose();
-    for (const material of [this.kit.plain, this.kit.glass, this.kit.sign, this.kit.beam])
+    for (const material of [
+      this.kit.plain,
+      this.kit.glass,
+      this.kit.pane,
+      this.kit.sign,
+      this.kit.beam,
+    ])
       material.dispose();
     this.kit.pool.dispose();
     this.group.removeFromParent();

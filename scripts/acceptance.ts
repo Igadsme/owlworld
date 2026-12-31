@@ -120,6 +120,17 @@ const ride = (name: string, kind: string, at: Vec3, side = 1, hour = 11): Scene 
     await page.waitForTimeout(2500);
   },
 });
+/** The same, from the driver's eyes. */
+const atWheel = (name: string, kind: string, at: Vec3): Scene => {
+  const scene = ride(name, kind, at);
+  return {
+    ...scene,
+    before: async (page) => {
+      await scene.before!(page);
+      await page.evaluate(() => window.__owlworld!.store().updateSettings({ cameraView: 'first' }));
+    },
+  };
+};
 /** Looks across the largest room of a kind from one corner. */
 const inside = (
   name: string,
@@ -323,6 +334,20 @@ const SCENES: Scene[] = [
   ride('ride-bike', 'bike', [12, 0, 12], -1),
   ride('ride-cart', 'cart', [12, 0, 12]),
   ride('ride-car', 'sedan', [-5, 0, 76]),
+  atWheel('at-the-wheel', 'sedan', [-5, 0, 76]),
+  {
+    ...ride('driver', 'sedan', [-5, 0, 76]),
+    ui: false,
+    before: async (page) => {
+      await ride('driver', 'sedan', [-5, 0, 76]).before!(page);
+      await page.keyboard.up('KeyW');
+      await page.keyboard.press('Space');
+      await page.evaluate(() => {
+        const it = window.__owlworld!.vehicles().find((one) => one.kind === 'sedan')!;
+        window.__owlworld!.chase(it.index, [-3.4, 1.5, 2.6], [-0.3, 1, 0]);
+      });
+    },
+  },
   { name: 'storm', zone: 'kennesaw', at: [57, 0, 16], yaw: 0.6, hour: 16, weather: 'storm' },
   {
     name: 'fog',

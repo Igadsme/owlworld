@@ -11,6 +11,10 @@
 - **Cars.** The sedan and the SUV are modelled anew in Blender, with real windows, lamps, door lines, alloy wheels, and paint that mirrors the sky. Every vehicle stands in its own soft shade.
 - **Shadows reach further ahead.** The shadow map now covers what the camera looks at, not what lies behind it.
 - **Rooms with light of their own.** Lamps throw pools, corners grow dark, and daylight falls in from the windows and follows the hour. Walls differ by building and by use: painted, oak, brick, tile, or a coloured band. Chairs take the colour of their building. Laptops, notebooks, cups, and trays lie on tables, and labs, workshops, whiteboards, and prints are drawn anew.
+- **Inside the cars.** Seats, a dashboard, a wheel that turns, and clear windows. Drivers sit in the traffic, and `O` lets you drive from your own eyes.
+- **Fuller campuses.** 412 people instead of 262. They wave back, clap along, and look round when somebody honks.
+- **Recorded sounds.** Footsteps on stone, grass, wood, gravel, and snow, doors, dishes, pages, rain, birds, and crickets are real recordings under CC0.
+- **Your own screen.** `U` switches between everything, only what matters, and nothing but the campus. A slider sets the size.
 - `npm run studio` photographs people for review.
 
 ## 3.0.0

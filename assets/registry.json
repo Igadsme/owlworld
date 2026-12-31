@@ -8,28 +8,31 @@
    "version": "3",
    "licence": "project",
    "script": "cars.py",
-   "bytes": 293084,
-   "sha256": "79155d2bd62a7824644824f2ebeea54e0ff39a6038e4aa70c61496b795e65ea2",
+   "bytes": 405740,
+   "sha256": "a7ee506a5a9a46b70142ee998f62643b2bab10cc31c8e092b08057ee20442a52",
    "models": [
     {
      "id": "car-sedan",
      "size": [
       2.17,
-      1.28,
+      1.29,
       4.7
      ],
      "triangles": [
-      16378,
+      22032,
       5314
      ],
      "materials": [
       "amber",
+      "cloth",
       "glass",
       "line",
+      "lining",
       "metal",
       "paint",
       "plate",
       "red",
+      "screen",
       "trim",
       "white"
      ],
@@ -55,24 +58,44 @@
      "collision": "box"
     },
     {
+     "id": "car-steering",
+     "size": [
+      0.39,
+      0.28,
+      0.39
+     ],
+     "triangles": [
+      1516
+     ],
+     "materials": [
+      "line",
+      "metal",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
      "id": "car-suv",
      "size": [
       2.17,
-      1.45,
+      1.46,
       4.7
      ],
      "triangles": [
-      16702,
+      22540,
       5480
      ],
      "materials": [
       "amber",
+      "cloth",
       "glass",
       "line",
+      "lining",
       "metal",
       "paint",
       "plate",
       "red",
+      "screen",
       "trim",
       "white"
      ],

@@ -12,9 +12,12 @@
 | Movement                   | Recorded walk, jog, run, laugh, and sitting down. [How it works](ANIMATION_SYSTEM.md)                         |
 | Hair, eyes, cloth          | Done, first pass: 26 styles grown on the head. [How it works](CHARACTER_PIPELINE.md)                          |
 | Character creator, clothes | Saved outfits, light, and close-ups. New clothes: not started                                                 |
-| Vehicles                   | New sedan and SUV. The shuttle keeps its 3.0 body. [How it works](VEHICLE_SYSTEM.md)                          |
+| Vehicles                   | New sedan and SUV with cabins and drivers. The shuttle keeps its 3.0 body. [How it works](VEHICLE_SYSTEM.md)  |
 | Interiors                  | Lamp and window light, finishes by building and use, things on tables. Every layout is still invented         |
-| Everything after           | Crowds, sound, camera, phone, speed, scaling, security, beta: not started                                     |
+| Crowds                     | 412 people who answer waves and horns. [How it works](NPC_SIMULATION.md)                                      |
+| Sound                      | Recorded footsteps, doors, weather, and birds. Not judged by ear. [How it works](AUDIO_ARCHITECTURE.md)       |
+| Camera, screen             | Driver's view, three amounts of interface, and a size for it                                                  |
+| Everything after           | Speed, scaling, security, beta: not started                                                                   |
 | Speed on real hardware     | UNVERIFIED: `npm run performance` on a computer with a graphics card                                          |
 
 ## 3.0

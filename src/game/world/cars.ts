@@ -6,7 +6,21 @@ import { corners, type VehicleModel, type VehiclePart } from './vehicles';
 
 export type CarKind = 'sedan' | 'suv';
 export type CarLevel = 0 | 1;
-type PartName = 'paint' | 'glass' | 'trim' | 'white' | 'red' | 'amber' | 'line' | 'metal' | 'plate';
+type PartName =
+  | 'paint'
+  | 'glass'
+  | 'trim'
+  | 'white'
+  | 'red'
+  | 'amber'
+  | 'line'
+  | 'metal'
+  | 'plate'
+  | 'cloth'
+  | 'lining'
+  | 'screen';
+/** Only seen through clear glass, so cars that stand still go without. */
+const INSIDE = new Set<PartName>(['cloth', 'lining', 'screen']);
 
 /** Which lamp or surface each modelled part belongs to, and its own colour. */
 const BODY: Record<PartName, readonly [VehiclePart, string]> = {
@@ -19,6 +33,9 @@ const BODY: Record<PartName, readonly [VehiclePart, string]> = {
   white: ['white', '#b9c3ca'],
   red: ['red', '#a3161a'],
   amber: ['amber', '#e08a1a'],
+  cloth: ['trim', '#2f3033'],
+  lining: ['trim', '#6f7275'],
+  screen: ['trim', '#16324a'],
 };
 const WHEEL: Partial<Record<PartName, string>> = {
   trim: '#17181a',
@@ -27,6 +44,11 @@ const WHEEL: Partial<Record<PartName, string>> = {
   plate: '#6d7074',
 };
 const RADIUS: Record<CarKind, number> = { sedan: 0.335, suv: 0.37 };
+/** Where the steering wheel sits in front of the driver. */
+const STEERING: Record<CarKind, [number, number, number]> = {
+  sedan: [-0.4, 0.9, -0.42],
+  suv: [-0.4, 1.08, -0.42],
+};
 
 /** Unpacks a part to plain numbers, all in one colour. */
 function unpack(mesh: THREE.Mesh, colour: string): THREE.BufferGeometry {
@@ -65,9 +87,10 @@ function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 export class Cars {
   constructor(private readonly parts: ReadonlyMap<string, ReadonlyMap<PartName, THREE.Mesh>>) {}
 
-  private body(kind: CarKind, level: CarLevel): VehicleModel['body'] {
+  private body(kind: CarKind, level: CarLevel, inside: boolean): VehicleModel['body'] {
     const found = new Map<VehiclePart, THREE.BufferGeometry[]>();
     for (const [name, mesh] of this.parts.get(`car-${kind}_LOD${level}`) ?? []) {
+      if (!inside && INSIDE.has(name)) continue;
       const [part, colour] = BODY[name];
       found.set(part, [...(found.get(part) ?? []), unpack(mesh, colour)]);
     }
@@ -83,8 +106,8 @@ export class Cars {
   }
 
   /** A car to drive. It points to local -Z. */
-  model(kind: CarKind, paint: string, level: CarLevel): VehicleModel {
-    const body = this.body(kind, level);
+  model(kind: CarKind, paint: string, level: CarLevel, inside = level === 0): VehicleModel {
+    const body = this.body(kind, level, inside);
     const { r, g, b } = new THREE.Color(paint);
     const { color } = body.get('paint')!.attributes;
     for (let i = 0; i < color.count; i += 1) color.setXYZ(i, r, g, b);
@@ -94,6 +117,19 @@ export class Cars {
       wheels: corners(0.8, RADIUS[kind], 1.375),
       radius: RADIUS[kind],
       doors: [],
+      ...(inside
+        ? {
+            steering: {
+              geometry: joined(
+                [...(this.parts.get('car-steering_LOD0') ?? [])].map(([name, mesh]) =>
+                  unpack(mesh, BODY[name][1]),
+                ),
+              ),
+              at: STEERING[kind],
+              tilt: 1.05,
+            },
+          }
+        : {}),
     };
   }
 
@@ -102,7 +138,7 @@ export class Cars {
     kind: CarKind,
     level: CarLevel,
   ): Map<'tint' | 'main' | 'glass' | 'shade', THREE.BufferGeometry> {
-    const { body, wheel, wheels } = this.model(kind, '#ffffff', level);
+    const { body, wheel, wheels } = this.model(kind, '#ffffff', level, false);
     const main = [...body].flatMap(([part, geometry]) =>
       part === 'paint' || part === 'glass' ? [] : [geometry],
     );

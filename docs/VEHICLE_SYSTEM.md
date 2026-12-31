@@ -41,9 +41,12 @@ Both cars are our own designs with no maker and no badge. Blender shapes the ski
 
 | Distance, for parked cars | Triangles with wheels |
 | ------------------------- | --------------------- |
-| Up to 9 m, and any driven | about 25,000          |
+| Any that drives           | about 31,000          |
+| Up to 9 m                 | about 26,000          |
 | Up to 30 m                | about 7,300           |
 | Further                   | the simple prop       |
+
+Cars that drive have a cabin: seats, a dashboard, a wheel that turns, and tinted windows to look through both ways. Whoever drives in the traffic is seen at the wheel within 48 metres. They are invented people and only a picture: nobody can talk to them. `O` looks out from the driver's own eyes. On low graphics, and in parked cars, the windows are dark and the cabin is left out.
 
 Paint has a clear coat that mirrors the sky. Each car, cart, and shuttle has a soft dark patch under it, so that it stands on the road also where the sun's shadow ends.
 
@@ -52,5 +55,5 @@ Paint has a clear coat that mirrors the sky. Each car, cart, and shuttle has a s
 - 255 vehicles for each campus, 26 in one snapshot.
 - Players cannot take a vehicle to the other campus. The long-distance shuttle at The Commons still does that.
 - Collisions between vehicles push apart; nothing dents.
-- The windows of the two cars are dark: nobody can be seen inside, and there is no dashboard.
+- Doors do not open: people appear in their seat. The dials do not move, and the mirrors show nothing.
 - Cars that are part of the scenery in parking lots cannot be driven.

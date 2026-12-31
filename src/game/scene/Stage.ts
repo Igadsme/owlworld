@@ -464,8 +464,11 @@ export class Stage {
           sprinting: client.predictor.state.movement === 'running' && client.speed > 4,
           reducedMotion: settings.reducedMotion,
           ceiling,
-          // From inside a car there would be nothing to see but its roof.
-          view: riding === 'sedan' || riding === 'suv' ? 'third' : settings.cameraView,
+          // On low settings the windows of a car are not clear, so nobody can look out.
+          view:
+            (riding === 'sedan' || riding === 'suv') && !this.materials.rich
+              ? 'third'
+              : settings.cameraView,
           side: settings.cameraSide,
           fov: settings.fieldOfView,
           speed: client.speed,

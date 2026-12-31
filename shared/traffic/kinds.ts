@@ -60,10 +60,10 @@ export const VEHICLES: Record<VehicleKind, VehicleSpec> = {
     wheelbase: 2.75,
     steer: 0.58,
     seats: [
-      { right: -0.4, forward: 0.12, up: 0.53 },
-      { right: 0.4, forward: 0.12, up: 0.53 },
-      { right: -0.4, forward: -0.82, up: 0.55 },
-      { right: 0.4, forward: -0.82, up: 0.55 },
+      { right: -0.4, forward: 0.06, up: 0.42 },
+      { right: 0.4, forward: 0.06, up: 0.42 },
+      { right: -0.4, forward: -0.82, up: 0.43 },
+      { right: 0.4, forward: -0.82, up: 0.43 },
     ],
   },
   suv: {
@@ -77,10 +77,10 @@ export const VEHICLES: Record<VehicleKind, VehicleSpec> = {
     wheelbase: 2.75,
     steer: 0.56,
     seats: [
-      { right: -0.4, forward: 0.12, up: 0.72 },
-      { right: 0.4, forward: 0.12, up: 0.72 },
-      { right: -0.4, forward: -0.82, up: 0.74 },
-      { right: 0.4, forward: -0.82, up: 0.74 },
+      { right: -0.4, forward: 0.06, up: 0.62 },
+      { right: 0.4, forward: 0.06, up: 0.62 },
+      { right: -0.4, forward: -0.82, up: 0.63 },
+      { right: 0.4, forward: -0.82, up: 0.63 },
     ],
   },
   cart: {
