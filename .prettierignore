@@ -10,3 +10,4 @@ docs/BUILDING_COVERAGE.md
 shared/npc/data/
 # Written by scripts/assets/registry.ts
 assets/registry.json
+public/assets/sounds/clips.json
