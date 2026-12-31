@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DESIGNS, designOf, lookOf, wallRun } from '../../src/game/world/designs';
@@ -73,6 +74,28 @@ describe('building designs', () => {
       });
       expect(far, key).toBeLessThan(near);
       expect(near, key).toBeLessThan(90_000);
+    }
+  });
+
+  it('say which picture or text every front was read from', () => {
+    const { sources, buildings: from } = JSON.parse(
+      fs.readFileSync('data/geo/evidence.json', 'utf8'),
+    ) as {
+      sources: Record<string, { url: string; kind: string; seen: string; licence: string }>;
+      buildings: Record<string, string[]>;
+    };
+    const read = Object.keys(DESIGNS).filter((key) => DESIGNS[key].evidence !== 'type');
+    expect(Object.keys(from).sort()).toEqual(read.sort());
+    for (const [key, ids] of Object.entries(from)) {
+      expect(ids.length, key).toBeGreaterThan(0);
+      for (const id of ids) expect(sources[id], `${key} ${id}`).toBeDefined();
+      const pictured = ids.some((id) => sources[id].kind === 'photograph');
+      expect(pictured, key).toBe(DESIGNS[key].evidence === 'photograph');
+    }
+    for (const { url, seen, licence } of Object.values(sources)) {
+      expect(url).toMatch(/^https:\/\//);
+      expect(seen).toMatch(/^\d{4}-\d\d-\d\d$/);
+      expect(licence.length).toBeGreaterThan(3);
     }
   });
 

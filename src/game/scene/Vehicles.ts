@@ -10,7 +10,7 @@ import { BIKE } from '../character/poses';
 import type { GameClient } from '../client/GameClient';
 import { GeoBuilder } from '../render/geo';
 import type { Cars } from '../world/cars';
-import { textTexture, worldUniforms, type WorldMaterials } from '../render/materials';
+import { GLOWING, textTexture, worldUniforms, type WorldMaterials } from '../render/materials';
 import {
   buildVehicle,
   CAR_PAINT,
@@ -309,7 +309,7 @@ export class Vehicles {
       sign: new THREE.MeshBasicMaterial({ map: sign }),
       beam: new THREE.MeshBasicMaterial({
         map: beam,
-        blending: THREE.AdditiveBlending,
+        ...GLOWING,
         transparent: true,
         depthWrite: false,
         opacity: 0.17,

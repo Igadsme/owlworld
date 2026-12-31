@@ -4,11 +4,13 @@
 
 The plan, with what counts as done, is in [OWLWorld_5_IMPLEMENTATION_PLAN.md](../OWLWorld_5_IMPLEMENTATION_PLAN.md).
 
-| Milestone              | State                                                                                                                                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0 Audit               | Done. 4.0 was complete on `main`; its pictures are the baseline                                                                                 |
-| M3 People and movement | 44 people made by artists, any head on any outfit, recorded movement for standing, talking, and gestures. [How it works](CHARACTER_PIPELINE.md) |
-| M1, M2, M4 to M13      | Not started                                                                                                                                     |
+| Milestone              | State                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0 Audit               | Done. 4.0 was complete on `main`; its pictures are the baseline                                                                                         |
+| M3 People and movement | 44 people made by artists, any head on any outfit, recorded movement for standing, talking, and gestures. [How it works](CHARACTER_PIPELINE.md)         |
+| M1 Rendering           | Reflections, steady edges, measured exposure, contact shadows, motion blur, new light and leaves. [How it works](GRAPHICS_ARCHITECTURE.md)              |
+| M2 Campus              | 96 of 142 fronts read off photographs, sources recorded, kerbs, [other sites](OTHER_SITES.md) judged. 44 fronts are still invented for want of pictures |
+| M4 to M13              | Not started                                                                                                                                             |
 
 ## 4.0
 

@@ -6,13 +6,13 @@ import { worldUniforms } from '../render/materials';
 const color = (hex: string): THREE.Color => new THREE.Color(hex);
 const PALETTE = {
   zenith: {
-    day: color('#2a62ae'),
+    day: color('#38669c'),
     dusk: color('#4a5a86'),
     night: color('#0c1428'),
     storm: color('#616a73'),
   },
   horizon: {
-    day: color('#b4d0e6'),
+    day: color('#b9cbd8'),
     dusk: color('#e2a878'),
     night: color('#26304a'),
     storm: color('#8b9296'),
@@ -99,7 +99,7 @@ export class SkyRig {
             vec3 sky = mix(uHorizon, uZenith, 1.0 - pow(1.0 - up, 3.2));
             float facing = max(dot(d, uSun), 0.0);
             float clear = 1.0 - uCloud * 0.85;
-            sky += uSunColor * (pow(facing, 900.0) * 3.0 + smoothstep(0.9993, 0.9997, facing) * mix(14.0, 2.0, uNight) + pow(facing, 60.0) * 0.12 + pow(facing, 8.0) * 0.13) * clear;
+            sky += uSunColor * (pow(facing, 900.0) * 3.0 + smoothstep(0.9993, 0.9997, facing) * mix(14.0, 2.0, uNight) * smoothstep(0.75, 0.3, uCloud) + pow(facing, 60.0) * 0.12 + pow(facing, 8.0) * 0.13) * clear;
             if (uNight > 0.05) {
               vec3 cell = floor(d * 105.0);
               vec3 local = fract(d * 105.0) - 0.5;
@@ -377,7 +377,7 @@ export class SkyRig {
       const { rich } = this.options;
       this.sun.intensity =
         lerp(rich ? 1.7 : 0.9, rich ? 4.2 : 3.1, day) *
-        (1 - Math.max(weather.cloud * 0.78, weather.fog * 0.82));
+        (1 - Math.max(weather.cloud * 0.88, weather.fog * 0.82));
       this.fill.intensity = rich
         ? lerp(2.6, 0.35, day)
         : lerp(1.5, 1.8, day) + weather.cloud * 0.35 * day;

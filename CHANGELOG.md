@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.0.0, in the making
+
+- **People made by artists.** 44 people from Microsoft's Rocketbox library replace the generated ones, with any head on any outfit and recorded movement for standing, talking, and gestures.
+- **Light.** Floors, wet streets, and glass reflect what is around them, edges stay steady while you move, the picture adapts to bright and dark like an eye, and things that touch the ground throw a small dark shade. Motion blur is a setting, off by default in reduced motion.
+- **Trees.** Fuller crowns whose leaves are darker inside.
+- **19 more fronts drawn from photographs**, among them the Architecture Building, Design I and II, Crawford Lab, the Shore Innovation Center, the Hornet Hub, The Summit II, Clendenin, and Mathematics & Statistics. That makes 96 of 142. [REFERENCES.md](docs/REFERENCES.md) lists every picture looked at, with its date and rights.
+- **Heights put right.** The Summit II has five storeys instead of one, and the Hornet Hub one instead of three.
+- **Kerbs** stand along roads and car parks, and leave gaps where people cross.
+- [OTHER_SITES.md](docs/OTHER_SITES.md) says what it would take to add KSU Center, the Sports and Entertainment Park, Town Point, Chastain Pointe, and Paulding.
+- `npm run fronts` photographs single buildings in a few seconds.
+
 ## 4.0.0
 
 - **Landmarks and housing drawn from photographs.** 21 landmarks and seven groups of residences on both campuses are rebuilt from pictures of the real buildings, in volumes of their own height.

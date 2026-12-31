@@ -21,6 +21,35 @@ export const worldUniforms = {
   uClear: { value: 0 },
 };
 
+/**
+ * 1 while the scene is drawn for reflections. Shiny surfaces then leave one plus their share of
+ * mirrored light in the alpha channel, for the pass that follows the rays. Leaves and hair use the
+ * range below one for how much of a pixel they cover.
+ */
+export const mirrorUniform = { value: 0 };
+/** Adds light to what is behind, and leaves the note on reflections alone. */
+export const GLOWING = {
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+} as const;
+const mirrored = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
+  shader.uniforms.uMirror = mirrorUniform;
+  shader.fragmentShader = `uniform float uMirror;\n${shader.fragmentShader}`.replace(
+    '#include <opaque_fragment>',
+    `#include <opaque_fragment>
+    #ifdef OPAQUE
+    if (uMirror > 0.0) {
+      float mirrorEdge = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 4.0);
+      float mirrorSmooth = 1.0 - smoothstep(0.12, 0.62, material.roughness);
+      gl_FragColor.a = 1.0 + mirrorSmooth * mix(max(material.specularColor.g, 0.04), 1.0, mirrorEdge);
+    }
+    #endif`,
+  );
+};
+
 /** Tileable value-noise texture used for grass, asphalt, clouds, and water. */
 export function noiseTexture(size = 256): THREE.DataTexture {
   const rng = createRng(99);
@@ -120,7 +149,10 @@ export function patch<T extends THREE.Material>(
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, worldUniforms);
     edit(shader);
-    if (material instanceof THREE.MeshStandardMaterial) roomLit(shader);
+    if (material instanceof THREE.MeshStandardMaterial) {
+      roomLit(shader);
+      mirrored(shader);
+    }
   };
   material.customProgramCacheKey = () => key;
   return material;
@@ -345,12 +377,12 @@ const ROUGHNESS: Partial<Record<SurfaceName, number>> = {
   stone: 0.86,
   panel: 0.42,
   metal: 0.45,
-  vinyl: 0.42,
-  terrazzo: 0.3,
-  oak: 0.5,
+  vinyl: 0.3,
+  terrazzo: 0.2,
+  oak: 0.36,
   walnut: 0.5,
   leather: 0.5,
-  'floor-concrete': 0.5,
+  'floor-concrete': 0.36,
 };
 
 /** Low quality lights surfaces per vertex; everything above it uses physically based shading. */
@@ -550,9 +582,10 @@ export function createMaterials(options: {
               #if NUM_DIR_LIGHTS > 0
               // Leaves pass on yellow-green light: a little from anywhere, much more towards the sun.
               float towards = max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction));
-              vec3 passed = diffuseColor.rgb * vec3(1.15, 1.2, 0.55) * directionalLights[0].color;
-              reflectedLight.directDiffuse += passed * (0.045 + 0.3 * pow(towards, 3.0));
-              reflectedLight.indirectDiffuse *= 1.35;
+              vec3 passed = diffuseColor.rgb * vec3(1.2, 1.15, 0.45) * directionalLights[0].color;
+              reflectedLight.directDiffuse += passed * (0.03 + 0.34 * pow(towards, 3.0));
+              // The sky reaches the inside of a crown through gaps, so darker leaves get less of it.
+              reflectedLight.indirectDiffuse *= 0.45 + 0.75 * vColor.g;
               #endif`,
               );
         },

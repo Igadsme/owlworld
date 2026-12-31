@@ -14,6 +14,9 @@ const SURFACES = {
   siding: 1.8,
   metal: 2.7,
   shingle: 2.3,
+  /** Pierced white blocks, and brick laid with gaps. */
+  screen: 2.6,
+  lattice: 1.5,
   ceiling: 1.22,
   vinyl: 1.22,
   oak: 1.6,

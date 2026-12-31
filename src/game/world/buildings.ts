@@ -104,7 +104,7 @@ class Exterior {
   build(): BuildingParts {
     const { style } = this.building;
     if (style === 'canopy' || style === 'gazebo') this.canopy(style === 'gazebo');
-    else if (style === 'deck') this.deck();
+    else if (style === 'deck' && !this.mass) this.deck();
     else if (style === 'grandstand') this.grandstand();
     else {
       this.walls();
@@ -184,7 +184,7 @@ class Exterior {
   private walls(): void {
     const { building, look, ring } = this;
     const { base, floors, door, context } = building;
-    const hasDoor = door.nx !== 0 || door.nz !== 0;
+    const hasDoor = (door.nx !== 0 || door.nz !== 0) && !this.mass?.lift;
     const longest = Math.max(
       ...ring.map((point, i) => {
         const next = ring[(i + 1) % ring.length];
@@ -365,8 +365,8 @@ class Exterior {
       const y = base + floor * this.storey;
       const { surface, tint } = this.wallAt(floor);
       const strip =
-        mode === 'ribbon' && !(floor === 0 && width > 14)
-          ? { sill: 0.95, height: Math.min(1.75, this.storey - 1.6) }
+        mode === 'ribbon' && !(floor === 0 && width > 14 && !this.mass?.lift)
+          ? { sill: 0.95, height: Math.min(this.mass?.lift ? 2.6 : 1.75, this.storey - 1.6) }
           : look.clerestory && floor === floors - 1
             ? { sill: 0.35, height: this.storey - 0.8 }
             : mode === 'open-ground' && floor === 0
@@ -1075,6 +1075,7 @@ class Exterior {
 
   private deck(): void {
     const { base, height, floors } = this.building;
+    const faced = designOf(this.building) !== undefined;
     const pale = new THREE.Color('#d3cec4');
     const step = height / floors;
     this.edges(this.ring, (a, b) => {
@@ -1086,6 +1087,9 @@ class Exterior {
       for (let floor = 1; floor <= floors; floor += 1) {
         const y = base + floor * step;
         this.bar(face, 'precast', pale, 0, face.length, y - 0.75, y + 0.45, -0.25, 0.02);
+        // Brick on the parapets, under a line of the pale concrete.
+        if (faced)
+          this.panel(face, this.look.wall, this.wall, 0, face.length, y - 0.75, y + 0.2, 0.05);
       }
       const columns = Math.max(1, Math.round(face.length / 8));
       for (let i = 0; i <= columns; i += 1) {
@@ -1192,6 +1196,8 @@ class Exterior {
   }
 
   private grandstand(): void {
+    // One that was photographed is drawn row by row in monuments.ts.
+    if (designOf(this.building)) return;
     const { base, height } = this.building;
     const { center, axis, length, width, turn } = orientedBox(this.ring);
     const rows = 8;
@@ -1223,6 +1229,7 @@ export function buildExterior(
   const parts: BuildingParts = new MesherSet<BuildingChannel>();
   const whole = new Exterior(building, ground, detailed, parts);
   const design = designOf(building);
+  if (!design?.masses || building.style === 'deck') whole.build();
   if (design?.masses)
     for (const mass of design.masses) {
       const corners = mass.ring.map((at) => (typeof at === 'number' ? building.ring[at] : at));
@@ -1243,7 +1250,6 @@ export function buildExterior(
       };
       new Exterior(block, ground, detailed, parts, mass).build();
     }
-  else whole.build();
   if (design) addMonuments(building, parts, ground, whole.shell);
   return parts;
 }

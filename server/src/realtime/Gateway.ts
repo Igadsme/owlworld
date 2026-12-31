@@ -564,9 +564,10 @@ export class Gateway {
         this.world(first.worldId)?.sim.refreshVisibility(blocker, blocked);
       this.updateVoice();
     });
-    bus.on('account', ({ userId }) => {
+    bus.on('account', ({ userId, mutedUntil }) => {
       const connection = this.byUser.get(userId);
       if (!connection) return;
+      if (mutedUntil !== undefined) connection.user = { ...connection.user, mutedUntil };
       void players
         .find(userId)
         .then((user) => {

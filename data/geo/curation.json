@@ -51,6 +51,9 @@
     "b786b5e2": {"id": "university-village-deck-hall", "name": "University Village Deck Hall", "program": "residence", "style": "residence"},
     "51533674": {"id": "university-village-gate", "name": "University Village Gate Hall", "program": "residence", "style": "residence"},
     "8e80c42f": {"id": "university-village-tower", "program": "none", "style": "residence", "floors": 5, "closed": "tower"},
+    "7fef7dec": {"id": "summit-ii", "name": "The Summit II", "program": "residence", "style": "residence", "floors": 5, "height": 18.4, "number": 235},
+    "7e9a1f72": {"id": "center-for-excellence-in-teaching-learning-cetl", "program": "office", "style": "house", "floors": 1, "height": 6.2},
+    "dbf17f2f": {"id": "digital-learning-innovations", "program": "office", "style": "house", "floors": 1, "height": 6.2},
     "f32c8d02": {"id": "summit-south", "name": "The Summit", "program": "residence", "style": "residence", "floors": 4},
     "caaa35c4": {"id": "ksu-place-1", "name": "KSU Place 1", "program": "residence", "style": "siding"},
     "df4a7aa1": {"id": "ksu-place-2", "name": "KSU Place 2", "program": "residence", "style": "siding"},
@@ -86,7 +89,7 @@
     "1e20ba58": {"id": "stingers", "name": "Stingers Dining Hall", "program": "dining", "style": "brick-glass", "floors": 2, "height": 10, "number": 806, "code": "X"},
     "54b9cc00": {"id": "recreation-wellness-center", "name": "Recreation and Wellness Center", "program": "recreation", "style": "brick-glass", "floors": 1, "height": 9, "number": 955, "code": "S1"},
     "43499a7c": {"id": "event-center", "name": "Event Center", "program": "gym", "style": "brick", "floors": 1, "number": 635, "code": "S2"},
-    "e47c0854": {"id": "engineering-hornet-hub", "name": "Engineering Hornet Hub", "program": "engineering", "style": "brick-glass", "floors": 3, "height": 13.5, "number": 836},
+    "e47c0854": {"id": "engineering-hornet-hub", "name": "Engineering Hornet Hub", "program": "engineering", "style": "brick-glass", "floors": 1, "height": 5.7, "number": 836},
     "fe14c56a": {"id": "science-lab-annex", "name": "Science Lab Annex", "program": "science", "style": "brick"},
     "ccf13843": {"id": "hornet-village-100", "name": "Hornet Village 1", "program": "residence", "style": "residence", "height": 13.6},
     "643ea421": {"id": "hornet-village-200", "name": "Hornet Village 2", "program": "residence", "style": "residence", "height": 13.6},
@@ -99,7 +102,7 @@
     "c0fcf4ca": {"id": "pump-house", "name": "Pump House", "program": "none", "style": "brick", "closed": "operations"},
     "5ddcd079": {"id": "grounds-storage", "name": "Grounds Storage Building", "program": "none", "style": "metal", "closed": "operations", "number": 780},
     "462b87ea": {"id": "p60-deck", "name": "P60 Parking Deck", "program": "none", "style": "deck", "height": 12, "closed": "parking"},
-    "f7f93519": {"id": "shore-innovation-center", "name": "Robin and Doug Shore Innovation Center", "program": "office", "style": "brick", "floors": 2, "height": 8.5, "number": 970},
+    "f7f93519": {"id": "shore-innovation-center", "name": "Robin and Doug Shore Innovation Center", "program": "office", "style": "brick", "floors": 2, "height": 11.4, "number": 970},
     "eb8e36eb": {"id": "design-link", "name": "Design Link", "program": "none", "style": "glass", "height": 8.4, "floors": 2, "closed": "connector"},
     "c933ae4f": {"id": "library-rotunda", "name": "Library Rotunda", "program": "none", "style": "glass", "height": 11.4, "closed": "connector"}
   }

@@ -51,6 +51,9 @@ test('every menu screen passes WCAG AA checks', async ({ page }) => {
   }
   await page.getByRole('button', { name: 'Credits' }).click();
   await check(page, 'credits');
+});
+
+test('every page of the character creator passes WCAG AA checks', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /solo/i }).click();
   for (const tab of ['Face and hair', 'Body', 'Clothes', 'Extras']) {

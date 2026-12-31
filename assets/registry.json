@@ -8157,8 +8157,8 @@
    "version": "sha256 in polyhaven.json",
    "licence": "CC0-1.0",
    "script": "photographs.py",
-   "bytes": 472138,
-   "sha256": "91d9f40cbe28c3d088bba0cb48a16421515243db79b7d3a3c047a80c6c477231",
+   "bytes": 317072,
+   "sha256": "85bec5261ca496f5eb9545d74da5f7253970a075a2c0d1f54fc94711d52a6010",
    "texture": [
     1024,
     1024
@@ -8445,6 +8445,34 @@
    ]
   },
   {
+   "id": "textures/lattice",
+   "file": "textures/lattice.webp",
+   "source": "OwlWorld",
+   "version": "4",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 23930,
+   "sha256": "89f95da5056b6d82e008a7dc22561c3a659b0af3e343a9313c88211c4a4949d6",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/lattice_n",
+   "file": "textures/lattice_n.webp",
+   "source": "OwlWorld",
+   "version": "4",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 9964,
+   "sha256": "9ec0bc4fbb5dc5bb760ac7aaaa1745abba44c56558cbc9fc79e90af0a336ef66",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
    "id": "textures/leaf-ash",
    "file": "textures/leaf-ash.webp",
    "source": "npm:@dgreenheck/ez-tree",
@@ -8683,6 +8711,34 @@
    ]
   },
   {
+   "id": "textures/screen",
+   "file": "textures/screen.webp",
+   "source": "OwlWorld",
+   "version": "4",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 20858,
+   "sha256": "9ccbc9cd3e69867a31173a9b1ee827ffe10dcf100669d5191afd625b5d3951b5",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/screen_n",
+   "file": "textures/screen_n.webp",
+   "source": "OwlWorld",
+   "version": "4",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 5832,
+   "sha256": "20e248f80bb623d30be762090d31dd167bd309748a1ae90922612bc24f1d1677",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
    "id": "textures/shingle",
    "file": "textures/shingle.webp",
    "source": "OwlWorld",
@@ -8857,8 +8913,8 @@
    "version": "1.1.0",
    "licence": "MIT",
    "script": "trees.ts",
-   "bytes": 1765348,
-   "sha256": "7407fcf7bf717bfe124977e9c63f843a556420b4d0dfb53c7a93d09b1cd1761d",
+   "bytes": 2195076,
+   "sha256": "d3e27beccdd3e9316650e1a37750f7b3223dc178f47b3372834b6586e0dadb60",
    "models": [
     {
      "id": "bush-0",
@@ -8880,13 +8936,13 @@
     {
      "id": "tree-maple-0",
      "size": [
-      8.82,
-      9.5,
-      10.47
+      8.77,
+      9.47,
+      10.56
      ],
      "triangles": [
-      9297,
-      2131
+      10657,
+      2531
      ],
      "materials": [
       "bark-oak",
@@ -8897,13 +8953,13 @@
     {
      "id": "tree-maple-1",
      "size": [
-      7.95,
-      9.5,
-      8
+      7.91,
+      9.47,
+      8.01
      ],
      "triangles": [
-      9210,
-      2140
+      10570,
+      2540
      ],
      "materials": [
       "bark-oak",
@@ -8931,13 +8987,13 @@
     {
      "id": "tree-oak-0",
      "size": [
-      10.93,
-      12.13,
-      12
+      10.89,
+      12.01,
+      11.72
      ],
      "triangles": [
-      10434,
-      2350
+      14434,
+      2750
      ],
      "materials": [
       "bark-oak",
@@ -8948,13 +9004,13 @@
     {
      "id": "tree-oak-1",
      "size": [
-      11.22,
-      12.2,
-      10.29
+      11.2,
+      11.9,
+      10.67
      ],
      "triangles": [
-      10437,
-      2323
+      14437,
+      2723
      ],
      "materials": [
       "bark-oak",
@@ -8965,13 +9021,13 @@
     {
      "id": "tree-pine-0",
      "size": [
-      14.16,
-      19.07,
-      13.14
+      13.96,
+      18.98,
+      12.95
      ],
      "triangles": [
-      8894,
-      2021
+      11694,
+      2341
      ],
      "materials": [
       "bark-pine",
@@ -8982,13 +9038,13 @@
     {
      "id": "tree-pine-1",
      "size": [
-      12.08,
-      19.08,
-      11.48
+      12.06,
+      18.82,
+      11.36
      ],
      "triangles": [
-      8857,
-      2023
+      11657,
+      2343
      ],
      "materials": [
       "bark-pine",

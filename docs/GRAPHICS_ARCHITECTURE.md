@@ -2,6 +2,16 @@
 
 OwlWorld draws with three.js 0.171 on WebGL 2. This page says how a frame is made, what each quality level changes, and why the renderer was kept.
 
+## New in 5.0
+
+- **Reflections of what is on screen** on wet ground, puddles, and polished floors, at the highest light effects.
+- **Edges settle over time.** The camera shakes by less than a pixel and sixteen pictures are averaged, so leaves, wires, and reflections stop crawling.
+- **Exposure measures itself**, like an eye getting used to the light: sunlit concrete keeps its texture and rooms are not washed out.
+- **Contact shadows** where shoes, benches, and stones meet the ground.
+- **Night sight.** In very dim light colours fade towards blue.
+- **Motion blur**, off unless chosen, and never with reduced motion.
+- Leaves have shade and variety inside the crown and a truer green.
+
 ## New in 4.0
 
 - **Lawns** are a scanned lawn texture with two rings of blades that share its colour and shading (`world/ground.ts`).
@@ -31,13 +41,24 @@ OwlWorld draws with three.js 0.171 on WebGL 2. This page says how a frame is mad
 
 `render/pipeline.ts` draws the scene into a half-float buffer with four samples a pixel and develops it in passes:
 
-1. Ambient occlusion at half size from the depth buffer, blurred without crossing edges.
-2. Bloom through a chain of smaller and smaller copies.
-3. Sunbeams, marched from the depth buffer towards the sun. High only.
-4. Lens blur around a focus distance, only in photo mode.
-5. Haze, colour grading, Khronos Neutral tone mapping (ACES turned brick orange), a slight vignette, and dither.
+| Pass    | What it does                                                                                              | Setting |
+| ------- | --------------------------------------------------------------------------------------------------------- | ------- |
+| Corners | Ambient occlusion at half size from the depth buffer, and contact shadows, blurred without crossing edges | On      |
+| Mirror  | Follows reflected rays through the depth buffer at half size, then blurs them                             | High    |
+| Beams   | Sunbeams, marched from the depth buffer towards the sun                                                   | High    |
+| Compose | Puts light, corners, reflections, and haze together                                                       | On      |
+| Steady  | Averages with earlier pictures, moved to where they belong now and clipped to what surrounds each pixel   | High    |
+| Drag    | Motion blur along the way the camera moved                                                                | Chosen  |
+| Bloom   | A chain of smaller and smaller copies                                                                     | On      |
+| Lens    | Blur around a focus distance, in photo mode and while talking                                             | On      |
+| Meter   | One pixel that remembers how bright things have been                                                      | On      |
+| Finish  | Exposure, night sight, grading, Khronos Neutral tone mapping, a slight vignette, and dither               | On      |
 
-The Light effects setting turns this off (Low), on without sunbeams (Medium), or fully on. With it off, the browser smooths edges itself and nothing extra is drawn. Screen-space reflections, motion blur, and temporal smoothing are not implemented.
+The programs are in `render/passes.ts`. A shiny material says how much it mirrors by writing one plus that share into the alpha channel (`mirrored` in `render/materials.ts`). Leaves and hair use the range below one for coverage. Anything drawn with added light must use `GLOWING`, or it would count as a mirror.
+
+The Light effects setting turns all of this off (Low), on (Medium), or on with everything (High and Ultra). With it off, the browser smooths edges itself and nothing extra is drawn.
+
+Limits: a reflection can only show what is on the screen, and nothing that moves is tracked for the steady pass, only the camera, so fast movers are a little softer than still things.
 
 ## Quality levels
 
@@ -58,7 +79,7 @@ A scene owns what it creates and frees it on the way out. `tests/e2e/memory.spec
 
 ## Why not another engine, or WebGPU
 
-Processor time is not the limit: a frame takes about 4 ms of script on Low ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)). WebGPU was looked at again for 3.0. three.js supports it through a second renderer with its own shader language, so every patched material and pass here would have to be written twice to keep WebGL as the fallback. Nothing measured so far says that would pay. It is worth another look when a real graphics card shows draw calls are the limit.
+Decided again for 5.0, with a measurement: [ADR 5](adr/0005-webgl-renderer.md). We stay on WebGL 2.
 
 ## Checks
 

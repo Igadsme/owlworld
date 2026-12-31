@@ -147,24 +147,24 @@ type Shade = readonly [number, number, number];
  */
 const SUMMER: Partial<Record<PropKind, [Shade, Shade]>> = {
   'tree-oak': [
-    [0.66, 0.54, 0.7],
-    [1.0, 0.76, 0.95],
+    [0.46, 0.5, 0.63],
+    [0.7, 0.7, 0.85],
   ],
   'tree-maple': [
-    [0.7, 0.56, 0.6],
-    [1.06, 0.76, 0.75],
+    [0.49, 0.52, 0.54],
+    [0.74, 0.7, 0.68],
   ],
   'tree-pine': [
-    [0.95, 0.76, 0.85],
-    [1.25, 0.95, 1.0],
+    [0.66, 0.7, 0.77],
+    [0.88, 0.87, 0.9],
   ],
   'tree-myrtle': [
-    [0.7, 0.55, 0.7],
-    [1.05, 0.78, 0.9],
+    [0.49, 0.51, 0.63],
+    [0.73, 0.72, 0.81],
   ],
   bush: [
-    [0.6, 0.46, 0.62],
-    [0.92, 0.66, 0.8],
+    [0.42, 0.42, 0.56],
+    [0.64, 0.61, 0.72],
   ],
 };
 const FOLIAGE: Record<Season, typeof SUMMER> = {
@@ -172,12 +172,12 @@ const FOLIAGE: Record<Season, typeof SUMMER> = {
   spring: {
     ...SUMMER,
     'tree-oak': [
-      [0.82, 0.68, 0.62],
-      [1.2, 0.92, 0.82],
+      [0.57, 0.63, 0.56],
+      [0.84, 0.85, 0.74],
     ],
     'tree-maple': [
-      [0.95, 0.68, 0.55],
-      [1.42, 0.95, 0.72],
+      [0.66, 0.63, 0.5],
+      [0.99, 0.87, 0.65],
     ],
     // Crape myrtles stand in for the spring blossom of redbuds and cherries.
     'tree-myrtle': [

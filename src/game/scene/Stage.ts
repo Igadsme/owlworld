@@ -133,6 +133,10 @@ export class Stage {
   private lastClient: GameClient | null = null;
   private viewed: { hour: number; floor: number } | null = null;
   private seconds = 0;
+  private dt = 0;
+  /** Counts the times the view jumped to another place. */
+  private cut = 0;
+  private readonly lastEye = new THREE.Vector3();
   private slowTimer = 0;
   private warm = 0;
   private settle = 0;
@@ -304,6 +308,7 @@ export class Stage {
     this.viewed = null;
     this.people.clearZone();
     this.rig.cut();
+    this.cut += 1;
     const indoors = !isOutdoors(zone);
     if (this.campus) this.campus.group.visible = !indoors;
     this.scene.background = indoors ? new THREE.Color('#0d0f12') : null;
@@ -382,6 +387,7 @@ export class Stage {
 
   /** Menu background: the campus on its own, no player. */
   updateMenu(dt: number, still: boolean, id: CampusId = 'kennesaw'): void {
+    this.dt = dt;
     this.seconds += still ? 0 : dt;
     worldUniforms.uTime.value += still ? 0 : dt;
     if (this.zone !== id || this.lastClient) {
@@ -410,6 +416,7 @@ export class Stage {
   update(client: GameClient, dt: number, viewport: { width: number; height: number }): boolean {
     const store = useGameStore.getState();
     const { settings } = store;
+    this.dt = dt;
     if (client !== this.lastClient) this.zone = null;
     if (!this.ensure(client.zone)) return false;
     this.lastClient = client;
@@ -582,7 +589,11 @@ export class Stage {
 
   /** How the picture should be developed right now. */
   finish(): Finish {
-    const { photo } = useGameStore.getState();
+    const { photo, settings } = useGameStore.getState();
+    const { position } = this.camera;
+    // Nobody moves this far between two pictures, so the view has jumped.
+    if (position.distanceTo(this.lastEye) > 6) this.cut += 1;
+    this.lastEye.copy(position);
     const outdoors = this.interior === null;
     return {
       sun: this.sky.toSun,
@@ -599,6 +610,10 @@ export class Stage {
         : this.rig.talking > 0.05
           ? this.rig.talking * 0.3
           : 0,
+      dt: this.dt,
+      cut: this.cut,
+      drag: settings.motionBlur && !settings.reducedMotion && !photo ? 1 : 0,
+      spare: this.rig.closeness + 0.9,
     };
   }
 

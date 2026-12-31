@@ -14,7 +14,11 @@ export interface BusEvents {
   /** Close live connections and drop cached state. */
   disconnect: { userId: string; reason: 'restricted' | 'signed-out' };
   /** Mute, privacy, or role changed; live connections reload the account. */
-  account: { userId: string };
+  account: {
+    userId: string;
+    /** Set when a mute began or ended, so that it holds before the account has been read again. */
+    mutedUntil?: Date | null;
+  };
   /** Changed outside the game; `appearance` is missing when the character was deleted. */
   character: { userId: string; characterId: string; appearance?: Appearance };
 }
