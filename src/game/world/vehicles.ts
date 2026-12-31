@@ -1,12 +1,21 @@
 import * as THREE from 'three';
-import { VEHICLES, type VehicleKind } from '../../../shared/traffic/kinds';
+import { VEHICLES, type CarKind, type VehicleKind } from '../../../shared/traffic/kinds';
 import { GeoBuilder } from '../render/geo';
 
 /**
  * Vehicles, built from curves instead of downloaded. Every model points to local -Z, stands on
  * y = 0, and is our own design: no maker, no badge.
  */
-export type VehiclePart = 'paint' | 'trim' | 'glass' | 'white' | 'red' | 'amber' | 'sign';
+export type VehiclePart = 'paint' | 'trim' | 'glass' | 'white' | 'red' | 'amber' | 'sign' | 'lamp';
+
+/** A part that opens: the leaf of a shuttle's door slides, the door of a car swings. */
+export interface Door {
+  body: Map<VehiclePart, THREE.BufferGeometry>;
+  /** Which way it slides. */
+  slide?: number;
+  /** Where it hangs, -1 on the left or 1 on the right, and whether it is one of the back doors. */
+  hinge?: { at: [number, number, number]; side: number; back: boolean };
+}
 
 export interface VehicleModel {
   body: Map<VehiclePart, THREE.BufferGeometry>;
@@ -15,8 +24,7 @@ export interface VehicleModel {
   /** x, y, z of each axle end; the first ones steer. */
   wheels: { at: [number, number, number]; steers: boolean; mirrored: boolean }[];
   radius: number;
-  /** Door leaves of the shuttle, and which way each slides. */
-  doors: { geometry: THREE.BufferGeometry; glass: THREE.BufferGeometry; slide: number }[];
+  doors: Door[];
   /** Turning parts: handlebars with the front wheel, and cranks. */
   steering?: { geometry: THREE.BufferGeometry; at: [number, number, number]; tilt: number };
   cranks?: { geometry: THREE.BufferGeometry; at: [number, number, number] };
@@ -37,7 +45,6 @@ export const CAR_PAINT = [
 const TYRE = '#17181a';
 const RIM = '#a9adb2';
 const DARK = '#1c1e21';
-const SHUTTLE = { body: '#eef0ee', band: '#e3a92c', skirt: '#2b2f36' };
 
 type Section = readonly [
   /** Metres ahead of the middle. */
@@ -239,187 +246,44 @@ export const corners = (
     })),
   );
 
-function seatRow(g: GeoBuilder, x: number, y: number, forward: number, turn = 0): void {
-  g.at(x, y, -forward, turn, () => {
-    g.soft(0.42, 0.09, 0.42, '#2f4a6b', { y: 0, z: 0 }, 0.035)
-      .soft(0.42, 0.62, 0.08, '#2f4a6b', { y: 0.06, z: 0.23, rx: 0.12 }, 0.035)
-      .soft(0.3, 0.12, 0.05, '#c9952b', { y: 0.55, z: 0.31, rx: 0.12 }, 0.02)
-      .box(0.05, y > 0.7 ? 0.3 : 0.12, 0.05, '#5a5e63', { y: -0.3, x: 0.14 })
-      .box(0.05, y > 0.7 ? 0.3 : 0.12, 0.05, '#5a5e63', { y: -0.3, x: -0.14 });
-  });
-}
-
-const FLOOR = 0.56;
-
-function shuttle(): VehicleModel {
-  const spec = VEHICLES.shuttle;
-  const [paint, trim, glass, white, red, amber, sign] = Array.from(
-    { length: 7 },
-    () => new GeoBuilder(),
-  );
-  const half = spec.width / 2;
-  const nose = spec.length / 2;
-  const { body, band, skirt } = SHUTTLE;
-  const doors = [3.95, 0.05];
+/** The two halves of each door of the shuttle, which slide apart. The rest is modelled, see `cars.ts`. */
+export function shuttleDoors(): Door[] {
   const gap = 0.62;
-  /** Lengths of wall along one side that are not doorways. */
-  const spans = (side: number): [number, number][] =>
-    side < 0
-      ? [[-nose + 0.12, nose - 0.3]]
-      : [
-          [-nose + 0.12, doors[1] - gap],
-          [doors[1] + gap, doors[0] - gap],
-          [doors[0] + gap, nose - 0.3],
-        ];
-  for (const side of [-1, 1]) {
-    for (const [from, to] of spans(side)) {
-      const length = to - from;
-      const z = -(from + to) / 2;
-      // Below the band the wall makes room for the wheels.
-      let start = from;
-      for (const f of [-2.7, 2.7, Infinity]) {
-        const end = Math.min(to, f - 0.66);
-        if (end <= start) continue;
-        const low = { x: side * (half - 0.025), z: -(start + end) / 2 };
-        paint.box(0.05, 0.4, end - start, body, { ...low, y: 0.62 });
-        trim.box(0.05, 0.36, end - start, skirt, { ...low, y: 0.27 });
-        if (end === to) break;
-        start = f + 0.66;
-      }
-      paint
-        .box(0.05, 0.22, length, body, { x: side * (half - 0.025), y: 1.02, z })
-        .box(0.056, 0.1, length, band, { x: side * (half - 0.025), y: 0.98, z })
-        .box(0.052, 0.035, length, band, { x: side * (half - 0.025), y: 1.12, z });
-      const panes = Math.max(1, Math.round(length / 1.35));
-      for (let i = 0; i <= panes; i += 1)
-        trim.box(0.06, 1.12, 0.075, DARK, {
-          x: side * (half - 0.03),
-          y: 1.24,
-          z: -(from + (length * i) / panes),
-        });
-      glass.box(0.02, 1.12, length, '#182226', { x: side * (half - 0.03), y: 1.24, z });
-      trim.box(0.055, 0.04, length, DARK, { x: side * (half - 0.03), y: 1.86, z });
-    }
-    // Everything over the windows runs the whole length.
-    paint.box(0.05, 0.42, 2 * nose - 0.42, body, { x: side * (half - 0.025), y: 2.36, z: 0.09 });
-    paint.box(0.054, 0.06, 2 * nose - 0.42, band, { x: side * (half - 0.025), y: 2.4, z: 0.09 });
-    paint.cylinder(
-      0.16,
-      0.16,
-      2 * nose - 0.4,
-      body,
-      {
-        x: side * (half - 0.16),
-        y: 2.78,
-        z: nose - 0.12,
-        rx: -Math.PI / 2,
-      },
-      20,
-    );
-    for (const f of [2.7, -2.7]) {
-      const panel = new THREE.Shape();
-      panel.moveTo(-0.66, 0.27).lineTo(-0.57, 0.27).lineTo(-0.57, 0.48);
-      panel.absarc(0, 0.48, 0.57, Math.PI, 0, true);
-      panel.lineTo(0.57, 0.27).lineTo(0.66, 0.27).lineTo(0.66, 1.03).lineTo(-0.66, 1.03);
-      paint.add(
-        new THREE.ExtrudeGeometry(panel, { depth: 0.05, bevelEnabled: false, curveSegments: 24 }),
-        body,
-        { x: side > 0 ? half - 0.05 : -half, z: -f, ry: Math.PI / 2 },
-      );
-      paint.torus(
-        0.57,
-        0.018,
-        skirt,
-        { x: side * (half + 0.002), y: 0.48, z: -f, ry: Math.PI / 2 },
-        Math.PI,
-        28,
-      );
-      // Boxes over the wheels, inside.
-      trim.soft(0.5, 0.78, 1.24, '#17191b', { x: side * (half - 0.31), y: 0.3, z: -f }, 0.05);
-    }
-    // Mirrors on arms.
-    bar(
-      trim,
-      [side * (half - 0.1), 2.35, -nose + 0.1],
-      [side * (half + 0.22), 2.2, -nose - 0.22],
-      0.018,
-      DARK,
-    );
-    trim.soft(0.2, 0.4, 0.1, DARK, { x: side * (half + 0.24), y: 1.84, z: -nose - 0.22 }, 0.04);
-    white.soft(0.3, 0.14, 0.08, '#f4f6f6', { x: side * 0.9, y: 0.66, z: -nose - 0.015 }, 0.04);
-    amber.soft(0.12, 0.1, 0.08, '#e0891c', { x: side * 1.13, y: 0.68, z: -nose + 0.02 }, 0.03);
-    red.soft(0.14, 0.4, 0.05, '#a81a1e', { x: side * 1.08, y: 0.9, z: nose + 0.005 }, 0.03);
-    amber.soft(0.14, 0.13, 0.05, '#e0891c', { x: side * 1.08, y: 1.34, z: nose + 0.005 }, 0.03);
-    // Grab rails.
-    bar(trim, [side * 0.62, 2.3, nose - 0.6], [side * 0.62, 2.3, -nose + 1.6], 0.016, '#d3a63a');
-    for (const f of [2.05, 0.75, -0.9, -2.6])
-      bar(trim, [side * 0.28, FLOOR, -f], [side * 0.28, 2.62, -f], 0.017, '#d3a63a');
-  }
-  // Roof, floor, ends.
-  paint
-    .box(spec.width - 0.32, 0.05, 2 * nose - 0.36, body, { y: 2.9, z: 0.05 })
-    .soft(1.5, 0.2, 2.4, '#dfe2e0', { y: 2.94, z: 1.6 }, 0.07)
-    .soft(1.1, 0.12, 1.1, '#dfe2e0', { y: 2.94, z: -2.2 }, 0.05);
-  trim
-    .box(spec.width - 0.1, 0.08, 2 * nose - 0.3, '#5b6167', { y: FLOOR - 0.08 })
-    .box(spec.width - 0.1, 0.03, 2 * nose - 0.36, '#d9d8d2', { y: 2.72 });
-  for (const x of [-0.55, 0.55])
-    white.box(0.16, 0.02, 2 * nose - 1.6, '#f3efe2', { x, y: 2.7, z: 0.2 });
-  // Front: a wide windscreen leaning back under the destination sign.
-  paint.soft(spec.width - 0.04, 0.72, 0.16, body, { y: 0.44, z: -nose + 0.06 }, 0.07);
-  paint.box(spec.width - 0.1, 0.09, 0.17, band, { y: 0.98, z: -nose + 0.06 });
-  trim.soft(spec.width - 0.02, 0.24, 0.2, skirt, { y: 0.24, z: -nose + 0.04 }, 0.06);
-  glass.box(spec.width - 0.2, 1.38, 0.03, '#182226', { y: 1.14, z: -nose + 0.02, rx: 0.045 });
-  for (const x of [-half + 0.07, 0, half - 0.07])
-    trim.box(x === 0 ? 0.035 : 0.13, 1.42, 0.07, DARK, { x, y: 1.12, z: -nose + 0.04, rx: 0.045 });
-  trim.soft(spec.width - 0.06, 0.44, 0.3, '#15171a', { y: 2.44, z: -nose + 0.2 }, 0.09);
-  bar(trim, [-0.15, 1.14, -nose - 0.01], [-0.72, 1.86, -nose + 0.0], 0.012, DARK, 5);
-  bar(trim, [0.95, 1.14, -nose - 0.01], [0.38, 1.86, -nose + 0.0], 0.012, DARK, 5);
-  // Back.
-  paint
-    .box(spec.width - 0.08, 0.8, 0.1, body, { y: 0.5, z: nose - 0.05 })
-    .box(spec.width - 0.08, 0.66, 0.1, body, { y: 2.24, z: nose - 0.05 })
-    .box(spec.width - 0.08, 0.1, 0.11, band, { y: 0.98, z: nose - 0.05 });
-  for (const side of [-1, 1])
-    paint.box(0.3, 1.3, 0.1, body, { x: side * (half - 0.19), y: 1.1, z: nose - 0.05 });
-  glass.box(spec.width - 0.6, 1.0, 0.04, '#182226', { y: 1.27, z: nose - 0.04 });
-  trim.soft(spec.width - 0.02, 0.26, 0.2, skirt, { y: 0.27, z: nose - 0.05 }, 0.06);
-  for (let i = 0; i < 6; i += 1)
-    trim.box(1.3, 0.02, 0.02, '#74797e', { y: 0.6 + i * 0.055, z: nose + 0.005 });
-  // The driver's corner.
-  trim
-    .soft(1.0, 0.3, 0.5, '#24272b', { x: -0.6, y: 1.0, z: -nose + 0.4 }, 0.08)
-    .torus(0.24, 0.018, '#111214', { x: -0.62, y: 1.36, z: -nose + 0.74, rx: -1.05 })
-    .box(0.04, 1.15, 1.1, '#6a7076', { x: 0.02, y: FLOOR, z: -nose + 1.0 })
-    .soft(0.5, 0.12, 0.46, '#1d1f22', { x: -0.62, y: 1.0, z: -nose + 1.22 }, 0.04)
-    .soft(0.5, 0.75, 0.1, '#1d1f22', { x: -0.62, y: 1.08, z: -nose + 1.48, rx: 0.1 }, 0.04)
-    .box(0.4, 0.44, 0.3, '#3a3e43', { x: -0.62, y: FLOOR, z: -nose + 1.22 })
-    .soft(0.22, 0.9, 0.22, '#c9952b', { x: 0.24, y: FLOOR, z: -nose + 0.95 }, 0.04);
-  for (const { right, forward, up } of spec.seats) seatRow(trim, right, up - 0.18, forward - 0.02);
-  // Signs: dot-matrix panels, lit day and night. The picture is painted on at run time.
-  const panel = new THREE.PlaneGeometry(1, 1);
-  sign.add(panel, '#ffffff', { y: 2.66, z: -nose + 0.04, ry: Math.PI }, [1.9, 0.27, 1]);
-  sign.add(panel, '#ffffff', { x: half + 0.006, y: 2.57, z: -2.0, ry: Math.PI / 2 }, [1.4, 0.2, 1]);
-  const leaves = doors.flatMap((forward) =>
+  const x = VEHICLES.shuttle.width / 2 - 0.02;
+  return [3.95, 0.05].flatMap((forward) =>
     [-1, 1].map((end) => {
       const z = -(forward + (end * gap) / 2);
-      const frame = new GeoBuilder();
-      const pane = new GeoBuilder();
-      const x = half - 0.03;
+      const trim = new GeoBuilder();
+      const glass = new GeoBuilder();
       for (const edge of [-1, 1])
-        frame.box(0.04, 1.86, 0.05, DARK, { x, y: 0.5, z: z + (edge * (gap - 0.05)) / 2 });
-      for (const y of [0.5, 1.2, 2.31]) frame.box(0.04, 0.05, gap, DARK, { x, y, z });
-      pane.box(0.015, 1.82, gap - 0.06, '#182226', { x, y: 0.52, z });
-      return { geometry: frame.build(), glass: pane.build(), slide: -end };
+        trim.box(0.045, 2.02, 0.055, DARK, { x, y: 0.46, z: z + (edge * (gap - 0.055)) / 2 });
+      for (const y of [0.46, 2.43]) trim.box(0.045, 0.06, gap, DARK, { x, y, z });
+      // A handle to hold on to, inside.
+      trim.box(0.02, 0.75, 0.025, '#d3a63a', { x: x - 0.06, y: 1.0, z: z + end * 0.16 });
+      glass.box(0.015, 1.94, gap - 0.06, '#182226', { x, y: 0.5, z });
+      return { body: collect({ trim, glass }), slide: -end };
     }),
   );
-  return {
-    body: collect({ paint, trim, glass, white, red, amber, sign }),
-    wheel: roadWheel(0.48, 0.3, 10),
-    wheels: corners(half - 0.17, 0.48, 2.7),
-    radius: 0.48,
-    doors: leaves,
-  };
+}
+
+/** What is written on the shuttle: lit panels, painted on at run time. */
+export function shuttleSigns(): THREE.BufferGeometry {
+  const { length, width } = VEHICLES.shuttle;
+  const sign = new GeoBuilder();
+  const panel = new THREE.PlaneGeometry(1, 1);
+  sign.add(
+    panel,
+    '#ffffff',
+    { y: 2.58, z: -length / 2 + 0.115, rx: 0.1, ry: Math.PI },
+    [1.35, 0.2, 1],
+  );
+  sign.add(
+    panel,
+    '#ffffff',
+    { x: width / 2 + 0.012, y: 2.36, z: -2.65, ry: Math.PI / 2 },
+    [1.05, 0.15, 1],
+  );
+  return sign.build();
 }
 
 function cart(paint: string): VehicleModel {
@@ -601,14 +465,12 @@ function scooter(paint: string): VehicleModel {
   };
 }
 
-/** Everything on wheels that is not a car: those are modelled, see `cars.ts`. */
+/** The small vehicles. Cars and the shuttle are modelled, see `cars.ts`. */
 export function buildVehicle(
-  kind: Exclude<VehicleKind, 'sedan' | 'suv'>,
+  kind: Exclude<VehicleKind, CarKind | 'shuttle'>,
   paint: string,
 ): VehicleModel {
   switch (kind) {
-    case 'shuttle':
-      return shuttle();
     case 'cart':
       return cart(paint);
     case 'bike':
@@ -621,10 +483,7 @@ export function buildVehicle(
 export function disposeVehicle(model: VehicleModel): void {
   for (const geometry of model.body.values()) geometry.dispose();
   model.wheel.dispose();
-  for (const door of model.doors) {
-    door.geometry.dispose();
-    door.glass.dispose();
-  }
+  for (const { body } of model.doors) for (const geometry of body.values()) geometry.dispose();
   model.steering?.geometry.dispose();
   model.cranks?.geometry.dispose();
 }

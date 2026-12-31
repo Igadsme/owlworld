@@ -35,8 +35,8 @@ describe('asset registry', () => {
     const models = files.flatMap((entry) => entry.models ?? []);
     expect(models.length).toBeGreaterThan(30);
     for (const { id, triangles, size } of models) {
-      // The steering wheel is part of the near car only: from further away the windows are opaque.
-      if (id === 'car-steering') expect(triangles).toHaveLength(1);
+      // Steering wheels and doors are apart on the near car only: further away the windows are opaque.
+      if (/^car-(steering|.*-door-..)$/.test(id)) expect(triangles).toHaveLength(1);
       else {
         expect(triangles.length, id).toBeGreaterThan(1);
         expect(triangles[1], id).toBeLessThan(triangles[0]);

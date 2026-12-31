@@ -11,7 +11,7 @@ import { addPrimitive, createDocument, extentOf, ready, writeGlb, type MeshData 
 
 const OUTPUT = path.resolve('public/assets/cars.glb');
 /** Triangles of a whole car with its four wheels, at each level of detail. */
-const BUDGET = [32_000, 7_500];
+const BUDGET = [36_000, 7_500];
 
 type Dump = Record<string, Record<string, { position: number[]; normal: number[] }>>;
 
@@ -72,9 +72,14 @@ for (const [name, source] of Object.entries(dump)) {
     document.createNode(`car-${name}`).setMesh(mesh).setScale([extent, extent, extent]),
   );
 }
-for (const kind of ['sedan', 'suv'])
+for (const kind of ['sedan', 'suv', 'pickup'])
   BUDGET.forEach((limit, level) => {
-    const all = count.get(`${kind}_LOD${level}`)! + 4 * count.get(`${kind}-wheel_LOD${level}`)!;
+    const body = [...count].filter(
+      ([name]) => name === `${kind}_LOD${level}` || (!level && name.startsWith(`${kind}-door`)),
+    );
+    const all =
+      body.reduce((sum, [, triangles]) => sum + triangles, 0) +
+      4 * count.get(`${kind}-wheel_LOD${level}`)!;
     if (all > limit) throw new Error(`The ${kind} has ${all} triangles at level ${level}.`);
     console.log(`${kind}, level ${level}: ${all} triangles`);
   });

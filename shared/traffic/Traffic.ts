@@ -11,7 +11,7 @@ import {
   type Stop,
   type Vehicle,
 } from './fleet';
-import { seatPlace, VEHICLES, type VehicleKind } from './kinds';
+import { isCar, seatPlace, VEHICLES, type VehicleKind } from './kinds';
 import { laneAt, laneLimit, type Lane } from './lanes';
 
 /** What others can see of a vehicle besides where it is. Bits, sent as one byte. */
@@ -22,6 +22,9 @@ export const STATE = {
   right: 8,
   horn: 16,
   occupied: 32,
+  /** Which door of a car is open: on the right, or in the back. */
+  doorRight: 64,
+  doorBack: 128,
 } as const;
 
 /** How long the doors stay open at a stop, and how long everyone waits at a stop line. */
@@ -30,6 +33,8 @@ const HALT = 1.1;
 /** After this long without a rider or anyone near, a borrowed vehicle goes back to its place. */
 const ABANDONED = 75;
 const CLOSE_DOORS = 1.2;
+/** A car's door stays open this long for somebody to get in or out, and the car waits. */
+export const DOOR_TIME = 1.9;
 
 export interface Moving extends Body {
   vehicle: Vehicle;
@@ -46,6 +51,8 @@ export interface Moving extends Body {
   /** Seconds during which other stuck vehicles are ignored, to untangle a knot. */
   pushing: number;
   braking: boolean;
+  /** Angle of the front wheels under a player, left is positive. */
+  wheel: number;
   /** Player ids by seat. */
   riders: (string | null)[];
   /** Seconds since the last rider left. */
@@ -53,6 +60,8 @@ export interface Moving extends Body {
   /** Highest speed its player may drive right now. */
   cap: number;
   away: boolean;
+  /** The door that is open for somebody, and for how many seconds more. */
+  door: { seat: number; left: number } | null;
 }
 
 export interface Walker {
@@ -113,10 +122,12 @@ export class Traffic {
         blocked: 0,
         pushing: 0,
         braking: false,
+        wheel: 0,
         riders: spec.seats.map(() => null),
         idle: 0,
         cap: Infinity,
         away: false,
+        door: null,
       };
     });
   }
@@ -136,13 +147,15 @@ export class Traffic {
   /** Borrowed vehicles: watch the way ahead for their driver, or go home when forgotten. */
   private rest(it: Moving, dt: number, people: readonly Walker[]): void {
     const { home } = it.vehicle;
+    if (it.door && (it.door.left -= dt) <= 0) it.door = null;
     if (it.riders.some((rider) => rider !== null)) {
       it.idle = 0;
       const gap = this.ahead(it, people, 16, (d) => ({
         x: it.x - Math.sin(it.yaw) * d,
         z: it.z - Math.cos(it.yaw) * d,
       }));
-      it.cap = gap === Infinity ? Infinity : Math.sqrt(2 * 3 * Math.max(0, gap - 0.7));
+      if (it.door) it.cap = 0;
+      else it.cap = gap === Infinity ? Infinity : Math.sqrt(2 * 3 * Math.max(0, gap - 0.7));
       return;
     }
     it.speed = 0;
@@ -330,11 +343,18 @@ export class Traffic {
   /** Bits for the wire. */
   stateOf(it: Moving): number {
     let bits = 0;
-    if (it.doors) bits |= STATE.doors;
+    if (it.doors || it.door) bits |= STATE.doors;
+    if (it.door && it.door.seat % 2 === 1) bits |= STATE.doorRight;
+    if (it.door && it.door.seat > 1) bits |= STATE.doorBack;
     if (it.braking) bits |= STATE.braking;
     if (it.riders.some((rider) => rider !== null)) bits |= STATE.occupied;
     if (it.blocked > 6 && it.blocked < 7) bits |= STATE.horn;
     const { lane: index } = it.vehicle;
+    // Whoever turns the wheel far enough at street speed also signals.
+    if (index === undefined && isCar(it.kind) && it.riders[0] !== null) {
+      if (it.wheel > 0.16) bits |= STATE.left;
+      if (it.wheel < -0.16) bits |= STATE.right;
+    }
     if (index !== undefined && it.speed < 9) {
       const lane = this.fleet.lanes[index];
       const turn = laneAt(lane, it.s + 16).yaw - laneAt(lane, it.s + 2).yaw;
@@ -360,18 +380,28 @@ export class Traffic {
     const seat = it.riders.indexOf(null);
     if (seat < 0) return -1;
     it.riders[seat] = player;
+    this.openDoor(it, seat);
     it.away = it.vehicle.home !== undefined;
     return seat;
   }
 
   leave(it: Moving, player: string): void {
     this.wire = null;
+    const seat = it.riders.indexOf(player);
+    if (seat >= 0) this.openDoor(it, seat);
     it.riders = it.riders.map((rider) => (rider === player ? null : rider));
-    if (it.vehicle.home && it.riders[0] === null) it.speed = 0;
+    if (it.vehicle.home && it.riders[0] === null) [it.speed, it.wheel] = [0, 0];
+  }
+
+  private openDoor(it: Moving, seat: number): void {
+    if (isCar(it.kind)) [it.door, it.cap] = [{ seat, left: DOOR_TIME }, 0];
   }
 
   /** Follows whatever the player at the wheel did this tick. */
-  steer(it: Moving, at: { x: number; y: number; z: number; yaw: number; speed: number }): void {
+  steer(
+    it: Moving,
+    at: { x: number; y: number; z: number; yaw: number; speed: number; wheel: number },
+  ): void {
     this.wire = null;
     it.braking = Math.abs(at.speed) < Math.abs(it.speed) - 0.05;
     it.x = at.x;
@@ -379,6 +409,7 @@ export class Traffic {
     it.z = at.z;
     it.yaw = at.yaw;
     it.speed = at.speed;
+    it.wheel = at.wheel;
   }
 
   seatOf(it: Moving, seat: number): { x: number; y: number; z: number; facing: number } {

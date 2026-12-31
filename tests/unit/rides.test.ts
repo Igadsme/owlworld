@@ -9,6 +9,7 @@ import { parseClientMessage, type ServerMessage } from '../../shared/protocol/me
 import { WorldSim } from '../../shared/sim/WorldSim';
 import { getFleet } from '../../shared/traffic/fleet';
 import { VEHICLES, type VehicleKind } from '../../shared/traffic/kinds';
+import { DOOR_TIME, STATE } from '../../shared/traffic/Traffic';
 import { LIBRARY, onGround } from '../support/places';
 
 const { vehicles } = getFleet('kennesaw');
@@ -72,6 +73,42 @@ beforeEach(() => {
 });
 
 describe('riding', () => {
+  it('opens the door beside each seat, and the car waits until it has shut', () => {
+    const { index, home } = parked('pickup');
+    join('ada', home);
+    join('ben', home);
+    const state = (): number => snaps.get('ada')!.vehicles.find((it) => it.index === index)!.state;
+    board('ada', index);
+    tick(2);
+    expect(state() & STATE.doors).toBeTruthy();
+    expect(state() & (STATE.doorRight | STATE.doorBack)).toBe(0);
+    hold('ada', { z: -1, sprint: true }, 10);
+    const [x, , z] = sim.get('ada')!.state.position;
+    expect(distance2d(x, z, home.x, home.z)).toBeLessThan(0.2);
+    board('ben', index);
+    tick(2);
+    expect(state() & STATE.doorRight).toBeTruthy();
+    tick(Math.ceil(DOOR_TIME * TICK_RATE) + 2);
+    expect(state() & STATE.doors).toBe(0);
+    hold('ada', { z: -1 }, 30);
+    const at = sim.get('ada')!.state.position;
+    expect(distance2d(at[0], at[2], home.x, home.z)).toBeGreaterThan(0.6);
+  });
+
+  it('signals the way the driver steers', () => {
+    const { index, home } = parked('sedan');
+    join('ada', home);
+    board('ada', index);
+    tick(Math.ceil(DOOR_TIME * TICK_RATE) + 2);
+    const state = (): number => snaps.get('ada')!.vehicles.find((it) => it.index === index)!.state;
+    expect(state() & (STATE.left | STATE.right)).toBe(0);
+    hold('ada', { x: 1 }, 15);
+    expect(state() & STATE.right).toBeTruthy();
+    hold('ada', { x: -1 }, 25);
+    expect(state() & STATE.left).toBeTruthy();
+    expect(state() & STATE.right).toBe(0);
+  });
+
   it('drives a cart with a passenger, who sees the same vehicle move', () => {
     const cart = parked('cart');
     join('ann', cart.home);

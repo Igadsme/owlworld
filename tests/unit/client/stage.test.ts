@@ -159,7 +159,8 @@ describe('Stage', () => {
       return count;
     };
     weatherOverride.value = 'rain';
-    frames(10);
+    // Long enough to have climbed out of the car first; hands are needed for that.
+    frames(150);
     expect(open()).toBeGreaterThan(0);
     weatherOverride.value = 'clear';
     frames(10);

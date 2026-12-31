@@ -7010,18 +7010,186 @@
    "version": "4",
    "licence": "project",
    "script": "cars.py",
-   "bytes": 405740,
-   "sha256": "a7ee506a5a9a46b70142ee998f62643b2bab10cc31c8e092b08057ee20442a52",
+   "bytes": 1057036,
+   "sha256": "ef2517cefe1633159c5f113b352a123abbd2cd6e90f2d2ac2616fe518f00b0e0",
    "models": [
+    {
+     "id": "car-bus",
+     "size": [
+      3.06,
+      2.88,
+      10.76
+     ],
+     "triangles": [
+      40533,
+      16203
+     ],
+     "materials": [
+      "amber",
+      "band",
+      "cloth",
+      "floor",
+      "glass",
+      "lamp",
+      "line",
+      "lining",
+      "metal",
+      "paint",
+      "plate",
+      "pole",
+      "red",
+      "screen",
+      "trim",
+      "white"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-bus-wheel",
+     "size": [
+      0.21,
+      0.96,
+      0.96
+     ],
+     "triangles": [
+      2400,
+      560
+     ],
+     "materials": [
+      "line",
+      "metal",
+      "plate",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-pickup",
+     "size": [
+      1.94,
+      1.52,
+      5.46
+     ],
+     "triangles": [
+      16618,
+      5296
+     ],
+     "materials": [
+      "amber",
+      "cloth",
+      "glass",
+      "line",
+      "lining",
+      "metal",
+      "paint",
+      "plate",
+      "red",
+      "screen",
+      "trim",
+      "white"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-pickup-door-fl",
+     "size": [
+      0.63,
+      1.26,
+      1.42
+     ],
+     "triangles": [
+      2131
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-pickup-door-fr",
+     "size": [
+      0.64,
+      1.26,
+      1.41
+     ],
+     "triangles": [
+      2121
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-pickup-door-rl",
+     "size": [
+      0.3,
+      1.26,
+      0.8
+     ],
+     "triangles": [
+      1256
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-pickup-door-rr",
+     "size": [
+      0.3,
+      1.26,
+      0.8
+     ],
+     "triangles": [
+      1256
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-pickup-wheel",
+     "size": [
+      0.21,
+      0.8,
+      0.8
+     ],
+     "triangles": [
+      2280,
+      512
+     ],
+     "materials": [
+      "line",
+      "metal",
+      "plate",
+      "trim"
+     ],
+     "collision": "box"
+    },
     {
      "id": "car-sedan",
      "size": [
-      2.17,
+      1.84,
       1.29,
-      4.7
+      4.69
      ],
      "triangles": [
-      22032,
+      16440,
       5314
      ],
      "materials": [
@@ -7037,6 +7205,78 @@
       "screen",
       "trim",
       "white"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-sedan-door-fl",
+     "size": [
+      0.67,
+      1.12,
+      1.36
+     ],
+     "triangles": [
+      2224
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-sedan-door-fr",
+     "size": [
+      0.67,
+      1.12,
+      1.36
+     ],
+     "triangles": [
+      2207
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-sedan-door-rl",
+     "size": [
+      0.39,
+      1.12,
+      0.86
+     ],
+     "triangles": [
+      1275
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-sedan-door-rr",
+     "size": [
+      0.39,
+      1.12,
+      0.86
+     ],
+     "triangles": [
+      1274
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
      ],
      "collision": "box"
     },
@@ -7079,12 +7319,12 @@
     {
      "id": "car-suv",
      "size": [
-      2.17,
+      1.88,
       1.46,
       4.7
      ],
      "triangles": [
-      22540,
+      17187,
       5480
      ],
      "materials": [
@@ -7100,6 +7340,78 @@
       "screen",
       "trim",
       "white"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv-door-fl",
+     "size": [
+      0.85,
+      1.25,
+      1.41
+     ],
+     "triangles": [
+      2117
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv-door-fr",
+     "size": [
+      0.85,
+      1.25,
+      1.41
+     ],
+     "triangles": [
+      2123
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv-door-rl",
+     "size": [
+      0.5,
+      1.25,
+      0.94
+     ],
+     "triangles": [
+      1199
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv-door-rr",
+     "size": [
+      0.46,
+      1.25,
+      0.94
+     ],
+     "triangles": [
+      1196
+     ],
+     "materials": [
+      "glass",
+      "lining",
+      "paint",
+      "trim"
      ],
      "collision": "box"
     },

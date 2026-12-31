@@ -6,11 +6,12 @@ import { getNpcs, type Npc } from '../../../shared/npc/npcs';
 import type { NpcPose } from '../../../shared/npc/routine';
 import type { AnimationName } from '../../../shared/protocol/binary';
 import { getFleet } from '../../../shared/traffic/fleet';
-import { seatPlace, SHUTTLE_DRIVER, type VehicleKind } from '../../../shared/traffic/kinds';
+import { isCar, seatPlace, SHUTTLE_DRIVER, type VehicleKind } from '../../../shared/traffic/kinds';
 import { campusOf, isOutdoors } from '../../../shared/world/campus';
 import { BALLS, ballsIn } from '../../../shared/sim/LooseBalls';
 import { randomAppearance, type Appearance } from '../../../shared/core/appearance';
 import { useGameStore, type GameStore } from '../../state/store';
+import { Boarding, seatAt } from './boarding';
 import { STEPS_HEARD, TALK_HEARD, type Talker, type Walker } from '../audio/AudioEngine';
 import type { Expression } from '../character/face';
 import type { ClipName } from '../character/poses';
@@ -114,23 +115,20 @@ const SQUINT: Partial<Expression> = { squint: 0.3, brows: -0.2 };
 /** A face behind glass can be told from an empty seat about this far away. */
 const DRIVERS_SEEN = 48;
 const DRIVER_SEED = 7103;
-const DRIVEN = new Set<VehicleKind>(['sedan', 'suv', 'shuttle']);
-
-/** Cars with a floor close under the seats. */
-const LOW = new Set<VehicleKind | undefined>(['sedan', 'suv']);
+const DRIVEN = new Set<VehicleKind>(['sedan', 'suv', 'pickup', 'shuttle']);
 
 /** Tells whether somebody who sits at a place sits in a car. */
-function inCar(client: GameClient, clip: AnimationName, x: number, z: number): boolean {
+function inCar(client: GameClient, clip: ClipName, x: number, z: number): boolean {
   if (clip !== 'driving' && !clip.startsWith('sit')) return false;
   for (const index of client.vehicles.keys()) {
-    if (!LOW.has(client.kindOf(index))) continue;
+    if (!isCar(client.kindOf(index))) continue;
     const at = client.vehicleNow(index);
     if (at && Math.hypot(at.x - x, at.z - z) < 1.2) return true;
   }
   return false;
 }
 
-const RIDING = new Set<AnimationName>(['driving', 'cycling', 'scooting']);
+const RIDING = new Set<ClipName>(['driving', 'cycling', 'scooting']);
 
 interface NpcEntry {
   view: CharacterView;
@@ -153,6 +151,7 @@ export class People {
   private crowdTimer = 0;
   private clock = 0;
   private readonly reactions = new Reactions();
+  private readonly boarding = new Boarding();
   private frame = 0;
   readonly labels: LabelInput[] = [];
   /** People on foot whose steps may be heard. */
@@ -221,7 +220,7 @@ export class People {
       keep.add(index);
       const skip = this.lod(view, distance);
       view.setShadow(false);
-      view.update({ ...seat, clip: 'driving', speed: 0, car: LOW.has(vehicle.kind) }, dt, skip);
+      view.update({ ...seat, clip: 'driving', speed: 0, car: isCar(vehicle.kind) }, dt, skip);
     }
     for (const [index, view] of this.drivers) {
       if (keep.has(index)) continue;
@@ -236,6 +235,7 @@ export class People {
     this.reactions.clear();
     for (const view of this.players.values()) view.dispose();
     this.players.clear();
+    this.boarding.clear();
     for (const entry of this.npcs.values()) entry.view.dispose();
     this.npcs.clear();
     this.crowdTimer = 0;
@@ -302,19 +302,22 @@ export class People {
     }
     this.self.setLook(store.self.appearance);
     const [x, y, z] = client.position;
-    const clip = selfClip(client, store.seated);
+    const own = client.ride && client.kindOf(client.ride.vehicle);
+    const pose = this.boarding.show(
+      'self',
+      { x, y, z, facing: client.facing, clip: selfClip(client, store.seated), speed: client.speed },
+      own ? { index: client.ride!.vehicle, kind: own, seat: client.ride!.seat } : null,
+      (index) => client.vehicleNow(index),
+      dt,
+    );
+    const { clip } = pose;
     this.reactions.see('self', clip, x, y, z, this.clock);
     this.self.update(
       {
-        x,
-        y,
-        z,
-        facing: client.facing,
-        clip,
+        ...pose,
         ...(this.wet && (clip === 'walking' || clip === 'idle')
           ? { umbrella: hashString(`umbrella:${store.self.id}`) }
           : {}),
-        speed: client.speed,
         mouth: store.talking ? client.mouthOf() : null,
         ...(store.photo?.selfie
           ? { selfie: true, watch: [eye.x, eye.y, eye.z] as const, feeling: FRIENDLY }
@@ -323,9 +326,11 @@ export class People {
         ...(client.ride
           ? {
               crank: this.crankAt(client, x, z),
-              car: LOW.has(client.kindOf(client.ride.vehicle)),
+              car: isCar(client.kindOf(client.ride.vehicle)),
             }
-          : { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }),
+          : this.boarding.moving('self')
+            ? {}
+            : { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }),
       },
       dt,
     );
@@ -345,6 +350,20 @@ export class People {
         bubble: client.bubble.text,
         opacity: 1,
       });
+  }
+
+  /** Every vehicle near enough to be drawn, with its place now. */
+  private *rides(client: GameClient): Generator<{
+    index: number;
+    kind: VehicleKind;
+    at: { x: number; y: number; z: number; yaw: number };
+  }> {
+    if (!isOutdoors(client.zone)) return;
+    for (const index of client.vehicles.keys()) {
+      const kind = client.kindOf(index);
+      const at = client.vehicleNow(index);
+      if (kind && at) yield { index, kind, at };
+    }
   }
 
   /** The ball somebody carries, as the arms need to know it. */
@@ -370,11 +389,21 @@ export class People {
       if (remote && client.isPresent(remote)) continue;
       view.dispose();
       this.players.delete(id);
+      this.boarding.forget(id);
     }
     for (const [id, remote] of client.remotes) {
       if (!client.isPresent(remote)) continue;
-      const at = remote.motion.sample(client.remoteTime);
-      if (!at) continue;
+      const sent = remote.motion.sample(client.remoteTime);
+      if (!sent) continue;
+      const { animation } = sent;
+      const sits = animation.startsWith('sit') || RIDING.has(animation);
+      const at = this.boarding.show(
+        id,
+        { ...sent, clip: animation },
+        sits ? seatAt(this.rides(client), sent.x, sent.y, sent.z) : null,
+        (index) => client.vehicleNow(index),
+        dt,
+      );
       let view = this.players.get(id);
       if (!view) {
         const met = this.meet(remote.info.appearance, remote.info.entity * 0.37);
@@ -385,24 +414,23 @@ export class People {
       view.setLook(remote.info.appearance);
       view.group.visible = this.shows(at.y);
       if (!view.group.visible) continue;
-      this.reactions.see(id, at.animation, at.x, at.y, at.z, this.clock);
+      this.reactions.see(id, at.clip, at.x, at.y, at.z, this.clock);
       const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
       const skip = this.lod(view, distance);
       const { y } = at;
-      if (distance < STEPS_HEARD + 8 && (at.animation === 'walking' || at.animation === 'running'))
-        this.walkers.push({ id, x: at.x, y, z: at.z, speed: at.animation === 'running' ? 5 : 1.8 });
+      if (distance < STEPS_HEARD + 8 && (at.clip === 'walking' || at.clip === 'running'))
+        this.walkers.push({ id, x: at.x, y, z: at.z, speed: at.clip === 'running' ? 5 : 1.8 });
       view.update(
         {
           ...at,
-          clip: at.animation,
-          car: inCar(client, at.animation, at.x, at.z),
+          car: inCar(client, at.clip, at.x, at.z),
           mouth: store.speakers[id] ? client.mouthOf(id) : null,
           ball: distance < 40 ? this.ballOf(client, client.heldNear(at.x, at.y, at.z)) : null,
-          ...(this.wet && (at.animation === 'walking' || at.animation === 'idle')
+          ...(this.wet && (at.clip === 'walking' || at.clip === 'idle')
             ? { umbrella: hashString(`umbrella:${id}`) }
             : {}),
-          ...(at.animation === 'cycling' ? { crank: this.crankAt(client, at.x, at.z) } : {}),
-          ...(distance < 14 && !RIDING.has(at.animation)
+          ...(at.clip === 'cycling' ? { crank: this.crankAt(client, at.x, at.z) } : {}),
+          ...(distance < 14 && !RIDING.has(at.clip) && !this.boarding.moving(id)
             ? { ground: (gx: number, gz: number) => client.collision.groundHeight(gx, gz, y) }
             : {}),
         },
@@ -415,7 +443,7 @@ export class People {
       this.labels.push({
         key: id,
         x: at.x,
-        y: at.y + (at.animation.startsWith('sit') ? 1.6 : 1.98),
+        y: at.y + (at.clip.startsWith('sit') ? 1.6 : 1.98),
         z: at.z,
         name: store.settings.showNameplates ? remote.info.name : '',
         tone: remote.info.staff ? 'staff' : friends.has(id) ? 'friend' : 'player',

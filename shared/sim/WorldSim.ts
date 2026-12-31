@@ -72,7 +72,7 @@ import type { CampusId, Interactable, MinigameId, ZoneId } from '../world/types'
 import { createCollision, getInteractable, getZone, isZoneId, ZONE_IDS } from '../world/zones';
 import { besideVehicles, stepDrive } from '../traffic/drive';
 import { Traffic, type Walker } from '../traffic/Traffic';
-import { VEHICLES } from '../traffic/kinds';
+import { isCar, VEHICLES } from '../traffic/kinds';
 import { Ball, BALL_CAMPUS } from './Ball';
 import { BALL_REACH, ballsIn, hoopsIn, LooseBall, targetHoop, type Body } from './LooseBalls';
 import { Gatherings } from './Gatherings';
@@ -490,7 +490,7 @@ export class WorldSim {
     const [x, y, z] = player.state.position;
     const { facing, velocity } = player.state;
     const speed = -(velocity[0] * Math.sin(facing) + velocity[2] * Math.cos(facing));
-    traffic.steer(it, { x, y, z, yaw: facing, speed });
+    traffic.steer(it, { x, y, z, yaw: facing, speed, wheel: velocity[1] });
   }
 
   private stepTraffic(now: number): void {
@@ -585,7 +585,9 @@ export class WorldSim {
     const out = width / 2 + 0.6;
     // Drivers get out on the left, everyone else on the right.
     const side = player.ride.seat % 2 === 0 ? -1 : 1;
-    for (const forward of [0, 0.9, -0.9]) {
+    // Beside their own door first.
+    const own = isCar(it.kind) ? VEHICLES[it.kind].seats[player.ride.seat].forward : 0;
+    for (const forward of [own, own + 0.9, own - 0.9]) {
       beside(side * out, forward);
       beside(-side * out, forward);
     }
