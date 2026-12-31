@@ -1,5 +1,20 @@
 # Implementation progress
 
+## 4.0, in progress
+
+| Part                       | State                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Baseline                   | Done: 3.0 installed, tested, built, and started from a clean checkout                                         |
+| Asset pipeline             | Lawn, trees, clouds, and materials from Poly Haven scans (CC0), checked by the asset registry                 |
+| Landmarks and housing      | 14 landmarks and 7 groups of residences redrawn from photographs. [Which, and how well](BUILDING_COVERAGE.md) |
+| Other exteriors            | Not started                                                                                                   |
+| Light, sky, grounds        | Done, first pass                                                                                              |
+| Movement                   | Recorded walk, jog, run, laugh, and sitting down. [How it works](ANIMATION_SYSTEM.md)                         |
+| Hair, eyes, cloth          | Done, first pass: 26 styles grown on the head. [How it works](CHARACTER_PIPELINE.md)                          |
+| Character creator, clothes | Not started                                                                                                   |
+| Everything after           | Interiors, vehicles, crowds, sound, camera, phone, speed, scaling, security, beta: not started                |
+| Speed on real hardware     | UNVERIFIED: `npm run performance` on a computer with a graphics card                                          |
+
 ## 3.0
 
 | Part                         | State                                                                                                               |

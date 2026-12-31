@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: 4.0
+
+- **Landmarks and housing drawn from photographs.** 14 landmarks and seven groups of residences on both campuses are rebuilt from pictures of the real buildings, in volumes of their own height.
+- **Grounds.** Lawns, trees, clouds, brick, and pavement are new, made from CC0 photographs and scans, with softer colours in the final picture.
+- **People move like people.** Walking, jogging, running, laughing, and sitting down follow recordings of real people, and everybody has a walk of their own.
+- **Hair.** Hair grows lock by lock on each head. Eight new styles: short coils, high top, beach waves, long curls, puffs, box braids, twists, and cornrows.
+- **Faces and clothes.** New eyes, brows, and lashes, softer folds, and calmer colours.
+- `npm run studio` photographs people for review.
+
 ## 3.0.0
 
 - **Landmark buildings.** 26 buildings have their own front: Kennesaw Hall's glass drum, the gate and round tower of the Carmichael Student Center, Burruss's stepped tower, and more. [BUILDING_COVERAGE.md](docs/BUILDING_COVERAGE.md) says for each whether it follows a photograph, a published text, or only its type. Kennesaw is tan brick, as in the photographs, and Marietta red.

@@ -14,17 +14,32 @@ export interface PeopleKit {
  * One material draws whole people: skin, hair, eyes and cloth share an atlas, and a vertex
  * attribute says how rough each spot is and where hair grows straight out of the skin.
  */
-export function personMaterial(atlas: THREE.Texture, rich: boolean): THREE.Material {
+export function personMaterial(
+  atlas: THREE.Texture,
+  rich: boolean,
+  direct = false,
+): THREE.Material {
   const shared = {
     map: atlas,
     vertexColors: true,
     color: new THREE.Color(TINT_SCALE, TINT_SCALE, TINT_SCALE),
     alphaTest: 0.42,
+    // Hair, lashes and brows are finer than a pixel: they cover a share of it.
+    alphaToCoverage: rich,
     side: THREE.DoubleSide,
   };
   const material = rich
     ? new THREE.MeshStandardMaterial({ ...shared, roughness: 1, metalness: 0 })
     : new THREE.MeshLambertMaterial(shared);
+  if (direct)
+    // Drawn straight to a page, the share of a pixel that hair covers must not make it see-through.
+    Object.assign(material, {
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.ZeroFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneFactor,
+    });
   // Without this, double-sided shadow casting darkens the body's own lit side.
   material.shadowSide = THREE.FrontSide;
   material.onBeforeCompile = (shader) => {
@@ -59,12 +74,9 @@ float soft(vec3 p) {
         mix(grain(i + vec3(0, 1, 1)), grain(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 bool isHair() { return vSurface.z > 0.4 && vSurface.z < 0.6; }
+bool isCard() { return isHair() && vSurface.w > 0.5; }
 bool isSkin() { return vSurface.z > 0.9; }
-bool isCloth() { return vSurface.z < 0.1 && vSurface.x > 0.5; }
-// Tight coils break up in every direction; other hair runs in strands down the head.
-vec3 strand() {
-  return vSurface.x > 0.8 ? vRest * 230.0 : vRest * vec3(620.0, 26.0, 620.0);
-}`,
+bool isCloth() { return vSurface.z < 0.1 && vSurface.x > 0.5; }`,
       )
       .replace(
         '#include <color_fragment>',
@@ -74,11 +86,8 @@ vec3 strand() {
   float hairs = grain(floor(vRest * vec3(900.0, 420.0, 900.0)));
   diffuseColor.rgb *= 1.0 + vSurface.y * near * (hairs - 0.5) * 0.55;
   if (isHair()) {
-    float lock = soft(strand());
-    // The hairline thins out strand by strand instead of ending in a clean edge.
-    if (vSurface.w > 0.02 && lock < vSurface.w * 0.95 - 0.12) discard;
-    diffuseColor.rgb *= mix(1.0, 0.55 + lock * 0.9, near);
-    diffuseColor.rgb *= 0.86 + 0.28 * soft(vRest * vec3(90.0, 9.0, 90.0));
+    // No two locks on a head have quite the same colour.
+    diffuseColor.rgb *= 0.88 + 0.24 * soft(vRest * vec3(70.0, 9.0, 70.0));
   } else if (isSkin()) {
     float blotch = soft(vRest * 38.0) - 0.5;
     diffuseColor.rgb *= vec3(1.0) + vec3(0.05, -0.05, -0.07) * blotch;
@@ -98,6 +107,30 @@ vec3 strand() {
     if (!rich) return;
     shader.fragmentShader = shader.fragmentShader
       .replace(
+        '#include <alphatest_fragment>',
+        `#ifdef ALPHA_TO_COVERAGE
+{
+  float crisp = max(fwidth(diffuseColor.a), 0.001);
+  float edged = clamp((diffuseColor.a - 0.35) / crisp + 0.5, 0.0, 1.0);
+  // Up close every strand has an edge. Further off, strand and gap blend into a share. The
+  // grain keeps locks that lie on each other from leaving the same gaps.
+  float blur = smoothstep(0.35, 1.1, crisp);
+  float speck = grain(vec3(gl_FragCoord.xy, floor(vRest.x * 90.0) + floor(vRest.z * 90.0) * 7.0)) - 0.5;
+  diffuseColor.a = mix(edged, clamp(diffuseColor.a * 1.45 + speck * 0.4, 0.0, 1.0), blur);
+  if (diffuseColor.a < 0.06) discard;
+}
+#else
+  if (diffuseColor.a < alphaTest) discard;
+#endif`,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+// Cards of hair are lit like the round mass they are part of, from either side.
+if (isHair()) normal = normalize(vNormal);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
 roughnessFactor = clamp(vSurface.x, 0.05, 1.0);`,
@@ -110,12 +143,14 @@ if (vViewPosition.z < 9.0) {
   float close = 1.0 - smoothstep(1.2, 3.5, vViewPosition.z);
   float middle = 1.0 - smoothstep(4.0, 9.0, vViewPosition.z);
   float relief = 0.0;
-  if (isHair()) relief = soft(strand()) * (vSurface.x > 0.8 ? 0.0021 : 0.0006) * middle;
-  else if (isSkin()) relief = soft(vRest * 900.0) * 0.00007 * close;
+  if (isSkin()) relief = soft(vRest * 900.0) * 0.00007 * close;
   else if (isCloth()) {
-    vec3 drape = vRest * vec3(17.0, 9.0, 17.0);
-    drape.y += soft(vRest * 11.0) * 2.4;
-    relief = abs(soft(drape) - 0.5) * 0.011 * middle
+    // Broad soft folds that run mostly across the body, with finer ones between them.
+    vec3 drape = vRest * vec3(6.0, 15.0, 6.0);
+    drape.y += soft(vRest * 7.0) * 3.0;
+    float fold = soft(drape);
+    float crease = soft(drape * 2.3 + 11.0);
+    relief = (fold * 0.0065 + fold * crease * 0.0045) * middle
       + (soft(vRest * vec3(1300.0, 700.0, 1300.0)) - 0.5) * 0.00022 * close;
   }
   vec3 px = dFdx(-vViewPosition);
@@ -137,16 +172,28 @@ if (vViewPosition.z < 9.0) {
   float bleed = smoothstep(-0.35, 0.1, around) * (1.0 - smoothstep(0.1, 0.5, around));
   reflectedLight.directDiffuse += vSurface.z * step(0.9, vSurface.z) * bleed * directionalLights[0].color
     * diffuseColor.rgb * vec3(0.075, 0.022, 0.012);
-  if (isHair() && vSurface.x < 0.8) {
-    // Two bands of shine across the strands, the second in the colour of the hair.
-    vec3 along = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-    vec3 fibre = normalize(along - normal * dot(along, normal) + normal * (soft(strand()) - 0.5) * 0.35);
-    vec3 half_ = normalize(directionalLights[0].direction + normalize(vViewPosition));
-    float across = sqrt(max(0.0, 1.0 - pow(dot(fibre, half_), 2.0)));
-    float lit = clamp(around * 0.7 + 0.3, 0.0, 1.0);
-    reflectedLight.directSpecular *= 0.25;
-    reflectedLight.directSpecular += directionalLights[0].color * lit
-      * (pow(across, 140.0) * 0.012 + pow(across, 34.0) * 0.055 * diffuseColor.rgb);
+  if (isHair()) {
+    reflectedLight.directSpecular *= 0.1;
+    reflectedLight.indirectSpecular *= 0.25;
+    if (vSurface.x < 0.8) {
+      // Strands run down the picture, so its slope across the screen gives their direction.
+      vec3 px = dFdx(-vViewPosition);
+      vec3 py = dFdy(-vViewPosition);
+      vec2 ux = dFdx(vMapUv);
+      vec2 uy = dFdy(vMapUv);
+      vec3 along = (py * ux.x - px * uy.x) * sign(ux.x * uy.y - uy.x * ux.y);
+      float size = length(along);
+      along = size > 1e-9 ? along / size : vec3(0.0, 1.0, 0.0);
+      // Two bands of shine across the strands, the second in the colour of the hair.
+      float rough_ = soft(vRest * vec3(500.0, 30.0, 500.0)) - 0.5;
+      vec3 half_ = normalize(directionalLights[0].direction + normalize(vViewPosition));
+      float a1 = dot(normalize(along + normal * (0.08 + rough_ * 0.18)), half_);
+      float a2 = dot(normalize(along - normal * (0.12 + rough_ * 0.3)), half_);
+      float lit = clamp(around * 0.75 + 0.25, 0.0, 1.0);
+      reflectedLight.directSpecular += directionalLights[0].color * lit * diffuseColor.a
+        * (pow(sqrt(max(0.0, 1.0 - a1 * a1)), 110.0) * 0.012
+          + pow(sqrt(max(0.0, 1.0 - a2 * a2)), 30.0) * 0.08 * diffuseColor.rgb);
+    }
   }
   // Wet corners of the eyes and lips glint, but never outshine the sky.
   reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(isSkin() ? 0.35 : 1.2));
@@ -184,9 +231,14 @@ export async function loadAtlas(limit = 4096): Promise<THREE.Texture> {
 }
 
 /** Everything needed to draw people in one renderer. */
-export async function openPeople(options: { rich: boolean; atlas?: number }): Promise<PeopleKit> {
+export async function openPeople(options: {
+  rich: boolean;
+  atlas?: number;
+  /** Drawn onto the page itself, not into the game's own picture. */
+  direct?: boolean;
+}): Promise<PeopleKit> {
   const [library, atlas] = await Promise.all([loadPeople(), loadAtlas(options.atlas)]);
-  const material = personMaterial(atlas, options.rich);
+  const material = personMaterial(atlas, options.rich, options.direct);
   return {
     library,
     material,

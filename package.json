@@ -36,6 +36,8 @@
     "assets:textures": "python3 scripts/assets/textures.py",
     "assets:lawn": "python3 scripts/assets/lawn.py",
     "assets:photographs": "python3 scripts/assets/photographs.py",
+    "assets:motion": "tsx scripts/assets/motion.ts",
+    "studio": "tsx scripts/studio.ts",
     "assets:people": "python3 scripts/assets/people.py",
     "geo": "tsx scripts/geo/build.ts",
     "geo:check": "tsx scripts/geo/build.ts --check",

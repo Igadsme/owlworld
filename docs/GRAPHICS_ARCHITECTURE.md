@@ -2,6 +2,13 @@
 
 OwlWorld draws with three.js 0.171 on WebGL 2. This page says how a frame is made, what each quality level changes, and why the renderer was kept.
 
+## New in 4.0
+
+- **Lawns** are a scanned lawn texture with two rings of blades that share its colour and shading (`world/ground.ts`).
+- **Leaves and hair** use alpha to coverage: sharp edges up close, and far away the share of a pixel they cover, so crowns neither shimmer nor turn solid.
+- **Clouds** are photographs placed in the sky dome (`world/sky.ts`).
+- **Buildings** can be made of several volumes, each with its own height, walls, and windows (`Mass` in `world/designs.ts`).
+
 ## From map to picture
 
 1. **Ground.** The height grid of the campus becomes a mesh cut along the edges of streets, walks, lots, and lawns, so a kerb is a real edge and not a blurry picture (`world/ground.ts`).
@@ -28,7 +35,7 @@ OwlWorld draws with three.js 0.171 on WebGL 2. This page says how a frame is mad
 2. Bloom through a chain of smaller and smaller copies.
 3. Sunbeams, marched from the depth buffer towards the sun. High only.
 4. Lens blur around a focus distance, only in photo mode.
-5. Haze, colour grading, ACES tone mapping, a slight vignette, and dither.
+5. Haze, colour grading, Khronos Neutral tone mapping (ACES turned brick orange), a slight vignette, and dither.
 
 The Light effects setting turns this off (Low), on without sunbeams (Medium), or fully on. With it off, the browser smooths edges itself and nothing extra is drawn. Screen-space reflections, motion blur, and temporal smoothing are not implemented.
 

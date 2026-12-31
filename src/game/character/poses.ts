@@ -1,6 +1,7 @@
 import { clamp, TAU } from '../../../shared/core/math';
 import type { AnimationName } from '../../../shared/protocol/binary';
 import { calm, writeFace, type Expression, type Mouth } from './face';
+import { addRecording, lengthOf } from './motion';
 import { BONE, BONES, type BoneName, type SidedBone } from './rig';
 
 /** Networked animations plus local-only ones for landings, NPC routines, and the preview. */
@@ -79,7 +80,7 @@ function breathe(p: PoseWriter, t: number, amount = 1): void {
   const b = sin(t * 1.7) * amount;
   p.turn('chest', 0.018 * b)
     .turn('head', -0.012 * b, sin(t * 0.41) * 0.1 * amount)
-    .both('arm', 0, 0, 0.07 + 0.012 * b);
+    .both('arm', 0, 0, 0.04 + 0.012 * b);
 }
 
 /** A smooth loop through evenly spaced samples, in degrees, returned in radians. */
@@ -98,72 +99,62 @@ function loop(samples: readonly number[]): (phase: number) => number {
   };
 }
 
-/**
- * How far each joint bends through one stride, from heel strike to the next heel strike of the
- * same foot. The figures are the usual ones for healthy adults from gait studies, every 10%.
- */
-const GAIT = {
-  walk: {
-    hip: loop([30, 25, 15, 5, -5, -10, -3, 15, 28, 33]),
-    knee: loop([6, 16, 16, 10, 6, 11, 35, 60, 52, 20]),
-    ankle: loop([0, -4, 4, 8, 11, 8, -14, -10, -1, 2]),
-    toe: loop([0, 0, 0, 0, 6, 26, 24, 0, 0, 0]),
-  },
-  run: {
-    hip: loop([34, 31, 17, 0, -11, -6, 14, 38, 50, 45]),
-    knee: loop([18, 38, 38, 22, 18, 46, 86, 98, 74, 34]),
-    ankle: loop([4, 15, 21, 6, -22, -16, -6, 0, 3, 5]),
-    toe: loop([0, 0, 4, 18, 26, 0, 0, 0, 0, 0]),
-  },
+/** Toes were not recorded: these are the usual figures from gait studies, every 10% of a stride. */
+const TOES = {
+  walk: loop([0, 0, 0, 0, 6, 26, 24, 0, 0, 0]),
+  run: loop([0, 0, 4, 18, 26, 0, 0, 0, 0, 0]),
 } as const;
+
+/** How somebody gets along. */
+export interface Gait {
+  /** Length of a step: 1 is a long one. */
+  reach: number;
+  /** 0 walks, 1 runs, and between the two is a jog. */
+  jog: number;
+  /** 0 walks upright and briskly, 1 slouches along. */
+  slouch: number;
+}
+const STROLL: Gait = { reach: 1, jog: 0, slouch: 0 };
+
+/** Nobody walks at the speed of a run: a fast walk turns into a jog on the way. */
+export function jogging(speed: number, run: boolean): number {
+  const t = clamp((speed - (run ? 1.6 : 2.4)) / (run ? 2 : 2.2), 0, 1);
+  return t * t * (3 - 2 * t);
+}
 
 /** Steps get longer with speed, up to a point; past that they get quicker. */
 export function strideReach(speed: number, run: boolean): number {
   return run ? clamp(0.55 + speed * 0.085, 0.6, 1.15) : clamp(0.45 + speed * 0.29, 0.5, 1.22);
 }
 
+/** Reach of the steps that were recorded. */
+const RECORDED = { walk: 0.88, run: 0.95 } as const;
+
 /** `cycle` is measured in strides, so feet stay planted at any speed. */
-function stride(p: PoseWriter, cycle: number, run: boolean, reach: number): void {
-  const gait = run ? GAIT.run : GAIT.walk;
-  const lean = run ? 0.11 + reach * 0.05 : 0.02 + reach * 0.02;
+function stride(p: PoseWriter, cycle: number, { reach, jog, slouch }: Gait): void {
+  const { out } = p;
+  const walk = 1 - jog;
+  const slow = clamp(reach / RECORDED.walk, 0.55, 1.18);
+  const fast = clamp(reach / RECORDED.run, 0.6, 1.12);
+  let sway = 0;
+  if (walk > 0) {
+    if (slouch > 0) sway += addRecording(out, 'slouch', cycle, walk * slouch, slow)[0] * walk;
+    if (slouch < 1)
+      sway += addRecording(out, 'walk', cycle, walk * (1 - slouch), slow)[0] * walk * 0.5;
+  }
+  if (jog > 0) addRecording(out, 'run', cycle, jog, fast);
   for (const [side, phase] of [
     ['L', 0],
     ['R', 0.5],
   ] as const) {
     const at = cycle + phase;
-    const out = side === 'L' ? 1 : -1;
-    const hip = gait.hip(at) * reach;
-    const knee = gait.knee(at) * (0.35 + 0.65 * reach);
-    p.turn(`thigh${side}`, -hip - lean, 0, 0)
-      .turn(`shin${side}`, knee)
-      .turn(`foot${side}`, -gait.ankle(at) * (0.4 + 0.6 * reach))
-      .turn(`toe${side}`, -gait.toe(at) * reach);
-    // Each arm swings with the opposite leg.
-    const swing = gait.hip(at + 0.5) * reach;
-    if (run)
-      p.turn(`arm${side}`, 0.42 - swing * 0.95, 0, out * 0.1).turn(
-        `fore${side}`,
-        -1.45 - swing * 0.3,
-        0,
-        -out * 0.16,
-      );
-    else
-      p.turn(`arm${side}`, 0.13 - swing * 0.75, 0, out * 0.045).turn(
-        `fore${side}`,
-        -0.2 - Math.max(0, swing) * 0.45,
-      );
-    if (run) p.both('knuckle', 0, 0, -0.35).both('finger', 0, 0, -0.35);
+    p.turn(`toe${side}`, -(TOES.walk(at) * walk + TOES.run(at) * jog) * reach);
   }
-  const twist = sin(cycle * TAU + 1.2) * reach;
-  const sway = sin(cycle * TAU);
-  p.hips(0, 0, sway * (run ? 0.012 : 0.02))
-    .turn('hips', lean, twist * 0.075, sway * (run ? 0.03 : 0.045))
-    .turn('spine', lean * 0.2, -twist * 0.07, -sway * 0.035)
-    .turn('chest', 0, -twist * (run ? 0.16 : 0.09), -sway * 0.02)
-    .turn('neck', -lean * 0.5, twist * 0.05, 0)
-    .turn('head', -lean * 0.6, twist * 0.04, 0);
+  p.hips(0, 0, sway * 0.5)
+    .both('knuckle', 0, 0, -0.35 * jog)
+    .both('finger', 0, 0, -0.35 * jog);
   // Between push-off and landing a runner touches nothing.
-  if (run) p.air(max(0, sin((cycle * 2 - 0.76) * Math.PI)) ** 2 * 0.05 * reach);
+  if (jog > 0) p.air(max(0, cos(TAU * (cycle * 2 - 0.88)) - 0.2) * 0.06 * reach * jog);
 }
 
 /** Pedals of the campus bicycle, relative to its rider. Metres. */
@@ -224,7 +215,7 @@ export function ramp(t: number, up: number, down: number, fade: number): number 
   return k * k * (3 - 2 * k);
 }
 
-type Author = (p: PoseWriter, t: number, cycle: number, reach: number) => void;
+type Author = (p: PoseWriter, t: number, cycle: number, gait: Gait) => void;
 
 const CLIPS: Record<ClipName, Author> = {
   idle: (p, t) => {
@@ -238,8 +229,8 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('thighL', -0.03)
       .turn('shinL', 0.06);
   },
-  walking: (p, _t, cycle, reach) => stride(p, cycle, false, reach),
-  running: (p, _t, cycle, reach) => stride(p, cycle, true, reach),
+  walking: (p, _t, cycle, gait) => stride(p, cycle, gait),
+  running: (p, _t, cycle, gait) => stride(p, cycle, gait),
   jumping: (p, t) => {
     const k = clamp(t * 5, 0, 1);
     p.air(0, 0)
@@ -367,14 +358,14 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('foreL', -0.62, 0, -0.12);
   },
   talk: (p, t) => {
-    CLIPS.idle(p, t, 0, 1);
+    CLIPS.idle(p, t, 0, STROLL);
     p.turn('armR', -0.45 + sin(t * 2.1) * 0.16, 0, -0.1)
       .turn('foreR', -0.95 + sin(t * 2.9) * 0.3)
       .turn('foreL', -0.35 + sin(t * 1.7) * 0.2)
       .turn('head', sin(t * 2.2) * 0.06, sin(t * 0.7) * 0.18);
   },
   phone: (p, t) => {
-    CLIPS.idle(p, t, 0, 1);
+    CLIPS.idle(p, t, 0, STROLL);
     scroll(p, t);
   },
   'sit-phone': (p, t) => {
@@ -383,7 +374,7 @@ const CLIPS: Record<ClipName, Author> = {
     scroll(p, t);
   },
   call: (p, t) => {
-    CLIPS.idle(p, t, 0, 1);
+    CLIPS.idle(p, t, 0, STROLL);
     p.turn('armR', -0.55, 0, 0.1)
       .turn('foreR', -2.15, 0.25, 0.1)
       .turn('handR', 0.1, 0.3)
@@ -392,7 +383,7 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('armL', -0.12 + sin(t * 0.9) * 0.08);
   },
   sip: (p, t) => {
-    CLIPS.idle(p, t, 0, 1);
+    CLIPS.idle(p, t, 0, STROLL);
     sip(p, t);
   },
   'sit-sip': (p, t) => {
@@ -475,15 +466,8 @@ const CLIPS: Record<ClipName, Author> = {
       .turn('head', 0.06, sin(t * 1.4) * 0.12);
   },
   laugh: (p, t) => {
-    const k = sin(t * 13) * 0.05;
-    p.hips(-0.04)
-      .both('thigh', -0.18)
-      .both('shin', 0.32)
-      .turn('spine', 0.26 + k)
-      .turn('chest', 0.16 + k)
-      .turn('head', -0.32 + k * 2)
-      .both('arm', -0.45, 0, 0.12)
-      .both('fore', -1.55, 0, -0.42);
+    const [side] = addRecording(p.out, 'laugh', t / lengthOf('laugh'), 1);
+    p.hips(0, 0, side * 0.9);
   },
   point: (p, t) => {
     breathe(p, t);
@@ -600,8 +584,15 @@ const CLIPS: Record<ClipName, Author> = {
   },
 };
 
-export function writePose(out: Pose, clip: ClipName, time: number, cycle: number, reach = 1): Pose {
-  CLIPS[clip](new PoseWriter(out), time, cycle, reach);
+export function writePose(
+  out: Pose,
+  clip: ClipName,
+  time: number,
+  cycle: number,
+  gait: Partial<Gait> = {},
+): Pose {
+  const jog = clip === 'running' ? 1 : 0;
+  CLIPS[clip](new PoseWriter(out), time, cycle, { ...STROLL, jog, ...gait });
   shoulders(out);
   return out;
 }
@@ -684,6 +675,10 @@ function soleAt(leg: Leg, build: Build): number {
 
 /** The part of a stride in which a foot carries weight, flat on the ground. */
 const STANCE = { walk: [0.1, 0.44], run: [0.06, 0.3] } as const;
+const stance = (jog: number): [from: number, to: number] => [
+  STANCE.walk[0] + (STANCE.run[0] - STANCE.walk[0]) * jog,
+  STANCE.walk[1] + (STANCE.run[1] - STANCE.walk[1]) * jog,
+];
 
 interface Stride {
   /** How far the body travels during one full stride, so that feet do not slide. */
@@ -691,12 +686,11 @@ interface Stride {
   /** Where the ankle is, relative to the hip, halfway through carrying the weight. */
   middle: number;
 }
-function measureStride(build: Build, run: boolean, reach: number): Stride {
-  const pose = createPose();
-  const clip = run ? 'running' : 'walking';
-  const [from, to] = run ? STANCE.run : STANCE.walk;
-  const start = legAt(writePose(pose, clip, 0, from, reach), build, 'L').z;
-  const end = legAt(writePose(pose, clip, 0, to, reach), build, 'L').z;
+const measuring = createPose();
+function measureStride(build: Build, gait: Gait): Stride {
+  const [from, to] = stance(gait.jog);
+  const start = legAt(writePose(measuring, 'walking', 0, from, gait), build, 'L').z;
+  const end = legAt(writePose(measuring, 'walking', 0, to, gait), build, 'L').z;
   return { length: Math.max(0.4, (start - end) / (to - from)), middle: (start + end) / 2 };
 }
 
@@ -724,8 +718,8 @@ function liftFoot(pose: Pose, build: Build, side: 'L' | 'R', lift: number, along
 }
 
 /** Joint curves alone let a loaded foot creep. This keeps it exactly level with the ground. */
-function holdFeet(pose: Pose, build: Build, cycle: number, run: boolean, stride: Stride): void {
-  const [from, to] = run ? STANCE.run : STANCE.walk;
+function holdFeet(pose: Pose, build: Build, cycle: number, jog: number, stride: Stride): void {
+  const [from, to] = stance(jog);
   const middle = (from + to) / 2;
   const ease = 0.07;
   for (const [side, offset] of [
@@ -833,17 +827,25 @@ export interface Motion {
 const LID_REST = 0.06;
 const LID_SHUT = 0.5;
 
+/** Seconds it takes to sit down. */
+const SIT_DOWN = 1.6;
+const sits = (clip: ClipName): boolean => clip.startsWith('sit') || clip === 'sleep';
+
 /** Plays one clip at a time and crossfades from wherever the body actually was. */
 export class Animator {
   private readonly current = createPose();
   private readonly from = createPose();
   private readonly target = createPose();
   private readonly out = createPose();
+  private readonly seat = createPose();
   private clip: ClipName = 'idle';
   private time: number;
   private cycle = 0;
   private blend = 1;
-  private reach = 1;
+  private readonly gait: Gait;
+  /** Seconds since somebody on their feet began to sit down, or Infinity. */
+  private lowering = Infinity;
+  private seen = false;
   private blinkIn: number;
   private glance = 0;
   private glanceTo = 0;
@@ -866,6 +868,8 @@ export class Animator {
     this.time = offset;
     this.cycle = offset % 1;
     this.blinkIn = 0.6 + ((offset * 7.3) % 4);
+    // Everybody has a walk of their own.
+    this.gait = { reach: 1, jog: 0, slouch: (offset * 3.7) % 1 };
   }
 
   resize(build: Build): void {
@@ -888,19 +892,27 @@ export class Animator {
     const looping =
       ['idle', 'phone', 'talk', 'call', 'sip'].includes(clip) || clip.startsWith('sit');
     if (!looping) this.time = 0;
+    // Whoever is first seen on a chair has been sitting there.
+    if (sits(clip) && !sits(this.clip) && this.seen) this.lowering = 0;
+    if (!sits(clip)) this.lowering = Infinity;
     this.clip = clip;
   }
 
   /** `speed` is ground speed in metres per second, which drives how long and quick the steps are. */
   update(dt: number, speed = 0, crank?: number): Pose {
+    this.seen = true;
     this.time += dt;
     const run = this.clip === 'running';
-    this.reach += (strideReach(speed, run) - this.reach) * Math.min(1, dt * 8);
-    const stride = this.build && measureStride(this.build, run, this.reach);
-    this.cycle += (dt * speed) / (stride?.length ?? (run ? 2.65 : 1.5) * this.reach);
-    writePose(this.target, this.clip, this.time, crank ?? this.cycle, this.reach);
-    if (this.build && stride && (run || this.clip === 'walking'))
-      holdFeet(this.target, this.build, this.cycle, run, stride);
+    const { gait } = this;
+    const moving = run || this.clip === 'walking';
+    const ease = Math.min(1, dt * 8);
+    gait.reach += (strideReach(speed, run) - gait.reach) * ease;
+    if (moving) gait.jog += (jogging(speed, run) - gait.jog) * ease;
+    const stride = this.build && moving ? measureStride(this.build, gait) : null;
+    this.cycle += (dt * speed) / (stride?.length ?? (1.5 + 1.15 * gait.jog) * gait.reach);
+    writePose(this.target, this.clip, this.time, crank ?? this.cycle, gait);
+    if (this.build && stride) holdFeet(this.target, this.build, this.cycle, gait.jog, stride);
+    if (this.lowering < SIT_DOWN) this.sitDown(dt);
     this.blend = Math.min(1, this.blend + dt / (BLEND[this.clip] ?? 0.2));
     const k = this.blend * this.blend * (3 - 2 * this.blend);
     for (let i = 0; i < POSE_SIZE; i += 1)
@@ -910,6 +922,22 @@ export class Animator {
     this.carry();
     this.face(dt);
     return this.out;
+  }
+
+  /** The way down onto a chair, from a recording, ending in the pose of the clip. */
+  private sitDown(dt: number): void {
+    this.lowering += dt;
+    const { target, seat } = this;
+    const at = Math.min(1, this.lowering / SIT_DOWN);
+    const settled = clamp((at - 0.55) / 0.45, 0, 1);
+    const k = settled * settled * (3 - 2 * settled);
+    seat.fill(0);
+    const leg = this.build ? this.build.thigh + this.build.shin : 0.85;
+    const [side, up, ahead] = addRecording(seat, 'sit-down', at, 1, 1, true);
+    seat[HIP] = side * leg;
+    seat[HIP + 2] = (ahead + 0.56) * leg;
+    seat[SEATED] = clamp((1.04 - up) / 0.36, 0, 1);
+    for (let i = 0; i < HIP + 6; i += 1) target[i] = seat[i] + (target[i] - seat[i]) * k;
   }
 
   /** Lets the body follow its own momentum, and the hips the way it is really going. */

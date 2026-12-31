@@ -15,7 +15,7 @@ The campus files in `data/geo/source` and `shared/world/data` are a derived data
 | Asset                                                    | Made from                                                                                                                  | Licence |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `public/assets/furniture.glb`, `public/assets/furniture` | Poly Haven models from the npm package `fitout-assets` 1.2.0                                                               | CC0 1.0 |
-| `public/assets/people.bin`, `public/assets/people.webp`  | MakeHuman body, skins, clothes, and hair from the npm package `ara3d-data` 1.4.0, adapted by `scripts/assets/people.py`    | CC0 1.0 |
+| `public/assets/people.bin`, `public/assets/people.webp`  | MakeHuman body, skins, and clothes from the npm package `ara3d-data` 1.4.0, adapted by `scripts/assets/people.py`          | CC0 1.0 |
 | Interior and wall pictures in `public/assets/textures`   | Poly Haven materials from the same package, adapted by `scripts/assets/textures.py`                                        | CC0 1.0 |
 | `public/assets/trees.glb`, leaf and bark pictures        | Generated with `@dgreenheck/ez-tree` 1.1.0 by Daniel Greenheck and its bundled pictures                                    | MIT     |
 | Brick, tan brick, and asphalt pictures                   | Poly Haven materials `red_brick`, `brick_wall_09`, `worn_asphalt`, adapted by `scripts/assets/photographs.py`              | CC0 1.0 |
@@ -23,7 +23,9 @@ The campus files in `data/geo/source` and `shared/world/data` are a derived data
 
 Poly Haven artists whose work is in the packages we draw from: James Ray Cock, Kirill Sannikov, Patrik Pangerl, Vibrant Nordic, Kuutti Siitonen, Ethan Place, John Malcolm, Serhii Khromov, Rico Cilliers, Rob Tuytel, Dimitrios Savva, Amal Kumar, Charlotte Baglioni, Jenelle van Heerden, Sergej Majboroda, Caspian Fortune, Ulan Cabanilla, Fran Calvente, Flo Tasser, Amin, and colormass.
 
-MakeHuman data was released by Data Collection AB, Joel Palmius, and Jonas Hauquier. Hair and clothes from its community packs are by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, and wdg. The motion capture in the same package is not used.
+MakeHuman data was released by Data Collection AB, Joel Palmius, and Jonas Hauquier. Clothes from its community packs are by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, and wdg. Hair and eyes are drawn by `scripts/assets/strands.py` and `people.py`.
+
+`src/game/character/motion.json` holds recorded human motion, turned into angles for our bones by `scripts/assets/motion.ts`. The recordings are from the CMU Graphics Lab Motion Capture Database, as cut and looped in the npm package `ara3d` 0.34.0 (MIT, Joshua Olatunde). CMU allows use in any product and asks that the motion is not sold by itself. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 `scripts/assets/sources.json` pins the package versions and `scripts/assets/integrity.json` their checksums. `npm run assets:fetch` downloads them, and `scripts/assets/polyhaven.json` pins the Poly Haven files by checksum; the finished files are checked in, so playing and building need no download.
 

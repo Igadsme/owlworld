@@ -71,6 +71,15 @@ export const HAIR_STYLES = [
   'straight',
   'plait',
   'fade',
+  // New in 4.0. Saved looks name their style, so the order is only the order in the editor.
+  'coils',
+  'high-top',
+  'beach-waves',
+  'long-curls',
+  'puffs',
+  'box-braids',
+  'twists',
+  'cornrows',
 ] as const;
 export const FRAMES = ['feminine', 'neutral', 'masculine'] as const;
 export const AGES = ['young', 'older'] as const;
@@ -226,7 +235,9 @@ export function randomAppearance(seed: number): Appearance {
   const womanly = frame === 'feminine';
   const skin = Math.floor(rng() * SKIN_TONES.length);
   const styles: readonly Appearance['hair'][] = womanly
-    ? HAIR_STYLES.filter((style) => !['none', 'buzz', 'crop', 'short', 'fade'].includes(style))
+    ? HAIR_STYLES.filter(
+        (style) => !['none', 'buzz', 'crop', 'short', 'fade', 'high-top'].includes(style),
+      )
     : frame === 'masculine'
       ? ['buzz', 'short', 'swept', 'curly', 'waves', 'crop', 'afro', 'locs', 'fade', 'crop']
       : HAIR_STYLES.slice(1);

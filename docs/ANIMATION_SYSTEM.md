@@ -1,19 +1,30 @@
 # Movement and faces
 
-All movement is made in code and works on every body. There is no motion capture, because bodies differ in every length and a recorded step would slide on most of them.
+Walking, jogging, running, laughing, and sitting down follow recordings of real people. Everything else is written in code. Both work on every body, because the feet are placed afterwards for the legs that person has.
+
+## From a recording to a clip
+
+`npm run assets:motion` reads takes from the CMU Motion Capture Database (see [ASSET_LICENSES.md](ASSET_LICENSES.md)) and writes a few dozen frames of each to `src/game/character/motion.json`:
+
+1. Every limb is turned from the way the actor's skeleton rests to the way ours does.
+2. Knees and elbows become true hinges: the thigh or upper arm turns until the joint below folds in one direction only.
+3. The rest is written as small angles that change smoothly, so clips can be blended.
+4. Loops start at the moment the left foot is furthest forward, so a walk and a run can be mixed in step.
+
+In the game `poses.ts` mixes an upright and a slouching walk differently for every person, scales the movement with the length of the steps, and slides from a walk into a jog and a run as speed grows. Somebody who sits down leans forward and lowers themselves; whoever was sitting when first seen does not.
 
 ## From a clip to bones
 
-| Step                   | Where                   | What happens                                                                                        |
-| ---------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
-| 1. Clip                | `character/poses.ts`    | Writes joint angles for a moment in time. Walking and running follow joint curves of healthy adults |
-| 2. Hold the feet       | `poses.ts`, `holdFeet`  | A foot that carries weight moves back exactly as fast as the body moves on                          |
-| 3. Blend               | `poses.ts`, `Animator`  | Crossfades from wherever the body was, never from a fixed pose                                      |
-| 4. Momentum            | `Animator.carry`        | Leans into speeding up, slowing down, and bends. Hips turn towards the real direction of travel     |
-| 5. Face                | `character/face.ts`     | Mood of the clip, plus feelings, plus speech                                                        |
-| 6. Turning on the spot | `CharacterView.pivot`   | Feet stay where they stand. When a leg is twisted by 24 degrees that foot takes a small step        |
-| 7. Ground              | `poses.ts`, `plantFeet` | Legs bend to reach steps, slopes, pedals, and the floor in front of a chair                         |
-| 8. Hands               | `character/reach.ts`    | Two-bone reach brings a hand to a point in the world: another hand, an ear, the lips                |
+| Step                   | Where                   | What happens                                                                                    |
+| ---------------------- | ----------------------- | ----------------------------------------------------------------------------------------------- |
+| 1. Clip                | `character/poses.ts`    | Writes joint angles for a moment in time. Recorded movement is mixed in here                    |
+| 2. Hold the feet       | `poses.ts`, `holdFeet`  | A foot that carries weight moves back exactly as fast as the body moves on                      |
+| 3. Blend               | `poses.ts`, `Animator`  | Crossfades from wherever the body was, never from a fixed pose                                  |
+| 4. Momentum            | `Animator.carry`        | Leans into speeding up, slowing down, and bends. Hips turn towards the real direction of travel |
+| 5. Face                | `character/face.ts`     | Mood of the clip, plus feelings, plus speech                                                    |
+| 6. Turning on the spot | `CharacterView.pivot`   | Feet stay where they stand. When a leg is twisted by 24 degrees that foot takes a small step    |
+| 7. Ground              | `poses.ts`, `plantFeet` | Legs bend to reach steps, slopes, pedals, and the floor in front of a chair                     |
+| 8. Hands               | `character/reach.ts`    | Two-bone reach brings a hand to a point in the world: another hand, an ear, the lips            |
 
 Steps 6 and 8 are skipped for people who are far away.
 
@@ -48,4 +59,5 @@ An expression is six numbers: smile, open, wide, brows, doubt, and squint. Clips
 
 - Cloth and hair do not swing.
 - Fingers curl but do not wrap round exact shapes.
-- Clips are written by hand, so they are plainer than motion capture.
+- Only walking, running, laughing, and sitting down are recorded. Gestures and work are written by hand, so they are plainer.
+- Toes and fingers were not recorded. Toes follow figures from gait studies.

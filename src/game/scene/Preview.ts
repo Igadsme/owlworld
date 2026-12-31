@@ -55,7 +55,7 @@ export class Preview {
     pmrem.dispose();
     this.scene.environment = this.room.texture;
     this.scene.environmentIntensity = 0.55;
-    openPeople({ rich: true })
+    openPeople({ rich: true, direct: true })
       .then((kit) => {
         if (this.gone) {
           kit.dispose();
