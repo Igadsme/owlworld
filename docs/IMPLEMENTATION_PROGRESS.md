@@ -13,7 +13,8 @@ The plan, with what counts as done, is in [OWLWorld_5_IMPLEMENTATION_PLAN.md](..
 | M4 Interiors           | Scanned furniture and equipment, readable screens, glass walls, lift cabins, usable bins and fountains. [Every room counted](INTERIOR_COVERAGE.md)      |
 | M5 Weather and sound   | Falling leaves, gusts, rainbow, overheard conversations, air conditioning, clothing. Nobody has judged the sound by ear                                 |
 | M6 Vehicles            | New shuttle and pickup, doors, getting in and out, indicators. [How it works](VEHICLE_SYSTEM.md)                                                        |
-| M7 to M13              | Not started                                                                                                                                             |
+| M7 Campus life         | A year with exams, graduation, breaks, and summer. Friends walk together, lines move, lessons have a class. [How it works](NPC_SIMULATION.md)           |
+| M8 to M13              | Not started                                                                                                                                             |
 
 ## 4.0
 

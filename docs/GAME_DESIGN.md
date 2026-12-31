@@ -22,7 +22,7 @@ A day lasts 48 minutes, a week seven of those days, and a season eight. Everyone
 | Sunset Sessions | Legacy Gazebo, Kennesaw    | A band, lights, and an audience |
 | Stargazing Club | New Alumni Field, Marietta | A telescope and blankets        |
 
-These happen every day. Others have days of their own: a career fair, a study circle, open gym, film night, a morning ramble, robot night, a hackathon, and commencement. The calendar on the phone lists them.
+These happen every day. Others have days of their own: a career fair, a study circle, open gym, film night, a morning ramble, robot night, and a hackathon. Exam weeks bring a late breakfast in Kennesaw and coffee in the Marietta library, breaks a lantern evening, and graduation day a ceremony on each campus. The calendar on the phone lists them and says what part of the year it is.
 
 ## Things to do
 

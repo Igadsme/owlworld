@@ -4,6 +4,7 @@ import { emptyProgress, type Progress } from '../../shared/activities/quests';
 import { DEFAULT_APPEARANCE } from '../../shared/core/appearance';
 import { TICK_RATE } from '../../shared/core/controller';
 import { DAY_MS, HOUR_MS } from '../../shared/env/clock';
+import { isHeld, lessonsOn, termOf, YEAR_DAYS } from '../../shared/env/calendar';
 import { activeEvents, clubKey, daysLabel, EVENTS, hoursUntil } from '../../shared/env/events';
 import { daysKnown, metKey, type Moment } from '../../shared/npc/character';
 import { getNpcs } from '../../shared/npc/npcs';
@@ -74,9 +75,27 @@ describe('the campus week', () => {
     expect(at(3, 12)).not.toContain('career-fair');
     expect(daysLabel([1, 3])).toBe('Tuesday and Thursday');
     expect(daysLabel()).toBe('Every day');
-    expect(hoursUntil(10, [2], 12 * HOUR_MS)).toBeCloseTo(46);
-    expect(hoursUntil(10, [0], 12 * HOUR_MS)).toBeCloseTo(166);
-    expect(hoursUntil(10, [], 0)).toBe(Infinity);
+    const fair = { days: [2] };
+    expect(hoursUntil(10, (day) => isHeld(fair, day), 12 * HOUR_MS)).toBeCloseTo(46);
+    expect(hoursUntil(10, (day) => isHeld({}, day), 12 * HOUR_MS)).toBeCloseTo(22);
+    expect(hoursUntil(10, () => false, 0)).toBe(Infinity);
+  });
+
+  it('has a year with exams, graduation, breaks, and a quiet summer', () => {
+    const year = Array.from({ length: YEAR_DAYS }, (_, day) => termOf(day));
+    expect(new Set(year).size).toBe(5);
+    expect(termOf(-1)).toBe(termOf(YEAR_DAYS - 1));
+    const on = (day: number) => EVENTS.filter((event) => isHeld(event, day)).map(({ id }) => id);
+    year.forEach((term, day) => {
+      const today = on(day);
+      expect(today.includes('commencement')).toBe(term === 'graduation');
+      expect(today.includes('finals-breakfast')).toBe(term === 'exams');
+      expect(today.includes('lantern-evening')).toBe(term === 'break');
+      // What happens every day keeps happening, because quests count on it.
+      expect(today).toContain('sunset-sessions');
+      if (term === 'exams') expect(today).not.toContain('film-night');
+      if (term === 'break') expect(lessonsOn(undefined, day)).toBe(false);
+    });
   });
 
   it('places every event and class somewhere real', () => {
@@ -134,7 +153,10 @@ describe('classes and clubs', () => {
     expect(stats('ann')[courseKey(course.id)]).toBe(1);
     attend(4);
     const before = sim.get('ann')!.progress.feathers;
+    // Nobody teaches on graduation day.
     attend(7);
+    expect(stats('ann')[courseKey(course.id)]).toBe(2);
+    attend(9);
     expect(stats('ann')[courseKey(course.id)]).toBe(CLASSES_NEEDED);
     expect(sim.get('ann')!.progress.feathers).toBeGreaterThanOrEqual(before + 75);
     expect(sim.get('ann')!.progress.achievements).toContain('enrolled');
@@ -165,7 +187,8 @@ describe('classes and clubs', () => {
     join('ben', SX + 3);
     sim.handle('ann', { t: 'join', what: 'club', id: 'trail-club', on: true });
     expect(stats('ann')[clubKey('trail-club')]).toBe(1);
-    now = 5 * DAY_MS + 9.2 * HOUR_MS;
+    // The first Saturday of the summer term.
+    now = 12 * DAY_MS + 9.2 * HOUR_MS;
     for (const id of ['ann', 'ben'])
       sim.place(id, 'kennesaw', onGround('kennesaw', ...ramble.marker), 0);
     seconds(21);

@@ -1,5 +1,6 @@
 import { hashString } from '../core/math';
-import { formatHour, weatherAt, worldTime } from '../env/clock';
+import { termOf, type Term } from '../env/calendar';
+import { formatHour, weatherAt, worldTime, type WorldTime } from '../env/clock';
 import { nextEvent } from '../env/events';
 import type { Place } from '../world/campus';
 import {
@@ -11,7 +12,7 @@ import {
   sharedClub,
   wayTo,
 } from './character';
-import type { Npc } from './npcs';
+import { getNpc, type Npc } from './npcs';
 import type { NpcPose } from './routine';
 
 export interface DialogueChoice {
@@ -281,6 +282,14 @@ const SMALL_TALK: Record<string, string[]> = {
     'Is this going to be on the test? Everything is always on the test.',
     'I like to sit where I can see the clock.',
   ],
+  'taking an exam': [
+    'Shh. Question four. I know this one. I knew this one.',
+    'If I stare at the clock, does it slow down? Asking for my grade.',
+  ],
+  graduating: [
+    'Is my cap straight? Please say yes, there will be photographs.',
+    'I walked past this place on my first day. Now I get to walk across it.',
+  ],
   'working out': [
     'Two more sets. I said that four sets ago.',
     'The climbing wall is harder than it looks.',
@@ -311,14 +320,43 @@ const SMALL_TALK: Record<string, string[]> = {
   browsing: ['Do I need another notebook? Yes. Always yes.', 'These hats are dangerously good.'],
 };
 
-function smallTalk(npc: Npc, pose: NpcPose, hour: number): string {
+const TERM_TALK: Partial<Record<Term, string[]>> = {
+  exams: [
+    'I have slept four hours since Monday. Two of them were in the library.',
+    'Three exams down, one to go. Then I sleep until the next season.',
+  ],
+  graduation: [
+    'Four years, and they get the name wrong at the last second. I love it here.',
+    'If anybody asks, I am not crying. It is the pollen.',
+  ],
+  break: [
+    'It is so quiet. I heard a squirrel think earlier.',
+    'Everybody went home. I have the whole campus and no plans.',
+  ],
+  summer: [
+    'Summer term is the same as the others, except you can always find a seat.',
+    'Half of campus is at the beach. The other half is me.',
+  ],
+};
+/** What needs no remark about the time of year. */
+const SEASONED = new Set<NpcPose['activity']>(['taking an exam', 'graduating', 'sleeping']);
+
+function smallTalk(npc: Npc, pose: NpcPose, { hour, day }: WorldTime): string {
+  const season = TERM_TALK[termOf(day)];
+  // Every third thing people say is about the time of the year.
+  if (
+    season &&
+    !SEASONED.has(pose.activity) &&
+    hashString(`${npc.id}:${Math.floor(hour)}`) % 3 === 0
+  )
+    return season[hashString(npc.id) % season.length];
   const lines = SMALL_TALK[pose.activity] ?? SMALL_TALK.chatting;
   return lines[(hashString(npc.id) + Math.floor(hour)) % lines.length];
 }
 
 /** Generated conversation for crowd members, grounded in what they are doing right now. */
 export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number, listener: Listener): Tree {
-  const line = smallTalk(npc, pose, worldTime(epochMs).hour);
+  const line = smallTalk(npc, pose, worldTime(epochMs));
   const upcoming = nextEvent(epochMs);
   const weather = weatherAt(epochMs);
   const sky =
@@ -334,6 +372,7 @@ export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number, listener
               ? 'Looks like it might rain later.'
               : 'Too nice out to be indoors, honestly.';
   const club = sharedClub(npc, listener);
+  const friend = npc.friend && getNpc(npc.friend);
   const asked = askedPlaces(listener.zone);
   const doing = pose.motion === 'walk' ? `I am on my way to ${pose.place}.` : line;
   return {
@@ -351,7 +390,7 @@ export function crowdDialogue(npc: Npc, pose: NpcPose, epochMs: number, listener
         pose.motion === 'walk'
           ? `Heading over to ${pose.place}. You could come along.`
           : `Hanging out at ${pose.place} for a while. ${sky}`
-      }${club ? ` See you at the next ${club} meeting?` : ''}`,
+      }${friend ? ` ${friend.name} is usually not far away.` : ''}${club ? ` See you at the next ${club} meeting?` : ''}`,
       choices: [{ label: 'Anything going on today?', next: 'event' }, bye('Nice to meet you.')],
     },
     event: {
@@ -388,6 +427,7 @@ export function dialogueNode(
 /** What the crowd says first, for a server that can have it written afresh. */
 export function openingMoment(npc: Npc, pose: NpcPose, epochMs: number): Moment | null {
   if (npc.dialogue) return null;
-  const { hour } = worldTime(epochMs);
-  return momentFor(npc, pose, hour, weatherAt(epochMs).kind, smallTalk(npc, pose, hour));
+  const time = worldTime(epochMs);
+  const { hour } = time;
+  return momentFor(npc, pose, hour, weatherAt(epochMs).kind, smallTalk(npc, pose, time));
 }

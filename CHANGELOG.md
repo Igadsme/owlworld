@@ -16,6 +16,9 @@
 - **A new shuttle**, modelled in Blender: a low electric bus with rows of seats, rails, a driver's place, and ceiling lights that come on at night.
 - **A pickup truck** in the traffic and in the car parks, to drive like the other cars.
 - **Doors open.** People walk to their door, get in, and sit down, and walk along the aisle of the shuttle. The car waits until the door is shut. Indicators blink on the side you turn to.
+- **The campus has a year.** Exam weeks fill the libraries, graduation puts students in square caps on the terraces with their friends around them, breaks empty the paths, and summer is quiet. There are five new events, and the phone and the event board say what time of the year it is.
+- **Friends and lines.** Friends spend the day side by side, strangers keep right on the paths, and the lines at the counters move up as people are served. Lessons fill a room instead of scattering over the building.
+- The event board no longer shows weekly events on the wrong day.
 - `npm run fronts` photographs single buildings in a few seconds.
 
 ## 4.0.0

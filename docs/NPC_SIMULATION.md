@@ -12,10 +12,15 @@ People near a player wave back, clap along, or laugh when the player does, after
 
 - **Classes, meals, work, free time, sleep.** Students go to class, lecturers teach, staff look after buildings. Before 4:30 PM nearly half of a student's blocks are classes.
 - **Days of the week.** Saturday and Sunday have no classes. Clubs, the career fair, film night, and other weekly events draw their own visitors on their own days.
+- **The year.** It has 32 campus days, and `shared/env/calendar.ts` says what each is: classes, exam days, graduation, holiday breaks, or the summer term. The dates are the game's own and not those of any real university. In exam week students sit exams, and more than half again as many people study. On graduation day the graduates sit on the terraces in square caps, and stand together for pictures with whoever came to watch. Half the students leave for the summer and nearly everybody for the breaks. Clubs pause outside term time; what happens daily always happens, because quests count on it.
+- **Friends.** Every fourth student shares the day of the one before: the seat beside them, the next place in the line, the same walk at the same time. On paths, friends walk side by side and strangers keep right, so people pass each other.
+- **Lessons.** People pick the room that already has the most in it, so a class has listeners and not one person in an empty room.
 - **Weather.** Places outdoors have a second choice indoors, taken when that part of the day is wet. Everyone knows the forecast, so they leave in time.
-- **Seats.** A seat is promised to one person at a time. A test walks two weeks and finds no two people on one chair.
-- **Groups and queues.** Friends with matching free time stand together in twos and threes. Lines form at counters, and people wait at shuttle stops.
+- **Seats.** A seat is promised to one person at a time. A test walks a whole year and finds no two people on one chair.
+- **Groups and queues.** Friends with matching free time stand together in twos and threes. Whoever is hungry joins the end of a line, everybody closes up when the first is served, and who finds it full goes straight to a table. People wait at shuttle stops.
 - **Punctual walks.** Every walk uses a real route measured beforehand. Late people hurry, and nobody leaves before they can arrive.
+
+The file names every place once and stores walks as whole centimetres between corners (`shared/npc/pack.ts`). It holds twice as many walks as in 4.0 and is smaller. A walk is unfolded when somebody first takes it.
 
 After a change to rooms, seats, schedules, or path finding, run `npm run npcs` again.
 
@@ -53,5 +58,6 @@ and expects `{ "line": "…" }` with at most 240 characters. Nothing about the p
 ## Limits
 
 - People do not react to what players do, apart from stepping aside, looking, talking, and joining a gesture.
-- Schedules repeat from week to week.
+- Schedules repeat from week to week within a part of the year.
+- In the summer and on graduation day some places in a line stay empty, because the plans of those who left are not filled by others.
 - The crowd says a few lines per activity. A long stay will hear them again.

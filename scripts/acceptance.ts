@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { chromium, expect, type Page } from '@playwright/test';
 import config from '../playwright.config';
+import type { Term } from '../shared/env/calendar';
 import type { Season, WeatherKind } from '../shared/env/clock';
 import type { Vec3 } from '../shared/core/movement';
 import { VEHICLES } from '../shared/traffic/kinds';
@@ -43,6 +44,8 @@ interface Scene {
   hour?: number;
   weather?: WeatherKind;
   season?: Season;
+  /** Part of the year. An ordinary weekday when left out, so that pictures can be compared. */
+  term?: Term;
   /** Camera and target, when it is not the player's own camera. */
   eye?: [Vec3, Vec3];
   /** Leave the interface on. */
@@ -285,6 +288,51 @@ const SCENES: Scene[] = [
       [26, 1, -9.5],
     ],
   },
+  {
+    name: 'graduation',
+    zone: 'kennesaw',
+    at: [-181, 0, -103],
+    hour: 11.5,
+    term: 'graduation',
+    season: 'spring',
+    eye: [
+      [-183, 2.6, -106],
+      [-171, 2.2, -114],
+    ],
+  },
+  {
+    name: 'graduation-photos',
+    zone: 'kennesaw',
+    at: [-190, 0, -100],
+    hour: 13.8,
+    term: 'graduation',
+    season: 'spring',
+    eye: [
+      [-181.5, 1.9, -99],
+      [-183, 1.2, -92],
+    ],
+  },
+  {
+    name: 'food-line',
+    zone: 'kennesaw/the-commons',
+    at: [37, 0, 3],
+    hour: 12.55,
+    eye: [
+      [43.2, 1.75, 2.9],
+      [40, 1.05, -0.8],
+    ],
+  },
+  {
+    name: 'lantern-evening',
+    zone: 'kennesaw',
+    at: [31.6, 0, 8],
+    hour: 19.8,
+    term: 'break',
+    season: 'winter',
+  },
+  { ...inside('exam', 'kennesaw/english-building', 'classroom', 10.6), term: 'exams' },
+  inside('library-usual', 'kennesaw/sturgis-library', 'reading', 15.5),
+  { ...inside('library-exams', 'kennesaw/sturgis-library', 'reading', 15.5), term: 'exams' },
   {
     name: 'lift',
     zone: 'kennesaw/burruss-building',
@@ -542,6 +590,20 @@ const fresh = async (): Promise<Page> => {
   });
   return page;
 };
+/** Holds the hour until everybody nearby has clothes on, which takes a while without a graphics card. */
+const gathered = async (page: Page, { hour = 12, term = 'classes' }: Scene): Promise<void> => {
+  for (let i = 0; i < 30; i += 1) {
+    const expected = await page.evaluate(
+      ([at, when]) => {
+        window.__owlworld!.hour(at, when);
+        return window.__owlworld!.stats().expected ?? 0;
+      },
+      [hour, term] as const,
+    );
+    if (i > 1 && expected < 3) return;
+    await page.waitForTimeout(2000);
+  }
+};
 const shoot = async (page: Page, name: string): Promise<void> => {
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 68, timeout: 90_000 });
@@ -584,7 +646,10 @@ try {
         window.__owlworld!.weather(sky);
       }, scene.weather ?? 'clear');
       await page.evaluate((season) => window.__owlworld!.season(season), scene.season ?? 'summer');
-      await page.evaluate((hour) => window.__owlworld!.hour(hour), scene.hour ?? 12);
+      await page.evaluate(([hour, term]) => window.__owlworld!.hour(hour, term), [
+        scene.hour ?? 12,
+        scene.term ?? 'classes',
+      ] as const);
       await place(page, scene.zone, scene.at, scene.yaw ?? 0);
       await onCampus(page);
       await page.evaluate(([yaw, pitch]) => window.__owlworld!.look(yaw, pitch), [
@@ -603,6 +668,7 @@ try {
         style.textContent = '.play-layer, .labels, .toasts { display: none !important }';
         document.head.append(style);
       }, scene.ui ?? false);
+      await gathered(page, scene);
       await shoot(page, scene.name);
       await page.keyboard.up('KeyW');
     }
@@ -649,7 +715,7 @@ try {
     await place(two, 'kennesaw', [57.4, 0, 12.6], 2.9);
     for (const page of [one, two])
       await page.evaluate(() => {
-        window.__owlworld!.hour(12);
+        window.__owlworld!.hour(12, 'classes');
         window.__owlworld!.weather('clear');
         window.__owlworld!.season('summer');
       });

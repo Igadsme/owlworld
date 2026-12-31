@@ -38,6 +38,28 @@ const DECOR: Record<string, (main: GeoBuilder, glow: GeoBuilder, put: Put) => vo
       );
     }
   },
+  commencement: ceremony('commencement'),
+  'commencement-marietta': ceremony('commencement-marietta'),
+  'lantern-evening': (main, glow, put) => {
+    lights(main, glow, put, 9);
+    // Paper lanterns at different heights, between the strings of lights.
+    const paper = ['#ffb765', '#ffd08a', '#ff9d5c', '#ffe0ad'];
+    for (let i = 0; i < 18; i += 1) {
+      const angle = i * 2.4;
+      const away = 1.6 + Math.sqrt(i / 18) * 6.2;
+      put(Math.sin(angle) * away, Math.cos(angle) * away, angle, () => {
+        const y = 2.9 + ((i * 7) % 5) * 0.22;
+        glow.sphere(0.17, paper[i % paper.length], { y }, 12);
+        main.cylinder(0.07, 0.07, 0.03, '#3a2c20', { y: y + 0.15 }, 10);
+        main.cylinder(0.004, 0.004, 4.1 - y, '#23262a', { y: y + 0.18 }, 4);
+      });
+    }
+    // The wires they hang from.
+    for (let i = 0; i < 4; i += 1)
+      put(0, 0, (i / 4) * Math.PI, () =>
+        main.box(0.01, 0.01, 17.6, '#23262a', { y: 4.1 }).cylinder(0.01, 0.01, 0.01, '#23262a', {}),
+      );
+  },
   'pickup-game': (main, _glow, put) => {
     const { marker } = event('pickup-game');
     for (const sx of [-1, 1])
@@ -85,6 +107,31 @@ const DECOR: Record<string, (main: GeoBuilder, glow: GeoBuilder, put: Put) => vo
     });
   },
 };
+
+/** Bunting in the evening colours of the game, and a carpet up to where the names are read. */
+function ceremony(id: string): (typeof DECOR)[string] {
+  return (main, _glow, put) => {
+    const tints = ['#c9a45a', '#f1ece0', '#3b3f45'];
+    const radius = event(id).campus === 'kennesaw' ? 13 : 10;
+    for (let i = 0; i < 10; i += 1) {
+      const [a, b] = [i / 10, (i + 1) / 10].map((t) => t * Math.PI * 2);
+      put(Math.sin(a) * radius, Math.cos(a) * radius, 0, () =>
+        main.cylinder(0.03, 0.04, 3.7, '#2a2d30', {}, 8),
+      );
+      for (let k = 1; k < 12; k += 1) {
+        const t = k / 12;
+        const x = (Math.sin(a) * (1 - t) + Math.sin(b) * t) * radius;
+        const z = (Math.cos(a) * (1 - t) + Math.cos(b) * t) * radius;
+        put(x, z, Math.atan2(Math.cos(b) - Math.cos(a), Math.sin(b) - Math.sin(a)) * -1, () =>
+          main.box(0.26, 0.3, 0.008, tints[(i + k) % 3], {
+            y: 3.2 - Math.sin(t * Math.PI) * 0.45,
+          }),
+        );
+      }
+    }
+    put(0, 0, 0.6, () => main.box(1.6, 0.015, 7, '#7c6030', { y: 0.02 }));
+  };
+}
 
 function event(id: string): (typeof EVENTS)[number] {
   const found = EVENTS.find((entry) => entry.id === id);

@@ -14,8 +14,9 @@ import {
 } from '../core/controller';
 import { distance2d, hashString } from '../core/math';
 import type { Vec3 } from '../core/movement';
-import { DAY_MS, HOUR_MS, weekday, worldTime } from '../env/clock';
-import { activeEvents, clubKey, isClub, meetsOn } from '../env/events';
+import { DAY_MS, HOUR_MS, worldTime } from '../env/clock';
+import { lessonsOn } from '../env/calendar';
+import { activeEvents, clubKey, isClub } from '../env/events';
 import {
   CLASS_SECONDS,
   CLASSES_NEEDED,
@@ -901,7 +902,7 @@ export class WorldSim {
         zone === player.zone &&
         hour >= start &&
         hour < end &&
-        meetsOn(days, weekday(day)) &&
+        lessonsOn(days, day) &&
         player.progress.stats[courseKey(id)] !== undefined,
     );
     if (!course) return;

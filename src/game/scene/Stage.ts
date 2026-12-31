@@ -669,8 +669,12 @@ export class Stage {
     };
   }
 
-  get stats(): { npcs: number; props: number } {
-    return { npcs: this.people.visibleNpcs, props: this.campus?.visibleProps ?? 0 };
+  get stats(): { npcs: number; expected: number; props: number } {
+    return {
+      npcs: this.people.visibleNpcs,
+      expected: this.people.expected,
+      props: this.campus?.visibleProps ?? 0,
+    };
   }
 
   clearLabels(): void {

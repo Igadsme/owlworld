@@ -1,7 +1,8 @@
 import type { Bounds } from '../core/movement';
 import { PITCH } from '../world/anchors';
 import type { CampusId, ZoneId } from '../world/types';
-import { WEEKDAYS, weekday, worldTime } from './clock';
+import { isHeld, YEAR_DAYS, type Recurring } from './calendar';
+import { WEEKDAYS, worldTime } from './clock';
 
 /** Student organizations anybody can join. All of them are invented. */
 export const CLUBS = [
@@ -31,7 +32,7 @@ export const isClub = (id: string): id is ClubId => CLUBS.some((club) => club.id
 /** Where progress keeps that somebody is a member. */
 export const clubKey = (id: ClubId): string => `club:${id}`;
 
-export interface CampusEvent {
+export interface CampusEvent extends Recurring {
   id: string;
   name: string;
   blurb: string;
@@ -39,8 +40,6 @@ export interface CampusEvent {
   campus: CampusId;
   start: number;
   end: number;
-  /** Days of the week, 0 for Monday. Every day when left out. */
-  days?: readonly number[];
   /** Where attendance counts, outdoors. */
   area?: Bounds;
   /** The building it is held in. Being anywhere inside counts. */
@@ -214,21 +213,70 @@ export const EVENTS: CampusEvent[] = [
   },
   {
     id: 'commencement',
-    name: 'Practice Commencement',
-    blurb: 'Caps, gowns, and a rehearsal of throwing both. Everybody graduates.',
+    name: 'Commencement',
+    blurb: 'Square caps, long speeches, and one very loud family. Everybody graduates.',
     place: 'Legacy Gazebo',
     campus: 'kennesaw',
     start: 10,
     end: 13,
-    days: [6],
+    terms: ['graduation'],
     area: { minX: -204, maxX: -158, minZ: -134, maxZ: -90 },
     marker: [-184, -112],
     reward: 30,
   },
+  {
+    id: 'commencement-marietta',
+    name: 'Commencement, Marietta',
+    blurb: 'The engineers go last. Somebody has built a cap that lights up.',
+    place: 'Amphitheater',
+    campus: 'marietta',
+    start: 14,
+    end: 16.5,
+    terms: ['graduation'],
+    area: { minX: 34, maxX: 66, minZ: -114, maxZ: -82 },
+    marker: [50, -98],
+    reward: 30,
+  },
+  {
+    id: 'finals-breakfast',
+    name: 'Late Breakfast',
+    blurb: 'Pancakes at night, because it is exam week and time means nothing.',
+    place: 'The Commons',
+    campus: 'kennesaw',
+    start: 20,
+    end: 22.5,
+    terms: ['exams'],
+    indoors: 'kennesaw/the-commons',
+    marker: [0, 0],
+    reward: 20,
+  },
+  {
+    id: 'finals-coffee',
+    name: 'Coffee and Panic',
+    blurb: 'Free coffee between the shelves. The panic you bring yourself.',
+    place: 'Johnson Library',
+    campus: 'marietta',
+    start: 18.5,
+    end: 21.5,
+    terms: ['exams'],
+    indoors: 'marietta/johnson-library',
+    marker: [0, 0],
+    reward: 20,
+  },
+  {
+    id: 'lantern-evening',
+    name: 'Lantern Evening',
+    blurb: 'For everybody who stayed over the break. Bring something warm to drink.',
+    place: 'Campus Green plaza',
+    campus: 'kennesaw',
+    start: 18,
+    end: 21,
+    terms: ['break'],
+    area: { minX: 8, maxX: 50, minZ: -26, maxZ: 16 },
+    marker: [31.6, -5.6],
+    reward: 25,
+  },
 ];
-
-export const meetsOn = (days: readonly number[] | undefined, day: number): boolean =>
-  days?.includes(day) ?? true;
 
 /** When it happens, in words: "Every day", or "Tuesday and Thursday". */
 export const daysLabel = (days?: readonly number[]): string =>
@@ -236,28 +284,21 @@ export const daysLabel = (days?: readonly number[]): string =>
 
 export function activeEvents(epochMs: number): CampusEvent[] {
   const { hour, day } = worldTime(epochMs);
-  return EVENTS.filter(
-    ({ start, end, days }) => hour >= start && hour < end && meetsOn(days, weekday(day)),
-  );
+  return EVENTS.filter((event) => hour >= event.start && hour < event.end && isHeld(event, day));
 }
 
-/** Hours until something on these days at this hour next begins. */
-export function hoursUntil(
-  at: number,
-  days: readonly number[] | undefined,
-  epochMs: number,
-): number {
+/** Hours until something at this hour next begins, given the days it is held on. */
+export function hoursUntil(at: number, held: (day: number) => boolean, epochMs: number): number {
   const { hour, day } = worldTime(epochMs);
-  for (let ahead = 0; ahead <= 7; ahead += 1)
-    if (meetsOn(days, weekday(day + ahead)) && ahead * 24 + at >= hour)
-      return ahead * 24 + at - hour;
+  for (let ahead = 0; ahead <= YEAR_DAYS; ahead += 1)
+    if (held(day + ahead) && ahead * 24 + at >= hour) return ahead * 24 + at - hour;
   return Infinity;
 }
 
 export function nextEvent(epochMs: number): { event: CampusEvent; inHours: number } {
   let best = { event: EVENTS[0], inHours: Infinity };
   for (const event of EVENTS) {
-    const inHours = hoursUntil(event.start, event.days, epochMs);
+    const inHours = hoursUntil(event.start, (day) => isHeld(event, day), epochMs);
     if (inHours < best.inHours) best = { event, inHours };
   }
   return best;

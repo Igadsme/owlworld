@@ -7,6 +7,8 @@ import type { NpcPose } from '../../../shared/npc/routine';
 import type { AnimationName } from '../../../shared/protocol/binary';
 import { getFleet } from '../../../shared/traffic/fleet';
 import { isCar, seatPlace, SHUTTLE_DRIVER, type VehicleKind } from '../../../shared/traffic/kinds';
+import { termOf } from '../../../shared/env/calendar';
+import { worldTime } from '../../../shared/env/clock';
 import { campusOf, isOutdoors } from '../../../shared/world/campus';
 import { BALLS, ballsIn } from '../../../shared/sim/LooseBalls';
 import { randomAppearance, type Appearance } from '../../../shared/core/appearance';
@@ -34,6 +36,8 @@ export function npcClip(pose: NpcPose, seed = 0): ClipName {
   if (pose.motion === 'walk') return 'walking';
   if (pose.motion === 'sit')
     switch (pose.activity) {
+      case 'taking an exam':
+        return seed % 3 ? 'sit-write' : 'sit-work';
       case 'studying':
         return (['sit-work', 'sit-read', 'sit-write', 'sit-work'] as const)[seed % 4];
       case 'coding':
@@ -130,6 +134,21 @@ function inCar(client: GameClient, clip: ClipName, x: number, z: number): boolea
 
 const RIDING = new Set<ClipName>(['driving', 'cycling', 'scooting']);
 
+/**
+ * Which side of the path somebody walks on, in metres to their right. Strangers keep right, so that
+ * those who meet pass each other, and friends walk side by side.
+ */
+export function laneOf(npc: Npc, seed: number): number {
+  if (!npc.friend) return 0.22 + (seed % 7) * 0.05;
+  return npc.id < npc.friend ? 0.08 : 0.72;
+}
+
+/** On graduation day the caps come out. */
+export const lookOn = (npc: Npc, now: number): Appearance =>
+  npc.graduates && termOf(worldTime(now).day) === 'graduation'
+    ? { ...npc.appearance, head: 'grad-cap' }
+    : npc.appearance;
+
 interface NpcEntry {
   view: CharacterView;
   x: number;
@@ -137,6 +156,8 @@ interface NpcEntry {
   facing: number;
   speed: number;
   dodge: number;
+  /** How far they are to the right of the middle of the path. */
+  lane: number;
   seed: number;
 }
 
@@ -190,6 +211,13 @@ export class People {
 
   get visibleNpcs(): number {
     return this.npcs.size;
+  }
+
+  /** How many of the crowd are still waiting for their clothes to arrive. */
+  get expected(): number {
+    let dressed = 0;
+    for (const { view } of this.npcs.values()) if (view.dressed) dressed += 1;
+    return this.crowd.length - dressed;
   }
 
   /** Turns the heads of whoever hears a horn. */
@@ -493,7 +521,7 @@ export class People {
       keep.add(npc.id);
       let entry = this.npcs.get(npc.id);
       if (!entry) {
-        const view = this.meet(npc.appearance, (this.npcs.size * 0.73) % 5);
+        const view = this.meet(lookOn(npc, client.now()), (this.npcs.size * 0.73) % 5);
         if (!view) continue;
         entry = {
           view,
@@ -502,6 +530,7 @@ export class People {
           facing: pose.facing,
           speed: npc.walkSpeed,
           dodge: 0,
+          lane: 0,
           seed: hashString(npc.id),
         };
         this.npcs.set(npc.id, entry);
@@ -530,8 +559,12 @@ export class People {
       const blocked = pose.motion === 'walk' && gap < 1 && !talking;
       entry.dodge = lerp(entry.dodge, blocked ? 0.75 - gap * 0.4 : 0, damp(5, dt));
       const side = Math.sign(dx * Math.cos(entry.facing) - dz * Math.sin(entry.facing)) || 1;
-      const x = pose.x + Math.cos(entry.facing) * entry.dodge * side;
-      const z = pose.z - Math.sin(entry.facing) * entry.dodge * side;
+      const lane = pose.motion === 'walk' && entry.speed > 0.7 ? laneOf(npc, entry.seed) : 0;
+      // There is less room between the shelves than on a path.
+      entry.lane = lerp(entry.lane, isOutdoors(pose.zone) ? lane : lane * 0.4, damp(3, dt));
+      const aside = entry.dodge * side + entry.lane;
+      const x = pose.x + Math.cos(entry.facing) * aside;
+      const z = pose.z - Math.sin(entry.facing) * aside;
       const distance = Math.hypot(x - eye.x, pose.y - eye.y, z - eye.z);
       sphere.center.set(x, pose.y + 0.95, z);
       const offscreen = !frustum.intersectsSphere(sphere);

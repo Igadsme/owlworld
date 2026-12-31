@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOVEMENT } from '../../shared/core/controller';
+import { isHeld, termOf, YEAR_DAYS, type Term } from '../../shared/env/calendar';
 import { DAY_MS, HOUR_MS, isFoul } from '../../shared/env/clock';
 import { distance2d } from '../../shared/core/math';
 import { CLUBS, clubKey, EVENTS } from '../../shared/env/events';
@@ -18,9 +19,9 @@ import {
 import { crowdDialogue, DIALOGUE, dialogueNode } from '../../shared/npc/dialogue';
 import { getNpc, getNpcs } from '../../shared/npc/npcs';
 import roster from '../../shared/npc/data/roster.json';
-import { buildRoster, waysBetween } from '../../shared/npc/walks';
+import { buildRoster, plansOf, slotBefore, waysBetween } from '../../shared/npc/walks';
 import { eventVenue } from '../../shared/npc/roster';
-import { getLeg, npcPose } from '../../shared/npc/routine';
+import { getLeg, npcPose, type NpcPose } from '../../shared/npc/routine';
 import { campusOf, getCampus, isOutdoors } from '../../shared/world/campus';
 import { getInterior, riserHeight } from '../../shared/world/interiors';
 import type { CollisionWorld } from '../../shared/core/collision';
@@ -62,8 +63,9 @@ describe('NPC routines', () => {
   });
   it('never walk through walls or furniture', () => {
     for (const npc of getNpcs())
-      npc.schedule.forEach((slot, i) => {
-        const previous = npc.schedule[(i + npc.schedule.length - 1) % npc.schedule.length];
+      for (const [previous, slot] of plansOf(npc).flatMap((plan) =>
+        plan.map((slot, i) => [slotBefore(npc, plan, i), slot] as const),
+      )) {
         for (const part of waysBetween(previous, slot).flatMap((ends) => getLeg(...ends).legs)) {
           // Stair flights are straight and have their own checks.
           if (part.toFloor !== undefined) continue;
@@ -88,14 +90,19 @@ describe('NPC routines', () => {
             }
           }
         }
-      });
+      }
   });
   it('move continuously at walking speed', () => {
     getNpcs().forEach((npc, i) => {
       // Everybody gets a different day, so that weekends and rain have their turn.
-      const start = (i % 30) * DAY_MS;
+      const start = (i % YEAR_DAYS) * DAY_MS;
       let before = npcPose(npc, start);
-      const quickest = Math.max(...npc.schedule.map((slot) => slot.hurry ?? 1)) * 1.2;
+      const quickest =
+        Math.max(
+          ...plansOf(npc)
+            .flat()
+            .map((slot) => slot.hurry ?? 1),
+        ) * 1.2;
       for (let t = start + 500; t < start + DAY_MS * 1.2; t += 500) {
         const now = npcPose(npc, t);
         if (before && now && before.zone === now.zone) {
@@ -108,8 +115,8 @@ describe('NPC routines', () => {
     });
   });
   it('never share a seat', () => {
-    // Two weeks see every weekday, and both dry and wet weather.
-    for (let hour = 0; hour < 24 * 14; hour += 0.5) {
+    // A year sees exams, graduation, breaks, every weekday, and both dry and wet weather.
+    for (let hour = 0; hour < 24 * YEAR_DAYS; hour += 0.5) {
       const taken = new Set<string>();
       for (const npc of getNpcs()) {
         const pose = npcPose(npc, hour * HOUR_MS);
@@ -123,8 +130,10 @@ describe('NPC routines', () => {
   it('gather at campus events', () => {
     for (const event of EVENTS) {
       expect(eventVenue(event.id)).toBeDefined();
+      const days = Array.from({ length: YEAR_DAYS }, (_, day) => day);
       const time =
-        (event.days?.[0] ?? 0) * DAY_MS + ((event.start + event.end) / 2 + 0.3) * HOUR_MS;
+        days.find((day) => isHeld(event, day))! * DAY_MS +
+        ((event.start + event.end) / 2 + 0.3) * HOUR_MS;
       const crowd = getNpcs().filter((npc) => {
         const pose = npcPose(npc, time);
         const { area, indoors } = event;
@@ -159,6 +168,86 @@ describe('NPC routines', () => {
     );
     expect(together.length).toBeGreaterThanOrEqual(10);
     expect(getNpcs().some((npc) => npc.schedule.some((slot) => slot.hurry))).toBe(true);
+  });
+  it('live by the year: exams fill the libraries, breaks empty the campus', () => {
+    const days = Array.from({ length: YEAR_DAYS }, (_, day) => day);
+    // The average number of people, over every weekday of a term and three hours of the day.
+    const count = (term: Term, wanted: (pose: NpcPose) => boolean): number => {
+      const times = days
+        .filter((day) => termOf(day) === term && day % 7 < 5)
+        .flatMap((day) => [11.2, 15.2, 17.5].map((hour) => day * DAY_MS + hour * HOUR_MS));
+      const found = times.map(
+        (time) =>
+          getNpcs().filter((npc) => ((pose) => pose && wanted(pose))(npcPose(npc, time))).length,
+      );
+      return found.reduce((sum, n) => sum + n, 0) / times.length;
+    };
+    const anyone = () => true;
+    const studies = ({ activity }: NpcPose) => activity === 'studying';
+    expect(count('exams', studies)).toBeGreaterThan(count('classes', studies) * 1.5);
+    expect(count('exams', ({ activity }) => activity === 'taking an exam')).toBeGreaterThan(8);
+    expect(count('classes', ({ activity }) => activity === 'taking an exam')).toBe(0);
+    expect(count('summer', anyone)).toBeLessThan(count('classes', anyone) * 0.75);
+    expect(count('break', anyone)).toBeLessThan(count('classes', anyone) * 0.35);
+    expect(count('break', anyone)).toBeGreaterThan(20);
+  });
+
+  it('graduate with their families around them', () => {
+    const day = Array.from({ length: YEAR_DAYS }, (_, n) => n).find(
+      (n) => termOf(n) === 'graduation',
+    )!;
+    const at = (hour: number) =>
+      getNpcs().map((npc) => ({ npc, pose: npcPose(npc, day * DAY_MS + hour * HOUR_MS) }));
+    const seated = at(12).filter(({ pose }) => pose?.activity === 'graduating');
+    expect(seated.length).toBeGreaterThan(20);
+    expect(seated.every(({ npc }) => npc.graduates)).toBe(true);
+    const after = at(14).filter(
+      ({ npc, pose }) => npc.plans?.graduation && pose?.activity === 'chatting',
+    );
+    expect(after.length).toBeGreaterThan(20);
+  });
+
+  it('spend the day with a friend, side by side', () => {
+    const pairs = getNpcs().flatMap((npc) => {
+      const friend = npc.friend && getNpc(npc.friend);
+      return friend && npc.id < friend.id ? [[npc, friend] as const] : [];
+    });
+    expect(pairs.length).toBeGreaterThan(50);
+    let walking = 0;
+    let together = 0;
+    for (const [one, other] of pairs) {
+      expect(other.friend).toBe(one.id);
+      for (let hour = 7; hour < 22; hour += 0.25) {
+        const [a, b] = [one, other].map((npc) => npcPose(npc, 2 * DAY_MS + hour * HOUR_MS));
+        if (a?.motion !== 'walk') continue;
+        walking += 1;
+        if (b?.motion === 'walk' && a.zone === b.zone && distance2d(a.x, a.z, b.x, b.z) < 4)
+          together += 1;
+      }
+    }
+    expect(together / walking).toBeGreaterThan(0.6);
+  });
+
+  it('move up in the line, and never stand in the same place', () => {
+    let moved = 0;
+    for (let t = 11 * HOUR_MS; t < 14.5 * HOUR_MS; t += 700) {
+      const line = getNpcs().flatMap((npc) => {
+        const slot = npc.schedule.find(({ activity }) => activity === 'queueing');
+        const pose = slot && npcPose(npc, t);
+        if (pose?.activity !== 'queueing' || pose.facing !== slot!.spot.facing) return [];
+        return [{ ...pose, x: pose.x, z: pose.z, from: slot!.spot }];
+      });
+      line.forEach((one, i) => {
+        if (distance2d(one.x, one.z, one.from.x, one.from.z) > 0.8) moved += 1;
+        for (const other of line.slice(i + 1))
+          if (
+            other.zone === one.zone &&
+            Math.abs(other.x - one.x) + Math.abs(other.z - one.z) < 0.3
+          )
+            expect.fail(`Two people at ${one.x},${one.z} in ${one.zone} at ${t / HOUR_MS}`);
+      });
+    }
+    expect(moved).toBeGreaterThan(100);
   });
   it('stay away from classrooms at the weekend and from benches in the rain', () => {
     const inClass = (day: number) =>

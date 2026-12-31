@@ -199,6 +199,12 @@ export class CharacterView {
   private key: string;
   private readonly props = new Map<Prop, THREE.Object3D>();
   private umbrella: THREE.Group | null = null;
+
+  /** Whether there is anything of them to see yet. */
+  get dressed(): boolean {
+    return Boolean(this.model?.dresses.length);
+  }
+
   private readonly was = { x: 0, z: 0, facing: 0, speed: 0, seen: false };
   /** Which way each foot points in the world, and how far through a step it is. */
   private readonly feet = [

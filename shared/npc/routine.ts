@@ -1,7 +1,9 @@
-import { DAY_MS, HOUR_MS, isFoul, weekday, worldTime } from '../env/clock';
-import { meetsOn } from '../env/events';
+import { isHeld, lessonsOn, termOf } from '../env/calendar';
+import { DAY_MS, HOUR_MS, isFoul, worldTime } from '../env/clock';
 import { findRoute, floorAt, sampleRoute, type Route } from '../nav/route';
 import type { ZoneId } from '../world/types';
+import { keyOf, walkKey } from './pack';
+import { LINE_GAP } from './line';
 import { getWalk, type Npc, type NpcActivity, type ScheduleSlot, type Spot } from './npcs';
 
 /**
@@ -24,15 +26,12 @@ export interface NpcPose {
 
 const routes = new Map<string, Route>();
 
-const keyOf = (spot: Spot): string =>
-  `${spot.zone}:${spot.x.toFixed(2)},${spot.y.toFixed(1)},${spot.z.toFixed(2)}`;
-
-export const walkKey = (from: Spot, to: Spot): string => `${keyOf(from)}>${keyOf(to)}`;
-
 /** The walk between two spots: from the roster, or worked out once and kept. */
 export function getLeg(from: Spot, to: Spot): Route {
+  const planned = getWalk(from, to);
+  if (planned) return planned;
   const key = walkKey(from, to);
-  const known = routes.get(key) ?? getWalk(key);
+  const known = routes.get(key);
   if (known) return known;
   const route = findLeg(from, to);
   routes.set(key, route);
@@ -51,7 +50,7 @@ export function findLeg(from: Spot, to: Spot): Route {
   return route;
 }
 
-/** A slot as it turns out on one day, given the weekday and the weather. */
+/** A slot as it turns out on one day, given the date and the weather. */
 export interface Outcome {
   spot: Spot;
   activity: NpcActivity;
@@ -59,31 +58,68 @@ export interface Outcome {
   from: number;
 }
 
+const LESSONS: readonly NpcActivity[] = ['in class', 'teaching', 'taking an exam'];
+
 function outcomeOf(slot: ScheduleSlot, from: number): Outcome {
   const { spot, activity, other, days, dry } = slot;
-  const changed = other && (!meetsOn(days, weekday(worldTime(from).day)) || (dry && isFoul(from)));
-  return changed ? { ...other, from } : { spot, activity, from };
+  if (!other) return { spot, activity, from };
+  const { day } = worldTime(from);
+  const on = !days || (LESSONS.includes(activity) ? lessonsOn(days, day) : isHeld({ days }, day));
+  return on && !(dry && isFoul(from)) ? { spot, activity, from } : { ...other, from };
+}
+
+/** What somebody does on a day of the year, or null while they are away. */
+export function planOn(npc: Npc, day: number): ScheduleSlot[] | null {
+  const term = termOf(day);
+  if (npc.away?.includes(term)) return null;
+  return (term === 'classes' || term === 'summer' ? null : npc.plans?.[term]) ?? npc.schedule;
+}
+
+/** Where everybody's day begins and ends, whatever the date. */
+export const homeOf = ({ schedule }: Npc): ScheduleSlot => schedule[schedule.length - 1];
+
+/** How long somebody takes to close up when the line moves, in milliseconds. */
+const STEP_MS = 900;
+/** Moving up in a line: how far somebody has come since they joined it. */
+function movedUp(moves: number[], day: number, arrived: number, now: number): [number, boolean] {
+  let places = 0;
+  let free = arrived;
+  for (const hour of moves) {
+    const begins = Math.max(free, day * DAY_MS + hour * HOUR_MS);
+    if (now < begins) break;
+    free = begins + STEP_MS;
+    if (now < free) return [places + (now - begins) / STEP_MS, true];
+    places += 1;
+  }
+  return [places, false];
 }
 
 export function npcPose(npc: Npc, epochMs: number): NpcPose | null {
   const { hour, day } = worldTime(epochMs);
-  const slots = npc.schedule;
-  let index = slots.length - 1;
-  for (let i = 0; i < slots.length; i += 1) if (hour >= slots[i].at) index = i;
-  const slot = slots[index];
+  const now = planOn(npc, day);
   // Before the first slot of the day, yesterday's last one is still going on.
-  const today = hour >= slots[0].at ? day : day - 1;
+  const early = !now || hour < now[0].at;
+  const today = early ? day - 1 : day;
+  const slots = early ? planOn(npc, day - 1) : now;
+  if (!slots) return null;
+  let index = slots.length - 1;
+  if (!early) for (let i = 0; i < slots.length; i += 1) if (hour >= slots[i].at) index = i;
+  const slot = slots[index];
   const { spot, activity, from } = outcomeOf(slot, today * DAY_MS + slot.at * HOUR_MS);
-  if (slots.length > 1) {
-    const before = slots[(index + slots.length - 1) % slots.length];
+  let arrived = from;
+  if (npc.schedule.length > 1 || slots.length > 1) {
+    const before = index > 0 ? slots[index - 1] : homeOf(npc);
     const previous = outcomeOf(
       before,
       (index > 0 ? today : today - 1) * DAY_MS + before.at * HOUR_MS,
     );
-    if (previous.spot !== spot) {
-      const speed = npc.walkSpeed * paceOf(slot, from);
+    const start = before.front ?? previous.spot;
+    if (keyOf(start) !== keyOf(spot)) {
+      const speed = slot.due
+        ? getLeg(start, spot).length / (((slot.due - slot.at) * HOUR_MS) / 1000)
+        : npc.walkSpeed * paceOf(slot, from);
       const walked = ((epochMs - from) / 1000) * speed;
-      const leg = getLeg(previous.spot, spot);
+      const leg = getLeg(start, spot);
       if (walked < leg.length)
         // Added to the sample, not copied from it, so that its height stays unasked for.
         return Object.assign(sampleRoute(leg, walked), {
@@ -91,16 +127,19 @@ export function npcPose(npc: Npc, epochMs: number): NpcPose | null {
           activity,
           place: spot.place,
         });
+      arrived += (leg.length / speed) * 1000;
     }
   }
   if (spot.pose === 'hidden') return null;
+  const [places, stepping] = slot.moves ? movedUp(slot.moves, today, arrived, epochMs) : [0, false];
+  const ahead = places * LINE_GAP;
   return {
     zone: spot.zone,
-    x: spot.x,
+    x: spot.x - Math.sin(spot.facing) * ahead,
     y: spot.y,
-    z: spot.z,
+    z: spot.z - Math.cos(spot.facing) * ahead,
     facing: spot.facing,
-    motion: spot.pose === 'sit' ? 'sit' : 'stand',
+    motion: stepping ? 'walk' : spot.pose === 'sit' ? 'sit' : 'stand',
     activity,
     place: spot.place,
     ...(spot.seatId ? { seatId: spot.seatId } : {}),

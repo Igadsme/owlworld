@@ -300,7 +300,8 @@ describe('reminders', () => {
     expect(titles(start - 0.4 * HOUR_MS)).toEqual([`${course.name} starts soon`]);
     expect(titles(start - 0.4 * HOUR_MS, { [courseKey(course.id)]: 3 })).toEqual([]);
     const ramble = EVENTS.find(({ club }) => club === 'trail-club')!;
-    const before = ramble.days![0] * DAY_MS + (ramble.start - 0.2) * HOUR_MS;
+    // A week later, in the summer term. The first Saturday of the year is exam time.
+    const before = (ramble.days![0] + 7) * DAY_MS + (ramble.start - 0.2) * HOUR_MS;
     expect(titles(before, {})).toEqual([]);
     expect(titles(before, { [clubKey('trail-club')]: 1 })).toHaveLength(1);
   });

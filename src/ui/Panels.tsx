@@ -12,6 +12,7 @@ import {
   type Quest,
 } from '../../shared/activities/quests';
 import type { Appearance } from '../../shared/core/appearance';
+import { isHeld, TERM_NAMES, termOf } from '../../shared/env/calendar';
 import { EVENTS } from '../../shared/env/events';
 import { formatHour, worldTime } from '../../shared/env/clock';
 import { DUETS, type Emote } from '../../shared/protocol/binary';
@@ -314,12 +315,14 @@ export function EventsBoard({ onClose }: PanelProps) {
   useTicker(1000);
   const { set } = useGameStore();
   const now = getClient()?.now() ?? Date.now();
-  const { hour } = worldTime(now);
+  const { hour, day } = worldTime(now);
   return (
     <Dialog title="What's on today" onClose={onClose}>
-      <p className="lead">It is {formatHour(hour)}. One campus hour takes two minutes.</p>
+      <p className="lead">
+        {TERM_NAMES[termOf(day)]}. It is {formatHour(hour)}. One campus hour takes two minutes.
+      </p>
       <ul className="event-list">
-        {EVENTS.map((event) => {
+        {EVENTS.filter((event) => isHeld(event, day)).map((event) => {
           const live = hour >= event.start && hour < event.end;
           return (
             <li key={event.id} className={live ? 'is-live' : ''}>

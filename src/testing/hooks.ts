@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared/core/movement';
-import type { Season, WeatherKind } from '../../shared/env/clock';
+import { termOf, type Term } from '../../shared/env/calendar';
+import {
+  DAY_MS,
+  HOUR_MS,
+  weekday,
+  worldTime,
+  type Season,
+  type WeatherKind,
+} from '../../shared/env/clock';
 import { getCampus, isOutdoors } from '../../shared/world/campus';
 import type { Duet } from '../../shared/protocol/binary';
 import type { ZoneId } from '../../shared/world/types';
@@ -46,10 +54,13 @@ const hooks = {
     client.camera.yaw = yaw;
     if (pitch !== undefined) client.camera.pitch = pitch;
   },
-  hour(hour: number): void {
-    const day = 48 * 60_000;
+  /** Moves the clock to an hour of today, or of the next weekday of some part of the year. */
+  hour(hour: number, term?: Term): void {
     const now = (getClient()?.now() ?? Date.now()) - clockShift.value;
-    clockShift.value = (hour / 24) * day - (now % day);
+    const today = worldTime(now).day;
+    let day = today;
+    while (term && (termOf(day) !== term || weekday(day) > 4)) day += 1;
+    clockShift.value = day * DAY_MS + hour * HOUR_MS - now;
     const transport = getClient()?.transport;
     if (transport instanceof SoloTransport) transport.shift = clockShift.value;
   },

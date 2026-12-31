@@ -14,13 +14,13 @@ import {
   weekday,
   worldTime,
 } from '../../shared/env/clock';
+import { isHeld, lessonsOn, TERM_NAMES, termOf } from '../../shared/env/calendar';
 import {
   CLUBS,
   clubKey,
   daysLabel,
   EVENTS,
   hoursUntil,
-  meetsOn,
   type CampusEvent,
 } from '../../shared/env/events';
 import { GATHERINGS, type GatheringKind } from '../../shared/protocol/messages';
@@ -459,10 +459,9 @@ function Agenda() {
   const [ahead, setAhead] = useState(0);
   const now = clock();
   const { hour, day } = worldTime(now);
-  const showing = weekday(day + ahead);
   const mine = enrolledIn(progress.stats);
   const items = [
-    ...EVENTS.filter(({ days }) => meetsOn(days, showing)).map((event) => ({
+    ...EVENTS.filter((event) => isHeld(event, day + ahead)).map((event) => ({
       key: event.id,
       start: event.start,
       end: event.end,
@@ -471,7 +470,7 @@ function Agenda() {
       go: () => goTo(event),
     })),
     ...mine
-      .filter(({ days }) => meetsOn(days, showing))
+      .filter(({ days }) => lessonsOn(days, day + ahead))
       .map((course) => ({
         key: course.id,
         start: course.start,
@@ -517,6 +516,7 @@ function Agenda() {
           </button>
         ))}
       </div>
+      <p className="field-hint">{TERM_NAMES[termOf(day + ahead)]}</p>
       <ul className="phone-agenda">
         {items.map((item) => {
           const over = ahead === 0 && hour >= item.end;
@@ -642,7 +642,7 @@ function Clubs() {
               {meeting && (
                 <span>
                   {daysLabel(meeting.days)}, {formatHour(meeting.start)}. {meeting.place}.{' '}
-                  {inWords(hoursUntil(meeting.start, meeting.days, now))}.
+                  {inWords(hoursUntil(meeting.start, (n) => isHeld(meeting, n), now))}.
                 </span>
               )}
               <div className="row">
@@ -907,16 +907,24 @@ function Home({ open }: { open: (app: PhoneApp) => void }) {
   const mine = [
     ...enrolledIn(progress.stats)
       .filter(({ id }) => progress.stats[courseKey(id)] < CLASSES_NEEDED)
-      .map(({ name, start, days, place }) => ({ name, start, days, place })),
-    ...EVENTS.filter(({ club }) => !club || progress.stats[clubKey(club)] !== undefined),
+      .map(({ name, start, days, place }) => ({
+        name,
+        start,
+        place,
+        held: (n: number) => lessonsOn(days, n),
+      })),
+    ...EVENTS.filter(({ club }) => !club || progress.stats[clubKey(club)] !== undefined).map(
+      (event) => ({ ...event, held: (n: number) => isHeld(event, n) }),
+    ),
   ]
-    .map((item) => ({ ...item, wait: hoursUntil(item.start, item.days, now) }))
+    .map((item) => ({ ...item, wait: hoursUntil(item.start, item.held, now) }))
     .sort((a, b) => a.wait - b.wait)[0];
   return (
     <>
       <div className="phone-now">
         <strong>{formatHour(worldTime(now).hour)}</strong>
         <span>{WEEKDAYS[weekday(day)]}</span>
+        <span>{TERM_NAMES[termOf(day)]}</span>
       </div>
       {mine && (
         <button type="button" className="phone-next" onClick={() => open('calendar')}>
