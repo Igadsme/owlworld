@@ -1076,6 +1076,56 @@
    ]
   },
   {
+   "id": "sounds/birds.mp3",
+   "file": "sounds/birds.mp3",
+   "source": "https://opengameart.org (pages listed in sounds.py)",
+   "version": "sha256 in sounds.py",
+   "licence": "CC0-1.0",
+   "script": "sounds.py",
+   "bytes": 345620,
+   "sha256": "219586a4dd9c218866b811a4188880bb8b2267c2c8c9a9ea614203a2ae164812"
+  },
+  {
+   "id": "sounds/clips",
+   "file": "sounds/clips.json",
+   "source": "https://opengameart.org (pages listed in sounds.py)",
+   "version": "sha256 in sounds.py",
+   "licence": "CC0-1.0",
+   "script": "sounds.py",
+   "bytes": 813,
+   "sha256": "e5927e49ba7123ba98b00625a8b1c1a126bca6c466f9d9918326b7b0f031c0f7"
+  },
+  {
+   "id": "sounds/clips.mp3",
+   "file": "sounds/clips.mp3",
+   "source": "https://opengameart.org (pages listed in sounds.py)",
+   "version": "sha256 in sounds.py",
+   "licence": "CC0-1.0",
+   "script": "sounds.py",
+   "bytes": 186796,
+   "sha256": "ebf80fbc543cfbc62fb7fe2fefc92b255246e7466cdda9772563013cb18f55b0"
+  },
+  {
+   "id": "sounds/crickets.mp3",
+   "file": "sounds/crickets.mp3",
+   "source": "https://opengameart.org (pages listed in sounds.py)",
+   "version": "sha256 in sounds.py",
+   "licence": "CC0-1.0",
+   "script": "sounds.py",
+   "bytes": 100591,
+   "sha256": "2ab8064650e1387602297941b3cb717b2d0e24a1a44d92fbb5889f210d170764"
+  },
+  {
+   "id": "sounds/rain.mp3",
+   "file": "sounds/rain.mp3",
+   "source": "https://opengameart.org (pages listed in sounds.py)",
+   "version": "sha256 in sounds.py",
+   "licence": "CC0-1.0",
+   "script": "sounds.py",
+   "bytes": 245571,
+   "sha256": "e9d7d85096b7d03287b2a95f8462b1685afce54a06525208464f0bce51d57e33"
+  },
+  {
    "id": "textures/asphalt",
    "file": "textures/asphalt.webp",
    "source": "https://polyhaven.com/a/worn_asphalt",

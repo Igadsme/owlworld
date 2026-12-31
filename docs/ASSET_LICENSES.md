@@ -29,6 +29,22 @@ MakeHuman data was released by Data Collection AB, Joel Palmius, and Jonas Hauqu
 
 `scripts/assets/sources.json` pins the package versions and `scripts/assets/integrity.json` their checksums. `npm run assets:fetch` downloads them, and `scripts/assets/polyhaven.json` pins the Poly Haven files by checksum; the finished files are checked in, so playing and building need no download.
 
+## Recorded sounds
+
+All from [OpenGameArt](https://opengameart.org), all CC0 1.0, cut by `scripts/assets/sounds.py`, which pins them by checksum. The licence was read on each page on 31 December 2026.
+
+| Sound                   | Page under `opengameart.org/content/`                 | Recorded or published by         |
+| ----------------------- | ----------------------------------------------------- | -------------------------------- |
+| Steps on stone, grass   | `fantozzis-footsteps-grasssand-stone`                 | Fantozzi (Freesound)             |
+| Steps on wood, pages    | `50-rpg-sound-effects`                                | Kenney Vleugels                  |
+| Steps on gravel, leaves | `different-steps-on-wood-stone-leaves-gravel-and-mud` | TinyWorlds                       |
+| Steps in snow           | `42-snow-and-gravel-footsteps`                        | Corsica_S, cut by Iwan Gabovitch |
+| Doors                   | `door-open-door-close-set`                            | Iwan Gabovitch (qubodup)         |
+| Dishes                  | `100-cc0-sfx`                                         | rubberduck                       |
+| Rain                    | `rain-loopable`                                       | Ylmir                            |
+| Birds                   | `park-ambiences`                                      | Thimras                          |
+| Crickets                | `crickets-ambient-noise-loopable`                     | Wolfgang_                        |
+
 ## Made for this project
 
 | Asset                                                            | Where                                                |
@@ -39,7 +55,7 @@ MakeHuman data was released by Data Collection AB, Joel Palmius, and Jonas Hauqu
 | `public/assets/props.glb`                                        | `npm run assets`, from `assets/props.ts`             |
 | Lawn pictures: 95,000 blades grown and lit in Blender            | `scripts/assets/lawn.py`                             |
 | Stone, metal panel, precast, siding, shingle, and water pictures | `scripts/assets/textures.py`                         |
-| All sounds and music                                             | Synthesised in `src/game/audio/AudioEngine.ts`       |
+| Music, engines, wind, bells, and all sounds not listed above     | Synthesised in `src/game/audio`                      |
 | `public/assets/menu.webp`, pictures in `docs/images`             | Taken in the game                                    |
 | Paintings on walls                                               | Drawn in `src/game/world`                            |
 | Icons, owl mark, map drawing                                     | `src/ui`                                             |

@@ -45,7 +45,7 @@ You see names, chat bubbles, and who is talking. Text chat carries 28 metres. Vo
 
 ## Look and sound
 
-Brick, precast, and glass among trees, lit by a real sky: the aim is a believable university, not a toy. Low settings keep the same shapes with simpler light. The interface is dark glass at the edges of the screen, and its buttons step aside while you walk or talk. In a conversation the camera moves to your shoulder. Sound is synthesised and comes from where it happens: birds, crickets, rain, engines, footsteps by surface, a bell on the hour.
+Brick, precast, and glass among trees, lit by a real sky: the aim is a believable university, not a toy. Low settings keep the same shapes with simpler light. The interface is dark glass at the edges of the screen, and its buttons step aside while you walk or talk. In a conversation the camera moves to your shoulder. Sound is partly recorded and partly synthesised, and comes from where it happens: birds, crickets, rain, engines, footsteps by surface, a bell on the hour.
 
 ## Comfort
 

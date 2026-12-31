@@ -190,6 +190,7 @@ export class FakeAudioContext {
       context: { sampleRate: 48_000 },
       getByteTimeDomainData: (into: Uint8Array) => into.fill(128 + this.loudness),
     });
+  decodeAudioData = async () => this.createBuffer(1, 8);
   createBuffer = (channels: number, length: number) => {
     const data = Array.from({ length: channels }, () => new Float32Array(length));
     return { getChannelData: (channel: number) => data[channel] };
