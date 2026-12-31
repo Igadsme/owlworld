@@ -20,7 +20,7 @@ import { beside, find, LIBRARY, UNION } from '../tests/support/places';
  * runs. The clock stands still while a building loads.
  *
  *   npm run film              writes .cache/film/%05d.jpg; join with ffmpeg -framerate 20
- *   npm run film rehearse     plays it through quickly without pictures; add `library` to start there
+ *   npm run film rehearse     plays it through quickly without pictures; add `library` or `car` to start there
  */
 const OUT = '.cache/film';
 const rehearse = process.argv.includes('rehearse');
@@ -98,6 +98,7 @@ async function walk(to: Waypoint, within = 1.2, run = false): Promise<void> {
       if (distance2d(ahead.x, ahead.z, at.x, at.z) > distance2d(near.x, near.z, at.x, at.z)) break;
       walked += 0.2;
     }
+    if (run && zone === to.zone && leg.length - walked < 7) await page.keyboard.up('ShiftLeft');
     const next = samplePath(leg.points, Math.min(walked + 1.8, leg.length));
     if (distance2d(next.x, next.z, at.x, at.z) > 0.3)
       turn(Math.atan2(at.x - next.x, at.z - next.z));
@@ -144,6 +145,7 @@ async function drive(seconds: number): Promise<void> {
     keys[key] = down;
     await (down ? page.keyboard.down(key) : page.keyboard.up(key));
   };
+  let before: { x: number; z: number } | null = null;
   for (let i = 0; i < seconds * FPS; i += 1) {
     const car = await page.evaluate(() => {
       const { store, vehicles } = window.__owlworld!;
@@ -155,7 +157,11 @@ async function drive(seconds: number): Promise<void> {
     const off = around(Math.atan2(car.x - goal.x, car.z - goal.z) - car.yaw);
     await press('KeyA', off > 0.05);
     await press('KeyD', off < -0.05);
-    await press('KeyW', Math.abs(off) < 0.5 || i % 3 === 0);
+    const speed = before ? distance2d(car.x, car.z, before.x, before.z) * FPS : 0;
+    before = { x: car.x, z: car.z };
+    await press('KeyW', speed < (Math.abs(off) < 0.5 ? 9 : 3.5));
+    if (rehearse && i % (FPS * 5) === 0)
+      console.log('car', car.x.toFixed(1), car.z.toFixed(1), off.toFixed(2));
     turn(car.yaw + Math.sin(i / FPS / 5) * 0.5, 0.12);
     pitch += (0.12 - pitch) * 0.05;
     await step();
@@ -192,8 +198,10 @@ try {
   yaw = 0.6;
   const seat = find(LIBRARY, (item) => item.kind === 'seat' && item.tag === 'study');
   const [sx, sy, sz] = beside(LIBRARY, seat);
-  const late = process.argv.includes('library');
-  if (late) await place(page, LIBRARY, [sx, sy, sz], yaw);
+  const driving = process.argv.includes('car');
+  const late = driving || process.argv.includes('library');
+  if (driving) await place(page, 'kennesaw', [6.6, 0, 54.3], yaw);
+  else if (late) await place(page, LIBRARY, [sx, sy, sz], yaw);
   else await place(page, 'kennesaw', [57, 0, 16], yaw);
   if (!late) await onCampus(page);
   await page.waitForTimeout(4000);
@@ -206,36 +214,38 @@ try {
     await walk({ zone: 'kennesaw', x: 36, z: 1.5, floor: 0 });
     await look(5, 0.4);
   }
-  await walk({ zone: LIBRARY, x: sx, z: sz, floor: floorAt(LIBRARY, sy) });
-  mark('library seat');
-  await page.keyboard.press('KeyE');
-  await look(9, 0.35, 0.12);
-  // Walking off stands up. E would talk to whoever sits next to the player.
-  const food = find(UNION, (item) => item.kind === 'seat' && item.tag === 'dining');
-  const [fx, fy, fz] = beside(UNION, food);
-  await walk({ zone: UNION, x: fx, z: fz, floor: floorAt(UNION, fy) });
-  mark('student center');
-  await look(6, 0.4);
-  const out = campusExit(UNION).position;
-  await walk({ zone: 'kennesaw', x: out[0], z: out[2], floor: 0 }, 2);
-  mark('outside');
+  if (!driving) {
+    await walk({ zone: LIBRARY, x: sx, z: sz, floor: floorAt(LIBRARY, sy) });
+    mark('library seat');
+    await page.keyboard.press('KeyE');
+    await look(9, 0.35, 0.12);
+    // Walking off stands up. E would talk to whoever sits next to the player.
+    const food = find(UNION, (item) => item.kind === 'seat' && item.tag === 'dining');
+    const [fx, fy, fz] = beside(UNION, food);
+    await walk({ zone: UNION, x: fx, z: fz, floor: floorAt(UNION, fy) });
+    mark('student center');
+    await look(6, 0.4);
+    const out = campusExit(UNION).position;
+    await walk({ zone: 'kennesaw', x: out[0], z: out[2], floor: 0 }, 2);
+    mark('outside');
+  }
   const car = getFleet('kennesaw').vehicles.find((one) => one.kind === 'sedan' && one.home)?.home;
   if (!car) throw new Error('No car waits on this campus.');
   const side = VEHICLES.sedan.width / 2 + 0.6;
   await walk(
     {
       zone: 'kennesaw',
-      x: car.x - Math.cos(car.yaw) * side,
-      z: car.z + Math.sin(car.yaw) * side,
+      x: car.x + Math.cos(car.yaw) * side,
+      z: car.z - Math.sin(car.yaw) * side,
       floor: 0,
     },
-    0.7,
+    0.8,
     true,
   );
   await page.keyboard.press('KeyE');
   mark('car');
   await look(2);
-  await drive(60);
+  await drive(75);
   await look(4, 0.3);
   mark('end');
 } finally {
