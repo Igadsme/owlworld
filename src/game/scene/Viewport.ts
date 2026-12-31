@@ -25,18 +25,24 @@ export interface FrameStats {
   scale: number;
 }
 
-/** True when WebGL runs on the CPU, where the menu should not spend effort on a live backdrop. */
-export function isSoftwareRenderer(): boolean {
+/** What the browser says it draws with, or an empty text when it cannot draw in 3D at all. */
+export function rendererName(): string {
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl) return true;
+    if (!gl) return '';
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    return name;
   } catch {
-    return true;
+    return '';
   }
+}
+
+/** True when WebGL runs on the CPU, where the menu should not spend effort on a live backdrop. */
+export function isSoftwareRenderer(): boolean {
+  const name = rendererName();
+  return name === '' || /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
 /** The campus the visit is on, or the one picked in the menu. */

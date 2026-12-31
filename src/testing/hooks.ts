@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { Vec3 } from '../../shared/core/movement';
 import type { Season, WeatherKind } from '../../shared/env/clock';
 import { getCampus, isOutdoors } from '../../shared/world/campus';
@@ -113,6 +114,38 @@ const hooks = {
     const transport = getClient()?.transport;
     if (transport instanceof OnlineTransport) transport.drop();
   },
+  /** What the next picture draws, by part of the scene: calls and triangles, in view and in shadow. */
+  census: (): Promise<Record<string, { calls: number; triangles: number }>> =>
+    new Promise((resolve) => {
+      const { renderer } = getViewport() as unknown as { renderer: THREE.WebGLRenderer };
+      const usual = renderer.renderBufferDirect;
+      const found: Record<string, { calls: number; triangles: number }> = {};
+      renderer.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+        const names: string[] = [];
+        for (let at: THREE.Object3D | null = object; at; at = at.parent) names.push(at.name);
+        const kind = material.type.replace('Material', '');
+        const depth = kind === 'MeshDepth' || kind === 'MeshDistance';
+        const place = names.reverse().filter(Boolean).slice(0, 2).join(' ').replace(/:\d+/, '');
+        const name = `${depth ? 'shadow' : 'view'} ${place} ${depth ? '' : kind}`;
+        const entry = (found[name] ??= { calls: 0, triangles: 0 });
+        const count = group?.count ?? geometry.index?.count ?? geometry.attributes.position.count;
+        entry.calls += 1;
+        entry.triangles += (count / 3) * (object instanceof THREE.InstancedMesh ? object.count : 1);
+        usual.call(renderer, camera, scene, geometry, material, object, group);
+      };
+      window.setTimeout(() => {
+        const before = getViewport()?.stats.frameMs;
+        const wait = (): void => {
+          if (getViewport()?.stats.frameMs === before) {
+            window.setTimeout(wait, 20);
+            return;
+          }
+          renderer.renderBufferDirect = usual;
+          resolve(found);
+        };
+        wait();
+      }, 0);
+    }),
   stats: () => ({ ...getViewport()?.stats, ...getViewport()?.stage.stats }),
   voice: () => getVoice(),
   /**

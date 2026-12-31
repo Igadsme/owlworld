@@ -3,6 +3,7 @@ import type { Season } from '../../../shared/env/clock';
 import type { GraphicsQuality, Settings } from '../../../shared/core/settings';
 import { getCampus } from '../../../shared/world/campus';
 import type { Building, CampusId } from '../../../shared/world/types';
+import { batch } from '../render/batch';
 import { worldUniforms, type WorldMaterials } from '../render/materials';
 import { buildExterior, type BuildingChannel } from './buildings';
 import { EventDecor } from './events';
@@ -32,7 +33,8 @@ interface Block {
   building: Building;
   sphere: THREE.Sphere;
   near: THREE.Group | null;
-  far: THREE.Group;
+  /** Its places in the merged picture of all distant buildings. */
+  far: { mesh: THREE.BatchedMesh; at: number }[];
 }
 
 export const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -42,6 +44,7 @@ export class CampusScene {
   readonly group = new THREE.Group();
   readonly decor: EventDecor;
   private readonly blocks: Block[] = [];
+  private readonly distant: THREE.BatchedMesh[] = [];
   private readonly disposers: (() => void)[] = [];
   private props: PropField | null = null;
   private grass: GrassField | null = null;
@@ -79,6 +82,7 @@ export class CampusScene {
       this.grass = new GrassField(this.id, mask, noise, quality);
       this.group.add(this.grass.mesh);
     }
+    const shapes = new Map<BuildingChannel, { block: Block; geometry: THREE.BufferGeometry }[]>();
     let started = performance.now();
     for (let i = 0; i < campus.buildings.length; i += 1) {
       if (this.disposed) return false;
@@ -92,11 +96,9 @@ export class CampusScene {
         started = performance.now();
       }
       const { bounds, base, height } = building;
-      const far = this.raise(building, false);
-      this.group.add(far);
-      this.blocks.push({
+      const block: Block = {
         building,
-        far,
+        far: [],
         near: null,
         sphere: new THREE.Sphere(
           new THREE.Vector3(
@@ -106,7 +108,26 @@ export class CampusScene {
           ),
           Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ, height) / 2 + 3,
         ),
-      });
+      };
+      this.blocks.push(block);
+      for (const [channel, part] of buildExterior(building, campus.height, false).parts) {
+        if (part.empty) continue;
+        const list = shapes.get(channel) ?? [];
+        list.push({ block, geometry: part.build() });
+        shapes.set(channel, list);
+      }
+    }
+    for (const [channel, list] of shapes) {
+      const mesh = batch(
+        list.map(({ geometry }) => geometry),
+        this.material(channel),
+      );
+      mesh.name = 'distant buildings';
+      mesh.castShadow = opaque(channel);
+      mesh.receiveShadow = true;
+      this.distant.push(mesh);
+      this.group.add(mesh);
+      list.forEach(({ block }, at) => block.far.push({ mesh, at }));
     }
     onProgress(0.72, 'Planting trees');
     await pause();
@@ -145,18 +166,21 @@ export class CampusScene {
     return true;
   }
 
-  private raise(building: Building, detailed: boolean): THREE.Group {
+  private material(channel: BuildingChannel): THREE.Material {
     const { materials } = this.assets;
+    return channel === 'main' || channel === 'glass' || channel === 'pane' || channel === 'glow'
+      ? materials[channel]
+      : materials.surface(channel);
+  }
+
+  private raise(building: Building): THREE.Group {
     const { height } = getCampus(this.id);
     const group = new THREE.Group();
-    const material = (channel: BuildingChannel): THREE.Material =>
-      channel === 'main' || channel === 'glass' || channel === 'pane' || channel === 'glow'
-        ? materials[channel]
-        : materials.surface(channel);
-    for (const [channel, part] of buildExterior(building, height, detailed).parts) {
+    group.name = 'building';
+    for (const [channel, part] of buildExterior(building, height, true).parts) {
       if (part.empty) continue;
-      const mesh = new THREE.Mesh(part.build(), material(channel));
-      mesh.castShadow = channel !== 'glass' && channel !== 'pane' && channel !== 'glow';
+      const mesh = new THREE.Mesh(part.build(), this.material(channel));
+      mesh.castShadow = opaque(channel);
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
@@ -191,16 +215,16 @@ export class CampusScene {
       }
       const refined = near && block.near !== null;
       if (block.near) block.near.visible = refined;
-      block.far.visible = !refined && distance < far;
+      showFar(block, !refined && distance < far);
     }
     if (this.pending) this.refine(this.pending);
   }
 
   private refine(block: Block): void {
-    block.near = this.raise(block.building, true);
+    block.near = this.raise(block.building);
     this.group.add(block.near);
     block.near.visible = true;
-    block.far.visible = false;
+    showFar(block, false);
   }
 
   /** Brings everything around a point to full detail at once, behind a loading screen. */
@@ -215,7 +239,7 @@ export class CampusScene {
   hide(building: Building): void {
     for (const block of this.blocks)
       if (block.building === building) {
-        block.far.visible = false;
+        showFar(block, false);
         if (block.near) block.near.visible = false;
       }
   }
@@ -234,10 +258,8 @@ export class CampusScene {
     if (this.disposed) return;
     this.disposed = true;
     this.group.removeFromParent();
-    for (const block of this.blocks) {
-      release(block.far);
-      if (block.near) release(block.near);
-    }
+    for (const block of this.blocks) if (block.near) release(block.near);
+    for (const mesh of this.distant) mesh.dispose();
     this.blocks.length = 0;
     this.disposers.forEach((dispose) => dispose());
     this.props?.dispose();
@@ -245,6 +267,13 @@ export class CampusScene {
     this.decor.dispose();
     this.group.clear();
   }
+}
+
+const opaque = (channel: BuildingChannel): boolean =>
+  channel !== 'glass' && channel !== 'pane' && channel !== 'glow';
+
+function showFar(block: Block, visible: boolean): void {
+  for (const { mesh, at } of block.far) mesh.setVisibleAt(at, visible);
 }
 
 function release(group: THREE.Group): void {

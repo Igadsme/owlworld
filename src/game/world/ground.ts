@@ -8,6 +8,7 @@ import {
   type Campus,
 } from '../../../shared/world/campus';
 import type { Area, CampusId, Point } from '../../../shared/world/types';
+import { batch } from '../render/batch';
 import { patch, type WorldMaterials } from '../render/materials';
 import { fillRing, growRing, orientedBox } from './shape';
 
@@ -309,21 +310,20 @@ export function createTerrain(
       geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
       geometry.setIndex(index);
       geometries.push(geometry);
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.receiveShadow = true;
-      mesh.matrixAutoUpdate = false;
-      group.add(mesh);
     }
+  const squares = batch(geometries, material);
+  squares.receiveShadow = true;
+  group.add(squares);
   // Beyond the survey the land runs on to the horizon at the height of its edge.
   const rim = horizon(campus);
-  geometries.push(rim);
   const rimMaterial = new THREE.MeshLambertMaterial({ color: '#74855c' });
   const beyond = new THREE.Mesh(rim, rimMaterial);
   group.add(beyond);
   return {
     group,
     dispose: () => {
-      geometries.forEach((geometry) => geometry.dispose());
+      squares.dispose();
+      rim.dispose();
       material.dispose();
       rimMaterial.dispose();
     },

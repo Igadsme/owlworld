@@ -512,6 +512,7 @@ export class PropField {
     private readonly photos: TreePhotos | null,
     private readonly options: { shadows: boolean; reach: number; far: number },
   ) {
+    this.group.name = 'props';
     const groups = new Map<string, { kind: PropKind; props: Prop[] }>();
     const campus = getCampus(id);
     const bedded = campus.props
