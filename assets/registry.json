@@ -8157,8 +8157,8 @@
    "version": "sha256 in polyhaven.json",
    "licence": "CC0-1.0",
    "script": "photographs.py",
-   "bytes": 472138,
-   "sha256": "91d9f40cbe28c3d088bba0cb48a16421515243db79b7d3a3c047a80c6c477231",
+   "bytes": 317072,
+   "sha256": "85bec5261ca496f5eb9545d74da5f7253970a075a2c0d1f54fc94711d52a6010",
    "texture": [
     1024,
     1024
@@ -8445,6 +8445,34 @@
    ]
   },
   {
+   "id": "textures/lattice",
+   "file": "textures/lattice.webp",
+   "source": "OwlWorld",
+   "version": "4",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 23930,
+   "sha256": "89f95da5056b6d82e008a7dc22561c3a659b0af3e343a9313c88211c4a4949d6",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/lattice_n",
+   "file": "textures/lattice_n.webp",
+   "source": "OwlWorld",
+   "version": "4",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 9964,
+   "sha256": "9ec0bc4fbb5dc5bb760ac7aaaa1745abba44c56558cbc9fc79e90af0a336ef66",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
    "id": "textures/leaf-ash",
    "file": "textures/leaf-ash.webp",
    "source": "npm:@dgreenheck/ez-tree",
@@ -8677,6 +8705,34 @@
    "script": "textures.py",
    "bytes": 92628,
    "sha256": "df170f1c158b859a937737f1377fef30ed75d63466de306f15d73462b2a01f4b",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/screen",
+   "file": "textures/screen.webp",
+   "source": "OwlWorld",
+   "version": "4",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 20858,
+   "sha256": "9ccbc9cd3e69867a31173a9b1ee827ffe10dcf100669d5191afd625b5d3951b5",
+   "texture": [
+    512,
+    512
+   ]
+  },
+  {
+   "id": "textures/screen_n",
+   "file": "textures/screen_n.webp",
+   "source": "OwlWorld",
+   "version": "4",
+   "licence": "project",
+   "script": "textures.py",
+   "bytes": 5832,
+   "sha256": "20e248f80bb623d30be762090d31dd167bd309748a1ae90922612bc24f1d1677",
    "texture": [
     512,
     512

@@ -721,7 +721,6 @@ function paintField(decals: Decals, area: Area): void {
   }
 }
 
-/** Road paint, parking bays, crossings, and sports surfaces, in one draw call. */
 /** Manholes in the lanes and drains along the kerbs, at even distances along each road. */
 function coverRoads(decals: Decals, campus: Campus): void {
   for (const road of campus.roads) {
@@ -785,6 +784,7 @@ function keepStalls(decals: Decals, campus: Campus): void {
   }
 }
 
+/** Road paint, parking bays, crossings, and sports surfaces, in one draw call. */
 export function createMarkings(id: CampusId, rich: boolean): THREE.Mesh {
   const campus = getCampus(id);
   const decals = new Decals(campus.height);
@@ -854,7 +854,7 @@ export function createMarkings(id: CampusId, rich: boolean): THREE.Mesh {
 }
 
 /** The same line, moved sideways. */
-function shift(points: readonly Point[], offset: number): Point[] {
+export function shift(points: readonly Point[], offset: number): Point[] {
   return points.map(([x, z], i): Point => {
     const a = points[Math.max(0, i - 1)];
     const b = points[Math.min(points.length - 1, i + 1)];

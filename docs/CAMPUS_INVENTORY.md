@@ -42,14 +42,14 @@ Differences between the game and its sources over the named buildings, as median
 | Campus Services |  | services | 1 | 3.9 m | -201, 710 | Yes |
 | Carmichael Student Center | 395 | student-life | 3 | 13.2 m | -26, -29 | Yes |
 | Catholic Center at KSU |  | services | 1 | 5.2 m | -388, 209 | No |
-| Center for Excellence in Teaching & Learning (CETL) |  | services | 2 | 8.0 m | -257, 622 | Yes |
+| Center for Excellence in Teaching & Learning (CETL) |  | services | 1 | 6.2 m | -257, 622 | Yes |
 | Central Parking Deck |  | parking | 8 | 32.2 m | 117, -387 | Parking |
 | Clendenin Building | 275 | academic | 3 | 12.7 m | -69, 250 | Yes |
 | Convocation Center | 590 | recreation | 3 | 14.5 m | 221, 133 | Yes |
 | Covered Walkway |  | services | 1 | 3.6 m | -162, -5 | Open air |
 | Cox Family Enterprise Center |  | services | 2 | 8.0 m | -398, 171 | No |
 | Department of Event and Venue Management |  | services | 2 | 8.0 m | -266, 589 | Yes |
-| Digital Learning Innovations |  | services | 2 | 8.0 m | -181, 737 | Yes |
+| Digital Learning Innovations |  | services | 1 | 6.2 m | -181, 737 | Yes |
 | East Parking Deck |  | parking | 5 | 15.0 m | 180, 246 | Parking |
 | English Building | 440 | academic | 3 | 12.7 m | -125, -140 | Yes |
 | Hitting and Pitching Building | 230 | services | 1 | 5.3 m | 121, 412 | Athletics, not recreated inside |
@@ -86,11 +86,11 @@ Differences between the game and its sources over the named buildings, as median
 | Science Laboratory | 105 | academic | 5 | 20.0 m | -117, 282 | Yes |
 | Siegel Student Recreation & Activities Center | 290 | recreation | 2 | 13.5 m | 88, 153 | Yes |
 | Social Sciences Building | 402 | academic | 5 | 20.0 m | -255, -65 | Yes |
-| Summit II |  | housing | 1 | 4.2 m | -17, 341 | Yes |
 | Technology Annex | 361 | services | 1 | 6.6 m | -177, 58 | Campus operations, kept closed on purpose |
 | Technology Services | 1075 | services | 2 | 7.0 m | -193, -548 | Campus operations, kept closed on purpose |
 | The Commons Dining Hall | 540 | dining | 2 | 13.4 m | 91, -189 | Yes |
 | The Summit |  | housing | 4 | 13.8 m | -90, 392 | Yes |
+| The Summit II | 235 | housing | 5 | 18.4 m | -17, 341 | Yes |
 | University Hall | 430 | academic | 2 | 7.9 m | -127, -69 | Yes |
 | University Village Deck Hall |  | housing | 4 | 19.5 m | -95, -624 | Yes |
 | University Village East |  | housing | 5 | 23.4 m | 41, -558 | Yes |
@@ -133,7 +133,7 @@ Differences between the game and its sources over the named buildings, as median
 | Design I Building | 824 | academic | 2 | 9.5 m | -72, -26 | Yes |
 | Design II Building | 820 | academic | 3 | 11.5 m | -68, -1 | Yes |
 | Design Link |  | services | 2 | 8.4 m | -61, -9 | Link between buildings |
-| Engineering Hornet Hub | 836 | academic | 3 | 13.5 m | -241, -122 | Yes |
+| Engineering Hornet Hub | 836 | academic | 1 | 5.7 m | -241, -122 | Yes |
 | Engineering Technology Center | 840 | academic | 4 | 17.0 m | -198, -69 | Yes |
 | Event Center | 635 | recreation | 1 | 9.7 m | 197, 220 | Yes |
 | Grounds Storage Building | 780 | services | 1 | 4.5 m | -676, 138 | Campus operations, kept closed on purpose |
@@ -151,7 +151,7 @@ Differences between the game and its sources over the named buildings, as median
 | Pump House |  | services | 1 | 3.7 m | -41, 53 | Campus operations, kept closed on purpose |
 | Recreation and Wellness Center | 955 | recreation | 1 | 9.0 m | 267, -384 | Yes |
 | Resident Community Center |  | services | 1 | 6.0 m | 250, -57 | Too small for rooms |
-| Robin and Doug Shore Innovation Center | 970 | services | 2 | 8.5 m | 131, -243 | Yes |
+| Robin and Doug Shore Innovation Center | 970 | services | 2 | 11.4 m | 131, -243 | Yes |
 | Science Lab Annex |  | academic | 2 | 8.8 m | -110, -100 | Yes |
 | Stingers Dining Hall | 806 | dining | 2 | 10.0 m | -167, 47 | Yes |
 | Student Competition Team Building | 659 | academic | 1 | 6.3 m | -29, 291 | Yes |

@@ -71,9 +71,9 @@ def even(image, radius):
     return image / np.maximum(slow, 0.05) * image.mean((0, 1))
 
 
-def surface(name, asset, colour, contrast=1.0, saturation=0.8, size=1024, flat=90, quality=80):
+def surface(name, asset, colour, contrast=1.0, saturation=0.8, size=1024, flat=90, quality=80, relief=78):
     image = even(photo(source(asset, "Diffuse"), size), flat)
-    save(name, toned(image, rgb(colour), contrast, saturation), photo(source(asset, "nor_gl"), size), quality)
+    save(name, toned(image, rgb(colour), contrast, saturation), photo(source(asset, "nor_gl"), size), quality, relief)
 
 
 def bricks():
@@ -83,7 +83,7 @@ def bricks():
 
 
 def streets():
-    surface("asphalt", "worn_asphalt", "#5b5c5e", 0.5, 0.15, quality=74)
+    surface("asphalt", "worn_asphalt", "#5b5c5e", 0.5, 0.15, quality=74, relief=45)
 
 
 def sprig(name):

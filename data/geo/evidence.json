@@ -1,0 +1,574 @@
+{
+  "$comment": "Every picture or text that a front was designed from, and which buildings rest on it. Read by npm run geo:report.",
+  "sources": {
+    "csm-buildings": {
+      "url": "https://campus.kennesaw.edu/colleges-departments/csm/about/buildings.php",
+      "view": "One photograph of each science building",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "cacm-facilities": {
+      "url": "https://campus.kennesaw.edu/colleges-departments/cacm/about/facilities-labs/index.php",
+      "view": "Architecture, Design I and II, Crawford, Textile Center, and Academic Building",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "cacm-advising": {
+      "url": "https://campus.kennesaw.edu/current-students/academics/academic-advising/college-advising-centers/college-architecture-construction-management/index.php",
+      "view": "Architecture Building, and Design I with its bridge",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "crawford-news": {
+      "url": "https://www.kennesaw.edu/news/stories/2024/kennesaw-state-reopens-crawford-lab-research-facility.php",
+      "view": "Crawford Lab after its renovation",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "cetl": {
+      "url": "https://campus.kennesaw.edu/faculty-staff/cetl/contact-us.php",
+      "view": "The house from the drive",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "dli": {
+      "url": "https://campus.kennesaw.edu/faculty-staff/academic-affairs/curriculum-instruction-assessment/digital-learning-innovations/reservations-and-requests/space-reservation-request.php",
+      "view": "The house behind its sign",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "hornet-hub": {
+      "url": "https://campus.kennesaw.edu/offices-services/planning-construction/projects/hornet-hub.php",
+      "view": "Finished building from three sides",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "shore": {
+      "url": "https://campus.kennesaw.edu/offices-services/planning-construction/projects/robin-and-doug-shore-innovation-center.php",
+      "view": "Finished building, entrance corner",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "shore-news": {
+      "url": "https://www.kennesaw.edu/news/stories/2026/robin-and-doug-shore-innovation-center.php",
+      "view": "Entrance corner",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "summit-ii": {
+      "url": "https://campus.kennesaw.edu/offices-services/planning-construction/projects/summit-ii.php",
+      "view": "Finished building and court from the air and the ground",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "summit-ii-news": {
+      "url": "https://www.kennesaw.edu/news/stories/2026/kennesaw-state-adds-on-campus-housing-for-students.php",
+      "view": "Court between The Summit and The Summit II",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "recreation": {
+      "url": "https://campus.kennesaw.edu/current-students/student-affairs/wellbeing/university-recreation/facilities/index.php",
+      "view": "Marietta entrance, and the Kennesaw center",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "deck-page": {
+      "url": "https://www.kennesaw.edu/event-venue-management/event-planning-resources/index.php",
+      "view": "Central Parking Deck and the street in front",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "big-owl-bus": {
+      "url": "https://campus.kennesaw.edu/offices-services/parking/big-owl-bus/advertising.php",
+      "view": "Stair tower of Central Parking Deck",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "baseball": {
+      "url": "https://campus.kennesaw.edu/offices-services/planning-construction/projects/mickey-dunn-baseball-field.php",
+      "view": "Field and stands from the air",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "venues": {
+      "url": "https://www.kennesaw.edu/event-venue-management/campus-venues/index.php",
+      "view": "Gazebo, Convocation Center, lawn from the air",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "housing": {
+      "url": "https://campus.kennesaw.edu/offices-services/housing/living-options/index.php",
+      "view": "One photograph of each group of residences",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "library-maps": {
+      "url": "https://campus.kennesaw.edu/offices-services/library/about/maps.php",
+      "view": "Entrances of both libraries",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "campus-services": {
+      "url": "https://campus.kennesaw.edu/offices-services/campus-services/",
+      "view": "Stingers, Wilson, Atrium, Burruss, Carmichael, Social Sciences, The Commons, Academic Learning Center, Kennesaw Hall",
+      "seen": "2026-12-31",
+      "note": "Section of the site. The address of the single page was not kept.",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "spceet": {
+      "url": "https://campus.kennesaw.edu/colleges-departments/spceet/about/index.php",
+      "view": "Engineering Technology Center",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "bagwell": {
+      "url": "https://campus.kennesaw.edu/colleges-departments/bagwell/about/index.php",
+      "view": "Bagwell front",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "wellstar": {
+      "url": "https://campus.kennesaw.edu/colleges-departments/wellstar/about/index.php",
+      "view": "Prillaman Health Sciences",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "physics": {
+      "url": "https://campus.kennesaw.edu/colleges-departments/csm/academics/physics/index.php",
+      "view": "Science Building, Marietta Academic Building",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "arts": {
+      "url": "https://campus.kennesaw.edu/colleges-departments/arts/academics/visual-arts/about/facilities.php",
+      "view": "Visual Arts Building",
+      "seen": "2026-12-31",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "arts-events": {
+      "url": "https://campus.kennesaw.edu/colleges-departments/arts/",
+      "view": "Bailey Performance Center by night",
+      "seen": "2026-12-31",
+      "note": "Section of the site. The address of the single page was not kept.",
+      "publisher": "Kennesaw State University",
+      "kind": "photograph",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "commons-ksu": {
+      "url": "https://commons.wikimedia.org/wiki/Category:Kennesaw_State_University",
+      "view": "Kennesaw Hall, Carmichael, Sturgis, Siegel, and the lawns",
+      "seen": "2026-12-30",
+      "publisher": "Wikimedia Commons",
+      "licence": "CC BY 3.0 (Thejerm), CC BY-SA 4.0 (Larry Felton Johnson), one in the public domain",
+      "kind": "photograph",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "architect-magazine": {
+      "url": "https://www.architectmagazine.com/",
+      "view": "Text about the Zuckerman Museum",
+      "seen": "2026-12-30",
+      "kind": "text",
+      "publisher": "Architect Magazine",
+      "note": "The address of the article was not kept.",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    },
+    "clio": {
+      "url": "https://theclio.com/",
+      "view": "Text about the English Building",
+      "seen": "2026-12-30",
+      "kind": "text",
+      "publisher": "Clio",
+      "note": "The address of the tour was not kept.",
+      "licence": "All rights reserved",
+      "use": "Looked at for facts. Not copied, traced, or shipped"
+    }
+  },
+  "buildings": {
+    "kennesaw/academic-learning-center": [
+      "campus-services"
+    ],
+    "kennesaw/austin-residence-complex-100": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-1000": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-1100": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-1200": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-1300": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-1400": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-200": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-300": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-400": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-500": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-600": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-700": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-800": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-900": [
+      "housing"
+    ],
+    "kennesaw/austin-residence-complex-town-hall": [
+      "housing",
+      "venues"
+    ],
+    "kennesaw/bagwell-education-building": [
+      "bagwell"
+    ],
+    "kennesaw/bailey-performance-center": [
+      "arts-events"
+    ],
+    "kennesaw/burruss-building": [
+      "campus-services"
+    ],
+    "kennesaw/carmichael-student-center": [
+      "campus-services",
+      "commons-ksu"
+    ],
+    "kennesaw/center-for-excellence-in-teaching-learning-cetl": [
+      "cetl"
+    ],
+    "kennesaw/central-parking-deck": [
+      "deck-page",
+      "big-owl-bus"
+    ],
+    "kennesaw/clendenin-building": [
+      "csm-buildings"
+    ],
+    "kennesaw/convocation-center": [
+      "venues"
+    ],
+    "kennesaw/digital-learning-innovations": [
+      "dli"
+    ],
+    "kennesaw/english-building": [
+      "clio"
+    ],
+    "kennesaw/kennesaw-hall": [
+      "campus-services",
+      "commons-ksu"
+    ],
+    "kennesaw/ksu-place-1": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-10": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-11": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-2": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-3": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-4": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-5": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-6": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-7": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-8": [
+      "housing"
+    ],
+    "kennesaw/ksu-place-9": [
+      "housing"
+    ],
+    "kennesaw/legacy-gazebo": [
+      "venues"
+    ],
+    "kennesaw/math-statistics-building": [
+      "csm-buildings"
+    ],
+    "kennesaw/mickey-dunn-grandstand": [
+      "baseball"
+    ],
+    "kennesaw/prillaman-health-sciences": [
+      "wellstar"
+    ],
+    "kennesaw/science-building": [
+      "csm-buildings",
+      "physics"
+    ],
+    "kennesaw/science-laboratory": [
+      "csm-buildings"
+    ],
+    "kennesaw/siegel-recreation-center": [
+      "commons-ksu",
+      "recreation"
+    ],
+    "kennesaw/social-sciences-building": [
+      "campus-services"
+    ],
+    "kennesaw/sturgis-library": [
+      "commons-ksu",
+      "library-maps"
+    ],
+    "kennesaw/summit-ii": [
+      "summit-ii",
+      "summit-ii-news"
+    ],
+    "kennesaw/summit-south": [
+      "housing",
+      "summit-ii-news"
+    ],
+    "kennesaw/the-commons": [
+      "campus-services"
+    ],
+    "kennesaw/university-village-deck-hall": [
+      "housing"
+    ],
+    "kennesaw/university-village-east": [
+      "housing"
+    ],
+    "kennesaw/university-village-gate": [
+      "housing"
+    ],
+    "kennesaw/university-village-north": [
+      "housing"
+    ],
+    "kennesaw/university-village-south": [
+      "housing"
+    ],
+    "kennesaw/university-village-tower": [
+      "housing"
+    ],
+    "kennesaw/university-village-west": [
+      "housing"
+    ],
+    "kennesaw/visual-arts-building": [
+      "arts"
+    ],
+    "kennesaw/zuckerman-museum": [
+      "architect-magazine"
+    ],
+    "marietta/academic-building": [
+      "physics",
+      "cacm-facilities"
+    ],
+    "marietta/architecture-building": [
+      "cacm-facilities",
+      "cacm-advising"
+    ],
+    "marietta/atrium-building": [
+      "campus-services"
+    ],
+    "marietta/commons-100": [
+      "housing"
+    ],
+    "marietta/commons-200": [
+      "housing"
+    ],
+    "marietta/commons-300": [
+      "housing"
+    ],
+    "marietta/commons-400": [
+      "housing"
+    ],
+    "marietta/commons-500": [
+      "housing"
+    ],
+    "marietta/commons-600": [
+      "housing"
+    ],
+    "marietta/courtyard-1000": [
+      "housing"
+    ],
+    "marietta/courtyard-2000": [
+      "housing"
+    ],
+    "marietta/courtyard-3000": [
+      "housing"
+    ],
+    "marietta/crawford-lab": [
+      "cacm-facilities",
+      "csm-buildings",
+      "crawford-news"
+    ],
+    "marietta/design-1": [
+      "cacm-facilities",
+      "cacm-advising"
+    ],
+    "marietta/design-2": [
+      "cacm-facilities",
+      "cacm-advising"
+    ],
+    "marietta/design-link": [
+      "cacm-facilities",
+      "cacm-advising"
+    ],
+    "marietta/engineering-hornet-hub": [
+      "hornet-hub"
+    ],
+    "marietta/engineering-technology-center": [
+      "spceet"
+    ],
+    "marietta/harris-textile-center": [
+      "cacm-facilities"
+    ],
+    "marietta/hornet-village-100": [
+      "housing"
+    ],
+    "marietta/hornet-village-200": [
+      "housing"
+    ],
+    "marietta/howell-hall": [
+      "housing"
+    ],
+    "marietta/johnson-library": [
+      "library-maps"
+    ],
+    "marietta/mathematics-building": [
+      "csm-buildings"
+    ],
+    "marietta/recreation-wellness-center": [
+      "recreation"
+    ],
+    "marietta/science-lab-annex": [
+      "csm-buildings"
+    ],
+    "marietta/shore-innovation-center": [
+      "shore",
+      "shore-news"
+    ],
+    "marietta/stingers": [
+      "campus-services"
+    ],
+    "marietta/university-columns-1": [
+      "housing"
+    ],
+    "marietta/university-columns-10": [
+      "housing"
+    ],
+    "marietta/university-columns-2": [
+      "housing"
+    ],
+    "marietta/university-columns-3": [
+      "housing"
+    ],
+    "marietta/university-columns-4": [
+      "housing"
+    ],
+    "marietta/university-columns-5": [
+      "housing"
+    ],
+    "marietta/university-columns-6": [
+      "housing"
+    ],
+    "marietta/university-columns-7": [
+      "housing"
+    ],
+    "marietta/university-columns-8": [
+      "housing"
+    ],
+    "marietta/university-columns-9": [
+      "housing"
+    ],
+    "marietta/wilson-student-center": [
+      "campus-services"
+    ]
+  }
+}

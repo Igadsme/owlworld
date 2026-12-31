@@ -6,6 +6,7 @@ shared/world/data/
 # Written by scripts/geo/report.ts
 docs/CAMPUS_INVENTORY.md
 docs/BUILDING_COVERAGE.md
+docs/REFERENCES.md
 # Written by scripts/npcs.ts
 shared/npc/data/
 # Written by scripts/assets/registry.ts

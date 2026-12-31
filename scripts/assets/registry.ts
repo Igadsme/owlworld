@@ -73,7 +73,7 @@ const PHOTOGRAPHED: Record<string, string> = {
 
 /** Pictures drawn by our own script. The rest of the folder is adapted from Poly Haven. */
 const DRAWN =
-  /^(stone|panel|concrete|mulch|precast|siding|metal|shingle|ceiling|vinyl|water)(_n)?\.webp$/;
+  /^(stone|panel|concrete|mulch|precast|siding|metal|shingle|screen|lattice|ceiling|vinyl|water)(_n)?\.webp$/;
 
 /** The commit that people and their movements were taken from. */
 const rocketbox = (script: string): Origin => ({

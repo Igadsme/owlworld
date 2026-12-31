@@ -529,7 +529,346 @@ const village: Extra = (mason, { ring }) => {
   mason.plate(circle(x, z, 4.7, 28), top + 2.6, 0.3);
 };
 
+/** Places along one wall of the map: metres from its first corner, and metres out of the wall. */
+function side([ax, az]: Point, [bx, bz]: Point) {
+  const run = Math.hypot(bx - ax, bz - az);
+  const [ux, uz] = [(bx - ax) / run, (bz - az) / run];
+  return {
+    run,
+    turn: Math.atan2(-uz, ux),
+    at: (u: number, out: number): Point => [ax + ux * u + uz * out, az + uz * u - ux * out],
+  };
+}
+type Side = ReturnType<typeof side>;
+
+/** Round columns in a line under a floor that reaches out. */
+function columns(
+  mason: Mason,
+  ground: Ground,
+  { run, at }: Side,
+  out: number,
+  top: number,
+  spacing: number,
+  radius = 0.24,
+): void {
+  const count = Math.max(1, Math.round((run - 1.6) / spacing));
+  for (let i = 0; i <= count; i += 1) {
+    const [x, z] = at(0.8 + ((run - 1.6) * i) / count, out);
+    mason.prism(circle(x, z, radius, 10), ground(x, z) - 0.3, top, 'precast', mason.shell.trim, {});
+  }
+}
+
 const EXTRAS: Record<string, Extra> = {
+  'marietta/architecture-building': (mason, { base, ring }) => {
+    // Fins from the ground to the roof on the east side of the tall box.
+    const pale = mason.shell.trim;
+    const east = side(ring[13], ring[14]);
+    for (let u = 0.6; u < east.run; u += 2.6)
+      mason.prism(rectangle(...east.at(u, 0.75), 0.45, 1.6, east.turn), base - 1.4, base + 16.4, 'precast', pale, { top: pale }); // prettier-ignore
+    for (const [a, b] of [
+      [14, 15],
+      [15, 16],
+    ]) {
+      const { run, turn, at } = side(ring[a], ring[b]);
+      const length = a === 15 ? 14 : run;
+      for (const y of [4, 8, 12])
+        mason.plate(rectangle(...at(length / 2, 0.1), length, 0.32, turn), base + y - 0.25, 0.5, pale); // prettier-ignore
+      mason.plate(rectangle(...at(length / 2, 0), length + 0.5, 0.7, turn), base + 15.7, 1.3, pale);
+      for (const u of [0.25, run - 0.25])
+        if (a === 14)
+          mason.prism(rectangle(...at(u, 0.08), 0.6, 0.5, turn), base - 0.5, base + 16, 'precast', pale, {}); // prettier-ignore
+    }
+    mason.plant(125, 170, 24, 9, -2.6, 0.29);
+  },
+  'marietta/design-1': (mason, { base, ring }, _parts, ground) => {
+    const pale = mason.shell.trim;
+    for (const i of [0, 1, 14, 15, 16, 17, 18]) {
+      const wall = side(ring[i], ring[(i + 1) % ring.length]);
+      if (wall.run < 6) continue;
+      mason.plate(rectangle(...wall.at(wall.run / 2, 0.06), wall.run + 0.3, 0.3, wall.turn), base + 3.9, 0.42, pale); // prettier-ignore
+      columns(mason, ground, wall, -0.4, base + 4, 6.4);
+      for (const u of [0.15, wall.run - 0.15])
+        mason.prism(rectangle(...wall.at(u, 0.05), 0.42, 0.34, wall.turn), base + 3.9, base + 9.2, 'precast', pale, {}); // prettier-ignore
+    }
+  },
+  'marietta/design-2': (mason, { base, ring }) => {
+    const pale = mason.shell.trim;
+    for (const i of [29, 27, 22, 18, 14, 13]) {
+      const wall = side(ring[i], ring[(i + 1) % ring.length]);
+      mason.plate(rectangle(...wall.at(wall.run / 2, 0.08), wall.run + 0.3, 0.4, wall.turn), base + 3.7, 0.45, pale); // prettier-ignore
+    }
+    // A slab over the door in the west wall.
+    const west = side(ring[29], ring[30]);
+    mason.plate(rectangle(...west.at(west.run / 2, 1.2), 7.5, 2.8, west.turn), base + 3.4, 0.4, pale); // prettier-ignore
+  },
+  'marietta/crawford-lab': (mason, { base, ring, door }, _parts, ground) => {
+    const pale = mason.shell.trim;
+    ring.forEach((a, i) => {
+      const wall = side(a, ring[(i + 1) % ring.length]);
+      if (wall.run < 5) return;
+      const [middle, long] = [wall.at(wall.run / 2, 0.05), wall.run + 0.2];
+      mason.plate(rectangle(...middle, long, 0.3, wall.turn), base + 3.6, 0.36, pale);
+      mason.plate(rectangle(...middle, long, 0.26, wall.turn), base + 7.05, 0.3, pale);
+      // The frame shows between the panels, and carries on to the ground.
+      const bays = Math.max(1, Math.round(wall.run / 7));
+      for (let k = 0; k <= bays; k += 1) {
+        const [x, z] = wall.at(0.16 + ((wall.run - 0.32) * k) / bays, 0.05);
+        mason.prism(rectangle(x, z, 0.32, 0.34, wall.turn), Math.min(base, ground(x, z)) - 0.3, base + 7.2, 'precast', pale, {}); // prettier-ignore
+      }
+    });
+    const turn = Math.atan2(door.nx, door.nz);
+    const at = (out: number, along: number): Point => [
+      door.x + door.nx * out + door.nz * along,
+      door.z + door.nz * out - door.nx * along,
+    ];
+    mason.plate(rectangle(...at(1.9, 0), 9, 4.4, turn), base + 3.05, 0.3, pale);
+    for (const along of [-4.2, 4.2]) {
+      const [x, z] = at(3.8, along);
+      mason.prism(rectangle(x, z, 0.32, 0.32, turn), ground(x, z) - 0.3, base + 3.1, 'main', pale, {}); // prettier-ignore
+    }
+  },
+  'marietta/mathematics-building': (mason, { base, ring }, _parts, ground) => {
+    const pale = mason.shell.trim;
+    for (const i of [9, 21]) {
+      const wall = side(ring[i], ring[i + 1]);
+      const middle = wall.at(wall.run / 2, 0.05);
+      mason.plate(rectangle(...middle, wall.run + 0.2, 0.36, wall.turn), base + 2.95, 0.42, pale);
+      columns(mason, ground, wall, -0.3, base + 3.1, 5.8, 0.2);
+      const bays = Math.round(wall.run / 5.8);
+      for (let k = 0; k <= bays; k += 1)
+        mason.prism(rectangle(...wall.at((wall.run * k) / bays, 0.05), 0.24, 0.26, wall.turn), base + 3, base + 6.4, 'precast', pale, {}); // prettier-ignore
+    }
+  },
+  'marietta/science-lab-annex': (mason, { base, ring }, parts, ground) => {
+    const pale = mason.shell.trim;
+    const south = side(ring[1], ring[2]);
+    const brick = new THREE.Color('#c99c8a');
+    for (const u of [3.4, 21])
+      mason.prism(rectangle(...south.at(u, 0.3), 3.1, 2.2, south.turn), base - 0.8, base + 9.8, 'brick', brick, { top: brick }); // prettier-ignore
+    columns(mason, ground, { ...south, run: 11, at: (u, out) => south.at(u + 6.6, out) }, 1.1, base + 3.8, 9.4); // prettier-ignore
+    // Tall panes at both ends of the white box, and the flat roof that carries on to the east.
+    for (const u of [7.9, 16.6])
+      parts.on('glass').box([south.at(u, 1.55)[0], base + 4.6, south.at(u, 1.55)[1]], [1.1, 4.4, 0.08], south.turn, mason.shell.glazing); // prettier-ignore
+    mason.plate(rectangle(...south.at(-0.6, -2), 5.4, 6, south.turn), base + 4.3, 0.4, pale);
+  },
+  'marietta/harris-textile-center': (mason, { base }, parts, ground) => {
+    const { tint } = mason.shell;
+    const roofing = new THREE.Color('#c3c8c6');
+    const [north, south] = [139, 166.6];
+    const axis = (z: number): number => 60.6 - ((z - north) / (south - north)) * 3;
+    // The open tower: brick posts, a beam of brick half way, and one under the roof.
+    for (const [x, z] of [
+      [55.7, 165.4],
+      [59.4, 165.4],
+      [55.4, 158.4],
+      [59.9, 158.4],
+    ])
+      mason.prism(rectangle(x, z, 0.95, 0.95), ground(x, z) - 0.4, base + 13.2, 'brick', tint, {});
+    for (const [low, high] of [
+      [6.2, 8.4],
+      [12.6, 13.4],
+    ])
+      mason.prism(rectangle(57.6, 161.9, 4.8, 8), base + low, base + high, 'brick', tint, { top: tint, bottom: true }); // prettier-ignore
+    // One roof all the way from the building, climbing, with a fold along the middle.
+    const height = (x: number, z: number): number =>
+      base + 8.4 + ((z - north) / (south - north)) * 5.6 + 1.9 * (1 - Math.abs(x - axis(z)) / 3.4);
+    for (const way of [-1, 1]) {
+      const outline: Point[] = [
+        [axis(south), south],
+        [axis(south) + way * 3.4, south],
+        [axis(north) + way * 3.4, north],
+        [axis(north), north],
+      ];
+      mason.sheet(way > 0 ? outline : outline.slice().reverse(), height, 0.3, roofing);
+      // Ribbed metal hangs down along the edge.
+      const metal = parts.on('metal');
+      const [a, b] = [outline[1], outline[2]];
+      const drop = (p: Point, y: number): V3 => [p[0], height(...p) - y, p[1]];
+      const [p, q] = way > 0 ? [a, b] : [b, a];
+      metal.quad(drop(p, 1.7), drop(q, 1.7), drop(q, 0.1), drop(p, 0.1), roofing);
+      metal.quad(drop(q, 1.7), drop(p, 1.7), drop(p, 0.1), drop(q, 0.1), roofing);
+    }
+    const gable: V3[] = [-3.4, 3.4].map((x) => [axis(south) + x, height(axis(south) + x, south) - 0.1, south]); // prettier-ignore
+    const tip: V3 = [axis(south), height(axis(south), south) - 0.1, south];
+    parts.on('metal').quad(gable[0], gable[1], tip, tip, roofing);
+    const low = (p: V3): V3 => [p[0], p[1] - 1.6, p[2]];
+    parts.on('metal').quad(low(gable[0]), low(gable[1]), gable[1], gable[0], roofing);
+  },
+  'marietta/engineering-hornet-hub': (mason, { base }) => {
+    // The south end stands higher, under a roof that slants up to the road.
+    const dark = new THREE.Color('#55595c');
+    const [x, z] = [-241, -108.4];
+    const outline = rectangle(x, z, 36.6, 11.4, -0.04);
+    mason.prism(outline, base + 5.2, base + 6.4, 'metal', dark, {});
+    mason.lantern(rectangle(x, z, 36.2, 11, -0.04), base + 6.4, base + 7.5, 1.5);
+    mason.sheet(rectangle(x, z, 38.6, 13.8, -0.04), (_, at) => base + 7.6 + (at - z) * 0.09, 0.35, dark); // prettier-ignore
+  },
+  'marietta/shore-innovation-center': (mason, { base, ring, door }, _parts, ground) => {
+    const clay = new THREE.Color('#c4795c');
+    const dark = new THREE.Color('#2f3234');
+    const long = side(ring[6], [154.6, -255.2]);
+    const short = side(ring[5], ring[6]);
+    // The frame of pierced brick: a deep band over the glass, and walls that come down at its ends.
+    const [low, top] = [base + 7.4, base + 11.8];
+    const piece = (wall: Side, from: number, to: number, y0: number, y1: number): void =>
+      mason.prism(rectangle(...wall.at((from + to) / 2, 0.85), to - from, 1.7, wall.turn), y0, y1, 'lattice', clay, { top: clay, bottom: true }); // prettier-ignore
+    piece(long, -1.7, long.run, low, top);
+    piece(long, long.run - 2.6, long.run, base - 0.6, low);
+    piece(short, 0, short.run, low, top);
+    piece(short, 0, short.run - 5, base - 0.6, low);
+    // The canopy goes round the corner over the doors.
+    mason.plate(rectangle(...long.at(8.5, 1.6), 16, 3.6, long.turn), base + 3.5, 0.65, dark);
+    mason.plate(rectangle(...short.at(short.run - 2.4, 1.2), 5, 2.8, short.turn), base + 3.5, 0.65, dark); // prettier-ignore
+    const [x, z] = [door.x + door.nx * 9, door.z + door.nz * 9];
+    const wall = new THREE.Color('#cabfaa');
+    // Low stone walls beside the forecourt.
+    for (const along of [-13, 12]) {
+      const [px, pz] = [x + door.nz * along, z - door.nx * along];
+      mason.prism(rectangle(px, pz, 8, 0.6, long.turn), ground(px, pz) - 0.5, ground(px, pz) + 0.6, 'stone', wall, { top: wall }); // prettier-ignore
+    }
+  },
+  'marietta/recreation-wellness-center': (mason, { base, ring, door }) => {
+    const { trim, tint } = mason.shell;
+    const front = side(ring[14], ring[15]);
+    const entry = Math.hypot(door.x - ring[14][0], door.z - ring[14][1]);
+    ring.forEach((a, i) => {
+      const wall = side(a, ring[(i + 1) % ring.length]);
+      if (wall.run < 2.5) return;
+      // The courses of cream block stop at the door.
+      for (const [y, high] of [
+        [0.05, 0.75],
+        [2.9, 0.3],
+        [4.6, 0.3],
+      ])
+        for (const [from, to] of i === 14
+          ? [
+              [0, entry - 3.4],
+              [entry + 3.4, wall.run],
+            ]
+          : [[0, wall.run]])
+          mason.plate(rectangle(...wall.at((from + to) / 2, 0.02), to - from, 0.12, wall.turn), base + y, high, trim); // prettier-ignore
+    });
+    for (const [wide, high] of [
+      [20, 0.7],
+      [12, 1.4],
+    ])
+      mason.prism(rectangle(...front.at(entry, -0.2), wide, 0.5, front.turn), base + 5.9, base + 6 + high, 'brick', tint, { top: trim }); // prettier-ignore
+    mason.plate(rectangle(...front.at(entry, 1.8), 6.6, 3.8, front.turn), base + 3.4, 0.35, STEEL); // prettier-ignore
+    for (const u of [-3, 3])
+      for (const out of [0.4, 3.4])
+        mason.prism(rectangle(...front.at(entry + u, out), 0.22, 0.22, front.turn), base - 0.5, base + 3.4, 'main', STEEL, {}); // prettier-ignore
+    // The curved roof over the courts.
+    const roofing = new THREE.Color('#a4b0b8');
+    mason.barrel([265, -429], [266.5, -361], 15.6, base + 5.6, 4.6, roofing, roofing);
+  },
+  'kennesaw/summit-ii': (mason, { base, ring }, parts, ground) => {
+    const pale = mason.shell.trim;
+    const [bay, storey] = [3.5, 13.7 / 4];
+    ring.forEach((a, i) => {
+      const wall = side(a, ring[(i + 1) % ring.length]);
+      if (wall.run < 2.4) return;
+      columns(mason, ground, wall, -0.6, base + 3.9, 6.8, 0.3);
+      if (!mason.shell.detailed) return;
+      // Deep white surrounds, wider at one side, as if the wall had been cut at a slant.
+      const bays = Math.max(1, Math.round(wall.run / bay));
+      const main = parts.on('main');
+      for (let k = 0; k < bays; k += 1)
+        for (let floor = 0; floor < 4; floor += 1) {
+          const u = ((k + 0.5) * wall.run) / bays;
+          const y = base + 3.8 + floor * storey + 0.55;
+          const box = (at: number, low: number, w: number, h: number): void => {
+            const [x, z] = wall.at(at, 0.06);
+            main.box([x, low, z], [w, h, 0.18], wall.turn, pale);
+          };
+          box(u - 0.98, y - 0.15, 0.46, 2.45);
+          box(u + 0.8, y - 0.15, 0.1, 2.45);
+          box(u - 0.1, y - 0.2, 2.2, 0.2);
+          box(u - 0.1, y + 2.15, 2.2, 0.14);
+        }
+    });
+    mason.plant(-6, 340, 7, 22, 1.4);
+  },
+  'kennesaw/clendenin-building': (mason, { base }) => {
+    // The white volume stands on a frame around the door.
+    const pale = new THREE.Color('#efece4');
+    for (const z of [246.9, 253.9])
+      mason.prism(rectangle(-45.8, z, 1.4, 1.4), base - 0.6, base + 3.3, 'panel', pale, {});
+    mason.plate(rectangle(-45.4, 250.4, 2.4, 9), base + 3.1, 0.3, pale);
+    // One strip of window high in the brick.
+    mason.lantern(rectangle(-46.35, 258.5, 0.3, 6.6), base + 9, base + 10.6);
+    mason.plant(-70, 249, 22, 9, 1.6);
+  },
+  'kennesaw/math-statistics-building': (mason, { base }, _parts, ground) => {
+    const silver = mason.shell.trim;
+    mason.plate(rectangle(-129, 68, 26, 5), base + 3.3, 0.45, silver);
+    for (const x of [-140.4, -134, -127.5]) {
+      const z = 70;
+      mason.prism(rectangle(x, z, 0.3, 0.3), ground(x, z) - 0.3, base + 3.4, 'main', silver, {});
+    }
+    for (const x of [-123.7, -138.9])
+      mason.prism(rectangle(x, 65.6, 0.5, 0.6), base, base + 11.1, 'main', silver, {});
+    mason.plate(rectangle(-131.3, 65.8, 15.6, 1.4), base + 11, 0.4, silver);
+    mason.plant(-131, 52, 20, 9, 1.6);
+  },
+  'kennesaw/legacy-gazebo': (mason, { base, height, center }) => {
+    // Slanting braces between the posts and the beam, and a point on top.
+    const timber = new THREE.Color('#6f4b34');
+    const [x, z] = center;
+    const roof = base + height;
+    mason.cap(rectangle(x, z, 0.3, 0.3), roof + 2.7, 0.7, timber);
+    if (!mason.shell.detailed) return;
+    const post = (i: number): Point => {
+      const angle = (Math.PI * (i + 0.5)) / 4;
+      return [x + Math.sin(angle) * 3.9, z + Math.cos(angle) * 3.9];
+    };
+    for (let i = 0; i < 8; i += 1)
+      for (const next of [i + 1, i + 7]) {
+        const [a, b] = [post(i), post(next)];
+        const t = 0.26;
+        const on: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        mason.strut(a, on, roof - 1.7, roof - 0.75, 0.06, timber);
+      }
+  },
+  'kennesaw/mickey-dunn-grandstand': (mason, { base, ring }, parts, ground) => {
+    // Seats climb from the inner edge, by the field, to the outer one, in three straight blocks.
+    const metal = new THREE.Color('#b9bfc1');
+    const roofing = new THREE.Color('#d3dadd');
+    const rows = 9;
+    const blend = ([ax, az]: Point, [bx, bz]: Point, t: number): Point => [
+      ax + (bx - ax) * t,
+      az + (bz - az) * t,
+    ];
+    for (const [a, b, c, d] of [
+      [ring[8], ring[9], ring[4], [44.8, 529] as Point],
+      [ring[9], ring[0], ring[3], ring[4]],
+      [ring[0], ring[1], ring[2], ring[3]],
+    ]) {
+      for (let row = 0; row < rows; row += 1) {
+        const [t0, t1] = [row / rows, (row + 1) / rows];
+        const strip = [blend(a, d, t1), blend(b, c, t1), blend(b, c, t0), blend(a, d, t0)];
+        const y = base + 0.5 + row * 0.38;
+        mason.prism(strip, Math.min(base, ground(...strip[0])) - 0.3, y, 'metal', metal, { top: metal }); // prettier-ignore
+        if (!mason.shell.detailed || row === rows - 1) continue;
+        // A bench along each step.
+        const bench = [blend(a, d, t0 + 0.08), blend(b, c, t0 + 0.08), blend(b, c, t0 + 0.05), blend(a, d, t0 + 0.05)]; // prettier-ignore
+        mason.plate(bench, y + 0.36, 0.06, metal);
+      }
+      const cover = [blend(a, d, 0.42), blend(b, c, 0.42), blend(b, c, 1.06), blend(a, d, 1.06)];
+      const middle = blend(cover[2], cover[3], 0.5);
+      const front = blend(cover[0], cover[1], 0.5);
+      const deep = Math.hypot(front[0] - middle[0], front[1] - middle[1]);
+      const [nx, nz] = [(front[0] - middle[0]) / deep, (front[1] - middle[1]) / deep];
+      // The roof lifts a little towards the field.
+      mason.sheet(cover.slice().reverse(), (x, z) => base + 6 + ((x - middle[0]) * nx + (z - middle[1]) * nz) * 0.1, 0.25, roofing); // prettier-ignore
+      const back = side(cover[2], cover[3]);
+      const posts = Math.max(1, Math.round(back.run / 6));
+      for (let i = 0; i <= posts; i += 1) {
+        const [x, z] = back.at(0.4 + ((back.run - 0.8) * i) / posts, 0);
+        const [px, pz] = [x + nx * 1.6, z + nz * 1.6];
+        parts.on('main').box([px, ground(px, pz) - 0.2, pz], [0.2, base + 5.85 - ground(px, pz), 0.2], back.turn, STEEL); // prettier-ignore
+      }
+    }
+  },
   'kennesaw/kennesaw-hall': (mason, { base }) => {
     const sand = new THREE.Color('#e6cfae');
     const slate = new THREE.Color('#4b5056');

@@ -6,7 +6,7 @@ import { toLocal } from '../../shared/world/geo';
 import type { Building, CampusId, Point } from '../../shared/world/types';
 
 /**
- * Writes docs/CAMPUS_INVENTORY.md and docs/BUILDING_COVERAGE.md from the campus data, so the lists
+ * Writes docs/CAMPUS_INVENTORY.md, docs/BUILDING_COVERAGE.md, and docs/REFERENCES.md from the campus data, so the lists
  * cannot drift from the game. Reviews done by eye are recorded in data/geo/reviews.json.
  *
  *   npm run geo:report [-- --check]
@@ -16,6 +16,21 @@ interface Reviews {
   interior: Record<string, string>;
 }
 const reviews = JSON.parse(fs.readFileSync('data/geo/reviews.json', 'utf8')) as Reviews;
+
+interface Source {
+  url: string;
+  view: string;
+  seen: string;
+  publisher: string;
+  kind: 'photograph' | 'text';
+  licence: string;
+  use: string;
+  note?: string;
+}
+const evidence = JSON.parse(fs.readFileSync('data/geo/evidence.json', 'utf8')) as {
+  sources: Record<string, Source>;
+  buildings: Record<string, string[]>;
+};
 
 const CLOSED: Record<string, string> = {
   parking: 'Parking',
@@ -253,7 +268,7 @@ ${parts.join('\n\n')}
 
 ## What the designed fronts are based on
 
-Photographs were only looked at. None is copied into the game or its files. Anything not named here is our own guess.
+Photographs were only looked at. None is copied into the game or its files. [REFERENCES.md](REFERENCES.md) lists every source with its date and rights. Anything not named here is our own guess.
 
 ${table(
   ['Building', 'Evidence', 'Based on'],
@@ -265,15 +280,55 @@ ${table(
 
 ## Not in the game
 
-KSU Center, the Sports and Entertainment Park with Fifth Third Stadium, Town Point, Chastain Pointe, and Paulding are separate sites outside the two campus maps.
+KSU Center, the Sports and Entertainment Park with Fifth Third Stadium, Town Point, Chastain Pointe, and Paulding are separate sites outside the two campus maps. [OTHER_SITES.md](OTHER_SITES.md) says what adding them would take.
 `;
 };
+
+const references = (): string => `# References for the campus
+
+Written by \`npm run geo:report\` from \`data/geo/evidence.json\`. Do not edit by hand.
+
+Every picture and text that a building front was designed from. They were looked at for facts such as colours, storeys, and window patterns. None was copied, traced, measured, or shipped with the game, and the university did not check the result.
+
+- **Shape** of every building: mapped outline and height, see [GEOSPATIAL_PIPELINE.md](GEOSPATIAL_PIPELINE.md). Not a survey.
+- **Front**: read by eye from the sources below. Sides that no picture shows are our own guess, and the text says which side was seen.
+- **Buildings without a line here** have an invented front that follows their type and campus.
+
+## Sources
+
+${table(
+  ['Source', 'Shows', 'Kind', 'Publisher', 'Looked at', 'Rights', 'Use', 'Note'],
+  Object.entries(evidence.sources).map(([id, one]) => [
+    `[${id}](${one.url})`,
+    one.view,
+    one.kind,
+    one.publisher,
+    one.seen,
+    one.licence,
+    one.use,
+    one.note ?? '',
+  ]),
+)}
+
+## Buildings
+
+${table(
+  ['Building', 'Campus', 'Sources', 'What was read, and what was not seen'],
+  CAMPUS_IDS.flatMap(own).flatMap((one) => {
+    const from = evidence.buildings[`${one.campus}/${one.id}`];
+    return from
+      ? [[one.name!, getCampus(one.campus).name, from.join(', '), designOf(one)?.known ?? '']]
+      : [];
+  }),
+)}
+`;
 
 const check = process.argv.includes('--check');
 let stale = false;
 for (const [file, text] of [
   ['docs/CAMPUS_INVENTORY.md', inventory()],
   ['docs/BUILDING_COVERAGE.md', coverage()],
+  ['docs/REFERENCES.md', references()],
 ] as const) {
   if (!check) fs.writeFileSync(file, text);
   else if (fs.readFileSync(file, 'utf8') !== text) {

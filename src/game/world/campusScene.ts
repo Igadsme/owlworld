@@ -7,6 +7,7 @@ import { batch } from '../render/batch';
 import { worldUniforms, type WorldMaterials } from '../render/materials';
 import { buildExterior, type BuildingChannel } from './buildings';
 import { EventDecor } from './events';
+import { createKerbs } from './kerbs';
 import { createMarkings, createPonds, createTerrain, GrassField, paintGroundMask } from './ground';
 import { PropField, type PropMeshes, type TreePhotos } from './instances';
 import { buildLandmarks, createFountainSpray, createLampGlow, createSigns } from './landmarks';
@@ -71,10 +72,12 @@ export class CampusScene {
     const mask = paintGroundMask(this.id, quality);
     const terrain = createTerrain(this.id, mask, noise, materials);
     const markings = createMarkings(this.id, materials.rich);
+    const kerbs = createKerbs(this.id, materials.main);
     const ponds = createPonds(this.id, materials.water);
-    this.group.add(terrain.group, markings, ...ponds);
+    this.group.add(terrain.group, markings, kerbs, ...ponds);
     this.disposers.push(mask.dispose, terrain.dispose, () => {
       markings.geometry.dispose();
+      kerbs.dispose();
       (markings.material as THREE.Material).dispose();
       ponds.forEach((pond) => pond.geometry.dispose());
     });

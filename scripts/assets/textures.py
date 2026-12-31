@@ -3,7 +3,7 @@
     python scripts/assets/textures.py [name ...]
 
 Photographed surfaces come from the CC0 packages that `npm run assets:fetch` downloads. The rest
-(siding, roofing, ceiling tile, water) is generated here from filtered noise.
+(siding, roofing, pierced screens, ceiling tile, water) is generated here from filtered noise.
 Brick, asphalt, leaves, and clouds come from photographs.py and the lawn from lawn.py. Every colour map is paired with a normal map worked out from its own height field.
 """
 
@@ -54,14 +54,14 @@ def normals(height, strength):
     return n * 0.5 + 0.5
 
 
-def save(name, colour, normal=None, quality=82):
+def save(name, colour, normal=None, quality=82, relief=78):
     OUT.mkdir(parents=True, exist_ok=True)
     mode = "RGBA" if colour.shape[2] == 4 else "RGB"
     pixels = (np.clip(colour, 0, 1) * 255).round().astype(np.uint8)
     Image.fromarray(pixels, mode).save(OUT / f"{name}.webp", quality=quality, method=6)
     if normal is not None:
         pixels = (np.clip(normal, 0, 1) * 255).round().astype(np.uint8)
-        Image.fromarray(pixels, "RGB").save(OUT / f"{name}_n.webp", quality=78, method=6)
+        Image.fromarray(pixels, "RGB").save(OUT / f"{name}_n.webp", quality=relief, method=6)
     print(name, sum(f.stat().st_size for f in OUT.glob(f"{name}*.webp")) // 1024, "KB")
 
 
@@ -203,6 +203,35 @@ def shingle():
     save("shingle", np.dstack([shade] * 3), normals(blur(-lap * 1.5 - slot + grit * 0.4, 0.6), 1.2))
 
 
+def pierced(name, columns, rows, wide, tall, seed, joint):
+    """A wall of blocks with openings through it: pale faces, dark deep holes, light on the lower lip."""
+    size = 512
+    v, u = np.mgrid[0:size, 0:size] / size
+    row = np.floor(v * rows).astype(int)
+    x = (u * columns + (row % 2) * 0.5) % 1 - 0.5
+    y = v * rows % 1 - 0.5
+    inside = np.maximum(np.abs(x) - wide / 2, (np.abs(y) - tall / 2) * columns / rows)
+    hole = np.clip(-inside / 0.05, 0, 1)
+    # What is left of the daylight on the side walls of the hole fades towards the top.
+    glow = np.clip(1 - (-inside) / 0.16, 0, 1) * (0.25 + 0.5 * np.clip(y / tall + 0.5, 0, 1))
+    tone = np.random.default_rng(seed).normal(0.93, 0.035, (rows, columns))
+    column = np.floor(u * columns + (row % 2) * 0.5).astype(int) % columns
+    line = np.clip(1 - np.minimum(y + 0.5, 0.5 - y) / joint, 0, 1) if joint else 0
+    face = tone[row, column] * (0.94 + noise(size, 40, 220, seed) * 0.1) - line * 0.2
+    shade = face * (1 - hole) + (0.05 + glow * 0.45) * hole
+    save(name, np.dstack([shade] * 3), normals(blur(-hole * 2.4 - line * 0.5, 0.8), 1.3))
+
+
+def screen():
+    """White blocks with tall slots, as on the laboratories of the sixties."""
+    pierced("screen", 6, 4, 0.5, 0.74, 121, 0.05)
+
+
+def lattice():
+    """Bricks laid with every other one left out."""
+    pierced("lattice", 5, 8, 0.46, 0.62, 131, 0.1)
+
+
 def ceiling():
     size = 512
     v, u = np.mgrid[0:size, 0:size] / size * 2
@@ -270,7 +299,7 @@ def plants():
 
 
 BUILD = {f.__name__: f for f in (
-    stone, panel, concrete, mulch, precast, siding, seams, shingle, ceiling, vinyl,
+    stone, panel, concrete, mulch, precast, siding, seams, shingle, screen, lattice, ceiling, vinyl,
     water, photographed, plants,
 )}  # fmt: skip
 
