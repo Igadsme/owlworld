@@ -32,8 +32,13 @@
     "assets:registry": "tsx scripts/assets/registry.ts",
     "assets:fetch": "tsx scripts/assets/fetch.ts",
     "assets:trees": "tsx scripts/assets/trees.ts",
+    "assets:cars": "tsx scripts/assets/cars.ts",
     "assets:furniture": "tsx scripts/assets/furniture.ts",
     "assets:textures": "python3 scripts/assets/textures.py",
+    "assets:lawn": "python3 scripts/assets/lawn.py",
+    "assets:photographs": "python3 scripts/assets/photographs.py",
+    "assets:motion": "tsx scripts/assets/motion.ts",
+    "studio": "tsx scripts/studio.ts",
     "assets:people": "python3 scripts/assets/people.py",
     "geo": "tsx scripts/geo/build.ts",
     "geo:check": "tsx scripts/geo/build.ts --check",
@@ -93,5 +98,8 @@
   },
   "workspaces": [
     "server"
-  ]
+  ],
+  "overrides": {
+    "glob": "^15.0.4"
+  }
 }

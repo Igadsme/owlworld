@@ -47,6 +47,7 @@ import { PhotoRig } from './PhotoRig';
 import { Labels } from './Labels';
 import { BallView, LooseBallField, Beacon, BlobShadows, PickupField, RouteRibbon } from './Markers';
 import { People } from './People';
+import { loadCars } from '../world/cars';
 import { Vehicles } from './Vehicles';
 
 export type StageOptions = Pick<Settings, 'graphicsQuality' | 'shadows' | 'textures'>;
@@ -115,6 +116,7 @@ export class Stage {
   private readonly rooms: THREE.WebGLRenderTarget | null = null;
   private readonly frustum = new THREE.Frustum();
   private readonly projection = new THREE.Matrix4();
+  private readonly ahead = new THREE.Vector3();
   private readonly focus = new THREE.Vector3();
   /** The player's face, which photo mode keeps sharp. */
   private readonly subject = new THREE.Vector3();
@@ -146,7 +148,10 @@ export class Stage {
       detail: textures === 'high',
       ...(renderer ? { anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) } : {}),
     });
-    this.sky = new SkyRig(this.noise, shadows, { rich, ultra: quality === 'ultra' });
+    this.sky = new SkyRig(this.noise, this.materials.textures.clouds(), shadows, {
+      rich,
+      ultra: quality === 'ultra',
+    });
     this.sky.reach = DRAW_DISTANCE[quality];
     this.blobs = shadows === 'off' ? new BlobShadows() : null;
     this.people = new People(shadows, this.blobs, quality === 'low' ? 7 : 16);
@@ -184,15 +189,17 @@ export class Stage {
   /** Fetches the shared models and pictures, then builds the campus to start on. */
   async load(start: CampusId, onProgress: Progress): Promise<void> {
     onProgress(0.03, 'Unlocking the gates');
-    const [library, furniture, kit] = await Promise.all([
+    const [library, furniture, kit, cars] = await Promise.all([
       loadPropMeshes((fraction) => onProgress(0.03 + fraction * 0.27, 'Planting trees')),
       loadFurniture(this.materials.rich),
       openPeople({
         rich: this.materials.rich,
         atlas: this.options.textures === 'high' ? 4096 : 2048,
       }),
+      loadCars(),
     ]);
-    if (this.materials.rich) parkCars(library);
+    if (this.materials.rich) parkCars(library, cars);
+    this.vehicles.cars = cars;
     this.people.kit = kit;
     this.furniture = furniture;
     const { textures } = this.materials;
@@ -463,6 +470,7 @@ export class Stage {
       this.camera.lookAt(...eyeOverride.value.to);
       this.camera.updateMatrixWorld();
     }
+    worldUniforms.uClear.value = photo || eyeOverride.value ? 0 : this.rig.closeness;
     this.frustum.setFromProjectionMatrix(
       this.projection.multiplyMatrices(
         this.camera.projectionMatrix,
@@ -484,7 +492,15 @@ export class Stage {
     this.sky.strike = settings.reducedMotion
       ? 0
       : flash(strikeAt(now, weather.kind === 'storm'), now);
-    this.sky.update(light, weather, this.focus, this.camera.position, interior !== null);
+    this.camera.getWorldDirection(this.ahead).setY(0);
+    this.sky.update(
+      light,
+      weather,
+      this.focus,
+      this.camera.position,
+      interior !== null,
+      this.ahead,
+    );
     if (!interior && this.renderer) this.sky.light(this.renderer, this.scene, light, weather);
     this.vehicles.update(client, dt, this.camera.position, this.seconds);
     this.people.wet = !interior && weather.rain > 0.3;

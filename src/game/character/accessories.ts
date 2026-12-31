@@ -24,7 +24,7 @@ export interface Figure {
 export interface Run {
   /** Vertices up to this count use the tile. */
   until: number;
-  tile: 'plain' | 'weave' | 'locs';
+  tile: 'plain' | 'weave';
   rough: number;
 }
 
@@ -112,7 +112,7 @@ const SKULL_ROWS = 14;
 const LOWEST = -0.6;
 
 /** The outside of the head as distances from its middle. Angle 0 is the face. */
-class Skull {
+export class Skull {
   readonly centre: THREE.Vector3;
   private readonly radar: Radar;
 
@@ -155,7 +155,7 @@ class Skull {
 const TORSO_ROWS = 30;
 
 /** The clothed trunk as distances from its axis at each height. Angle 0 is the front. */
-class Trunk {
+export class Trunk {
   readonly axis: number;
   readonly low: number;
   readonly high: number;
@@ -326,7 +326,6 @@ export function dressUp(g: GeoBuilder, figure: Figure, level: number): Run[] {
   const runs: Run[] = [];
   const wear = new Dresser(g, figure, level, runs);
   wear.collar();
-  wear.hair();
   wear.hat();
   wear.glasses();
   wear.back();
@@ -733,56 +732,6 @@ class Dresser {
     );
     g.bind(BONE.spine).add(sheet(pocket, false, 2), darker(top, 0.94));
     this.as('weave', 1);
-  }
-
-  hair(): void {
-    const { g, k, f, level } = this;
-    if (f.look.hair !== 'locs' || f.look.head === 'hijab') return;
-    const tone = new THREE.Color().setRGB(...f.hairColor).multiplyScalar(2.4);
-    const covered = COVERS.includes(f.look.head);
-    const count = [92, 46, 24][level];
-    const [, neckY] = this.joint('neck');
-    for (let i = 0; i < count; i += 1) {
-      const u = (i + 0.5) / count;
-      const rise = Math.asin(1 - u * 1.02);
-      const angle = i * 2.39996;
-      const facing = Math.cos(angle);
-      const [rx, ry, rz] = this.skull.point(angle, rise, 0.001);
-      if (f.scalp(rx, ry, rz) < 0.6) continue;
-      if (covered && (rise > 0.15 || facing > 0.2)) continue;
-      // Each loc leaves its root, falls away from the face, and hangs.
-      const turned = Math.atan2(Math.sin(angle), facing);
-      const out =
-        (turned < 0 ? -1 : 1) * Math.max(Math.abs(turned), 1.7 + 0.3 * Math.abs(turned / Math.PI));
-      const length = (0.17 + ((i * 7) % 5) * 0.012) * k;
-      const path: Point[] = [[rx, ry, rz]];
-      const steps = level ? 3 : 5;
-      for (let s = 1; s <= steps; s += 1) {
-        const fall = rise - (rise + 0.35) * Math.min(1, s / 2.4);
-        if (s <= 2)
-          path.push(
-            this.skull.point(
-              lerp(turned, out, s / 2),
-              Math.max(fall, s === 1 ? rise * 0.75 : -0.1),
-              (0.014 + (i % 3) * 0.006) * k,
-            ),
-          );
-        else {
-          const last = path[path.length - 1];
-          path.push([
-            last[0] * 1.01,
-            Math.max(neckY - 0.04 * k, last[1] - length / (steps - 1)),
-            last[2] - 0.002,
-          ]);
-        }
-      }
-      const thick = (level === 0 ? 0.0062 : level === 1 ? 0.009 : 0.014) * k;
-      g.bind(BONE.head).add(
-        tube(path, (t) => thick * (1 - t * 0.25), level ? 4 : 5),
-        tone.clone().multiplyScalar(0.8 + ((i * 13) % 7) * 0.06),
-      );
-    }
-    this.as('locs', 0.9);
   }
 
   glasses(): void {

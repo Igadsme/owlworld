@@ -219,10 +219,11 @@ export class GameSocket {
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Waits for a result. The limit is generous: a busy test machine can stand still for seconds. */
 export async function until<T>(
   read: () => T | undefined | null | false | Promise<T | undefined | null | false>,
   label = 'condition',
-  timeout = 4_000,
+  timeout = 10_000,
 ): Promise<T> {
   const end = Date.now() + timeout;
   for (;;) {

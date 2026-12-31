@@ -76,7 +76,7 @@ export class CampusScene {
       ponds.forEach((pond) => pond.geometry.dispose());
     });
     if (quality !== 'low') {
-      this.grass = new GrassField(this.id, mask, quality);
+      this.grass = new GrassField(this.id, mask, noise, quality);
       this.group.add(this.grass.mesh);
     }
     let started = performance.now();

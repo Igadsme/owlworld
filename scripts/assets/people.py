@@ -20,6 +20,8 @@ import meshoptimizer
 import numpy as np
 from PIL import Image, ImageDraw
 
+import strands
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / ".cache/assets/ara3d-data/package/assets"
 OUT = ROOT / "public/assets"
@@ -600,50 +602,62 @@ def add_shoes():
         print(name, "sole at", shoe.at[:, 1].min(), "x", middle, shoe.at.min(0), shoe.at.max(0))
 
 
-HAIR = {
-    "short": ("short01", (448, 448), 1),
-    "crop": ("short04", (320, 320), 1),
-    "waves": ("short02", (448, 448), 1),
-    "swept": ("culturalibre_hair_02", (448, 448), 1),
-    "afro": ("afro01", (512, 512), 1),
-    "bob": ("toigo_blunt_bob", (448, 448), 1),
-    "fringe": ("toigo_curled_under_bob_with_bangs", (448, 448), 1),
-    "long": ("long01", (512, 512), 1),
-    "straight": ("culturalibre_hair_01", (512, 512), 1),
-    "ponytail": ("ponytail01", (448, 448), 1),
-    "bun": ("rehmanpolanski_hair_bun_brown", (448, 448), 1),
-    "braids": ("elvs_double_mh_braid", (512, 512), 0.7),
-    "plait": ("elvs_french_braid_variation", (512, 512), 0.8),
-}
-
-
 def add_hair():
-    for name, (source, size, finest) in HAIR.items():
-        hair = proxy(f"hair_{source}", WOMAN)
-        if name == "afro":
-            # One closed cap. The second shell and the loose cards on it show as a grid.
-            label = islands(hair.tex, len(hair.uv))
-            hair.keep(label == 1)
-        hair = hair.compact()
-        box = uv_box(hair)
-        found = next((SOURCE / "textures").glob(f"hair_{source}_dye.*"))
-        photo = crop(picture(f"hair_{source}.png", "RGBA"), box, size)
-        alpha = photo[..., 3]
-        image = crop(grey(found.name), box, size)
-        solid = alpha > 0.5
-        image = np.where(solid, image, fill(image, ~solid, 6))
-        paint(f"hair-{name}", level(image, solid, 0.62, 0.85), box, alpha)
-        register(f"hair-{name}", hair, f"hair-{name}", hair.at, [(finest, 0.002), (0.45, 0.02), (0.16, 0.12)])
+    """Locks for the cards of hair that the game grows out of each head."""
+    for name, (image, alpha) in strands.all_pictures().items():
+        paint(name, image, (0, 0, 1, 1), alpha)
+
+
+# Iris, and the paler ring of fibres round the pupil. Same order as EYE_COLORS in the game.
+EYES = (
+    ((74, 44, 26), (112, 70, 40)),
+    ((122, 80, 46), (168, 120, 68)),
+    ((78, 112, 76), (150, 146, 88)),
+    ((70, 112, 152), (146, 176, 196)),
+    ((104, 114, 126), (160, 168, 172)),
+    ((44, 32, 28), (70, 48, 36)),
+)
+
+
+def eyeball(size, centres, iris, rim, colours, seed):
+    """Both eyes of one colour, drawn on the layout of the source model."""
+    rng = np.random.default_rng(seed)
+    y, x = np.mgrid[0:size, 0:size].astype(np.float32)
+    outer, inner = (np.array(c, np.float32) / 255 for c in colours)
+    out = np.zeros((size, size, 3), np.float32)
+    nearest = np.argmin([np.hypot(x - cx, y - cy) for cx, cy in centres], 0)
+    for k, (cx, cy) in enumerate(centres):
+        r = np.hypot(x - cx, y - cy)
+        a = np.arctan2(y - cy, x - cx)
+        # The white is never white: a little pink at the corners, with faint veins.
+        far = np.clip((r - iris) / (rim - iris), 0, 1)[..., None]
+        eye = np.array([0.93, 0.915, 0.89]) * (1 - far * 0.18) + np.array([0.0, -0.09, -0.08]) * far**2
+        for _ in range(16):
+            at = rng.uniform(-np.pi, np.pi)
+            bend = at + 0.09 * np.sin(r / rng.uniform(4, 9) + rng.uniform(0, 6))
+            near = np.abs(np.angle(np.exp(1j * (a - bend)))) * r
+            vein = np.exp(-((near / 0.7) ** 2)) * far[..., 0] ** 1.6 * 0.3
+            eye = eye * (1 - vein[..., None] * np.array([0.25, 0.8, 0.75]))
+        q = r / iris
+        fibres = sum(np.sin(a * n + rng.uniform(0, 7) + q * rng.uniform(-2, 2)) for n in (17, 29, 41, 67, 83)) / 5
+        blend = np.clip(1.25 - q * 1.25 + fibres * 0.3, 0, 1)[..., None]
+        disc = outer * (1 - blend) + inner * blend
+        disc = disc * (0.94 + 0.3 * fibres[..., None])
+        # A dark ring round the outside, and the pupil.
+        disc = disc * (1 - 0.72 * np.clip((q - 0.76) / 0.24, 0, 1)[..., None] ** 1.5)
+        disc = disc * (1 - 0.96 * np.clip((0.4 - q) / 0.045, 0, 1)[..., None])
+        inside = np.clip((iris - r) / 1.6 + 0.5, 0, 1)[..., None]
+        out = np.where((nearest == k)[..., None], eye * (1 - inside) + disc * inside, out)
+    return np.clip(out, 0, 1)
 
 
 def add_face():
     tile = 256
     eyes = proxy("eyes_low-poly", WOMAN).compact()
     box = uv_box(eyes)
-    for name in ("brown", "blue", "green", "grey"):
-        image = Image.open(SOURCE / "textures" / f"eyes_{name}.png").convert("RGBA")
-        paint(f"eyes-{name}", crop(np.asarray(image.convert("RGB")).astype(np.float32) / 255, box, (tile, tile)), box)
-    register("eyes", eyes, "eyes-brown", eyes.at, [(1, 0), (1, 0), (0.4, 0.2)])
+    for i, colours in enumerate(EYES):
+        paint(f"eyes-{i}", eyeball(tile, ((186, 73), (73, 186)), 33, 78, colours, i), box)
+    register("eyes", eyes, "eyes-0", eyes.at, [(1, 0), (1, 0), (0.4, 0.2)])
 
     lashes = proxy("eyelashes_eyelashes01", WOMAN).compact()
     box = uv_box(lashes)
@@ -651,7 +665,7 @@ def add_face():
     paint("lashes", np.full((128, 256), 0.1, np.float32), box, photo[..., 3])
     register("lashes", lashes, "lashes", lashes.at, [(1, 0), (0.2, 0.2), (0.02, 1)])
 
-    for name, number in (("soft", 1), ("straight", 6), ("bold", 4), ("arched", 9)):
+    for name, number in (("soft", 1), ("straight", 10), ("bold", 4), ("arched", 9)):
         brow = proxy(f"eyebrows_eyebrow{number:03}", WOMAN).compact()
         box = uv_box(brow)
         photo = crop(picture(f"eyebrows_eyebrow{number:03}.png", "RGBA"), box, (256, 128))
@@ -695,7 +709,7 @@ def add_body():
     register("body", body, "skin-body", MAN, [(0.42, 0.0025), (0.16, 0.01), (0.05, 0.05)], BOTH)
     register("mouth", mouth, "skin-mouth", MAN, [(0.7, 0.01), (0.2, 0.05), (0.02, 1)])
     head_box, body_box, mouth_box = uv_box(head), uv_box(body), uv_box(mouth)
-    head_size, body_size = (496, 848), (400, 512)
+    head_size, body_size = (620, 1060), (400, 512)
     where, used = surface(body, body_box, body_size)
     covered = (np.abs(where[..., 0]) < 2.3) & (where[..., 1] > -2.6) & (where[..., 1] < 4.9)
     face_where, face_used = surface(head, head_box, head_size)
@@ -723,8 +737,6 @@ def add_body():
     paint("plain", np.ones((16, 16), np.float32), (0, 0, 1, 1))
     weave = 0.88 + noise((192, 192), 30, 90, 9) * 0.12
     paint("weave", weave, (0, 0, 1, 1))
-    locs = 0.62 + 0.3 * noise((192, 96), 12, 60, 10)
-    paint("locs", locs, (0, 0, 1, 1))
     return means
 
 

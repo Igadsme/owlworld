@@ -7,6 +7,53 @@ import { openPeople, type PeopleKit } from '../character/material';
 import { GeoBuilder } from '../render/geo';
 import { CharacterView } from './CharacterView';
 
+/** How the figure is lit: evenly, or as at an hour on campus. */
+export type PreviewLight = 'studio' | 'noon' | 'evening' | 'night';
+const LIGHTS: Record<
+  PreviewLight,
+  {
+    sun: string;
+    power: number;
+    from: [number, number, number];
+    rim: string;
+    rimPower: number;
+    room: number;
+  }
+> = {
+  studio: {
+    sun: '#fff2e2',
+    power: 2.6,
+    from: [2.2, 4, 3.2],
+    rim: '#a9c8ff',
+    rimPower: 0.9,
+    room: 0.55,
+  },
+  noon: {
+    sun: '#fff8ea',
+    power: 3.6,
+    from: [1, 5, 1.6],
+    rim: '#bfd6ff',
+    rimPower: 0.7,
+    room: 0.45,
+  },
+  evening: {
+    sun: '#ffb06a',
+    power: 3,
+    from: [4, 1.5, 1.8],
+    rim: '#7d92d6',
+    rimPower: 1,
+    room: 0.28,
+  },
+  night: {
+    sun: '#ffd9a0',
+    power: 1.1,
+    from: [0.6, 4, 1.2],
+    rim: '#5f7fd0',
+    rimPower: 0.8,
+    room: 0.1,
+  },
+};
+
 /** The live figure in the character editor: drag to turn, zooms in while editing the face. */
 export class Preview {
   private readonly renderer: THREE.WebGLRenderer;
@@ -23,6 +70,7 @@ export class Preview {
   private look: Appearance;
   private gone = false;
   private readonly sun: THREE.DirectionalLight;
+  private readonly rim = new THREE.DirectionalLight('#a9c8ff', 0.9);
   private readonly observer: ResizeObserver;
   private yaw = 0.35;
   private shownYaw = 0.35;
@@ -43,8 +91,8 @@ export class Preview {
     shadows: boolean,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.3;
     this.renderer.shadowMap.enabled = shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.look = look;
@@ -55,7 +103,7 @@ export class Preview {
     pmrem.dispose();
     this.scene.environment = this.room.texture;
     this.scene.environmentIntensity = 0.55;
-    openPeople({ rich: true })
+    openPeople({ rich: true, direct: true })
       .then((kit) => {
         if (this.gone) {
           kit.dispose();
@@ -88,7 +136,7 @@ export class Preview {
       near: 0.5,
       far: 12,
     });
-    const rim = new THREE.DirectionalLight('#a9c8ff', 0.9);
+    const { rim } = this;
     rim.position.set(-3, 2.5, -3);
     this.scene.add(plinth, this.sun, rim, new THREE.HemisphereLight('#eef3ff', '#a08a68', 0.35));
     this.observer = new ResizeObserver(() => this.resize());
@@ -119,6 +167,16 @@ export class Preview {
   setLook(look: Appearance): void {
     this.look = look;
     this.view?.setLook(look);
+  }
+
+  setLight(light: PreviewLight): void {
+    const { sun, power, from, rim, rimPower, room } = LIGHTS[light];
+    this.sun.color.set(sun);
+    this.sun.intensity = power;
+    this.sun.position.set(...from);
+    this.rim.color.set(rim);
+    this.rim.intensity = rimPower;
+    this.scene.environmentIntensity = room;
   }
 
   /** Moves the camera to the face for head and hair, back out for clothes. */

@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { corners, type VehicleModel, type VehiclePart } from './vehicles';
+
+export type CarKind = 'sedan' | 'suv';
+export type CarLevel = 0 | 1;
+type PartName = 'paint' | 'glass' | 'trim' | 'white' | 'red' | 'amber' | 'line' | 'metal' | 'plate';
+
+/** Which lamp or surface each modelled part belongs to, and its own colour. */
+const BODY: Record<PartName, readonly [VehiclePart, string]> = {
+  paint: ['paint', '#ffffff'],
+  glass: ['glass', '#0c1114'],
+  trim: ['trim', '#1a1c1f'],
+  line: ['trim', '#0d0e10'],
+  metal: ['trim', '#8d9297'],
+  plate: ['trim', '#e4e2d6'],
+  white: ['white', '#b9c3ca'],
+  red: ['red', '#a3161a'],
+  amber: ['amber', '#e08a1a'],
+};
+const WHEEL: Partial<Record<PartName, string>> = {
+  trim: '#17181a',
+  line: '#2b2d30',
+  metal: '#a9adb2',
+  plate: '#6d7074',
+};
+const RADIUS: Record<CarKind, number> = { sedan: 0.335, suv: 0.37 };
+
+/** Unpacks a part to plain numbers, all in one colour. */
+function unpack(mesh: THREE.Mesh, colour: string): THREE.BufferGeometry {
+  const source = mesh.geometry;
+  const { count } = source.attributes.position;
+  const position = new Float32Array(count * 3);
+  const normal = new Float32Array(count * 3);
+  const color = new Float32Array(count * 3);
+  const at = new THREE.Vector3();
+  const { r, g, b } = new THREE.Color(colour);
+  for (let i = 0; i < count; i += 1) {
+    at.fromBufferAttribute(source.attributes.position, i)
+      .applyMatrix4(mesh.matrixWorld)
+      .toArray(position, i * 3);
+    at.fromBufferAttribute(source.attributes.normal, i)
+      .normalize()
+      .toArray(normal, i * 3);
+    color.set([r, g, b], i * 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  geometry.setIndex([...source.index!.array]);
+  return geometry;
+}
+
+function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  if (parts.length === 1) return parts[0];
+  const all = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  return all;
+}
+
+/** The modelled cars: our own designs, see `scripts/assets/cars.py`. */
+export class Cars {
+  constructor(private readonly parts: ReadonlyMap<string, ReadonlyMap<PartName, THREE.Mesh>>) {}
+
+  private body(kind: CarKind, level: CarLevel): VehicleModel['body'] {
+    const found = new Map<VehiclePart, THREE.BufferGeometry[]>();
+    for (const [name, mesh] of this.parts.get(`car-${kind}_LOD${level}`) ?? []) {
+      const [part, colour] = BODY[name];
+      found.set(part, [...(found.get(part) ?? []), unpack(mesh, colour)]);
+    }
+    return new Map([...found].map(([part, list]) => [part, joined(list)]));
+  }
+
+  private wheel(kind: CarKind, level: CarLevel): THREE.BufferGeometry {
+    return joined(
+      [...(this.parts.get(`car-${kind}-wheel_LOD${level}`) ?? [])].map(([name, mesh]) =>
+        unpack(mesh, WHEEL[name] ?? '#17181a'),
+      ),
+    );
+  }
+
+  /** A car to drive. It points to local -Z. */
+  model(kind: CarKind, paint: string, level: CarLevel): VehicleModel {
+    const body = this.body(kind, level);
+    const { r, g, b } = new THREE.Color(paint);
+    const { color } = body.get('paint')!.attributes;
+    for (let i = 0; i < color.count; i += 1) color.setXYZ(i, r, g, b);
+    return {
+      body,
+      wheel: this.wheel(kind, level),
+      wheels: corners(0.8, RADIUS[kind], 1.375),
+      radius: RADIUS[kind],
+      doors: [],
+    };
+  }
+
+  /** A car that stands still, in few pieces, with white paint for others to colour. It points to +Z. */
+  parked(
+    kind: CarKind,
+    level: CarLevel,
+  ): Map<'tint' | 'main' | 'glass' | 'shade', THREE.BufferGeometry> {
+    const { body, wheel, wheels } = this.model(kind, '#ffffff', level);
+    const main = [...body].flatMap(([part, geometry]) =>
+      part === 'paint' || part === 'glass' ? [] : [geometry],
+    );
+    for (const { at, mirrored } of wheels) {
+      const copy = wheel.clone();
+      if (mirrored) copy.rotateY(Math.PI);
+      main.push(copy.translate(...at));
+    }
+    wheel.dispose();
+    const parts = new Map([
+      ['tint', body.get('paint')!],
+      ['main', joined(main)],
+      ['glass', body.get('glass')!],
+      ['shade', new THREE.PlaneGeometry(2.5, 5.3).rotateX(-Math.PI / 2).translate(0, 0.03, 0)],
+    ] as const);
+    for (const geometry of parts.values()) geometry.rotateY(Math.PI);
+    return parts;
+  }
+}
+
+/** Sorts what the file holds by car, detail level, and part. */
+export function carsFrom(scene: THREE.Object3D): Cars {
+  scene.updateMatrixWorld(true);
+  const parts = new Map<string, Map<PartName, THREE.Mesh>>();
+  for (const node of scene.children) {
+    const found = new Map<PartName, THREE.Mesh>();
+    node.traverse((child) => {
+      if (child instanceof THREE.Mesh)
+        found.set((child.material as THREE.Material).name as PartName, child);
+    });
+    parts.set(node.name, found);
+  }
+  return new Cars(parts);
+}
+
+export async function loadCars(): Promise<Cars> {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return carsFrom((await loader.loadAsync('/assets/cars.glb')).scene);
+}

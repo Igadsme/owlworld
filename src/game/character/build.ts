@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {
   CLOTH_COLORS,
-  EYE_COLORS,
   HAIR_COLORS,
   SKIN_TONES,
   type Appearance,
@@ -9,6 +8,7 @@ import {
 import { clamp } from '../../../shared/core/math';
 import { GeoBuilder } from '../render/geo';
 import { dressUp, hatLine, type Figure } from './accessories';
+import { FADED, growHair } from './groom';
 import type { PartData, PeopleLibrary } from './library';
 import { BONE, BONES } from './rig';
 import { findJoints, mixShapes, morphBody, settlePoint, standStraight } from './shape';
@@ -194,24 +194,6 @@ function faceMarks(library: PeopleLibrary): Landmarks {
   return found;
 }
 
-const HAIR_PART: Partial<Record<Appearance['hair'], string>> = {
-  short: 'hair-short',
-  swept: 'hair-swept',
-  curly: 'hair-afro',
-  waves: 'hair-waves',
-  afro: 'hair-afro',
-  bob: 'hair-bob',
-  long: 'hair-long',
-  ponytail: 'hair-ponytail',
-  bun: 'hair-bun',
-  braids: 'hair-braids',
-  crop: 'hair-crop',
-  fringe: 'hair-fringe',
-  straight: 'hair-straight',
-  plait: 'hair-plait',
-  fade: 'hair-crop',
-};
-
 interface Garment {
   part: string;
   tile?: string;
@@ -225,7 +207,12 @@ interface Garment {
 }
 
 function outfit(look: Appearance): { top: Garment[]; bottom: Garment[]; shoes: Garment[] } {
-  const cloth = (i: number): Rgb => scaleRgb(linear(CLOTH_COLORS[i]), 1 / CLOTH_LIGHT);
+  // Dyed cloth is duller than the swatch that stands for it.
+  const cloth = (i: number): Rgb => {
+    const dye = linear(CLOTH_COLORS[i]);
+    const grey = dye[0] * 0.3 + dye[1] * 0.55 + dye[2] * 0.15;
+    return scaleRgb(mixRgb(dye, [grey, grey, grey], 0.22), 0.82 / CLOTH_LIGHT);
+  };
   const top = cloth(look.topColor);
   const accent = cloth(look.accentColor);
   const bottom = cloth(look.bottomColor);
@@ -277,25 +264,6 @@ function part(library: PeopleLibrary, name: string): PartData {
   const found = library.parts.get(name);
   if (!found) throw new Error(`People file has no part called ${name}.`);
   return found;
-}
-
-const rims = new WeakMap<object, Set<number>>();
-/** Points on the open edge of a mesh: the ends of any side that only one triangle has. */
-function rimOf(data: { lods: ArrayLike<number>[]; vert: ArrayLike<number> }): Set<number> {
-  const known = rims.get(data);
-  if (known) return known;
-  const uses = new Map<number, number>();
-  const [list] = data.lods;
-  const key = (a: number, b: number): number => Math.min(a, b) * 65536 + Math.max(a, b);
-  for (let i = 0; i < list.length; i += 3) {
-    const [a, b, c] = [data.vert[list[i]], data.vert[list[i + 1]], data.vert[list[i + 2]]];
-    for (const side of [key(a, b), key(b, c), key(c, a)]) uses.set(side, (uses.get(side) ?? 0) + 1);
-  }
-  const rim = new Set<number>();
-  for (const [side, count] of uses)
-    if (count === 1) rim.add(Math.floor(side / 65536)).add(side % 65536);
-  rims.set(data, rim);
-  return rim;
 }
 
 /** Fits a garment or hair to a morphed body, in source units. */
@@ -392,9 +360,6 @@ function skinPhoto(look: Appearance): string {
   return `${look.skin <= 3 ? 'light' : look.skin <= 5 ? 'medium' : 'dark'}-${side}`;
 }
 
-const EYE_TILE = ['brown', 'brown', 'green', 'blue', 'grey', 'brown'] as const;
-const EYE_LIGHT: readonly number[] = [0.9, 1.15, 0.9, 0.9, 0.85, 0.75];
-
 /** Builds one person: morphs the body, fits clothes and hair, and packs it all for one draw. */
 export function buildPerson(library: PeopleLibrary, look: Appearance): PersonModel {
   const body = morphBody(library, mixShapes(look));
@@ -422,12 +387,7 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
 
   // Everything below works in metres, feet on the ground at y = 0.
   const settled = new Map<string, Float32Array>();
-  for (const { part: name } of [
-    ...garments,
-    { part: HAIR_PART[look.hair] ?? '' },
-    ...FACE_PARTS(look),
-  ]) {
-    if (!name) continue;
+  for (const { part: name } of [...garments, ...FACE_PARTS(look)]) {
     const data = part(library, name);
     let held = borrowed.get(data);
     if (!held) borrowed.set(data, (held = borrowBones(library, data)));
@@ -532,12 +492,12 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
     const back = smooth(eyeZ - 0.02 * k, eyeZ - 0.13 * k, z);
     const side = smooth(0.045 * k, 0.07 * k, Math.abs(x));
     const line = 0.072 - side * 0.03 * (1 - back) - back * 0.12;
-    return smooth(-0.007 * k, 0.007 * k, y - eyeY - line * k);
+    return smooth(-0.011 * k, 0.011 * k, y - eyeY - line * k);
   };
   const hairy = look.hair !== 'none';
   /** 1 on top of the head, down to nothing beside the ears: how far a fade has grown out. */
   const grown = (y: number): number =>
-    look.hair === 'fade' ? smooth(0.012 * k, 0.085 * k, y - eyeY) : 1;
+    FADED.includes(look.hair) ? smooth(0.012 * k, 0.085 * k, y - eyeY) : 1;
   const beard = (v: number, x: number, y: number, z: number): number => {
     if (look.detail !== 'beard' && look.detail !== 'stubble' && look.detail !== 'moustache')
       return 0;
@@ -557,13 +517,15 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
     return Math.max(lip, jaw);
   };
   const growth = scaleRgb(hairColor, 0.55 / mean[0] ** 0.5);
+  // Between the roots the scalp lies in the shade of the hair above it.
+  const roots = scaleRgb(hairColor, (look.hair === 'buzz' ? 0.55 : 0.3) / mean[0] ** 0.5);
   const paintSkin: Painter = (v, x, y, z) => {
     const onHead = y > joints[BONE.neck * 3 + 1];
     const crown =
       onHead && hairy ? scalp(x, y, z) * grown(y) * (look.hair === 'buzz' ? 0.86 : 0.92) : 0;
     const whiskers = onHead ? beard(v, x, y, z) * (look.detail === 'stubble' ? 0.42 : 0.9) : 0;
     const fuzz = Math.max(crown, whiskers);
-    let tint = fuzz > 0 ? mixRgb(skinTint, growth, fuzz) : skinTint;
+    let tint = fuzz > 0 ? mixRgb(skinTint, crown > whiskers ? roots : growth, fuzz) : skinTint;
     let freckles = 0;
     if (onHead && (look.detail === 'blush' || look.detail === 'freckles')) {
       const near = Math.hypot(Math.abs(x) - cheekX, y - cheekY) / (0.034 * k);
@@ -713,7 +675,7 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
   }
 
   // --- Face ---
-  const greyBrow = scaleRgb(mixRgb(hairColor, [0.02, 0.015, 0.012], 0.45), 1.6);
+  const greyBrow = scaleRgb(mixRgb(hairColor, [0.03, 0.02, 0.015], 0.35), 1.9);
   for (const { part: name } of FACE_PARTS(look)) {
     const data = part(library, name);
     const points = settled.get(name)!;
@@ -722,10 +684,8 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
     let tile = data.tile;
     let paint: Paint = { tint: [1, 1, 1], surface: [0.4, 0, 0, 0] };
     if (name === 'eyes') {
-      tile = `eyes-${EYE_TILE[look.eyeColor]}`;
-      const light = EYE_LIGHT[look.eyeColor];
-      paint = { tint: [light * 0.74, light * 0.72, light * 0.72], surface: [0.08, 0, 0, 0] };
-      void EYE_COLORS;
+      tile = `eyes-${look.eyeColor}`;
+      paint = { tint: [0.86, 0.85, 0.85], surface: [0.06, 0, 0, 0] };
     } else if (name === 'lashes') paint = { tint: [0.5, 0.4, 0.35], surface: [0.9, 0, 0, 0] };
     else if (name.startsWith('brow')) paint = { tint: greyBrow, surface: [0.85, 0, 0, 0] };
     else paint = { tint: [0.85, 0.83, 0.78], surface: [0.25, 0, 0, 0] };
@@ -746,66 +706,38 @@ export function buildPerson(library: PeopleLibrary, look: Appearance): PersonMod
     hairColor,
     scalp,
   };
-  const hairName = HAIR_PART[look.hair];
   const underHat = hatLine(figure);
-  if (hairName && look.head !== 'hijab') {
-    const data = part(library, hairName);
-    const points = settled.get(hairName)!;
-    const held = borrowed.get(data)!;
-    const bones = held.bones.slice();
-    const weights = held.weights.slice();
-    const neckY = joints[BONE.head * 3 + 1];
-    const chestY = joints[BONE.armL * 3 + 1];
-    // Coils stand away from the head in clumps, further for an afro than for short curls.
-    const lift = look.hair === 'afro' ? 0.038 : look.hair === 'curly' ? 0.012 : 0;
-    if (lift > 0)
-      for (let i = 0; i < points.length; i += 3) {
-        const dx = points[i];
-        const dy = points[i + 1] - (eyeY + 0.03 * k);
-        const dz = points[i + 2] - headZ;
-        const from = Math.hypot(dx, dy, dz) || 1;
-        const [a, b, c] = [dx / k, dy / k, dz / k].map(
-          (v) => v * (look.hair === 'afro' ? 75 : 130),
-        );
-        const clump =
-          Math.sin(a + 1.3 * Math.sin(b)) * Math.sin(b + 1.1) * Math.sin(c + Math.sin(a));
-        // Nothing grows down over the forehead.
-        const up = smooth(-0.02 * k, 0.05 * k, dy) * 0.6 + smooth(0.05 * k, -0.02 * k, dz) * 0.4;
-        const by = 1 + ((lift * up + clump * 0.006) * k) / from;
-        points[i] *= by;
-        points[i + 1] += dy * (by - 1);
-        points[i + 2] += dz * (by - 1);
+  const neckY = joints[BONE.head * 3 + 1];
+  const chestY = joints[BONE.armL * 3 + 1];
+  const hairTint = scaleRgb(hairColor, 1 / HAIR_LIGHT);
+  for (let level = 0; level < LODS; level += 1)
+    for (const { tile, position, normal, uv, shade, index } of growHair(figure, level)) {
+      const place = library.tiles[tile];
+      if (!place) throw new Error(`People file has no tile called ${tile}.`);
+      const start = out.reserve(shade.length);
+      const points = Float32Array.from(position);
+      const coiled = tile === 'hair-wool' || tile === 'hair-coils' || tile === 'hair-loc';
+      const card = tile !== 'hair-wool' && tile !== 'hair-loc' && tile !== 'hair-braid';
+      for (let v = 0; v < shade.length; v += 1) {
+        const to = start + v;
+        underHat(points, v * 3);
+        out.position.set(points.subarray(v * 3, v * 3 + 3), to * 3);
+        for (let axis = 0; axis < 3; axis += 1)
+          out.normal[to * 4 + axis] = Math.round(normal[v * 3 + axis] * 127);
+        out.uv[to * 2] = Math.round((place[0] + uv[v * 2] * place[2]) * 65535);
+        out.uv[to * 2 + 1] = Math.round((place[1] + uv[v * 2 + 1] * place[3]) * 65535);
+        // Hair on the head moves with the head; long hair settles onto the shoulders.
+        const low = smooth(neckY - 0.01 * k, chestY - 0.04 * k, points[v * 3 + 1]);
+        const chest = Math.round(low * 0.75 * 255);
+        out.bones.set([BONE.head, BONE.chest, 0, 0], to * 4);
+        out.weights.set([255 - chest, chest, 0, 0], to * 4);
+        out.paint(to, {
+          tint: scaleRgb(hairTint, shade[v]),
+          surface: [coiled ? 0.9 : 0.55, 0, 0.5, card ? 1 : 0],
+        });
       }
-    for (let v = 0; v < points.length / 3; v += 1) {
-      underHat(points, v * 3);
-      // Hair on the head moves with the head; long hair settles onto the shoulders.
-      const low = smooth(neckY - 0.01 * k, chestY - 0.04 * k, points[v * 3 + 1]);
-      bones.set([BONE.head, BONE.chest, 0, 0], v * 4);
-      const chest = Math.round(low * 0.75 * 255);
-      weights.set([255 - chest, chest, 0, 0], v * 4);
+      for (const at of index) out.index[level].push(start + at);
     }
-    const normals = vertexNormals(points, [[data.lods[0], data.vert]]);
-    const tint = scaleRgb(hairColor, 1 / HAIR_LIGHT);
-    const rough = look.hair === 'afro' || look.hair === 'curly' ? 0.85 : 0.55;
-    const coils = lift > 0 ? 0.9 : 0;
-    const centre = [0, eyeY + 0.03 * k, headZ];
-    const rim = lift > 0 ? rimOf(data) : null;
-    // The sides of a fade are shaved close, so only the top keeps its length.
-    const shaved = look.hair === 'fade' ? new Uint8Array(points.length / 3) : undefined;
-    shaved?.forEach((_, v) => {
-      const front = smooth(headZ + 0.03 * k, headZ + 0.08 * k, points[v * 3 + 2]);
-      shaved[v] = points[v * 3 + 1] < eyeY + (0.085 - front * 0.03) * k ? 1 : 0;
-    });
-    const paint: Painter = (v, x, y, z) => {
-      // Roots and inner layers sit in shadow.
-      const deep = Math.hypot(x - centre[0], y - centre[1], z - centre[2]) / (0.12 * k);
-      return {
-        tint: scaleRgb(tint, clamp(0.35 + deep * 0.6, 0.45, 1)),
-        surface: [rough, coils, 0.5, rim?.has(v) ? 1 : 0],
-      };
-    };
-    put(data, data.tile, points, normals, bones, weights, paint, shaved);
-  }
 
   // --- Everything modelled by the game: hats, glasses, bags, hoods, locs, sandals ---
   for (let level = 0; level < LODS; level += 1) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { DESIGNS, designOf, lookOf, wallMode } from '../../src/game/world/designs';
+import { DESIGNS, designOf, lookOf, wallRun } from '../../src/game/world/designs';
 import { buildExterior } from '../../src/game/world/buildings';
 import { CAMPUS_IDS, buildCampusZone, GATE_COLUMNS, getCampus } from '../../shared/world/campus';
 
@@ -18,14 +18,22 @@ describe('building designs', () => {
           expect(edge, key).toBeGreaterThanOrEqual(0);
           expect(edge, key).toBeLessThan(building!.ring.length);
         }
+      for (const { ring, walls = [] } of design.masses ?? []) {
+        for (const at of ring)
+          if (typeof at === 'number') expect(building!.ring[at], `${key} ${at}`).toBeDefined();
+        for (const edge of walls.flatMap(([from, to]) => [from, to]))
+          expect(edge, key).toBeLessThan(ring.length);
+      }
     }
   });
 
   it('give walls their own mode, also where the range passes the first corner', () => {
     const social = find('kennesaw/social-sciences-building')!;
-    expect([18, 19, 0, 1].map((edge) => wallMode(social, edge))).toEqual(Array(4).fill('curtain'));
-    expect(wallMode(social, 4)).toBe('windows');
-    expect(wallMode(find('kennesaw/zuckerman-museum')!, 12)).toBe('blank');
+    expect([18, 19, 0, 1].map((edge) => wallRun(social, edge)[2])).toEqual(
+      Array(4).fill('curtain'),
+    );
+    expect(wallRun(social, 4)[2]).toBe('windows');
+    expect(wallRun(find('kennesaw/zuckerman-museum')!, 12)[2]).toBe('blank');
   });
 
   it('build the brick of each campus, and leave the neighbours alone', () => {

@@ -268,9 +268,12 @@ test.describe('movement and camera', () => {
     await phone.getByRole('button', { name: 'Camera' }).click();
     await phone.getByRole('button', { name: /^Picture from/ }).click();
     await expect(phone.getByRole('img', { name: /^Taken at/ })).toBeVisible();
-    expect(
-      await phone.getByRole('img').evaluate((node) => (node as HTMLImageElement).naturalWidth),
-    ).toBeGreaterThan(300);
+    // The frame is there a moment before the picture in it has been read.
+    await expect
+      .poll(() =>
+        phone.getByRole('img').evaluate((node) => (node as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(300);
     await phone.getByRole('button', { name: 'Delete' }).click();
     await phone.getByRole('button', { name: 'Yes' }).click();
     await expect(phone).toContainText('Pictures you take show up here.');

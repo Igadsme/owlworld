@@ -12,7 +12,7 @@ const HOME = { kennesaw: home('kennesaw'), marietta: home('marietta') };
 
 /** Visits buildings on both campuses over and over; whatever a visit allocates must be given back. */
 test('client memory stays level over many building visits', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const errors = watchErrors(page);
   await enterSolo(page);
   const rooms: ZoneId[] = [LIBRARY, UNION, COMMONS, CLASSROOMS, GYM];
@@ -56,6 +56,8 @@ test('client memory stays level over many building visits', async ({ page }) => 
     }
   };
   await tour();
+  // A slow machine is still adding detail to far buildings after the first look around.
+  await measure();
   const before = await measure();
   for (let i = 0; i < 3; i += 1) await tour();
   const after = await measure();

@@ -3,8 +3,8 @@
     python scripts/assets/textures.py [name ...]
 
 Photographed surfaces come from the CC0 packages that `npm run assets:fetch` downloads. The rest
-(brick, asphalt, siding, roofing, ceiling tile, water) is generated here from filtered noise.
-Every colour map is paired with a normal map worked out from its own height field.
+(siding, roofing, ceiling tile, water) is generated here from filtered noise.
+Brick, asphalt, leaves, and clouds come from photographs.py and the lawn from lawn.py. Every colour map is paired with a normal map worked out from its own height field.
 """
 
 import base64
@@ -111,42 +111,6 @@ def rgb(text):
     return np.array([int(text[i : i + 2], 16) / 255 for i in (1, 3, 5)])
 
 
-RED = ("#8a4a38", "#7d4032", "#964f3b", "#84483a", "#6f3a30", "#a05a45")
-# The rose-buff brick most of the Kennesaw campus is built in, matched by eye to photographs.
-TAN = ("#b0927b", "#a68671", "#ba9d87", "#ab8c77", "#997966", "#c1a691")
-
-
-def brick(name="brick", palette=RED, joint="#a89c8d", relief=True):
-    size, across, courses = 1024, 12, 36
-    rng = np.random.default_rng(4)
-    v, u = np.mgrid[0:size, 0:size] / size
-    warp = (noise(size, 20, 90, 1) - 0.5) * 0.035
-    row = v * courses + warp
-    course = np.floor(row).astype(int) % courses
-    column = u * across + (course % 2) * 0.5 + warp * 0.35
-    unit = np.floor(column).astype(int) % across
-    # Distance to the nearest joint in millimetres.
-    dx = np.minimum(column % 1, 1 - column % 1) * 203
-    dy = np.minimum(row % 1, 1 - row % 1) * 67.7
-    face = np.clip((np.minimum(dx, dy) - 3.6) / 2.6, 0, 1)
-    tones = np.array([rgb(c) for c in palette])
-    pick = rng.choice(len(tones), (courses, across), p=[0.28, 0.24, 0.2, 0.14, 0.08, 0.06])
-    shade = rng.normal(1, 0.055, (courses, across))[course, unit]
-    grain = noise(size, 60, 400, 2)
-    cloud = noise(size, 3, 14, 3)
-    colour = tones[pick[course, unit]] * shade[..., None]
-    colour = colour * (0.86 + grain * 0.26)[..., None] * (0.93 + cloud * 0.12)[..., None]
-    mortar = rgb(joint) * (0.84 + noise(size, 80, 420, 5) * 0.26)[..., None]
-    colour = mortar + (colour - mortar) * face[..., None]
-    height = face + grain * 0.16
-    # Every colour of brick is laid the same way, so they share one relief picture.
-    save(name, colour, normals(blur(height, 0.7), 2.4) if relief else None)
-
-
-def tan():
-    brick("brick-tan", TAN, "#cbbdac", relief=False)
-
-
 def blocks(size, across, courses, seed, joint_mm, unit_mm, bond=0.5):
     """Which block each pixel belongs to, and how far it is from a joint, 0 in the joint to 1."""
     v, u = np.mgrid[0:size, 0:size] / size
@@ -180,15 +144,6 @@ def panel():
     save("panel", np.dstack([shade] * 3), normals(blur(face * 2, 0.8), 1.2))
 
 
-def asphalt():
-    size = 1024
-    fine, stones = noise(size, 120, 480, 11), noise(size, 40, 220, 12)
-    cloud = noise(size, 1.5, 7, 13)
-    light = 0.235 + (fine - 0.5) * 0.12 + (stones > 0.8) * 0.09 * stones + (cloud - 0.5) * 0.05
-    colour = light[..., None] * np.array([1.0, 0.99, 0.975])
-    save("asphalt", colour, normals(blur(fine * 0.6 + stones * 0.5, 0.6), 2.0), 78)
-
-
 def concrete():
     size = 1024
     base, _ = fitout("wall.plaster-white", size)
@@ -197,19 +152,6 @@ def concrete():
     colour = toned(base, rgb("#b9b3a7"), 0.35)
     colour = colour * (0.93 + fine * 0.09 + broom * 0.04 + (stain - 0.5) * 0.06)[..., None]
     save("concrete", colour, normals(blur(fine * 0.5 + broom * 0.5, 0.6), 1.0), 78)
-
-
-def grass():
-    size = 1024
-    source = photo(TREES / "app/public/grass.jpg", size)
-    light = grey(source)
-    light = np.clip((light - light.mean()) / light.std(), -2.6, 2.6)
-    clump = noise(size, 6, 30, 31)
-    dry = np.clip((noise(size, 20, 120, 32) - 0.62) * 2.2, 0, 1)[..., None]
-    colour = rgb("#66793f") * (1 + light * 0.17 + (clump - 0.5) * 0.18)[..., None]
-    straw = rgb("#8d8a57") * (1 + light * 0.15)[..., None]
-    colour = colour + (straw - colour) * dry * 0.6
-    save("grass", colour, normals(blur(light, 0.8), 0.55), 80)
 
 
 def mulch():
@@ -320,9 +262,6 @@ def bleed(image):
 
 def plants():
     assets = TREES / "lib/assets"
-    for name in ("oak", "ash", "pine"):
-        image = photo(assets / f"leaves/{name}_color.png", 512, "RGBA")
-        save(f"leaf-{name}", bleed(image), quality=80)
     for name in ("oak", "pine"):
         colour = photo(assets / f"bark/{name}_color_1k.jpg", 512)
         if name == "oak":
@@ -331,7 +270,7 @@ def plants():
 
 
 BUILD = {f.__name__: f for f in (
-    brick, tan, stone, panel, asphalt, concrete, grass, mulch, precast, siding, seams, shingle, ceiling, vinyl,
+    stone, panel, concrete, mulch, precast, siding, seams, shingle, ceiling, vinyl,
     water, photographed, plants,
 )}  # fmt: skip
 

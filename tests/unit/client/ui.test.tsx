@@ -440,6 +440,33 @@ describe('panels', () => {
     act(() => store().resetSettings());
   });
 
+  it('keeps outfits under a name and changes back into them', () => {
+    localStorage.clear();
+    let look = { ...DEFAULT_APPEARANCE, top: 'tank' as (typeof DEFAULT_APPEARANCE)['top'] };
+    const onChange = vi.fn((next: typeof look) => {
+      look = next;
+      view.rerender(<AppearanceEditor look={look} onChange={onChange} inventory={{}} />);
+    });
+    const view = render(<AppearanceEditor look={look} onChange={onChange} inventory={{}} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Clothes' }));
+    expect(screen.getByRole('button', { name: 'Keep outfit' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Outfit name'), { target: { value: 'Gym' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Keep outfit' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Hoodie' }));
+    expect(look.top).toBe('hoodie');
+    fireEvent.click(screen.getByRole('button', { name: 'Gym' }));
+    expect(look.top).toBe('tank');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove outfit Gym' }));
+    expect(screen.queryByRole('button', { name: 'Gym' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close up' }));
+    expect(screen.getByRole('button', { name: 'Close up' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.change(screen.getByLabelText('Light'), { target: { value: 'evening' } });
+    expect(screen.getByLabelText('Light')).toHaveValue('evening');
+  });
+
   it('offers every part of a look, and only what has been earned', () => {
     let look = DEFAULT_APPEARANCE;
     const onChange = vi.fn((next: typeof look) => {

@@ -2,6 +2,118 @@
  "$comment": "Written by npm run assets:registry.",
  "files": [
   {
+   "id": "cars",
+   "file": "cars.glb",
+   "source": "OwlWorld",
+   "version": "3",
+   "licence": "project",
+   "script": "cars.py",
+   "bytes": 293084,
+   "sha256": "79155d2bd62a7824644824f2ebeea54e0ff39a6038e4aa70c61496b795e65ea2",
+   "models": [
+    {
+     "id": "car-sedan",
+     "size": [
+      2.17,
+      1.28,
+      4.7
+     ],
+     "triangles": [
+      16378,
+      5314
+     ],
+     "materials": [
+      "amber",
+      "glass",
+      "line",
+      "metal",
+      "paint",
+      "plate",
+      "red",
+      "trim",
+      "white"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-sedan-wheel",
+     "size": [
+      0.21,
+      0.67,
+      0.67
+     ],
+     "triangles": [
+      2200,
+      480
+     ],
+     "materials": [
+      "line",
+      "metal",
+      "plate",
+      "trim"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv",
+     "size": [
+      2.17,
+      1.45,
+      4.7
+     ],
+     "triangles": [
+      16702,
+      5480
+     ],
+     "materials": [
+      "amber",
+      "glass",
+      "line",
+      "metal",
+      "paint",
+      "plate",
+      "red",
+      "trim",
+      "white"
+     ],
+     "collision": "box"
+    },
+    {
+     "id": "car-suv-wheel",
+     "size": [
+      0.21,
+      0.74,
+      0.74
+     ],
+     "triangles": [
+      2240,
+      496
+     ],
+     "materials": [
+      "line",
+      "metal",
+      "plate",
+      "trim"
+     ],
+     "collision": "box"
+    }
+   ]
+  },
+  {
+   "id": "clouds",
+   "file": "clouds.webp",
+   "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+   "version": "sha256 in polyhaven.json",
+   "licence": "CC0-1.0",
+   "script": "photographs.py",
+   "bytes": 239590,
+   "sha256": "02031ae551133156978d15c8d0fb6240f0a6812102e221b8579ecb3da2c6afa8",
+   "texture": [
+    4096,
+    1024
+   ]
+  },
+  {
    "id": "furniture",
    "file": "furniture.glb",
    "source": "npm:fitout-assets",
@@ -620,8 +732,8 @@
    "version": "1.4.0",
    "licence": "CC0-1.0",
    "script": "people.py",
-   "bytes": 2520469,
-   "sha256": "65ab3aaef5bf37f3af716a31d0369d7548b105248f2473ee7cc0290ff85f3f45"
+   "bytes": 1515513,
+   "sha256": "29a3aaa12fd71377adcd13d7fb567597d7eb36b7873d6e34473b5abcdbb8d3a1"
   },
   {
    "id": "people",
@@ -630,8 +742,8 @@
    "version": "1.4.0",
    "licence": "CC0-1.0",
    "script": "people.py",
-   "bytes": 1058324,
-   "sha256": "9836e9b45f7ea2aa08f36fb023ba751c14a0f82e246ecc0a3723aa95b3f47265",
+   "bytes": 990894,
+   "sha256": "a5121b717598e0f44b3756de08af8ea5fa49e8e02d06dbdb62c83f270de5779e",
    "texture": [
     4096,
     4096
@@ -966,12 +1078,12 @@
   {
    "id": "textures/asphalt",
    "file": "textures/asphalt.webp",
-   "source": "OwlWorld",
-   "version": "3",
-   "licence": "project",
-   "script": "textures.py",
-   "bytes": 132382,
-   "sha256": "2cd6b39c1b670a7e590b95e1e974481faef90e27720a4599e3a5c4e93abbca0f",
+   "source": "https://polyhaven.com/a/worn_asphalt",
+   "version": "sha256 in polyhaven.json",
+   "licence": "CC0-1.0",
+   "script": "photographs.py",
+   "bytes": 83054,
+   "sha256": "189c6f400d0917176548da50c720269fe947b94e13d81e87cf6eea1fba4babd1",
    "texture": [
     1024,
     1024
@@ -980,12 +1092,12 @@
   {
    "id": "textures/asphalt_n",
    "file": "textures/asphalt_n.webp",
-   "source": "OwlWorld",
-   "version": "3",
-   "licence": "project",
-   "script": "textures.py",
-   "bytes": 439504,
-   "sha256": "759c88f112fbecbc1e46f4323ac20944e78ea2444ced93d520327c0d967d02d5",
+   "source": "https://polyhaven.com/a/worn_asphalt",
+   "version": "sha256 in polyhaven.json",
+   "licence": "CC0-1.0",
+   "script": "photographs.py",
+   "bytes": 554144,
+   "sha256": "228a524e3c61c51cfed3d1dcf57ff0c20ea82c622dce8ae3fcb85c2e648d2493",
    "texture": [
     1024,
     1024
@@ -1050,12 +1162,26 @@
   {
    "id": "textures/brick-tan",
    "file": "textures/brick-tan.webp",
-   "source": "OwlWorld",
-   "version": "3",
-   "licence": "project",
-   "script": "textures.py",
-   "bytes": 201494,
-   "sha256": "3d01660e6f5a8bdd2d465183d187486799e47984b7544ce320e08bbc06392e07",
+   "source": "https://polyhaven.com/a/brick_wall_09",
+   "version": "sha256 in polyhaven.json",
+   "licence": "CC0-1.0",
+   "script": "photographs.py",
+   "bytes": 153038,
+   "sha256": "7abe5d8956b0afceb2ec89b4753452ee3cc76bfa434eac8f9f6f59ff0ff26964",
+   "texture": [
+    1024,
+    1024
+   ]
+  },
+  {
+   "id": "textures/brick-tan_n",
+   "file": "textures/brick-tan_n.webp",
+   "source": "https://polyhaven.com/a/brick_wall_09",
+   "version": "sha256 in polyhaven.json",
+   "licence": "CC0-1.0",
+   "script": "photographs.py",
+   "bytes": 275426,
+   "sha256": "a84cd03516d5b519f1262bd15c0d3445bc0d3f099757da6853ffc5105007df6d",
    "texture": [
     1024,
     1024
@@ -1064,12 +1190,12 @@
   {
    "id": "textures/brick",
    "file": "textures/brick.webp",
-   "source": "OwlWorld",
-   "version": "3",
-   "licence": "project",
-   "script": "textures.py",
-   "bytes": 148490,
-   "sha256": "369f839ee8e8732535fe4c02a285c5a51f62236db025b5a0d0755adc46726f66",
+   "source": "https://polyhaven.com/a/red_brick",
+   "version": "sha256 in polyhaven.json",
+   "licence": "CC0-1.0",
+   "script": "photographs.py",
+   "bytes": 94888,
+   "sha256": "1d5c8114d2fc5a670932800680040b79f127791aa77c9a2a7e53d06bb8cae878",
    "texture": [
     1024,
     1024
@@ -1078,12 +1204,12 @@
   {
    "id": "textures/brick_n",
    "file": "textures/brick_n.webp",
-   "source": "OwlWorld",
-   "version": "3",
-   "licence": "project",
-   "script": "textures.py",
-   "bytes": 187358,
-   "sha256": "a30b475a6e8a655ceaf69dd2176aef5b0a769fd401f148fefa71f623a2b600d0",
+   "source": "https://polyhaven.com/a/red_brick",
+   "version": "sha256 in polyhaven.json",
+   "licence": "CC0-1.0",
+   "script": "photographs.py",
+   "bytes": 290562,
+   "sha256": "cf786549f4ad751a6df75e749888a763093c11ad2425942653373219607ddf8b",
    "texture": [
     1024,
     1024
@@ -1235,9 +1361,9 @@
    "source": "OwlWorld",
    "version": "3",
    "licence": "project",
-   "script": "textures.py",
-   "bytes": 297812,
-   "sha256": "fde924eac01f61df52662ba89c9da85704acc30bc99f5467b7cf8df8594ae7e0",
+   "script": "lawn.py",
+   "bytes": 330812,
+   "sha256": "12e7045bc574d50eb070dc2975b1a4facceeb59f716b31e66dd542a1808ceafc",
    "texture": [
     1024,
     1024
@@ -1249,9 +1375,9 @@
    "source": "OwlWorld",
    "version": "3",
    "licence": "project",
-   "script": "textures.py",
-   "bytes": 494798,
-   "sha256": "ff673b912e6b57c17b17dfddfe9c9e439ce962e47d3a67a48ba99330c7e16c35",
+   "script": "lawn.py",
+   "bytes": 280786,
+   "sha256": "c0391a7073afd9fbd6e69d1b6739f41bab03c57eabec835c529361441218d9a0",
    "texture": [
     1024,
     1024
@@ -1263,12 +1389,12 @@
    "source": "npm:@dgreenheck/ez-tree",
    "version": "1.1.0",
    "licence": "MIT",
-   "script": "textures.py",
-   "bytes": 39450,
-   "sha256": "9074d245d92e7292b92a870bac73acb11875a5c6827c810de6ea566afe11e3ff",
+   "script": "photographs.py",
+   "bytes": 417142,
+   "sha256": "c11d47a06ec91c85356f5755a3587167faf821a36bddb8e19dd293afb7b9863e",
    "texture": [
-    512,
-    512
+    1024,
+    1024
    ]
   },
   {
@@ -1277,12 +1403,12 @@
    "source": "npm:@dgreenheck/ez-tree",
    "version": "1.1.0",
    "licence": "MIT",
-   "script": "textures.py",
-   "bytes": 55974,
-   "sha256": "c9bbaf0aa690eb6cce64c1b2022fbec4d82e9d44fa9c3b6a71dff90d7a8f5fb9",
+   "script": "photographs.py",
+   "bytes": 324494,
+   "sha256": "b50449e97c1a84293fbb53c9367681c7ed5d738c4fcd673c6b4d2782ffd529f5",
    "texture": [
-    512,
-    512
+    1024,
+    1024
    ]
   },
   {
@@ -1291,12 +1417,12 @@
    "source": "npm:@dgreenheck/ez-tree",
    "version": "1.1.0",
    "licence": "MIT",
-   "script": "textures.py",
-   "bytes": 82160,
-   "sha256": "feecd7d6ec9cd048e7f7e158fa84df8d7a0b99198b47897054aa8eb2f71902b4",
+   "script": "photographs.py",
+   "bytes": 420176,
+   "sha256": "1c16b299857ce0b3445e92775a004ab11b4ec3480ea5b4aa09e566b3454bf3fe",
    "texture": [
-    512,
-    512
+    1024,
+    1024
    ]
   },
   {
@@ -1670,19 +1796,19 @@
    "version": "1.1.0",
    "licence": "MIT",
    "script": "trees.ts",
-   "bytes": 1900416,
-   "sha256": "f8b0aae8bd686108e2771bde2847c1ac19addec99f3d35ad3e5971414106b7fe",
+   "bytes": 1765348,
+   "sha256": "7407fcf7bf717bfe124977e9c63f843a556420b4d0dfb53c7a93d09b1cd1761d",
    "models": [
     {
      "id": "bush-0",
      "size": [
-      1.66,
-      1.57,
-      1.54
+      1.79,
+      1.77,
+      1.67
      ],
      "triangles": [
-      3191,
-      618
+      1829,
+      539
      ],
      "materials": [
       "bark-oak",
@@ -1693,13 +1819,13 @@
     {
      "id": "tree-maple-0",
      "size": [
-      9.29,
-      9.48,
-      10.5
+      8.82,
+      9.5,
+      10.47
      ],
      "triangles": [
-      8580,
-      2058
+      9297,
+      2131
      ],
      "materials": [
       "bark-oak",
@@ -1710,13 +1836,13 @@
     {
      "id": "tree-maple-1",
      "size": [
-      7.99,
-      9.47,
-      8.9
+      7.95,
+      9.5,
+      8
      ],
      "triangles": [
-      8525,
-      2060
+      9210,
+      2140
      ],
      "materials": [
       "bark-oak",
@@ -1727,13 +1853,13 @@
     {
      "id": "tree-myrtle-0",
      "size": [
-      4.16,
-      4.62,
-      5.52
+      4.24,
+      4.65,
+      5.72
      ],
      "triangles": [
-      6838,
-      1276
+      5206,
+      1268
      ],
      "materials": [
       "bark-oak",
@@ -1744,13 +1870,13 @@
     {
      "id": "tree-oak-0",
      "size": [
-      10.76,
-      12.09,
-      11.77
+      10.93,
+      12.13,
+      12
      ],
      "triangles": [
-      13612,
-      2354
+      10434,
+      2350
      ],
      "materials": [
       "bark-oak",
@@ -1761,13 +1887,13 @@
     {
      "id": "tree-oak-1",
      "size": [
-      11.52,
-      12.12,
-      10.17
+      11.22,
+      12.2,
+      10.29
      ],
      "triangles": [
-      13625,
-      2330
+      10437,
+      2323
      ],
      "materials": [
       "bark-oak",
@@ -1778,13 +1904,13 @@
     {
      "id": "tree-pine-0",
      "size": [
-      8.43,
-      18.94,
-      7.17
+      14.16,
+      19.07,
+      13.14
      ],
      "triangles": [
-      8228,
-      2002
+      8894,
+      2021
      ],
      "materials": [
       "bark-pine",
@@ -1795,13 +1921,13 @@
     {
      "id": "tree-pine-1",
      "size": [
-      7,
-      18.94,
-      7.09
+      12.08,
+      19.08,
+      11.48
      ],
      "triangles": [
-      8246,
-      2008
+      8857,
+      2023
      ],
      "materials": [
       "bark-pine",

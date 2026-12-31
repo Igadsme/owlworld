@@ -94,8 +94,8 @@ export class Viewport {
       antialias: this.quality !== 'low' && settings.effects === 'off',
       powerPreference: 'high-performance',
     });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.3;
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = settings.shadows !== 'off';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;

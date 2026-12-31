@@ -16,6 +16,8 @@ export const worldUniforms = {
   /** How far the lawns have turned to straw, and how many leaves lie on them. */
   uDry: { value: 0 },
   uLitter: { value: 0 },
+  /** Metres from the camera to whoever it follows. Leaves in between open up. 0 leaves them alone. */
+  uClear: { value: 0 },
 };
 
 /** Tileable value-noise texture used for grass, asphalt, clouds, and water. */
@@ -122,6 +124,24 @@ export function patch<T extends THREE.Material>(
   return material;
 }
 
+/** White in the middle, fading to black at the rim, as a soft box. */
+function duskTexture(): THREE.DataTexture {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  const fade = (i: number): number => {
+    const away = Math.abs((i + 0.5) / size - 0.5) * 2;
+    const t = Math.min(1, Math.max(0, (1 - away) / 0.34));
+    return t * t * (3 - 2 * t);
+  };
+  for (let y = 0; y < size; y += 1)
+    for (let x = 0; x < size; x += 1)
+      data.fill(fade(x) * fade(y) * 255, (y * size + x) * 4, (y * size + x) * 4 + 4);
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** Lays snow on whatever faces the sky. */
 const snowed = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
   shader.fragmentShader = `uniform float uSnow;\n${shader.fragmentShader}`.replace(
@@ -150,6 +170,8 @@ export interface WorldMaterials {
   glow: Solid;
   /** Car paint: multiplied by a colour for each instance. */
   tint: Glossy;
+  /** The soft dark under a parked or driving vehicle, on a flat square. */
+  shade: THREE.Material;
   water: Glossy;
   /** Textured surface; vertex colours tint it. Coordinates are in metres. */
   surface: (name: SurfaceName) => Solid;
@@ -379,15 +401,31 @@ export function createMaterials(options: {
     `glow-${rich}`,
     nightGlow('vColor.rgb', '2.2'),
   );
-  const tint = patch(
-    glossy(
-      { vertexColors: true },
-      { roughness: 0.32, metalness: 0.25, envMapIntensity: 1.1 },
-      { shininess: 60, specular: '#444444' },
-    ),
+  const tint = patch<Glossy>(
+    rich
+      ? new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness: 0.4,
+          metalness: 0.3,
+          clearcoat: 1,
+          clearcoatRoughness: 0.07,
+          envMapIntensity: 1.1,
+        })
+      : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#444444' }),
     `tint-${rich}`,
     snowed,
   );
+  const dusk = duskTexture();
+  const shade = new THREE.MeshBasicMaterial({
+    color: '#05070a',
+    alphaMap: dusk,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
   const water = patch(
     glossy(
       { color: '#31474a', transparent: true, opacity: 0.9 },
@@ -446,7 +484,8 @@ export function createMaterials(options: {
           {
             vertexColors: true,
             map: textures.leaf(name),
-            alphaTest: 0.42,
+            alphaTest: 0.4,
+            alphaToCoverage: rich,
             side: THREE.DoubleSide,
           },
           { roughness: 1, envMapIntensity: 0.5 },
@@ -459,24 +498,53 @@ export function createMaterials(options: {
               SWAY,
             );
           // Both sides of a leaf are lit like the outside of the crown, and light passes through.
-          shader.fragmentShader = `uniform float uSnow;\n${shader.fragmentShader}`
-            .replace(
-              '#include <color_fragment>',
-              `#include <color_fragment>
+          shader.fragmentShader =
+            `uniform float uSnow;\nuniform float uClear;\n${shader.fragmentShader}`
+              .replace(
+                '#include <map_fragment>',
+                // One step sharper than usual: the smoothing of edges can take it, and leaves stay leaves.
+                'diffuseColor *= texture2D(map, vMapUv, -1.3);',
+              )
+              .replace(
+                '#include <color_fragment>',
+                `#include <color_fragment>
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88),
                 smoothstep(0.35, 1.0, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) * uSnow * 0.28);`,
-            )
-            .replace(
-              '#include <normal_fragment_begin>',
-              'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
-            )
-            .replace(
-              '#include <lights_physical_fragment>',
-              '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;',
-            )
-            .replace(
-              '#include <lights_fragment_end>',
-              `#include <lights_fragment_end>
+              )
+              .replace(
+                '#include <alphatest_fragment>',
+                `if (uClear > 0.0 && vViewPosition.z < uClear) {
+                // A hole in the crown, so a branch never hides the player.
+                float open = 1.0 - smoothstep(0.55, 1.0, length(vViewPosition.xy) / (0.9 + vViewPosition.z * 0.32));
+                open *= 1.0 - smoothstep(uClear - 0.8, uClear, vViewPosition.z);
+                float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+                if (speck < open * 1.02) discard;
+              }
+              #ifdef ALPHA_TO_COVERAGE
+              // Up close a leaf has a sharp edge. Far away the smaller copies of the picture average
+              // leaf and gap, and the share of leaf becomes the share of the pixel that is covered.
+              float leafEdge = max(fwidth(diffuseColor.a) * 0.5, 0.001);
+              float leafSharp = smoothstep(0.45 - leafEdge, 0.45 + leafEdge, diffuseColor.a);
+              vec2 leafStep = fwidth(vMapUv) * 1024.0;
+              float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vColor.rg * 91.0, vec2(0.06711056, 0.00583715))));
+              diffuseColor.a = mix(leafSharp, clamp(diffuseColor.a * 1.15 + (grain - 0.5) * 0.35, 0.0, 1.0),
+                smoothstep(8.0, 40.0, max(leafStep.x, leafStep.y)));
+              if (diffuseColor.a < 0.12) discard;
+              #else
+              if (diffuseColor.a < alphaTest) discard;
+              #endif`,
+              )
+              .replace(
+                '#include <normal_fragment_begin>',
+                'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
+              )
+              .replace(
+                '#include <lights_physical_fragment>',
+                '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;',
+              )
+              .replace(
+                '#include <lights_fragment_end>',
+                `#include <lights_fragment_end>
               #if NUM_DIR_LIGHTS > 0
               // Leaves pass on yellow-green light: a little from anywhere, much more towards the sun.
               float towards = max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction));
@@ -484,7 +552,7 @@ export function createMaterials(options: {
               reflectedLight.directDiffuse += passed * (0.045 + 0.3 * pow(towards, 3.0));
               reflectedLight.indirectDiffuse *= 1.35;
               #endif`,
-            );
+              );
         },
       );
       return material;
@@ -513,12 +581,15 @@ export function createMaterials(options: {
     pane: window,
     glow,
     tint,
+    shade,
     water,
     surface,
     leaf,
     bark,
     dispose: () => {
       for (const material of made) material.dispose();
+      shade.dispose();
+      dusk.dispose();
       textures.dispose();
     },
   };

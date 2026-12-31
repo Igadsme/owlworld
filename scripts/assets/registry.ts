@@ -48,17 +48,41 @@ const own = (script: string): Origin => ({
   script,
 });
 
+const photographs = Object.keys(
+  JSON.parse(fs.readFileSync('scripts/assets/polyhaven.json', 'utf8')) as object,
+);
+const photograph = (asset: string): Origin => {
+  if (!photographs.includes(asset)) throw new Error(`${asset} is not in polyhaven.json`);
+  return {
+    source: `https://polyhaven.com/a/${asset}`,
+    version: 'sha256 in polyhaven.json',
+    licence: 'CC0-1.0',
+    script: 'photographs.py',
+  };
+};
+/** Which Poly Haven photograph a surface was made from. */
+const PHOTOGRAPHED: Record<string, string> = {
+  clouds: 'kloofendal_48d_partly_cloudy_puresky',
+  brick: 'red_brick',
+  'brick-tan': 'brick_wall_09',
+  asphalt: 'worn_asphalt',
+};
+
 /** Pictures drawn by our own script. The rest of the folder is adapted from Poly Haven. */
 const DRAWN =
-  /^(brick|brick-tan|stone|panel|asphalt|concrete|grass|mulch|precast|siding|metal|shingle|ceiling|vinyl|water)(_n)?\.webp$/;
+  /^(stone|panel|concrete|mulch|precast|siding|metal|shingle|ceiling|vinyl|water)(_n)?\.webp$/;
 
 function originOf(file: string): Origin {
   const name = path.basename(file);
   if (file.startsWith('furniture')) return from('fitout-assets', 'CC0-1.0', 'furniture.ts');
   if (name.startsWith('people')) return from('ara3d-data', 'CC0-1.0', 'people.py');
+  if (name === 'cars.glb') return own('cars.py');
   if (name === 'trees.glb') return from('@dgreenheck/ez-tree', 'MIT', 'trees.ts');
-  if (/^textures\/(leaf|bark)-/.test(file))
-    return from('@dgreenheck/ez-tree', 'MIT', 'textures.py');
+  const picture = PHOTOGRAPHED[name.replace(/(_n)?\.webp$/, '')];
+  if (picture) return photograph(picture);
+  if (/^grass(_n)?\.webp$/.test(name)) return own('lawn.py');
+  if (/^textures\/leaf-/.test(file)) return from('@dgreenheck/ez-tree', 'MIT', 'photographs.py');
+  if (/^textures\/bark-/.test(file)) return from('@dgreenheck/ez-tree', 'MIT', 'textures.py');
   if (file.startsWith('textures/'))
     return DRAWN.test(name) ? own('textures.py') : from('fitout-assets', 'CC0-1.0', 'textures.py');
   if (name === 'props.glb' || name === 'manifest.json') return own('../build-assets.ts');
