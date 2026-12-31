@@ -40,6 +40,17 @@ const collisionOf = (id: ZoneId): CollisionWorld => {
 };
 
 describe('NPC routines', () => {
+  it('leaves the height of a walk unasked for, because indoors it needs the whole building', () => {
+    let walking = 0;
+    for (const npc of getNpcs()) {
+      const pose = npcPose(npc, 9.05 * HOUR_MS);
+      if (pose?.motion !== 'walk') continue;
+      walking += 1;
+      expect(Object.getOwnPropertyDescriptor(pose, 'y')?.get).toBeTypeOf('function');
+      expect(Number.isFinite(pose.y)).toBe(true);
+    }
+    expect(walking).toBeGreaterThan(0);
+  });
   it('ships the roster that the campus, rooms, and schedules lead to', () => {
     // When this fails, something people depend on has moved: run `npm run npcs`.
     expect(buildRoster()).toEqual(roster);

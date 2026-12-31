@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { MAX_CHARACTERS, PASSWORD_MIN, type WorldSummary } from '../../shared/protocol/api';
+import { BETA_NOTICE } from '../../shared/protocol/beta';
+import { VERSION } from '../../shared/version';
 import {
   DEFAULT_APPEARANCE,
   randomAppearance,
@@ -147,7 +149,7 @@ export function CampusChoice({ last }: { last?: CampusId | null }) {
 }
 
 function Home() {
-  const { me, serverAvailable, guestsAllowed, openPanel } = useGameStore();
+  const { me, serverAvailable, guestsAllowed, inviteOnly, openPanel } = useGameStore();
   const solo = readSolo();
   return (
     <section className="menu-card menu-home">
@@ -172,6 +174,9 @@ function Home() {
               <button type="button" onClick={enterSolo}>
                 Play solo
               </button>
+              <button type="button" onClick={() => openPanel('feedback')}>
+                Send feedback
+              </button>
               <button type="button" onClick={() => go('credits')}>
                 Credits
               </button>
@@ -188,6 +193,11 @@ function Home() {
             Create an account
           </Button>
           <Button onClick={() => go('login')}>Log in</Button>
+          {inviteOnly && (
+            <p className="field-hint">
+              This server is a private test. New accounts need an invitation code.
+            </p>
+          )}
           {guestsAllowed && <Button onClick={() => go('guest')}>Visit as a guest</Button>}
           <Button onClick={() => openPanel('settings')}>Settings</Button>
           <div className="menu-links">
@@ -250,12 +260,16 @@ async function afterSignIn(): Promise<void> {
 
 function Register() {
   const submit = useSubmit();
+  const { inviteOnly, invite } = useGameStore();
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const body = {
       email: value(event, 'email'),
       username: value(event, 'username'),
       password: value(event, 'password'),
+      ...(inviteOnly
+        ? { invite: value(event, 'invite'), agreed: value(event, 'agreed') === 'on' }
+        : {}),
     };
     void submit.run(async () => {
       const { next } = await post<{ next: 'verify' | 'play' }>('/api/auth/register', body);
@@ -269,6 +283,18 @@ function Register() {
       lead="Your characters, progress, and friends follow you to any computer."
     >
       <form onSubmit={onSubmit} noValidate>
+        {inviteOnly && (
+          <Field
+            label="Invitation code"
+            name="invite"
+            autoComplete="off"
+            defaultValue={invite}
+            maxLength={40}
+            required
+            error={submit.fields.invite}
+            hint="Twelve letters and digits, from whoever invited you."
+          />
+        )}
         <Field
           label="Username"
           name="username"
@@ -296,6 +322,24 @@ function Register() {
           error={submit.fields.password}
           hint={`At least ${PASSWORD_MIN} characters. A short sentence works well.`}
         />
+        {inviteOnly && (
+          <fieldset className="choice">
+            <legend>Before you take part</legend>
+            <ul className="notice-points">
+              {BETA_NOTICE.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            <label className="radio">
+              <input type="checkbox" name="agreed" required /> I have read this and agree
+            </label>
+            {submit.fields.agreed && (
+              <p className="field-error" role="alert">
+                {submit.fields.agreed}
+              </p>
+            )}
+          </fieldset>
+        )}
         <FormError>{submit.error}</FormError>
         <Button kind="primary" type="submit" className="wide" busy={submit.busy}>
           Create account
@@ -793,6 +837,7 @@ export function Menu() {
           </header>
         )}
         <Screen key={menu} />
+        {!wide && <p className="field-hint">Version {VERSION}</p>}
       </div>
     </main>
   );

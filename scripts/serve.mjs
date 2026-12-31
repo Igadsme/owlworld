@@ -47,6 +47,10 @@ subjectAltName=IP:${address},IP:127.0.0.1,DNS:localhost
 const lan = process.argv.includes('--lan');
 if (lan) process.argv.splice(process.argv.indexOf('--lan'), 1);
 const [command = 'serve'] = process.argv.slice(2);
+if (process.env.NODE_ENV !== 'production')
+  // For the links that commands such as `invite` print.
+  process.env.PUBLIC_URL ||=
+    command === 'serve' ? '' : `http://localhost:${process.env.PORT || '8787'}`;
 if (command === 'serve' && process.env.NODE_ENV !== 'production') {
   const port = process.env.PORT || '8787';
   process.env.STATIC_DIR ||= 'dist';

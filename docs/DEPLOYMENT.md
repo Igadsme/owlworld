@@ -71,16 +71,17 @@ Logs are JSON: `docker compose logs -f game`. Docker rotates them.
 
 `deploy/.env.example` covers a normal installation. The server also reads:
 
-| Variable                     | Default | Meaning                                                        |
-| ---------------------------- | ------- | -------------------------------------------------------------- |
-| `ALLOWED_ORIGINS`            |         | Extra origins that may use the API, separated by commas        |
-| `TRUST_PROXY`                | 0       | Proxies in front. Must be exact, or players can fake addresses |
-| `REQUIRE_EMAIL_VERIFICATION` | true    | In production                                                  |
-| `ALLOW_GUESTS`               | true    | Visitor passes                                                 |
-| `SESSION_DAYS`               | 14      | Days without a visit before signing in again                   |
-| `MAX_CONNECTIONS_PER_IP`     | 12      | Raise it for a school or office behind one address             |
-| `DATABASE_POOL`              | 10      | Connections to PostgreSQL                                      |
-| `LOG_LEVEL`                  | info    |                                                                |
+| Variable                     | Default | Meaning                                                                           |
+| ---------------------------- | ------- | --------------------------------------------------------------------------------- |
+| `ALLOWED_ORIGINS`            |         | Extra origins that may use the API, separated by commas                           |
+| `TRUST_PROXY`                | 0       | Proxies in front. Must be exact, or players can fake addresses                    |
+| `REQUIRE_EMAIL_VERIFICATION` | true    | In production                                                                     |
+| `ALLOW_GUESTS`               | true    | Visitor passes                                                                    |
+| `INVITE_ONLY`                | false   | New accounts need a code, and guests are off. See [Private beta](PRIVATE_BETA.md) |
+| `SESSION_DAYS`               | 14      | Days without a visit before signing in again                                      |
+| `MAX_CONNECTIONS_PER_IP`     | 12      | Raise it for a school or office behind one address                                |
+| `DATABASE_POOL`              | 10      | Connections to PostgreSQL                                                         |
+| `LOG_LEVEL`                  | info    |                                                                                   |
 
 ## Using something other than Caddy
 

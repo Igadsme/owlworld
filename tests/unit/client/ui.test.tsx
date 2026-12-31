@@ -80,6 +80,8 @@ beforeEach(() => {
     me: null,
     serverAvailable: true,
     guestsAllowed: true,
+    inviteOnly: false,
+    invite: '',
     online: true,
     characterId: 'c1',
     toasts: [],
@@ -169,6 +171,30 @@ describe('menu', () => {
     type('Email', 'wren@example.test');
     click('Create account');
     expect(await screen.findByText(/wren@example.test/)).toBeInTheDocument();
+  });
+
+  it('asks for an invitation and agreement while the server is a private test', async () => {
+    let reply: { status: number; body: unknown } = {
+      status: 400,
+      body: { error: 'bad', message: 'No.', fields: { agreed: 'Tick this to take part.' } },
+    };
+    routes['POST /api/auth/register'] = () => reply;
+    set({ inviteOnly: true, guestsAllowed: false, invite: 'ABCD-EFGH-JKMN' });
+    render(<Menu />);
+    expect(screen.getByText(/private test/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Visit as a guest' })).toBeNull();
+    click('Create an account');
+    expect(screen.getByLabelText('Invitation code')).toHaveValue('ABCD-EFGH-JKMN');
+    click('Create account');
+    expect(await screen.findByText('Tick this to take part.')).toBeInTheDocument();
+    reply = { status: 202, body: { next: 'verify' } };
+    fireEvent.click(screen.getByLabelText('I have read this and agree'));
+    click('Create account');
+    await screen.findByText(/confirmation link/);
+    expect(calls.filter((c) => c.path.endsWith('/register')).map((c) => c.body)).toMatchObject([
+      { invite: 'ABCD-EFGH-JKMN', agreed: false },
+      { invite: 'ABCD-EFGH-JKMN', agreed: true },
+    ]);
   });
 
   it('logs in and shows the student card', async () => {
@@ -1061,6 +1087,103 @@ describe('admin', () => {
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('/kick'))).toBe(true));
     fireEvent.click(screen.getByRole('tab', { name: 'Audit log' }));
     expect(await screen.findByRole('cell', { name: 'spam' })).toBeInTheDocument();
+  });
+});
+
+describe('private test', () => {
+  it('makes and withdraws invitation codes', async () => {
+    const entry = {
+      id: 'i1',
+      label: 'Ada',
+      uses: 0,
+      maxUses: 1,
+      expiresAt: '2027-01-14T10:00:00Z',
+    };
+    routes['GET /api/admin/overview'] = () => ({ status: 500, body: { message: 'Down.' } });
+    routes['GET /api/admin/invites'] = () => ({
+      body: [
+        { ...entry, state: 'open' },
+        { ...entry, id: 'i2', label: 'Ben', state: 'expired' },
+      ],
+    });
+    routes['POST /api/admin/invites'] = () => ({ status: 201, body: { code: 'ABCD-EFGH-JKMN' } });
+    routes['DELETE /api/admin/invites/i1'] = () => ({ body: { ok: true } });
+    set({ me: me({ role: 'admin' }), menu: 'admin' });
+    render(<Menu />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Invitations' }));
+    expect(await screen.findByRole('cell', { name: 'Expired' })).toBeInTheDocument();
+    type('Who is it for?', 'Ada');
+    click('Make a code');
+    expect(await screen.findByText('ABCD-EFGH-JKMN')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      label: 'Ada',
+      uses: 1,
+      days: 14,
+    });
+    click('Withdraw');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Stop this code?' })).getAllByRole('button')[0],
+    );
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
+  });
+
+  it('hides invitations from moderators and shows them the feedback', async () => {
+    routes['GET /api/admin/overview'] = () => ({ status: 500, body: { message: 'Down.' } });
+    routes['GET /api/admin/feedback?status=open'] = () => ({
+      body: [
+        {
+          id: 'f1',
+          kind: 'bug',
+          text: 'The door sticks.',
+          version: '4.0.0',
+          at: '2026-12-31T10:00:00Z',
+          status: 'open',
+          from: { id: 'ben', name: 'Ben' },
+          context: {
+            zone: 'kennesaw/library',
+            position: [1, 0, 2],
+            quality: 'high',
+            fps: 60,
+            screen: '1440 x 900',
+            graphics: 'Card',
+            browser: 'Browser',
+          },
+        },
+      ],
+    });
+    routes['POST /api/admin/feedback/f1'] = () => ({ body: { ok: true } });
+    set({ me: me({ role: 'moderator' }), menu: 'admin' });
+    render(<Menu />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Feedback' }));
+    expect(await screen.findByText('The door sticks.')).toBeInTheDocument();
+    expect(screen.getByText(/kennesaw\/library/)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Invitations' })).toBeNull();
+    click('Close');
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === '/api/admin/feedback/f1')?.body).toEqual({
+        status: 'closed',
+      }),
+    );
+  });
+
+  it('sends feedback with the details shown, or without them', async () => {
+    routes['POST /api/feedback'] = () => ({ status: 201, body: { ok: true } });
+    openPanel('feedback');
+    expect(screen.getByText(/At kennesaw, 0, 0, 80/)).toBeInTheDocument();
+    type(/What happened/, 'The door sticks.');
+    click('Send');
+    await waitFor(() => expect(store().panel).toBeNull());
+    cleanup();
+    openPanel('feedback');
+    type(/What happened/, 'More people, please.');
+    fireEvent.click(screen.getByLabelText('An idea'));
+    fireEvent.click(screen.getByLabelText('Attach these details'));
+    click('Send');
+    await waitFor(() => expect(store().panel).toBeNull());
+    expect(calls.map((c) => c.body)).toMatchObject([
+      { kind: 'bug', version: '4.0.0', context: { zone: 'kennesaw', position: [0, 0, 80] } },
+      { kind: 'idea', text: 'More people, please.', context: null },
+    ]);
   });
 });
 

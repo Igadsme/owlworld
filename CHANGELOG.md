@@ -15,6 +15,9 @@
 - **Fuller campuses.** 412 people instead of 262. They wave back, clap along, and look round when somebody honks.
 - **Recorded sounds.** Footsteps on stone, grass, wood, gravel, and snow, doors, dishes, pages, rain, birds, and crickets are real recordings under CC0.
 - **Your own screen.** `U` switches between everything, only what matters, and nothing but the campus. A slider sets the size.
+- **Faster drawing.** Distant buildings and the ground are drawn in a few large pieces. Campus Green on High takes 361 draw calls instead of 969, with the same picture.
+- The server no longer freezes for 1.5 seconds when the first player joins.
+- **Private tests.** `INVITE_ONLY=true` asks new players for an invitation code and their agreement. Everyone can send feedback and fault reports from the menu, and staff read them in the campus office. See [PRIVATE_BETA.md](docs/PRIVATE_BETA.md).
 - `npm run studio` photographs people for review.
 
 ## 3.0.0

@@ -58,20 +58,25 @@ Two servers start by themselves. Port 4173 serves the test build with a throwawa
 
 `npm run test:load` starts the bundled server and connects 50 players who walk, turn, jump, chat, and use voice signaling. It fails when a budget is missed. Options go after `--`: `npx tsx tests/load/run.ts --players 150 --worlds 3 --seconds 600`.
 
-Measured on 30 December 2026, for 40 seconds, on a shared 4-core cloud machine that also ran the simulated players, so a real network will add its own delay:
+Measured on 31 December 2026 with 4.0, for 40 seconds, on a shared 4-core cloud machine that also ran the simulated players, so a real network will add its own delay:
 
-|                               | 50 players, 1 world | 100 players, 1 world | Budget  |
-| ----------------------------- | ------------------- | -------------------- | ------- |
-| Connections dropped           | 0                   | 0                    | 0       |
-| Server tick, 95th percentile  | 1.5 ms              | 3.4 ms               | 12 ms   |
-| Round trip, 95th percentile   | 1.1 ms              | 3.0 ms               | 100 ms  |
-| Gap between snapshots, 99th   | 69 ms               | 70 ms                | 150 ms  |
-| Processor, share of one core  | 7%                  | 13%                  |         |
-| Server memory, start to end   | 203 to 209 MB       | 212 to 219 MB        | +80 MB  |
-| Download per player           | 8.3 KB/s            | 11.3 KB/s            | 40 KB/s |
-| Everyone reconnecting at once | 0.11 s              | 0.19 s               | 5 s     |
+|                               | 50 players    | 100 players   | 200 players   | Budget  |
+| ----------------------------- | ------------- | ------------- | ------------- | ------- |
+| Connections dropped           | 0             | 0             | 0             | 0       |
+| Messages refused              | 0             | 0             | 0             | 0       |
+| Server tick, 95th percentile  | 1.7 ms        | 3.7 ms        | 7.6 ms        | 12 ms   |
+| Round trip, 95th percentile   | 1.1 ms        | 2.8 ms        | 10.4 ms       | 100 ms  |
+| Gap between snapshots, 99th   | 69 ms         | 69 ms         | 70 ms         | 150 ms  |
+| Longest gap between snapshots | 74 ms         | 76 ms         | 79 ms         |         |
+| Longest single tick           | 8.2 ms        | 6.8 ms        | 14.6 ms       |         |
+| Processor, share of one core  | 7%            | 11%           | 25%           |         |
+| Server memory, start to end   | 226 to 239 MB | 230 to 250 MB | 252 to 317 MB | +80 MB  |
+| Download per player           | 8.4 KB/s      | 11.3 KB/s     | 13.2 KB/s     | 40 KB/s |
+| Everyone reconnecting at once | 0.09 s        | 0.19 s        | 0.44 s        | 5 s     |
 
-A world holds 50 players by default (`WORLD_CAPACITY`). 100 fit the budgets here, but nobody has tried 100 real people, or what a browser on a real graphics card makes of 100 players in one view, so the limit stays. The last long run, 150 players in three worlds for ten minutes, was made with 1.0.
+All players were in one world. **A world still holds 50 by default** (`WORLD_CAPACITY`). 200 passed too, but only for 40 seconds. Nobody has tried even 50 real people, or what a browser on a real graphics card makes of 100 in one view. More players are better spread over several worlds. The last long run, 150 players in three worlds for ten minutes, was made with 1.0.
+
+This run found a fault: the server stood still for about 1.5 seconds when the first player joined, because placing people who were walking indoors laid out every building they were in. That height is now worked out only when somebody asks for it, which saves memory too.
 
 Voice audio itself is not part of this test; it goes between browsers. `npm run verify:voice` sends real sound through a real relay; it needs `turnserver` installed (`apt install coturn`, `brew install coturn`).
 

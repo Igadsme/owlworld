@@ -158,7 +158,14 @@ export function sampleRoute(
     if (remaining <= part.length || i === legs.length - 1) {
       const walked = Math.min(remaining, part.length);
       const at = samplePath(part.points, walked);
-      return { zone: part.zone, ...at, y: legHeight(part, at.x, at.z, walked) };
+      return {
+        zone: part.zone,
+        ...at,
+        // Worked out when somebody asks: the height indoors needs the whole building laid out.
+        get y() {
+          return legHeight(part, at.x, at.z, walked);
+        },
+      };
     }
     remaining -= part.length;
   }

@@ -39,6 +39,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-OwlWorld <no-reply@localhost>}
       WORLDS: ${WORLDS:-Maple,Cedar,Juniper}
       WORLD_CAPACITY: ${WORLD_CAPACITY:-50}
+      INVITE_ONLY: ${INVITE_ONLY:-false}
       STUN_URLS: stun:${DOMAIN}:3478
       TURN_URLS: turn:${DOMAIN}:3478?transport=udp,turn:${DOMAIN}:3478?transport=tcp
       TURN_SECRET: ${TURN_SECRET:?set it in deploy/.env}

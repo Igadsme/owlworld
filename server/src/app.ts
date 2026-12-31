@@ -13,9 +13,12 @@ import {
   characterSchema,
   deleteAccountSchema,
   emailSchema,
+  feedbackSchema,
+  feedbackStatusSchema,
   groupSchema,
   guestSchema,
   idBodySchema,
+  inviteSchema,
   loginSchema,
   privacySchema,
   profileSchema,
@@ -32,6 +35,7 @@ import {
   type ApiError,
   type Role,
 } from '../../shared/protocol/api';
+import { VERSION } from '../../shared/version';
 import type { Config } from './config';
 import type { DatabaseHandle } from './db/client';
 import type { User } from './db/schema';
@@ -40,12 +44,13 @@ import { ErrorLog, renderMetrics } from './monitoring';
 import { Gateway } from './realtime/Gateway';
 import { AuthService } from './services/auth';
 import { Bus } from './services/bus';
+import { FeedbackService } from './services/feedback';
+import { InviteService } from './services/invites';
 import { createMailer, type Mailer } from './services/mail';
 import { ModerationService } from './services/moderation';
 import { PlayerService } from './services/players';
 import { SocialService } from './services/social';
 
-export const VERSION = '2.0.0';
 const CLEANUP_MS = 30 * 60_000;
 
 declare module 'fastify' {
@@ -59,6 +64,7 @@ export interface App {
   http: FastifyInstance;
   gateway: Gateway;
   auth: AuthService;
+  invites: InviteService;
   moderation: ModerationService;
   close: () => Promise<void>;
 }
@@ -94,10 +100,12 @@ export async function createApp(
   const bus = new Bus();
   const mailer = options.mailer ?? createMailer(config);
   const { db } = database;
-  const auth = new AuthService(db, config, mailer, bus);
   const players = new PlayerService(db, bus);
   const social = new SocialService(db, bus, config.rateLimitScale);
   const moderation = new ModerationService(db, bus, social);
+  const invites = new InviteService(db, moderation);
+  const feedback = new FeedbackService(db, config.rateLimitScale);
+  const auth = new AuthService(db, config, mailer, bus, invites);
 
   const clientIp = (request: IncomingMessage): string => {
     const direct = request.socket.remoteAddress ?? 'unknown';
@@ -305,6 +313,7 @@ export async function createApp(
   http.get('/api/session', { preHandler: loadAccount }, async (request) => ({
     me: request.account ? await players.me(request.account) : null,
     guests: config.allowGuests,
+    inviteOnly: config.inviteOnly,
     verification: config.requireVerification,
   }));
 
@@ -348,12 +357,22 @@ export async function createApp(
     scope.get('/api/me/activity', async (request) => players.activity(account(request).id));
     scope.get('/api/me/export', async (request) => {
       const user = account(request);
-      const [me, activity, friends] = await Promise.all([
+      const [me, activity, friends, sent] = await Promise.all([
         players.me(user),
         players.activity(user.id),
         social.friends(user),
+        feedback.mine(user.id),
       ]);
-      return { exportedAt: new Date().toISOString(), account: me, activity, friends };
+      return {
+        exportedAt: new Date().toISOString(),
+        account: me,
+        agreed: user.agreedAt
+          ? { version: user.agreedVersion, at: user.agreedAt.toISOString() }
+          : null,
+        activity,
+        friends,
+        feedback: sent,
+      };
     });
 
     scope.post('/api/characters', strict, async (request, reply) => {
@@ -400,6 +419,11 @@ export async function createApp(
     scope.post('/api/reports', async (request, reply) => {
       const { target, reason, details } = parse(reportSchema, request);
       await social.report(account(request), target, reason, details, gateway.evidence(target));
+      return reply.status(201).send(ok);
+    });
+
+    scope.post('/api/feedback', async (request, reply) => {
+      await feedback.send(account(request), parse(feedbackSchema, request));
       return reply.status(201).send(ok);
     });
 
@@ -518,6 +542,22 @@ export async function createApp(
       await moderation.resolve(account(request), uuidParam(request), status, note);
       return ok;
     });
+    scope.get('/api/admin/feedback', async (request) => {
+      const { status } = request.query as { status?: string };
+      return feedback.list(status === 'closed' ? 'closed' : 'open');
+    });
+    scope.post('/api/admin/feedback/:id', async (request) => {
+      await feedback.setStatus(uuidParam(request), parse(feedbackStatusSchema, request).status);
+      return ok;
+    });
+    scope.get('/api/admin/invites', { preHandler: staff('admin') }, () => invites.list());
+    scope.post('/api/admin/invites', { preHandler: staff('admin') }, async (request, reply) =>
+      reply.status(201).send(await invites.create(account(request), parse(inviteSchema, request))),
+    );
+    scope.delete('/api/admin/invites/:id', { preHandler: staff('admin') }, async (request) => {
+      await invites.revoke(account(request), uuidParam(request));
+      return ok;
+    });
     scope.get('/api/admin/audit', async () => moderation.auditTrail());
   });
 
@@ -574,6 +614,7 @@ export async function createApp(
     http,
     gateway,
     auth,
+    invites,
     moderation,
     close: () => {
       closing ??= (async () => {

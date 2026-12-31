@@ -142,6 +142,20 @@ describe('session', () => {
     expect(store()).toMatchObject({ serverAvailable: true, me: null });
   });
 
+  it('opens sign-up from an invitation link and keeps the code out of the address bar', async () => {
+    replies['GET /api/session'] = () =>
+      json({ me: null, guests: false, inviteOnly: true, verification: true });
+    window.history.replaceState(null, '', '/?invite=ABCD-EFGH-JKMN');
+    await boot();
+    expect(store()).toMatchObject({
+      menu: 'register',
+      inviteOnly: true,
+      invite: 'ABCD-EFGH-JKMN',
+    });
+    expect(window.location.search).toBe('');
+    store().setMenu('home');
+  });
+
   it('makes a solo character once, then keeps its progress between visits', async () => {
     enterSolo();
     expect(store()).toMatchObject({ editing: 'solo', menu: 'creator' });

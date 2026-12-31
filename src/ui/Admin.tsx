@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type {
+  AdminFeedback,
+  AdminInvite,
   AdminOverview,
   AdminReport,
   AdminUser,
   AuditEntry,
   Role,
 } from '../../shared/protocol/api';
-import { get, post } from '../net/api';
+import { del, get, post } from '../net/api';
 import { useGameStore } from '../state/store';
 import { Icon } from './icons';
 import {
@@ -21,7 +23,7 @@ import {
   type Submission,
 } from './kit';
 
-type Tab = 'overview' | 'reports' | 'players' | 'audit';
+type Tab = 'overview' | 'reports' | 'feedback' | 'players' | 'invites' | 'audit';
 const when = (iso: string): string =>
   new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -259,6 +261,189 @@ function Reports() {
   );
 }
 
+const FEEDBACK_KIND = { bug: 'Broken', idea: 'Idea', other: 'Other' };
+
+function FeedbackList() {
+  const [status, setStatus] = useState<AdminFeedback['status']>('open');
+  const list = useSubmit();
+  const act = useSubmit('queue');
+  const [entries, reload] = useList<AdminFeedback[]>(`/api/admin/feedback?status=${status}`, list);
+  const other = status === 'open' ? 'closed' : 'open';
+  return (
+    <>
+      <label className="inline-check">
+        Show
+        <select
+          value={status}
+          onChange={(event) => setStatus(event.target.value as AdminFeedback['status'])}
+        >
+          <option value="open">Open</option>
+          <option value="closed">Closed</option>
+        </select>
+      </label>
+      <FormError>{list.error ?? act.error}</FormError>
+      {entries?.length === 0 && <Empty>Nothing here.</Empty>}
+      <ul className="report-list">
+        {entries?.map((entry) => (
+          <li key={entry.id}>
+            <header>
+              <strong>{entry.from.name}</strong>
+              <span className="tag">{FEEDBACK_KIND[entry.kind]}</span>
+              <span>
+                version {entry.version}, {when(entry.at)}
+              </span>
+            </header>
+            <p>{entry.text}</p>
+            {entry.context && (
+              <details>
+                <summary>Details</summary>
+                <ul>
+                  <li>
+                    {entry.context.zone}, {entry.context.position.join(', ')}
+                  </li>
+                  <li>
+                    {entry.context.quality} graphics, {entry.context.fps} frames a second, window{' '}
+                    {entry.context.screen}
+                  </li>
+                  <li>{entry.context.graphics}</li>
+                  <li>{entry.context.browser}</li>
+                </ul>
+              </details>
+            )}
+            <div className="row">
+              <Button
+                onClick={() =>
+                  void act
+                    .run(() => post(`/api/admin/feedback/${entry.id}`, { status: other }))
+                    .then((ok) => ok && reload())
+                }
+              >
+                {status === 'open' ? 'Close' : 'Open again'}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const INVITE_STATE = {
+  open: 'Open',
+  used: 'Used up',
+  expired: 'Expired',
+  revoked: 'Withdrawn',
+};
+
+function Invites() {
+  const inviteOnly = useGameStore((state) => state.inviteOnly);
+  const [made, setMade] = useState<{ label: string; code: string } | null>(null);
+  const list = useSubmit();
+  const act = useSubmit('queue');
+  const create = useSubmit();
+  const [invites, reload] = useList<AdminInvite[]>('/api/admin/invites', list);
+  return (
+    <>
+      {!inviteOnly && (
+        <p className="field-hint">
+          Anyone can create an account here at the moment. Codes only matter once the server runs
+          with INVITE_ONLY=true.
+        </p>
+      )}
+      <form
+        className="row"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const text = data.get('label');
+          const label = typeof text === 'string' ? text : '';
+          void create.run(async () => {
+            const { code } = await post<{ code: string }>('/api/admin/invites', {
+              label,
+              uses: Number(data.get('uses')),
+              days: Number(data.get('days')),
+            });
+            setMade({ label, code });
+            form.reset();
+            reload();
+          });
+        }}
+      >
+        <Field label="Who is it for?" name="label" maxLength={80} error={create.fields.label} />
+        <Field
+          label="People"
+          name="uses"
+          type="number"
+          min={1}
+          max={100}
+          defaultValue={1}
+          error={create.fields.uses}
+        />
+        <Field
+          label="Days it works"
+          name="days"
+          type="number"
+          min={1}
+          max={90}
+          defaultValue={14}
+          error={create.fields.days}
+        />
+        <Button kind="primary" type="submit" busy={create.busy}>
+          Make a code
+        </Button>
+      </form>
+      {made && (
+        <p className="lead" role="status">
+          Code for {made.label}: <strong>{made.code}</strong>. Link: {window.location.origin}
+          /?invite={made.code}. Copy it now, because it is not shown again.
+        </p>
+      )}
+      <FormError>{create.error ?? list.error ?? act.error}</FormError>
+      {invites?.length === 0 && <Empty>No codes yet.</Empty>}
+      {invites && invites.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">For</th>
+              <th scope="col">Used</th>
+              <th scope="col">Until</th>
+              <th scope="col">State</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {invites.map((invite) => (
+              <tr key={invite.id}>
+                <th scope="row">{invite.label}</th>
+                <td>
+                  {invite.uses} of {invite.maxUses}
+                </td>
+                <td>{when(invite.expiresAt)}</td>
+                <td>{INVITE_STATE[invite.state]}</td>
+                <td>
+                  {invite.state === 'open' && (
+                    <ConfirmButton
+                      label="Withdraw"
+                      confirm="Stop this code?"
+                      onConfirm={() =>
+                        void act
+                          .run(() => del(`/api/admin/invites/${invite.id}`))
+                          .then((ok) => ok && reload())
+                      }
+                    />
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
 function Players() {
   const admin = useGameStore((state) => state.me?.role === 'admin');
   const self = useGameStore((state) => state.me?.id);
@@ -406,6 +591,7 @@ function Audit() {
 
 /** Staff tools. The server checks the role on every request; hiding this page is only tidiness. */
 export function Admin({ onClose }: { onClose: () => void }) {
+  const admin = useGameStore((state) => state.me?.role === 'admin');
   const [tab, setTab] = useState<Tab>('overview');
   return (
     <section className="menu-card menu-admin">
@@ -420,13 +606,17 @@ export function Admin({ onClose }: { onClose: () => void }) {
         tabs={[
           { id: 'overview', label: 'Health' },
           { id: 'reports', label: 'Reports' },
+          { id: 'feedback', label: 'Feedback' },
           { id: 'players', label: 'Players' },
+          ...(admin ? [{ id: 'invites' as const, label: 'Invitations' }] : []),
           { id: 'audit', label: 'Audit log' },
         ]}
       >
         {tab === 'overview' && <Overview />}
         {tab === 'reports' && <Reports />}
+        {tab === 'feedback' && <FeedbackList />}
         {tab === 'players' && <Players />}
+        {tab === 'invites' && <Invites />}
         {tab === 'audit' && <Audit />}
       </Tabs>
     </section>

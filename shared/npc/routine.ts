@@ -85,7 +85,12 @@ export function npcPose(npc: Npc, epochMs: number): NpcPose | null {
       const walked = ((epochMs - from) / 1000) * speed;
       const leg = getLeg(previous.spot, spot);
       if (walked < leg.length)
-        return { ...sampleRoute(leg, walked), motion: 'walk', activity, place: spot.place };
+        // Added to the sample, not copied from it, so that its height stays unasked for.
+        return Object.assign(sampleRoute(leg, walked), {
+          motion: 'walk' as const,
+          activity,
+          place: spot.place,
+        });
     }
   }
   if (spot.pose === 'hidden') return null;

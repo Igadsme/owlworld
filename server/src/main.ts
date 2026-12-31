@@ -3,6 +3,7 @@ import { createApp } from './app';
 import { loadConfig } from './config';
 import { migrate, openDatabase } from './db/client';
 import { users } from './db/schema';
+import { inviteSchema } from '../../shared/protocol/api';
 import { seed } from './seed';
 
 const USAGE = `Usage: owlworld-server [command]
@@ -10,6 +11,7 @@ const USAGE = `Usage: owlworld-server [command]
   migrate             Apply pending migrations and exit
   seed                Add development accounts (refused in production)
   grant <email> <role>  Set an account's role: player, moderator, or admin
+  invite <label> [uses] [days]  Make an invitation code (one use and 14 days unless given)
   healthcheck         Exit 0 when the local server answers`;
 
 async function main(): Promise<void> {
@@ -19,7 +21,7 @@ async function main(): Promise<void> {
     const response = await fetch(`http://127.0.0.1:${config.port}/readyz`);
     process.exit(response.ok ? 0 : 1);
   }
-  if (!['serve', 'migrate', 'seed', 'grant'].includes(command)) {
+  if (!['serve', 'migrate', 'seed', 'grant', 'invite'].includes(command)) {
     console.error(USAGE);
     process.exit(2);
   }
@@ -45,6 +47,16 @@ async function main(): Promise<void> {
     if (!user) throw new Error(`No account uses ${email}.`);
     await app.moderation.setRole(null, user.id, role);
     console.log(`${user.username} is now ${role}.`);
+    return app.close();
+  }
+  if (command === 'invite') {
+    const [label = '', uses = '1', days = '14'] = args;
+    const input = inviteSchema.safeParse({ label, uses: Number(uses), days: Number(days) });
+    if (!input.success) throw new Error(USAGE);
+    const { code } = await app.invites.create(null, input.data);
+    console.log(`Code for ${input.data.label}: ${code}`);
+    console.log(`Link: ${config.publicUrl}/?invite=${code}`);
+    console.log('It is not shown again.');
     return app.close();
   }
   const shutdown = (signal: string): void => {

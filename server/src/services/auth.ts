@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, lt, ne, sql } from 'drizzle-orm';
+import { BETA_NOTICE } from '../../../shared/protocol/beta';
 import { cleanText, nameKey, nameProblem } from '../../../shared/social/text';
 import type { Config } from '../config';
 import type { Database } from '../db/client';
@@ -14,6 +15,7 @@ import {
   unauthorized,
 } from '../errors';
 import type { Bus } from './bus';
+import type { InviteService } from './invites';
 import { WindowLimiter } from './limits';
 import type { Mailer } from './mail';
 import { hashPassword, passwordProblem, verifyNothing, verifyPassword } from './passwords';
@@ -47,6 +49,7 @@ export class AuthService {
     private readonly config: Config,
     private readonly mailer: Mailer,
     private readonly bus: Bus,
+    private readonly invites: InviteService,
   ) {
     this.failures = new WindowLimiter(8 * config.rateLimitScale, 15 * 60_000);
     this.mailLimit = new WindowLimiter(4 * config.rateLimitScale, 60 * 60_000);
@@ -56,7 +59,18 @@ export class AuthService {
     email: string;
     username: string;
     password: string;
+    invite?: string;
+    agreed?: boolean;
   }): Promise<RegisterResult> {
+    const { inviteOnly } = this.config;
+    if (inviteOnly) {
+      // Asked before anything else, so that nobody without a code learns which names are taken.
+      await this.invites.check(input.invite ?? '');
+      if (!input.agreed)
+        throw badRequest('Read the notes about the test and agree to them first.', {
+          agreed: 'Tick this to take part.',
+        });
+    }
     const username = this.checkName(input.username);
     this.checkPassword(input.password, [username, input.email.split('@')[0]]);
     const passwordHash = await hashPassword(input.password);
@@ -74,10 +88,27 @@ export class AuthService {
     }
     let user: User;
     try {
-      [user] = await this.db
-        .insert(users)
-        .values({ username, usernameKey: nameKey(username), email: input.email, passwordHash })
-        .returning();
+      // Together: a failed sign-up gives the invitation back.
+      user = await this.db.transaction(async (tx) => {
+        const entry = inviteOnly
+          ? {
+              inviteId: await this.invites.redeem(tx, input.invite ?? ''),
+              agreedVersion: BETA_NOTICE.version,
+              agreedAt: new Date(),
+            }
+          : {};
+        const [created] = await tx
+          .insert(users)
+          .values({
+            username,
+            usernameKey: nameKey(username),
+            email: input.email,
+            passwordHash,
+            ...entry,
+          })
+          .returning();
+        return created;
+      });
     } catch (error) {
       if (isUniqueViolation(error))
         throw conflict('That username is taken.', { username: 'Pick another one.' });

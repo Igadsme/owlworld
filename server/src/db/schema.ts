@@ -13,7 +13,7 @@ import {
 import type { Progress } from '../../../shared/activities/quests';
 import type { Appearance } from '../../../shared/core/appearance';
 import type { Settings } from '../../../shared/core/settings';
-import type { Privacy, Role } from '../../../shared/protocol/api';
+import type { FeedbackContext, Privacy, Role } from '../../../shared/protocol/api';
 
 /** Typed view of the tables created by server/migrations. A test keeps the two in step. */
 
@@ -36,6 +36,9 @@ export const users = pgTable('users', {
   bio: text('bio').notNull().default(''),
   privacy: jsonb('privacy').$type<Partial<Privacy>>().notNull().default({}),
   settings: jsonb('settings').$type<Settings>(),
+  inviteId: uuid('invite_id'),
+  agreedVersion: text('agreed_version'),
+  agreedAt: at('agreed_at'),
   createdAt: created(),
   lastSeenAt: at('last_seen_at').notNull().defaultNow(),
 });
@@ -188,6 +191,30 @@ export const auditLog = pgTable('audit_log', {
   createdAt: created(),
 });
 
+export const invites = pgTable('invites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  codeHash: text('code_hash').notNull(),
+  label: text('label').notNull(),
+  maxUses: integer('max_uses').notNull(),
+  uses: integer('uses').notNull().default(0),
+  expiresAt: at('expires_at').notNull(),
+  revokedAt: at('revoked_at'),
+  createdBy: uuid('created_by'),
+  createdAt: created(),
+});
+export type Invite = typeof invites.$inferSelect;
+
+export const feedback = pgTable('feedback', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  kind: text('kind').$type<'bug' | 'idea' | 'other'>().notNull(),
+  body: text('body').notNull(),
+  version: text('version').notNull(),
+  context: jsonb('context').$type<FeedbackContext>(),
+  status: text('status').$type<'open' | 'closed'>().notNull().default('open'),
+  createdAt: created(),
+});
+
 export const TABLES = {
   users,
   sessions,
@@ -205,4 +232,6 @@ export const TABLES = {
   notifications,
   reports,
   auditLog,
+  invites,
+  feedback,
 };
